@@ -1,0 +1,21 @@
+.md-emoji { display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--new-meal-hero); }
+.md-emoji[data-diet="vegan"], .md-emoji[data-diet="vegetarian"] { background:var(--new-meal-hero-plant); }
+.md-emoji[data-diet="pescatarian"] { background:var(--new-meal-hero-fish); }
+.md-emoji[data-diet="paleo"], .md-emoji[data-diet="low-carb"], .md-emoji[data-diet="keto"] { background:var(--new-meal-hero-warm); }
+.md-hero { height:150px; width:100%; font-size:64px; }
+.md-tile { width:52px; height:52px; border-radius:12px; font-size:28px; }
+.md-plan-card { padding:0; }
+.md-plan-card > .p5-card-body { min-height:0; }
+.md-full-card { width:100%; }
+.md-for-you { position:absolute; left:12px; top:12px; background:var(--new-white); color:var(--new-ink); border-radius:999px; padding:4px 8px; font-size:10px; font-weight:800; }
+.md-quiz { width:100%; border-radius:16px; padding:14px; gap:12px; }
+.md-match { background:var(--new-soft); padding:12px; border-radius:16px; }
+.md-kicker { display:block; font-size:11px; font-weight:800; color:var(--new-purple); }
+.md-match .md-kicker { font-size:12px; }
+.md-match-row { display:flex; gap:12px; width:100%; padding:0; height:auto; margin:0 0 12px; text-align:left; white-space:normal; background:transparent!important; color:var(--new-ink)!important; }
+.md-match-row .md-tile { width:56px; height:56px; }
+.md-why { display:block; font-size:12px; font-weight:700; color:var(--new-purple-text); margin-top:3px; }
+.md-match-button { height:44px; border-radius:999px; padding:0 8px; font-size:13px; font-weight:700; }
+.md-match .md-secondary { color:var(--new-purple)!important; }
+.md-active .md-tile { width:48px; height:48px; border-radius:10px; }
+.md-list { padding:0 16px; display:flex; flex-direction:column; gap:12px; }

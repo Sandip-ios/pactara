@@ -1,4 +1,6 @@
 import { DiscoverMealsRow } from "./DiscoverMeals";
+import { DiscoverMealPlansSection } from "./DiscoverMealPlans";
+import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +27,7 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 const PURPLE = "var(--new-purple)";
 
 export function NewDiscover() {
+  const mealsOn = useMealPlansEnabled();
   const scroll = useOpenAtTop();
   const navigate = useNavigate();
   const plans = usePlans();
@@ -133,13 +136,13 @@ export function NewDiscover() {
             ) : top === "quizTaken" && quiz.data ? (
               <MatchCard saved={quiz.data} plans={all} activeSlug={null} />
             ) : (
-              <QuizCard onOpen={() => void navigate({ to: "/find-plan" })} />
+              <QuizCard mealsOn={mealsOn} onOpen={() => void navigate({ to: "/find-plan" })} />
             )}
           </div>
           {showDiscoverRow(row.length, plans.isPending, plans.isError) && (
             <section>
               <SectionHeader
-                title="Plans"
+                title={mealsOn ? "Workout plans" : "Plans"}
                 subtitle="A few weeks of workouts, day by day"
                 onAll={() => void navigate({ to: "/discover/plans" })}
               />
@@ -181,6 +184,7 @@ export function NewDiscover() {
               )}
             </section>
           )}
+          {mealsOn && <DiscoverMealPlansSection />}
           {showDiscoverRow(cards.length, workouts.isPending, workouts.isError) && (
             <section>
               <SectionHeader
@@ -250,13 +254,13 @@ function SectionHeader({
     </div>
   );
 }
-function QuizCard({ onOpen }: { onOpen: () => void }) {
+function QuizCard({ onOpen, mealsOn }: { onOpen: () => void; mealsOn: boolean }) {
   return (
     <Button variant="ghost" className="p5-quiz" onClick={onOpen}>
       <Sparkle className="size-[22px]! shrink-0" />
       <span className="min-w-0 flex-1">
-        <strong className="block text-[16px] font-extrabold">Not sure which plan?</strong>
-        <span className="block text-[13px]">Answer 4 quick questions and we'll match you</span>
+        <strong className="block text-[16px] font-extrabold">{mealsOn ? "Not sure which workout plan?" : "Not sure which plan?"}</strong>
+        <span className="block text-[13px]">{mealsOn ? "4 quick questions to find your match" : "Answer 4 quick questions and we'll match you"}</span>
       </span>
       <ChevronRight />
     </Button>

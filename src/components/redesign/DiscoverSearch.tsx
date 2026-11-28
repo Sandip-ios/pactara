@@ -1,4 +1,7 @@
 import { DiscoverMealSearch } from "./DiscoverMeals";
+import { DiscoverMealPlanSearch, useMealDiscover } from "./DiscoverMealPlans";
+import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
+import { searchMealPlans } from "@/lib/meal-discover";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,6 +35,8 @@ export function DiscoverSearch({
   plans: Plan[];
   onWorkout: (c: DiscoverCard) => void;
 }) {
+  const mealsOn = useMealPlansEnabled();
+  const mealPlans = useMealDiscover(mealsOn);
   const navigate = useNavigate();
   const [recent, setRecent] = useState<string[]>([]);
   const [debounced, setDebounced] = useState("");
@@ -78,6 +83,7 @@ export function DiscoverSearch({
     suggestion: result.data?.suggestion ?? null,
   };
   const groups = searchGroups(values, expanded);
+  const mealResults = mealsOn ? searchMealPlans(mealPlans.data?.plans ?? [], debounced, mealPlans.data?.teen ?? true) : [];
   if (!query.trim())
     return recent.length ? (
       <section className="p5-white">
@@ -128,7 +134,7 @@ export function DiscoverSearch({
         Search for a workout, a plan, an exercise, or someone's name.
       </p>
     );
-  if (query.trim() !== debounced || result.isPending)
+  if (query.trim() !== debounced || result.isPending || (mealsOn && mealPlans.isPending))
     return (
       <DiscoverListSkeleton n={6} search />
     );
@@ -138,7 +144,7 @@ export function DiscoverSearch({
         <DiscoverError kind="results" retry={() => void result.refetch()} />
       </div>
     );
-  if (!groups.length)
+  if (!groups.length && !mealResults.length)
     return (
       <>
       <div className="p5-empty">
@@ -246,6 +252,7 @@ export function DiscoverSearch({
         </div>
       ))}
       <DiscoverMealSearch q={debounced} />
+      {mealsOn && <DiscoverMealPlanSearch q={debounced} />}
     </section>
   );
 }

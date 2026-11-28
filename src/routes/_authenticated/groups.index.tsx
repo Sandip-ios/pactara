@@ -15,6 +15,7 @@ import {
 } from "@/lib/plan-filters";
 
 type DiscoverSearch = {
+  mealplans?: number;
   invite?: string;
   tab?: "plans" | "crews" | "workouts";
   complete?: string;
@@ -34,6 +35,7 @@ type DiscoverSearch = {
 export const Route = createFileRoute("/_authenticated/groups/")({
   // Filters live in the URL (comma lists) so coming back from a plan keeps them.
   validateSearch: (s: Record<string, unknown>): DiscoverSearch => ({
+    ...(s['mealplans'] === 1 || s['mealplans'] === '1' ? { mealplans: 1 } : s['mealplans'] === 0 || s['mealplans'] === '0' ? { mealplans: 0 } : {}),
     invite: typeof s.invite === "string" && s.invite ? s.invite : undefined,
     tab: s.tab === "crews" || s.tab === "plans" || s.tab === "workouts" ? s.tab : undefined,
     complete: typeof s.complete === "string" && s.complete ? s.complete : undefined,

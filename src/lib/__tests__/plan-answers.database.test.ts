@@ -54,8 +54,12 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(ok.teen).toBe(true);
     expect(ok.answers.meal_goal).toBe("eat-healthier");
   });
-  it("the meal plan catalog starts empty", async () => {
-    expect((await ctx(0).supabase.from("meal_plans").select("id")).data).toEqual([]);
+  it("members only read the published meal plan catalog", async () => {
+    const published = await admin().from("meal_plans").select("id").eq("published", true).order("id");
+    const visible = await ctx(0).supabase.from("meal_plans").select("id,published").order("id");
+    expect(visible.error).toBeNull();
+    expect(visible.data?.map(({ id }) => ({ id }))).toEqual(published.data);
+    expect(visible.data?.every(p => p.published)).toBe(true);
   });
   it("saving Eating goal leaves Training goal unchanged", async () => {
     await savePlanAnswers(ctx(0), { workout_goal: "run", meal_goal: "build-muscle" });

@@ -46,6 +46,10 @@
   --new-blue: #0284C7;
   --new-red: #EF4444;
   --new-warning-soft: #FEF3C7;
+  --new-meal-hero: linear-gradient(160deg, #DCFCE7 0%, #FEF3C7 100%);
+  --new-meal-hero-plant: linear-gradient(160deg, #DCFCE7 0%, #E0F2FE 100%);
+  --new-meal-hero-fish: linear-gradient(160deg, #E0F2FE 0%, #FEF3C7 100%);
+  --new-meal-hero-warm: linear-gradient(160deg, #FFEDE0 0%, #FEF3C7 100%);
   --new-warning-ink: #92400E;
   --new-library-note-icon: #FBBF24;
   --new-camera: #090909;

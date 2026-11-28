@@ -344,3 +344,7 @@
 - [x] Full suite 1241 tests across 133 files passed; typecheck/build clean. Saved public/qa/hc-home-own-cheered.png at 390×844/2× (780×1688), visibly showing flame 2 and “Primrose and you cheered”. All temporary members, posts, crews, workouts, exercises, reactions, comments and subscription rows removed. Unpublished.
 - [x] Meal plan quiz + shared goal + Plan preferences, hidden behind `meal_plans_enabled` (off). Captures `public/qa/mp-*` at 390×844 with ?mealplans=1 plus one flag-off capture; temporary accounts removed.
 - [ ] Before the redesign becomes the default for new sign-ups, limit the "Pactara has a new look" screen (WhatsNewScreen) to members switching from classic, so brand-new members don't see it.
+
+## Discover meal plans
+- [x] Flag-only meal section, completed-match/active cards, published nutrition summaries, teen-safe search and See all. Discover parent now renders its lists; the index retains the existing redirect and preview flag.
+- [x] Eight 390×844/2× captures in public/qa/dr-01 through dr-08 reviewed. Real quiz save, one-match browse, retake, start/today view, adult search, teen row/search/list, Vegan filter and flag-off redirect verified. All 1554 tests passed; automatic typecheck/build clean. Temporary member and their answers/progress removed; 15 published example catalog rows stay only in this draft. Workout covers already missing in this draft use the unchanged fallback. No publish.

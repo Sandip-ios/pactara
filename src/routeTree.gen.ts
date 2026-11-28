@@ -67,6 +67,8 @@ import { Route as AuthenticatedCheckInNotesRouteImport } from './routes/_authent
 import { Route as AuthenticatedCheckInsCheckInIdRouteImport } from './routes/_authenticated/check-ins.$checkInId'
 import { Route as AuthenticatedCrewsIndexRouteImport } from './routes/_authenticated/crews.index'
 import { Route as AuthenticatedCrewsGroupIdRouteImport } from './routes/_authenticated/crews.$groupId'
+import { Route as AuthenticatedDiscoverIndexRouteImport } from './routes/_authenticated/discover.index'
+import { Route as AuthenticatedDiscoverMealPlansRouteImport } from './routes/_authenticated/discover.meal-plans'
 import { Route as AuthenticatedDiscoverMealsRouteImport } from './routes/_authenticated/discover.meals'
 import { Route as AuthenticatedDiscoverPlansRouteImport } from './routes/_authenticated/discover.plans'
 import { Route as AuthenticatedDiscoverWorkoutsRouteImport } from './routes/_authenticated/discover.workouts'
@@ -424,6 +426,18 @@ const AuthenticatedCrewsGroupIdRoute =
     path: '/crews/$groupId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDiscoverIndexRoute =
+  AuthenticatedDiscoverIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDiscoverRoute,
+  } as any)
+const AuthenticatedDiscoverMealPlansRoute =
+  AuthenticatedDiscoverMealPlansRouteImport.update({
+    id: '/meal-plans',
+    path: '/meal-plans',
+    getParentRoute: () => AuthenticatedDiscoverRoute,
+  } as any)
 const AuthenticatedDiscoverMealsRoute =
   AuthenticatedDiscoverMealsRouteImport.update({
     id: '/meals',
@@ -755,6 +769,7 @@ export interface FileRoutesByFullPath {
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
   '/discover/workouts': typeof AuthenticatedDiscoverWorkoutsRoute
@@ -783,6 +798,7 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof AuthenticatedChatIndexRoute
   '/check-in/': typeof AuthenticatedCheckInIndexRoute
   '/crews/': typeof AuthenticatedCrewsIndexRoute
+  '/discover/': typeof AuthenticatedDiscoverIndexRoute
   '/groups/': typeof AuthenticatedGroupsIndexRoute
   '/workout/': typeof AuthenticatedWorkoutIndexRoute
   '/crews/$groupId/next-pact': typeof AuthenticatedCrewsGroupIdNextPactRoute
@@ -823,7 +839,6 @@ export interface FileRoutesByTo {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/activity': typeof AuthenticatedActivityRouteWithChildren
   '/apple-health': typeof AuthenticatedAppleHealthRoute
-  '/discover': typeof AuthenticatedDiscoverRouteWithChildren
   '/find-meal-plan': typeof AuthenticatedFindMealPlanRoute
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
@@ -861,6 +876,7 @@ export interface FileRoutesByTo {
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
   '/discover/workouts': typeof AuthenticatedDiscoverWorkoutsRoute
@@ -889,6 +905,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AuthenticatedChatIndexRoute
   '/check-in': typeof AuthenticatedCheckInIndexRoute
   '/crews': typeof AuthenticatedCrewsIndexRoute
+  '/discover': typeof AuthenticatedDiscoverIndexRoute
   '/groups': typeof AuthenticatedGroupsIndexRoute
   '/workout': typeof AuthenticatedWorkoutIndexRoute
   '/crews/$groupId/next-pact': typeof AuthenticatedCrewsGroupIdNextPactRoute
@@ -970,6 +987,7 @@ export interface FileRoutesById {
   '/_authenticated/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/_authenticated/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/_authenticated/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/_authenticated/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/_authenticated/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/_authenticated/discover/plans': typeof AuthenticatedDiscoverPlansRoute
   '/_authenticated/discover/workouts': typeof AuthenticatedDiscoverWorkoutsRoute
@@ -998,6 +1016,7 @@ export interface FileRoutesById {
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
   '/_authenticated/check-in/': typeof AuthenticatedCheckInIndexRoute
   '/_authenticated/crews/': typeof AuthenticatedCrewsIndexRoute
+  '/_authenticated/discover/': typeof AuthenticatedDiscoverIndexRoute
   '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
   '/_authenticated/workout/': typeof AuthenticatedWorkoutIndexRoute
   '/_authenticated/crews/$groupId_/next-pact': typeof AuthenticatedCrewsGroupIdNextPactRoute
@@ -1079,6 +1098,7 @@ export interface FileRouteTypes {
     | '/check-in/notes'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
+    | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
     | '/discover/workouts'
@@ -1107,6 +1127,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/check-in/'
     | '/crews/'
+    | '/discover/'
     | '/groups/'
     | '/workout/'
     | '/crews/$groupId/next-pact'
@@ -1147,7 +1168,6 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/activity'
     | '/apple-health'
-    | '/discover'
     | '/find-meal-plan'
     | '/find-plan'
     | '/follow-requests'
@@ -1185,6 +1205,7 @@ export interface FileRouteTypes {
     | '/check-in/notes'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
+    | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
     | '/discover/workouts'
@@ -1213,6 +1234,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/check-in'
     | '/crews'
+    | '/discover'
     | '/groups'
     | '/workout'
     | '/crews/$groupId/next-pact'
@@ -1293,6 +1315,7 @@ export interface FileRouteTypes {
     | '/_authenticated/check-in/notes'
     | '/_authenticated/check-ins/$checkInId'
     | '/_authenticated/crews/$groupId'
+    | '/_authenticated/discover/meal-plans'
     | '/_authenticated/discover/meals'
     | '/_authenticated/discover/plans'
     | '/_authenticated/discover/workouts'
@@ -1321,6 +1344,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chat/'
     | '/_authenticated/check-in/'
     | '/_authenticated/crews/'
+    | '/_authenticated/discover/'
     | '/_authenticated/groups/'
     | '/_authenticated/workout/'
     | '/_authenticated/crews/$groupId_/next-pact'
@@ -1788,6 +1812,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrewsGroupIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/discover/': {
+      id: '/_authenticated/discover/'
+      path: '/'
+      fullPath: '/discover/'
+      preLoaderRoute: typeof AuthenticatedDiscoverIndexRouteImport
+      parentRoute: typeof AuthenticatedDiscoverRoute
+    }
+    '/_authenticated/discover/meal-plans': {
+      id: '/_authenticated/discover/meal-plans'
+      path: '/meal-plans'
+      fullPath: '/discover/meal-plans'
+      preLoaderRoute: typeof AuthenticatedDiscoverMealPlansRouteImport
+      parentRoute: typeof AuthenticatedDiscoverRoute
+    }
     '/_authenticated/discover/meals': {
       id: '/_authenticated/discover/meals'
       path: '/meals'
@@ -2141,15 +2179,19 @@ const AuthenticatedActivityRouteWithChildren =
   )
 
 interface AuthenticatedDiscoverRouteChildren {
+  AuthenticatedDiscoverMealPlansRoute: typeof AuthenticatedDiscoverMealPlansRoute
   AuthenticatedDiscoverMealsRoute: typeof AuthenticatedDiscoverMealsRoute
   AuthenticatedDiscoverPlansRoute: typeof AuthenticatedDiscoverPlansRoute
   AuthenticatedDiscoverWorkoutsRoute: typeof AuthenticatedDiscoverWorkoutsRoute
+  AuthenticatedDiscoverIndexRoute: typeof AuthenticatedDiscoverIndexRoute
 }
 
 const AuthenticatedDiscoverRouteChildren: AuthenticatedDiscoverRouteChildren = {
+  AuthenticatedDiscoverMealPlansRoute: AuthenticatedDiscoverMealPlansRoute,
   AuthenticatedDiscoverMealsRoute: AuthenticatedDiscoverMealsRoute,
   AuthenticatedDiscoverPlansRoute: AuthenticatedDiscoverPlansRoute,
   AuthenticatedDiscoverWorkoutsRoute: AuthenticatedDiscoverWorkoutsRoute,
+  AuthenticatedDiscoverIndexRoute: AuthenticatedDiscoverIndexRoute,
 }
 
 const AuthenticatedDiscoverRouteWithChildren =
