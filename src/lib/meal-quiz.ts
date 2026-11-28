@@ -130,7 +130,9 @@ export type MealPlan = {
   daysPerWeek: number;
   goals: string[];
   diets: string[];
+  primaryDiet: string | null;
   freeFrom: string[];
+  freeFromWithSwaps: string[];
   ingredients: string[];
   rhythms: string[];
   tags: string[];
@@ -145,7 +147,7 @@ const lower = (s: string) => s.toLocaleLowerCase();
 
 /** Diet, allergies and restrictions are hard filters and never dropped. */
 export function passesHard(p: MealPlan, a: MealAnswers): boolean {
-  return p.diets.includes(a.diet) && [...a.allergies, ...a.restrictions].every((x) => p.freeFrom.includes(x));
+  return p.diets.includes(a.diet) && [...a.allergies, ...a.restrictions].every((x) => p.freeFromWithSwaps.includes(x));
 }
 
 export function dislikeHits(p: MealPlan, dislikes: string[]): number {
@@ -155,29 +157,36 @@ export function dislikeHits(p: MealPlan, dislikes: string[]): number {
 
 function whyFor(p: MealPlan, a: MealAnswers, dropped: MealDroppable[]): string[] {
   const out: string[] = [];
-  if (a.goal && !dropped.includes("goal") && p.goals.includes(a.goal)) out.push(MEAL_GOALS.find((g) => g.value === a.goal)!.label);
+  const goal = MEAL_GOALS.find((g) => g.value === a.goal);
+  if (goal && !dropped.includes("goal") && p.goals.includes(goal.value)) out.push(goal.label);
   const diet = MEAL_DIETS.find((d) => d.value === a.diet)?.label;
   if (diet) out.push(diet);
-  if (a.rhythm && !dropped.includes("rhythm") && p.rhythms.includes(a.rhythm)) out.push(MEAL_RHYTHMS.find((r) => r.value === a.rhythm)!.label);
+  const rhythm = MEAL_RHYTHMS.find((r) => r.value === a.rhythm);
+  if (rhythm && !dropped.includes("rhythm") && p.rhythms.includes(rhythm.value)) out.push(rhythm.label);
   return out.slice(0, 3);
 }
 
 /**
- * Hard filters first; if nothing fits, drop meal rhythm, then goal. Dislikes only
- * lower a plan's rank (fewer matching ingredients first, then sort order).
+ * Try every stage for the member's own diet before compatible other diets.
+ * Within a stage: fewer required swaps, dislikes, sort order, then slug.
  */
 export function matchMealPlans(plans: MealPlan[], a: MealAnswers): MealMatch | null {
   const hard = plans.filter((p) => passesHard(p, a));
   const stages: MealDroppable[][] = [[], ["rhythm"], ["rhythm", "goal"]];
-  for (const dropped of stages) {
-    const fit = hard.filter(
-      (p) => (dropped.includes("goal") || !a.goal || p.goals.includes(a.goal)) && (dropped.includes("rhythm") || !a.rhythm || p.rhythms.includes(a.rhythm)),
-    );
-    if (fit.length === 0) continue;
-    const ranked = fit
-      .map((plan) => ({ plan, why: whyFor(plan, a, dropped), dislikeHits: dislikeHits(plan, a.dislikes) }))
-      .sort((x, y) => x.dislikeHits - y.dislikeHits || x.plan.sortOrder - y.plan.sortOrder || x.plan.slug.localeCompare(y.plan.slug));
-    return { best: ranked[0]!, also: ranked.slice(1, 3), dropped };
+  const pools = [hard.filter((p) => p.primaryDiet === a.diet), hard.filter((p) => p.primaryDiet !== a.diet)];
+  const swapCount = (p: MealPlan) => new Set([...a.allergies, ...a.restrictions].filter((x) => !p.freeFrom.includes(x))).size;
+  for (const pool of pools) {
+    for (const dropped of stages) {
+      const fit = pool.filter(
+        (p) => (dropped.includes("goal") || !a.goal || p.goals.includes(a.goal)) && (dropped.includes("rhythm") || !a.rhythm || p.rhythms.includes(a.rhythm)),
+      );
+      if (fit.length === 0) continue;
+      const ranked = fit
+        .map((plan) => ({ plan, why: whyFor(plan, a, dropped), dislikeHits: dislikeHits(plan, a.dislikes) }))
+        .sort((x, y) => swapCount(x.plan) - swapCount(y.plan) || x.dislikeHits - y.dislikeHits || x.plan.sortOrder - y.plan.sortOrder || x.plan.slug.localeCompare(y.plan.slug));
+      const best = ranked[0];
+      if (best) return { best, also: ranked.slice(1, 3), dropped };
+    }
   }
   return null;
 }

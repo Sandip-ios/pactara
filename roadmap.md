@@ -28,6 +28,7 @@
 
 - [x] Meal plan page /meal-plans/$slug (flag/preview only): overview, day, recipe and groceries views, personal allergy/dislike swaps, start plan and private eaten ticks; 8 QA captures at 390x844/2x, temporary member removed.
 - [x] Meal plan groceries: leading clove/word-unit counts and compound ingredient splitting tested; all sections in four Classic Lean weeks scroll-checked (74/77/79/86 clean names), 05/09 recaptured and viewed at 390×844/2x, temporary member/rows removed; 1315 tests across 141 files and typecheck/build pass.
+- [x] Meal plan matching: primary diet/swap coverage loaded; own-diet stages first, swaps before dislikes; 112/112 singles and 105/105 pairs pass with no gaps; full suite 1546 tests/142 files passed and automatic validation clean; no UI, flag or data changes.
 - [x] Meal plan catalog data: 15 unpublished plans with primary_diet/free_from_with_swaps, server-only catalog.json content (722 recipes, 2100 entries) and integrity test; no UI or flag changes.
 
 # Food search follow-up

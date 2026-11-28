@@ -41,6 +41,8 @@ export async function loadMealPlans(context: Context): Promise<MealPlan[]> {
   if (error) throw new Error("Could not load meal plans");
   return (data ?? []).map((r) => ({
     slug: r.slug, name: r.name, coverUrl: r.cover_url, weeks: r.weeks, daysPerWeek: r.days_per_week,
-    goals: r.goals, diets: r.diets, freeFrom: r.free_from, ingredients: r.ingredients, rhythms: r.rhythms, tags: r.tags, sortOrder: r.sort_order,
+    goals: r.goals, diets: r.diets, primaryDiet: r.primary_diet, freeFrom: r.free_from,
+    freeFromWithSwaps: r.free_from_with_swaps?.length ? r.free_from_with_swaps : r.free_from,
+    ingredients: r.ingredients, rhythms: r.rhythms, tags: r.tags, sortOrder: r.sort_order,
   }));
 }

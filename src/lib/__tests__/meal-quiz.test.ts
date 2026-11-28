@@ -10,7 +10,7 @@ import { preferenceGroups } from "../plan-preferences";
 
 const plan = (slug: string, o: Partial<MealPlan> = {}): MealPlan => ({
   slug, name: slug, coverUrl: null, weeks: 4, daysPerWeek: 7, goals: ["lose-fat"], diets: ["classic"], freeFrom: [], ingredients: [],
-  rhythms: ["3-meals"], tags: [], sortOrder: 0, ...o,
+  primaryDiet: "classic", freeFromWithSwaps: o.freeFrom ?? [], rhythms: ["3-meals"], tags: [], sortOrder: 0, ...o,
 });
 const ans = (o: Partial<MealAnswers> = {}): MealAnswers => ({ goal: "lose-fat", diet: "classic", allergies: [], restrictions: [], dislikes: [], rhythm: "3-meals", ...o });
 
