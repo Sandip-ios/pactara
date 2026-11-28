@@ -1036,6 +1036,30 @@ export type Database = {
         }
         Relationships: []
       }
+      meal_plan_eaten: {
+        Row: {
+          created_at: string
+          eaten_on: string
+          plan_slug: string
+          slot: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          eaten_on: string
+          plan_slug: string
+          slot: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          eaten_on?: string
+          plan_slug?: string
+          slot?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_plans: {
         Row: {
           cover_url: string | null
@@ -1175,6 +1199,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      member_meal_plans: {
+        Row: {
+          plan_slug: string
+          started_on: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          plan_slug: string
+          started_on: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          plan_slug?: string
+          started_on?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       member_nudges: {
         Row: {

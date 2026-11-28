@@ -1,0 +1,55 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadPlanAnswers } from "../plan-answers.server";
+import { getMealPlanContent } from "./content.server";
+import type { MealPlanContent, MealSlot } from "./types";
+
+type Context = { supabase: SupabaseClient; userId: string };
+
+export type MealPlanPage = {
+  plan: MealPlanContent;
+  allergies: string[];
+  dislikes: string[];
+  /** Set only when the member's current meal plan is this one. */
+  startedOn: string | null;
+};
+
+export async function loadMealPlanPage(context: Context, slug: string): Promise<MealPlanPage | null> {
+  const plan = getMealPlanContent(slug);
+  if (!plan) return null;
+  const [{ answers }, mine] = await Promise.all([
+    loadPlanAnswers(context),
+    context.supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", context.userId).maybeSingle(),
+  ]);
+  if (mine.error) throw new Error("Could not load your meal plan");
+  return {
+    plan,
+    allergies: answers.allergies ?? [],
+    dislikes: answers.dislikes ?? [],
+    startedOn: mine.data?.plan_slug === slug ? (mine.data.started_on as string) : null,
+  };
+}
+
+export async function startMealPlan(context: Context, slug: string, startedOn: string): Promise<{ startedOn: string }> {
+  if (!getMealPlanContent(slug)) throw new Error("Meal plan not found");
+  const { error } = await context.supabase.from("member_meal_plans")
+    .upsert({ user_id: context.userId, plan_slug: slug, started_on: startedOn, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw new Error("Could not start the plan");
+  return { startedOn };
+}
+
+export async function loadEaten(context: Context, slug: string, from: string, to: string): Promise<{ eaten_on: string; slot: MealSlot }[]> {
+  const { data, error } = await context.supabase.from("meal_plan_eaten").select("eaten_on, slot")
+    .eq("user_id", context.userId).eq("plan_slug", slug).gte("eaten_on", from).lte("eaten_on", to);
+  if (error) throw new Error("Could not load your meals");
+  return (data ?? []) as { eaten_on: string; slot: MealSlot }[];
+}
+
+/** A personal tick only: no check-ins, posts, streaks or notifications. */
+export async function setEaten(context: Context, slug: string, eatenOn: string, slot: MealSlot, eaten: boolean): Promise<{ ok: true }> {
+  const q = context.supabase.from("meal_plan_eaten");
+  const { error } = eaten
+    ? await q.upsert({ user_id: context.userId, plan_slug: slug, eaten_on: eatenOn, slot }, { onConflict: "user_id,plan_slug,eaten_on,slot", ignoreDuplicates: true })
+    : await q.delete().eq("user_id", context.userId).eq("plan_slug", slug).eq("eaten_on", eatenOn).eq("slot", slot);
+  if (error) throw new Error("Could not save that");
+  return { ok: true };
+}

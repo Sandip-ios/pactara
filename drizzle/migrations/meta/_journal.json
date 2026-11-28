@@ -883,6 +883,13 @@
       "when": 1795895109365,
       "tag": "0125_meal_plans_catalog_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1795895347880,
+      "tag": "0126_meal_plan_progress",
+      "breakpoints": true
     }
   ]
 }

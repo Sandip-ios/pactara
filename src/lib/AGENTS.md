@@ -16,3 +16,5 @@
 - Social-post cheer lines use social-cheer-line.ts over cheeredByLine with caller-visible reactor names and optimistic viewer state. Why: all post surfaces must count and describe the same reaction without double-counting refetches.
 
 - Reaction push and Activity author-recipient checks share reaction-recipient.ts. Why: an owner reaction must remain social without becoming a self-notification.
+
+- Meal plan page: catalog content reaches the client only through `meal-plans/meal-plan-page.functions.ts` (never import catalog.json client-side); totals, swaps, groceries and week/day math are pure in `meal-plans/plan-view.ts`; progress lives in owner-only `member_meal_plans`/`meal_plan_eaten`, and an eaten tick never creates check-ins, posts, streaks or notifications. Why: the 900 KB catalog stays server-side and the rules stay testable.

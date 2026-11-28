@@ -26,6 +26,7 @@
 - [x] Show the existing Today/crew card only on Following; preserved For you as the default tab and verified both new actions in the browser.
 - [x] Added focused tests, captured four 390x844 2x screenshots and removed all four temporary members, both crews and temporary blocks. Typecheck clean; full suite 1218 passed, 3 unrelated food-warming tests failed because the draft has no warming control row (also fails alone).
 
+- [x] Meal plan page /meal-plans/$slug (flag/preview only): overview, day, recipe and groceries views, personal allergy/dislike swaps, start plan and private eaten ticks; 8 QA captures at 390x844/2x, temporary member removed.
 - [x] Meal plan catalog data: 15 unpublished plans with primary_diet/free_from_with_swaps, server-only catalog.json content (722 recipes, 2100 entries) and integrity test; no UI or flag changes.
 
 # Food search follow-up

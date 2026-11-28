@@ -74,6 +74,7 @@ import { Route as AuthenticatedExercisesExerciseIdRouteImport } from './routes/_
 import { Route as AuthenticatedGoalGroupIdRouteImport } from './routes/_authenticated/goal.$groupId'
 import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenticated/groups.index'
 import { Route as AuthenticatedGroupsGroupIdRouteImport } from './routes/_authenticated/groups.$groupId'
+import { Route as AuthenticatedMealPlansSlugRouteImport } from './routes/_authenticated/meal-plans.$slug'
 import { Route as AuthenticatedMealsNewRouteImport } from './routes/_authenticated/meals.new'
 import { Route as AuthenticatedPactGroupIdRouteImport } from './routes/_authenticated/pact.$groupId'
 import { Route as AuthenticatedPlansSlugRouteImport } from './routes/_authenticated/plans.$slug'
@@ -465,6 +466,12 @@ const AuthenticatedGroupsGroupIdRoute =
     path: '/groups/$groupId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMealPlansSlugRoute =
+  AuthenticatedMealPlansSlugRouteImport.update({
+    id: '/meal-plans/$slug',
+    path: '/meal-plans/$slug',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMealsNewRoute = AuthenticatedMealsNewRouteImport.update({
   id: '/meals/new',
   path: '/meals/new',
@@ -754,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/meals/new': typeof AuthenticatedMealsNewRoute
   '/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
   '/plans/$slug': typeof AuthenticatedPlansSlugRoute
@@ -859,6 +867,7 @@ export interface FileRoutesByTo {
   '/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/meals/new': typeof AuthenticatedMealsNewRoute
   '/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
   '/plans/$slug': typeof AuthenticatedPlansSlugRoute
@@ -967,6 +976,7 @@ export interface FileRoutesById {
   '/_authenticated/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/_authenticated/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/_authenticated/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/_authenticated/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/_authenticated/meals/new': typeof AuthenticatedMealsNewRoute
   '/_authenticated/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
   '/_authenticated/plans/$slug': typeof AuthenticatedPlansSlugRoute
@@ -1075,6 +1085,7 @@ export interface FileRouteTypes {
     | '/exercises/$exerciseId'
     | '/goal/$groupId'
     | '/groups/$groupId'
+    | '/meal-plans/$slug'
     | '/meals/new'
     | '/pact/$groupId'
     | '/plans/$slug'
@@ -1180,6 +1191,7 @@ export interface FileRouteTypes {
     | '/exercises/$exerciseId'
     | '/goal/$groupId'
     | '/groups/$groupId'
+    | '/meal-plans/$slug'
     | '/meals/new'
     | '/pact/$groupId'
     | '/plans/$slug'
@@ -1287,6 +1299,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exercises/$exerciseId'
     | '/_authenticated/goal/$groupId'
     | '/_authenticated/groups/$groupId'
+    | '/_authenticated/meal-plans/$slug'
     | '/_authenticated/meals/new'
     | '/_authenticated/pact/$groupId'
     | '/_authenticated/plans/$slug'
@@ -1824,6 +1837,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/meal-plans/$slug': {
+      id: '/_authenticated/meal-plans/$slug'
+      path: '/meal-plans/$slug'
+      fullPath: '/meal-plans/$slug'
+      preLoaderRoute: typeof AuthenticatedMealPlansSlugRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/meals/new': {
       id: '/_authenticated/meals/new'
       path: '/meals/new'
@@ -2166,6 +2186,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExercisesExerciseIdRoute: typeof AuthenticatedExercisesExerciseIdRoute
   AuthenticatedGoalGroupIdRoute: typeof AuthenticatedGoalGroupIdRoute
   AuthenticatedGroupsGroupIdRoute: typeof AuthenticatedGroupsGroupIdRoute
+  AuthenticatedMealPlansSlugRoute: typeof AuthenticatedMealPlansSlugRoute
   AuthenticatedMealsNewRoute: typeof AuthenticatedMealsNewRoute
   AuthenticatedPactGroupIdRoute: typeof AuthenticatedPactGroupIdRoute
   AuthenticatedPlansSlugRoute: typeof AuthenticatedPlansSlugRoute
@@ -2234,6 +2255,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExercisesExerciseIdRoute: AuthenticatedExercisesExerciseIdRoute,
   AuthenticatedGoalGroupIdRoute: AuthenticatedGoalGroupIdRoute,
   AuthenticatedGroupsGroupIdRoute: AuthenticatedGroupsGroupIdRoute,
+  AuthenticatedMealPlansSlugRoute: AuthenticatedMealPlansSlugRoute,
   AuthenticatedMealsNewRoute: AuthenticatedMealsNewRoute,
   AuthenticatedPactGroupIdRoute: AuthenticatedPactGroupIdRoute,
   AuthenticatedPlansSlugRoute: AuthenticatedPlansSlugRoute,
