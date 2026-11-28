@@ -160,7 +160,7 @@ export type SwapInfo = { key: string; text: string; recipes: string[] };
 export const GROCERY_ORDER: GrocerySection[] = ["Swaps for you", "Produce", "Protein", "Dairy and eggs", "Grains, beans and pantry", "You probably have these"];
 
 const METRIC = /^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|millilitres?|l|litres?|liters?)\b\.?\s*(\([^)]*\))?\s*/i;
-const LEAD = /^(?:[\d½¼¾⅓⅔⅛.,/-]+\s*)+(?:(?:cans?|tins?|jars?|tbsp|tsp|cups?|cloves?|slices?|links?|scoops?|handfuls?|bunch(?:es)?|heads?|pinch(?:es)?|small|medium|large)\b\s*)*(?:\([^)]*\)\s*)?(?:of\s+)?/i;
+const LEAD = /^(?:[\d½¼¾⅓⅔⅛.,/-]+\s*)+(?:(?:cans?|tins?|jars?|tbsp|tsp|cups?|cloves?|slices?|links?|leaves|leaf|sticks?|scoops?|handfuls?|bunch(?:es)?|heads?|pinch(?:es)?|small|medium|large|each)\b\s*)*(?:\([^)]*\)\s*)?(?:of\s+)?/i;
 
 export type ParsedLine = { key: string; name: string; grams?: number; ml?: number; qty?: number };
 
@@ -174,10 +174,21 @@ export function leadingCount(line: string): number | undefined {
   if (m[2]) n += FRACTIONS[m[2]] ?? (() => { const [a, b] = m[2]!.split("/").map(Number); return b ? a! / b : 0; })();
   return n > 0 ? n : undefined;
 }
-/** Units whose count is the number of things to buy; spoons, cloves, pinches and so on count as one. */
-const BUY_UNIT = /^(?:[\d½¼¾⅓⅔⅛.,/\s-]+)(cans?|tins?|jars?|heads?|bunch(?:es)?|tbsp|tsp|cups?|cloves?|slices?|links?|scoops?|handfuls?|pinch(?:es)?)\b/i;
-const singular = (w: string) => w.replace(/ies$/, "y").replace(/(o)es$/, "$1").replace(/(?<!s)s$/, "");
+/** Volume measures do not count individual things; word units such as cloves do. */
+const VOLUME_UNIT = /\b(tbsp|tsp|cups?|scoops?|handfuls?|pinch(?:es)?)\b/i;
+const singular = (w: string) => w === "leaves" ? "leaf" : w.replace(/ies$/, "y").replace(/(o)es$/, "$1").replace(/(?<!s)s$/, "");
 const isBerries = (key: string) => /^(?:mixed |frozen |fresh )*berry$/.test(key);
+
+/** Split shopping ingredients, not commas inside measures or preparation instructions. */
+export function splitIngredients(line: string): string[] {
+  const clean = line.replace(/\([^)]*\)/g, "")
+    .replace(/unsweetened,\s*/gi, "unsweetened ")
+    .replace(/^(?:dressing|sauce|marinade|topping|to serve|taco seasoning|shawarma spice|chimichurri):\s*/i, "")
+    .replace(/juice and zest of/gi, "juice of")
+    .replace(/\s+mixed with\s+(?=[\d½¼¾⅓⅔⅛])/gi, ", ");
+  return clean.split(/\s+and\s+|,(?!\d)/i).map((s) => s.trim().replace(/^plus\s+/i, ""))
+    .filter((s) => s && !/^(?:(?:finely |thinly )?(?:sliced|diced|chopped|halved|quartered|cubed|grated|minced|rinsed|drained|blended|spiralized|mashed)(?:\s|$)|cut into|about \d|fresh or frozen|gluten-free(?:\s|$)|pork-free(?:\s|$))/i.test(s));
+}
 
 /** "150 g (5 oz) salmon fillet" → salmon fillet, 150 g. Lines without a metric amount carry only the name. */
 export function parseIngredient(line: string): ParsedLine {
@@ -193,28 +204,32 @@ export function parseIngredient(line: string): ParsedLine {
   let qty: number | undefined;
   if (!m) {
     const n = leadingCount(rest);
-    const unit = rest.match(BUY_UNIT)?.[1]?.toLowerCase();
-    if (n != null) qty = !unit || /^(can|tin|jar|head|bunch)/.test(unit) ? n : 1;
+    if (n != null) qty = VOLUME_UNIT.test(rest) ? 1 : n;
     rest = rest.replace(LEAD, "");
   }
   rest = rest.replace(/^[^:]*:\s*/, (p) => (/^(dressing|sauce|marinade|topping|to serve)/i.test(p) ? "" : p));
   const name = rest.split(",")[0]!
     .replace(/\(.*$/, "")
-    .replace(/^(?:juice(?: and zest)? of (?:[\d½¼]+\s*)?|(?:small |large )?bunch of |pinch of |handful of |ripe |dry |plain |unflavou?red or vanilla |lean )+/i, "")
+    .replace(/^(?:juice(?: and zest)? of |(?:small |large )?bunch of |pinch of |handful of |ripe |dry |plain |unsweetened |unflavou?red or vanilla |lean )+/i, "")
     .replace(/\s+to serve$/i, "")
+    .replace(/\s+for the (?:pan|chicken)$/i, "")
     .replace(/\s+/g, " ").trim();
-  const key = name.toLowerCase().split(" ").map((w, i, a) => (i === a.length - 1 ? singular(w) : w)).join(" ");
+  const juiceCount = leadingCount(name);
+  const cleanName = juiceCount == null ? name : name.replace(LEAD, "");
+  const key = cleanName.toLowerCase().split(" ").map((w, i, a) => (i === a.length - 1 ? singular(w) : w)).join(" ");
+  if (/^(?:garlic|garlic clove)$/.test(key)) return { key: "garlic clove", name: "Garlic clove", grams, ml, qty: qty ?? 1 };
   if (isBerries(key)) return { key: "berries", name: "Berries", grams, ml, qty };
-  return { key, name: cap(name), grams, ml, qty };
+  return { key, name: cap(cleanName), grams, ml, qty: qty ?? juiceCount };
 }
 
-const STAPLES = /\b(oil|salt|pepper(?!s)|spices?|seasoning|cumin|paprika|chili powder|chilli powder|oregano|cinnamon|thyme|rosemary|turmeric|cayenne|curry powder|garam masala|ras el hanout|herbs|italian herbs|garlic powder|onion powder|baking powder|baking soda|vinegar|broth cube|stock cube|bouillon|water|ice|cooking spray)\b/i;
-const NOT_STAPLE = /\b(bell pepper|peppers|red pepper|green pepper|jalape)/i;
+const STAPLES = /\b(oil|salt|pepper(?!s)|spices?|seasoning|cumin|paprika|chili powder|chilli powder|chili flakes|chilli flakes|oregano|cinnamon|thyme|rosemary|turmeric|cayenne|coriander|bay leaf|bay leaves|curry powder|garam masala|ras el hanout|herbs|italian herbs|garlic powder|onion powder|baking powder|baking soda|vinegar|broth cube|stock cube|bouillon|water|ice|cooking spray)\b/i;
+const NOT_STAPLE = /\b(bell pepper|peppers|red pepper|green pepper|pepper or cucumber|jalape)/i;
 const PROTEIN = /\b(chicken|turkey|beef|steak|sirloin|lamb|pork|sausage|salmon|tuna|cod|haddock|trout|sea bass|sardine|mackerel|fish|shrimp|prawn|crab|mussel|scallop|tofu|tempeh|edamame|seitan|protein powder|pea protein|whey)\b/i;
 const DAIRY = /\b(milk|yogurt|yoghurt|cheese|butter|cream|egg|eggs|kefir|feta|mozzarella|parmesan|ricotta|halloumi|paneer|skyr|quark)\b/i;
-const PRODUCE = /\b(apple|pear|banana|orange|berr|lemon|lime|avocado|tomato|onion|shallot|garlic|ginger|pepper|cucumber|carrot|broccoli|cauliflower|spinach|kale|lettuce|arugula|rocket|zucchini|courgette|squash|potato|beet|mushroom|asparagus|green bean|pea\b|celery|cabbage|eggplant|aubergine|herb|parsley|cilantro|coriander|basil|mint|dill|chive|scallion|spring onion|leek|radish|fruit|mango|pineapple|grape|melon|kiwi|cherr|date|fig|olive)/i;
+const PRODUCE = /\b(apple|pear|banana|orange|berr|lemon|lime|avocado|tomato|onion|shallot|garlic|ginger|pepper|cucumber|carrot|broccoli|cauliflower|spinach|kale|lettuce|salad leaves|brussels sprout|parsnip|arugula|rocket|zucchini|courgette|squash|potato|beet|mushroom|asparagus|green bean|pea\b|celery|cabbage|eggplant|aubergine|herb|parsley|cilantro|coriander|basil|mint|dill|chive|scallion|spring onion|leek|radish|fruit|mango|pineapple|grape|melon|kiwi|cherr|date|fig|olive)/i;
 
 export function grocerySection(name: string): GrocerySection {
+  if (/\b(tuna|salmon|chicken|beef)\b/i.test(name)) return "Protein";
   if (STAPLES.test(name) && !NOT_STAPLE.test(name) && !/\b(seed butter|nut butter)\b/i.test(name)) return "You probably have these";
   if (PROTEIN.test(name)) return "Protein";
   if (DAIRY.test(name) && !/\b(seed butter|nut butter|peanut butter|coconut milk|cocoa butter)\b/i.test(name)) return "Dairy and eggs";
@@ -270,7 +285,7 @@ export function buildGroceryList(plan: MealPlanContent, week: number, allergies:
     const drop = sw.allergy.flatMap((a) => foodsFor(a.word));
     for (const a of sw.allergy) addSwap(`allergy:${cap(a.text).toLowerCase()}`, cap(a.text), r.name);
     for (const d of sw.dislike) addSwap(`dislike:${d.food.toLowerCase()}`, `You don't like ${d.food.toLowerCase()}: ${d.text.replace(/\.$/, "")}`, r.name);
-    for (const line of r.ingredients) {
+    for (const line of r.ingredients.flatMap(splitIngredients)) {
       if (drop.some((f) => hasFood(line, f))) continue;
       add(parseIngredient(line), times);
     }

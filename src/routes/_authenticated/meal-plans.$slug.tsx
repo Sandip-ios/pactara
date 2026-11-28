@@ -14,7 +14,15 @@ export const Route = createFileRoute("/_authenticated/meal-plans/$slug")({
     recipe: typeof s["recipe"] === "string" && s["recipe"].length <= 120 ? s["recipe"] : undefined,
     slot: SLOTS.includes(s["slot"] as never) ? (s["slot"] as MealPlanSearch["slot"]) : undefined,
   }),
-  head: () => ({ meta: [{ title: "Meal plan · Pactara" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Meal plan · Pactara" },
+    { name: "description", content: "Your Pactara meal plan, daily recipes and weekly groceries with personal food swaps." },
+    { property: "og:title", content: "Meal plan · Pactara" },
+    { property: "og:description", content: "Daily recipes and weekly groceries with personal food swaps in your Pactara meal plan." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: MealPlanRoute,
 });
 

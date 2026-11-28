@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getMealPlanContent } from "../meal-plans/content.server";
 import {
-  allergyBanner, buildGroceries, buildGroceryList, ingredientSwap, leadingCount, dailyAverages, dayTotals, dislikeBanner, mentions, mondayOf, parseIngredient, planDate, planToday, recipeSwaps, weekCooks,
+  allergyBanner, buildGroceries, buildGroceryList, ingredientSwap, leadingCount, dailyAverages, dayTotals, dislikeBanner, mentions, mondayOf, parseIngredient, planDate, planToday, recipeSwaps, splitIngredients, weekCooks,
 } from "../meal-plans/plan-view";
 import type { MealPlanContent, MealRecipe } from "../meal-plans/types";
 
@@ -51,6 +51,41 @@ describe("week and day", () => {
 });
 
 describe("groceries", () => {
+  it("counts cloves and other word units by their leading number, bare garlic as one clove", () => {
+    for (const line of ["2 garlic cloves", "2 cloves garlic", "2 sausage links", "2 slices bread", "2 bay leaves", "2 celery sticks"]) {
+      expect(parseIngredient(line).qty).toBe(2);
+    }
+    const q = plan({ recipes: [recipe({ ingredients: ["2 garlic cloves", "1 garlic clove", "Garlic, oregano, lemon, salt"] })],
+      entries: [{ week: 1, day: 1, slot: "dinner", label: "R", recipe_slug: "r", leftovers: false }] });
+    expect(buildGroceries(q, 1).flatMap((s) => s.items).find((i) => i.key === "garlic clove")?.amount).toBe("×4");
+  });
+  it("splits compound amounts and unmeasured spices into clean, correctly grouped items", () => {
+    expect(splitIngredients("1 garlic clove and 1 tsp grated ginger")).toEqual(["1 garlic clove", "1 tsp grated ginger"]);
+    const q = plan({ recipes: [recipe({ ingredients: ["2 garlic cloves, 1 tsp cumin, 1 tsp smoked paprika, salt and pepper", "1 garlic clove and 1 tsp grated ginger"] })],
+      entries: [{ week: 1, day: 1, slot: "dinner", label: "R", recipe_slug: "r", leftovers: false }] });
+    const sections = buildGroceries(q, 1);
+    expect(sections.find((s) => s.section === "Produce")?.items).toEqual([
+      { key: "garlic clove", name: "Garlic clove", amount: "×3" }, { key: "grated ginger", name: "Grated ginger", amount: "×1" },
+    ]);
+    expect(sections.find((s) => s.section === "You probably have these")?.items.map((i) => i.key)).toEqual(["cumin", "smoked paprika", "salt", "pepper"]);
+  });
+  it("splits mixing amounts without turning preparation or diet qualifiers into groceries", () => {
+    expect(splitIngredients("1 tbsp ground flaxseed mixed with 3 tbsp water")).toEqual(["1 tbsp ground flaxseed", "3 tbsp water"]);
+    expect(splitIngredients("150 g (⅔ cup) unsweetened, soy-free coconut yogurt").map(parseIngredient)).toMatchObject([{ key: "soy-free coconut yogurt", grams: 150 }]);
+    expect(splitIngredients("1 garlic clove, minced")).toEqual(["1 garlic clove"]);
+    expect(splitIngredients("Juice of ½ lemon, 1 garlic clove, salt").map(parseIngredient)).toMatchObject([{ key: "lemon", qty: 0.5 }, { key: "garlic clove", qty: 1 }, { key: "salt" }]);
+  });
+  it("keeps all four Classic Lean weeks free of embedded amounts or compound names", () => {
+    const cl = getMealPlanContent("classic-lean");
+    if (!cl) throw new Error("Classic Lean missing");
+    for (let week = 1; week <= 4; week++) {
+      const sections = buildGroceries(cl, week);
+      const items = sections.flatMap((s) => s.items);
+      expect(items.length).toBeGreaterThan(40);
+      expect(items.filter((i) => /\d|[½¼¾⅓⅔⅛]|\band\b|\b(?:tsp|tbsp)\b/i.test(i.name))).toEqual([]);
+      expect(sections.find((s) => s.section === "Dairy and eggs")?.items.find((i) => i.key === "soy-free coconut yogurt")?.amount).toBe("300 g");
+    }
+  });
   it("parses a leading metric amount", () => {
     expect(parseIngredient("150 g (5 oz) salmon fillet")).toMatchObject({ key: "salmon fillet", grams: 150 });
     expect(parseIngredient("1.2 litres water")).toMatchObject({ ml: 1200 });
