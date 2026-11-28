@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   carriedMealGoal, carriedWorkoutGoal, cleanDislikes, hiddenFoods, joinAvoid, matchMealPlans, mealDietOptions, mealDroppedNote,
@@ -149,5 +150,27 @@ describe("plan preferences rows", () => {
     expect(g[0]!.rows[0]).toMatchObject({ value: "Build muscle", target: { quiz: "meal", step: 1 } });
     expect(g[2]!.rows[1]!.value).toBe("Peanuts, Halal");
     expect(g[2]!.rows[2]!.value).toBe("None");
+  });
+});
+
+describe("meal quiz empty results state", () => {
+  const component = readFileSync(new URL("../../../src/components/redesign/NewFindMealPlan.tsx", import.meta.url), "utf8");
+  const start = component.indexOf("if (!match) {");
+  const end = component.indexOf("const { best, also, dropped } = match;");
+  if (start < 0 || end < start) throw new Error("Missing meal quiz empty state block");
+  const emptyState = component.slice(start, end);
+
+  it("shows the title, the helper line and the Change answers button", () => {
+    expect(emptyState).toContain("No plan fits all your answers yet");
+    expect(emptyState).toContain("Try changing how you eat across the day.");
+    expect(emptyState).toContain("Change answers");
+    expect(emptyState.indexOf("No plan fits all your answers yet")).toBeLessThan(emptyState.indexOf("Try changing how you eat across the day."));
+    expect(emptyState.indexOf("Try changing how you eat across the day.")).toBeLessThan(emptyState.indexOf("Change answers"));
+  });
+
+  it("uses the quiz secondary text style for the helper line", () => {
+    const helper = emptyState.slice(emptyState.indexOf("Try changing how you eat across the day.") - 200, emptyState.indexOf("Try changing how you eat across the day."));
+    expect(helper).toContain("text-[14px] leading-snug");
+    expect(helper).toContain("color: GRAY");
   });
 });
