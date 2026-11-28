@@ -339,3 +339,4 @@
 - [x] Full suite 1241 tests across 133 files passed; typecheck/build clean. Saved public/qa/hc-home-own-cheered.png at 390×844/2× (780×1688), visibly showing flame 2 and “Primrose and you cheered”. All temporary members, posts, crews, workouts, exercises, reactions, comments and subscription rows removed. Unpublished.
 - [x] Meal plan quiz + shared goal + Plan preferences, hidden behind `meal_plans_enabled` (off). Captures `public/qa/mp-*` at 390×844 with ?mealplans=1 plus one flag-off capture; temporary accounts removed.
 - [ ] Meal plan page (`/meal-plans/<slug>`) does not exist yet; "See this plan" on meal quiz results points there. Must be built before turning `meal_plans_enabled` on. Waits on owner's meal plan content (catalog `meal_plans` is empty).
+- [ ] Before the redesign becomes the default for new sign-ups, limit the "Pactara has a new look" screen (WhatsNewScreen) to members switching from classic, so brand-new members don't see it.
