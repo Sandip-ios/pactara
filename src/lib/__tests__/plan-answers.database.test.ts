@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPlanAnswers, savePlanAnswers } from "../plan-answers.server";
+import { preferenceGroups } from "../plan-preferences";
 
 const base = "http://127.0.0.1:8001";
 const accounts: { id: string; client: SupabaseClient }[] = [];
@@ -55,5 +56,22 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
   });
   it("the meal plan catalog starts empty", async () => {
     expect((await ctx(0).supabase.from("meal_plans").select("id")).data).toEqual([]);
+  });
+  it("saving Eating goal leaves Training goal unchanged", async () => {
+    await savePlanAnswers(ctx(0), { workout_goal: "run", meal_goal: "build-muscle" });
+    await savePlanAnswers(ctx(0), { meal_goal: "eat-healthier" });
+    const { answers } = await loadPlanAnswers(ctx(0));
+    expect(answers.workout_goal).toBe("run");
+    expect(answers.meal_goal).toBe("eat-healthier");
+    expect(preferenceGroups(answers)[0]?.rows).toHaveLength(2);
+  });
+  it("matching saved goals collapse back to one row without changing the other goal", async () => {
+    await savePlanAnswers(ctx(0), { workout_goal: "muscle", meal_goal: "eat-healthier" });
+    expect(preferenceGroups((await loadPlanAnswers(ctx(0))).answers)[0]?.rows).toHaveLength(2);
+    await savePlanAnswers(ctx(0), { meal_goal: "build-muscle" });
+    const { answers } = await loadPlanAnswers(ctx(0));
+    expect(answers.workout_goal).toBe("muscle");
+    expect(answers.meal_goal).toBe("build-muscle");
+    expect(preferenceGroups(answers)[0]?.rows).toHaveLength(1);
   });
 });

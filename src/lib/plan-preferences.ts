@@ -1,6 +1,6 @@
 /** Plan preferences rows (pure): labels, "Not set" values and which quiz step each row edits. */
 import { EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, QUIZ_GOALS } from "@/lib/plan-quiz";
-import { MEAL_DIETS, MEAL_GOALS, MEAL_RHYTHMS, joinAvoid, type PlanAnswersRow } from "@/lib/meal-quiz";
+import { MEAL_DIETS, MEAL_GOALS, MEAL_RHYTHMS, carriedMealGoal, joinAvoid, type PlanAnswersRow } from "@/lib/meal-quiz";
 
 export const NOT_SET = "Not set";
 type WorkoutSearch = { goal?: string; exp?: string; gear?: string; days?: number };
@@ -16,12 +16,17 @@ export function preferenceGroups(a: PlanAnswersRow): { label: string; rows: Pref
   };
   const w = (step: number): PrefTarget => ({ quiz: "workout", step, search });
   const m = (step: number): PrefTarget => ({ quiz: "meal", step });
-  const workoutGoal = QUIZ_GOALS.find((g) => g.goal === a.workout_goal)?.label;
+  const workoutGoalOption = QUIZ_GOALS.find((g) => g.goal === a.workout_goal);
+  const workoutGoal = workoutGoalOption?.label;
   const mealGoal = MEAL_GOALS.find((g) => g.value === a.meal_goal)?.label;
+  const separateGoals = workoutGoal && mealGoal && carriedMealGoal(workoutGoalOption?.goal) !== a.meal_goal;
   const avoid = joinAvoid(a);
   return [
-    // One shared goal row: the workout goal when set, else the meal goal.
-    { label: "GOAL", rows: [{ title: "Goal", value: workoutGoal ?? mealGoal ?? NOT_SET, target: workoutGoal || !mealGoal ? w(1) : m(1) }] },
+    // Matching or single answers retain the shared row; differing answers edit independently.
+    { label: "GOAL", rows: separateGoals ? [
+      { title: "Training goal", value: workoutGoal, target: w(1) },
+      { title: "Eating goal", value: mealGoal, target: m(1) },
+    ] : [{ title: "Goal", value: workoutGoal ?? mealGoal ?? NOT_SET, target: workoutGoal || !mealGoal ? w(1) : m(1) }] },
     {
       label: "TRAINING",
       rows: [

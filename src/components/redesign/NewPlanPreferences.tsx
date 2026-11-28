@@ -15,7 +15,7 @@ export function NewPlanPreferences() {
   const open = (target: ReturnType<typeof preferenceGroups>[number]["rows"][number]["target"]) =>
     target.quiz === "workout"
       ? void navigate({ to: "/find-plan", search: { ...target.search, step: target.step, edit: 1 } })
-      : void navigate({ to: "/find-meal-plan", search: { step: target.step, edit: 1 } });
+      : void navigate({ to: "/find-meal-plan", search: { step: target.step, edit: 1, ...(target.step === 1 && data?.answers.meal_goal ? { goal: data.answers.meal_goal } : {}) } });
   return (
     <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[max(24px,env(safe-area-inset-bottom))] font-[Inter,system-ui,sans-serif]">
       <header className="new-profile-header pt-new-top">
