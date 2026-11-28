@@ -1,7 +1,8 @@
 .md-emoji { display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--new-meal-hero); }
-.md-emoji[data-diet="vegan"], .md-emoji[data-diet="vegetarian"] { background:var(--new-meal-hero-plant); }
-.md-emoji[data-diet="pescatarian"] { background:var(--new-meal-hero-fish); }
-.md-emoji[data-diet="paleo"], .md-emoji[data-diet="low-carb"], .md-emoji[data-diet="keto"] { background:var(--new-meal-hero-warm); }
+.md-emoji[data-tone="peach-rose"] { background:var(--new-meal-hero-peach-rose); }
+.md-emoji[data-tone="blue-mint"] { background:var(--new-meal-hero-blue-mint); }
+.md-emoji[data-tone="lilac-rose"] { background:var(--new-meal-hero-lilac-rose); }
+.md-emoji[data-tone="yellow-peach"] { background:var(--new-meal-hero-yellow-peach); }
 .md-hero { height:150px; width:100%; font-size:64px; }
 .md-tile { width:52px; height:52px; border-radius:12px; font-size:28px; }
 .md-plan-card { padding:0; }

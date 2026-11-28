@@ -20,7 +20,10 @@ export function mealGoalLine(goals: string[]) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 export const mealDietLabel = (p: MealPlan) => MEAL_DIETS.find(d => d.value === p.primaryDiet)?.label ?? '';
-export const mealCaloriesLine = (p: DiscoverMealPlan) => `about ${p.averages.kcal} cal · ${p.averages.protein} g protein a day`;
+export const mealCalories = (p: DiscoverMealPlan) => p.averages.kcal.toLocaleString('en-US');
+export const mealCaloriesLine = (p: DiscoverMealPlan) => `about ${mealCalories(p)} cal · ${p.averages.protein} g protein a day`;
+const MEAL_TONES = ['green-yellow', 'peach-rose', 'blue-mint', 'lilac-rose', 'yellow-peach'] as const;
+export const mealPlanTone = (p: MealPlan) => MEAL_TONES[((p.sortOrder - 1) % MEAL_TONES.length + MEAL_TONES.length) % MEAL_TONES.length] ?? 'green-yellow';
 export const MEAL_DISCOVER_DIETS = ['all', 'classic', 'flexitarian', 'pescatarian', 'vegetarian', 'vegan', 'paleo', 'low-carb', 'keto'];
 export function visibleMealPlans<T extends MealPlan>(plans: T[], teen: boolean): T[] {
   return plans.filter(p => !teen || (p.slug !== 'keto-lean' && p.primaryDiet !== 'keto'))

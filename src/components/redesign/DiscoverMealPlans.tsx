@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { usePlanAnswers } from '@/hooks/use-meal-plans';
 import { getMealDiscover } from '@/lib/meal-discover.functions';
 import {
-  activeMealToday, mealCaloriesLine, mealDietLabel, mealDiscoverMatches, mealDiscoverRow,
+  activeMealToday, mealCalories, mealCaloriesLine, mealPlanTone, mealDietLabel, mealDiscoverMatches, mealDiscoverRow,
   mealGoalLine, mealMatchButton, mealMatchReasons, mealSearchSeeAll, mealTopState,
   searchMealPlans, MEAL_PLAN_EMOJI, type DiscoverMealPlan, type MealDiscoverData,
 } from '@/lib/meal-discover';
@@ -22,7 +22,7 @@ export function useMealDiscover(enabled = true) {
   return { ...query, data: query.data ? { ...query.data, ...(answers.data ?? {}) } : undefined };
 }
 export function MealPlanEmoji({ plan, hero = false }: { plan: DiscoverMealPlan; hero?: boolean }) {
-  return <span aria-hidden className={`md-emoji ${hero ? 'md-hero' : 'md-tile'}`} data-diet={plan.primaryDiet}>{MEAL_PLAN_EMOJI[plan.slug] ?? DIET_EMOJI[plan.primaryDiet ?? ''] ?? '🥗'}</span>;
+  return <span aria-hidden className={`md-emoji ${hero ? 'md-hero' : 'md-tile'}`} data-tone={mealPlanTone(plan)}>{MEAL_PLAN_EMOJI[plan.slug] ?? DIET_EMOJI[plan.primaryDiet ?? ''] ?? '🥗'}</span>;
 }
 export function MealPlanCard({ plan, forYou = false, full = false }: { plan: DiscoverMealPlan; forYou?: boolean; full?: boolean }) {
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export function MealPlanTopCard({ data }: { data: MealDiscoverData }) {
     const open = () => void navigate({ to: '/meal-plans/$slug', params: { slug: best.slug } });
     return <section className="md-match" aria-label="Your meal match">
       <div className="flex items-center justify-between"><span className="md-kicker">YOUR MEAL MATCH</span><Button variant="ghost" className="p5-link min-h-10 text-[13px]" onClick={() => openQuiz(1)}>Retake quiz</Button></div>
-      <Button variant="ghost" className="md-match-row" onClick={open}><MealPlanEmoji plan={best} /><span className="min-w-0 flex-1"><strong className="p5-title block">{best.name}</strong><span className="p5-meta block">{mealDietLabel(best)} · about {best.averages.kcal} cal a day</span><span className="md-why">{mealMatchReasons(match.best.why, best)}</span></span><ChevronRight className="shrink-0" /></Button>
+      <Button variant="ghost" className="md-match-row" onClick={open}><MealPlanEmoji plan={best} /><span className="min-w-0 flex-1"><strong className="p5-title block">{best.name}</strong><span className="p5-meta block">{mealDietLabel(best)} · about {mealCalories(best)} cal a day</span><span className="md-why">{mealMatchReasons(match.best.why, best)}</span></span><ChevronRight className="shrink-0" /></Button>
       <div className="grid grid-cols-2 gap-2"><Button className="p5-purple md-match-button" onClick={open}>See plan</Button><Button variant="ghost" className="p5-white md-match-button md-secondary" onClick={count > 1 ? () => openQuiz(6) : browse}>{mealMatchButton(count)}</Button></div>
     </section>;
   }
@@ -78,6 +78,6 @@ export function DiscoverMealPlanSearch({ q }: { q: string }) {
   const results = searchMealPlans(query.data?.plans ?? [], q, query.data?.teen ?? true);
   if (!results.length) return null;
   return <div className="p5-white" aria-label="Meal plan search results"><div className="p5-group-heading"><h2>MEAL PLANS</h2>{mealSearchSeeAll(results.length, expanded) && <Button variant="ghost" className="p5-link text-[13px]" onClick={() => setExpanded(true)}>See all {results.length}</Button>}</div>
-    {results.slice(0, expanded ? undefined : 3).map(p => <div className="p5-result" key={p.slug}><Button variant="ghost" className="p5-result-main" onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: p.slug } })}><MealPlanEmoji plan={p} /><span className="min-w-0 flex-1"><strong className="block">{p.name}</strong><small>{mealGoalLine(p.goals)}</small><small>{mealCaloriesLine(p)}</small></span><ChevronRight /></Button></div>)}
+    {results.slice(0, expanded ? undefined : 3).map(p => <div className="p5-result" key={p.slug}><Button variant="ghost" className="p5-result-main" onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: p.slug } })}><MealPlanEmoji plan={p} /><span className="min-w-0 flex-1"><strong className="block">{p.name}</strong><small>{mealDietLabel(p)} · {mealGoalLine(p.goals)}</small><small>{mealCaloriesLine(p)}</small></span><ChevronRight /></Button></div>)}
   </div>;
 }

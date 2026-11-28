@@ -346,5 +346,6 @@
 - [ ] Before the redesign becomes the default for new sign-ups, limit the "Pactara has a new look" screen (WhatsNewScreen) to members switching from classic, so brand-new members don't see it.
 
 ## Discover meal plans
+- [x] Review fixes: comma-formatted calories, search diet line, five-tone sort-order gradient cycle; example-data file removed without changing the 15 draft rows. Recaptured and visually checked dr-02 through dr-07 at 390×844/2× with no browser errors; temporary member removed. Full tests passed, unpublished.
 - [x] Flag-only meal section, completed-match/active cards, published nutrition summaries, teen-safe search and See all. Discover parent now renders its lists; the index retains the existing redirect and preview flag.
 - [x] Eight 390×844/2× captures in public/qa/dr-01 through dr-08 reviewed. Real quiz save, one-match browse, retake, start/today view, adult search, teen row/search/list, Vegan filter and flag-off redirect verified. All 1554 tests passed; automatic typecheck/build clean. Temporary member and their answers/progress removed; 15 published example catalog rows stay only in this draft. Workout covers already missing in this draft use the unchanged fallback. No publish.

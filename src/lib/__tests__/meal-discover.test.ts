@@ -3,7 +3,7 @@ import catalog from '../meal-plans/catalog.json';
 import { dailyAverages } from '../meal-plans/plan-view';
 import type { MealPlanContent } from '../meal-plans/types';
 import { EMPTY_PLAN_ANSWERS } from '../meal-quiz';
-import { activeMealToday, mealDiscoverMatches, mealDiscoverRow, mealGoalLine, mealMatchButton, mealMatchReasons, mealSearchSeeAll, mealTopState, searchMealPlans, visibleMealPlans, type DiscoverMealPlan, type MealDiscoverData } from '../meal-discover';
+import { activeMealToday, mealCalories, mealPlanTone, mealDiscoverMatches, mealDiscoverRow, mealGoalLine, mealMatchButton, mealMatchReasons, mealSearchSeeAll, mealTopState, searchMealPlans, visibleMealPlans, type DiscoverMealPlan, type MealDiscoverData } from '../meal-discover';
 
 const plans: DiscoverMealPlan[] = (catalog as unknown as MealPlanContent[]).map(p => ({
   slug: p.slug, name: p.name, coverUrl: null, weeks: p.weeks, daysPerWeek: p.days_per_week,
@@ -17,6 +17,19 @@ const data = (patch: Partial<MealDiscoverData> = {}): MealDiscoverData => ({
 });
 const saved = { ...EMPTY_PLAN_ANSWERS, diet: 'classic', meal_goal: 'lose-fat', allergies: [], restrictions: [], dislikes: [], meal_rhythm: '3-meals-snacks' };
 describe('Discover meal plan rules', () => {
+  it('formats calorie values with US thousands separators without changing grams', () => {
+    const p = plans[0];
+    if (!p) throw new Error('Missing catalog plan');
+    expect(mealCalories({ ...p, averages: { kcal: 1790, protein: 130 } })).toBe('1,790');
+    expect(mealCalories({ ...p, averages: { kcal: 2660, protein: 198 } })).toBe('2,660');
+  });
+  it('cycles five plan tones by catalog order independently of diet and display position', () => {
+    const p = plans[0];
+    if (!p) throw new Error('Missing catalog plan');
+    expect([1, 2, 3, 4, 5, 6].map(sortOrder => mealPlanTone({ ...p, sortOrder })))
+      .toEqual(['green-yellow', 'peach-rose', 'blue-mint', 'lilac-rose', 'yellow-peach', 'green-yellow']);
+    expect(mealPlanTone({ ...p, primaryDiet: 'vegan', sortOrder: 2 })).toBe('peach-rose');
+  });
   it('shows the quiz, saved match, and active states with active taking precedence', () => {
     expect(mealTopState(data())).toBe('quiz');
     expect(mealTopState(data({ answers: { ...saved, meal_rhythm: null } }))).toBe('quiz');
