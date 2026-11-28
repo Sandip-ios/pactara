@@ -430,7 +430,7 @@ function Results({ answers, onClose, onRestart }: { answers: MealAnswers; onClos
         </div>
         <div className="flex flex-1 flex-col items-center justify-center px-4 pb-20 text-center">
           <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full text-[30px]" style={{ background: "#EDE4FF" }} aria-hidden>🍽️</span>
-          <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.3px]">No plan fits all your answers yet</h1>
+          <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.3px] text-balance">No plan fits all your answers yet</h1>
           <p className="mt-1.5 text-[14px] leading-snug" style={{ color: GRAY }}>Try changing how you eat across the day.</p>
         </div>
         <BottomBar>
