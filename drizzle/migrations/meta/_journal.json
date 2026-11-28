@@ -876,6 +876,13 @@
       "when": 1795873493690,
       "tag": "0124_meal_plan_quiz_foundations",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1795895109365,
+      "tag": "0125_meal_plans_catalog_rows",
+      "breakpoints": true
     }
   ]
 }
