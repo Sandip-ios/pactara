@@ -139,6 +139,14 @@ export function recipeSwaps(recipe: MealRecipe, swaps: MealPlanSwap[], allergies
   return out;
 }
 
+/** The swap text that applies to one ingredient line, or null when the line is unaffected. */
+export function ingredientSwap(line: string, sw: RecipeSwaps): string | null {
+  const a = sw.allergy.find((x) => foodsFor(x.word).some((f) => hasFood(line, f)));
+  if (a) return cap(a.text);
+  const d = sw.dislike.find((x) => mentions(line, x.food));
+  return d ? cap(d.text) : null;
+}
+
 export const hasSwap = (s: RecipeSwaps) => s.allergy.length + s.dislike.length > 0;
 export const allergyBanner = (s: AllergySwap) => `Swapped for you: ${cap(s.text)}, because of your ${s.word} allergy.`;
 export const dislikeBanner = (s: DislikeSwap) => `You said you don't like ${s.food.toLowerCase()}: ${/[.!]$/.test(s.text) ? s.text : `${s.text}.`}`;
@@ -147,12 +155,29 @@ export const dislikeBanner = (s: DislikeSwap) => `You said you don't like ${s.fo
 
 export type GrocerySection = "Swaps for you" | "Produce" | "Protein" | "Dairy and eggs" | "Grains, beans and pantry" | "You probably have these";
 export type GroceryItem = { key: string; name: string; amount?: string; swapNote?: string };
+/** "Swaps for you" rows are instructions, not things to buy. */
+export type SwapInfo = { key: string; text: string; recipes: string[] };
 export const GROCERY_ORDER: GrocerySection[] = ["Swaps for you", "Produce", "Protein", "Dairy and eggs", "Grains, beans and pantry", "You probably have these"];
 
 const METRIC = /^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|millilitres?|l|litres?|liters?)\b\.?\s*(\([^)]*\))?\s*/i;
 const LEAD = /^(?:[\d½¼¾⅓⅔⅛.,/-]+\s*)+(?:(?:cans?|tins?|jars?|tbsp|tsp|cups?|cloves?|slices?|links?|scoops?|handfuls?|bunch(?:es)?|heads?|pinch(?:es)?|small|medium|large)\b\s*)*(?:\([^)]*\)\s*)?(?:of\s+)?/i;
 
-export type ParsedLine = { key: string; name: string; grams?: number; ml?: number };
+export type ParsedLine = { key: string; name: string; grams?: number; ml?: number; qty?: number };
+
+const FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
+const COUNT = /^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔⅛]|\d+\/\d+)?(?=[\s½¼¾⅓⅔⅛]|$)/;
+/** Leading count of a line: "1½ onions" → 1.5, "½ onion" → 0.5, "2 bell peppers" → 2, "1 1/2 cups" → 1.5. */
+export function leadingCount(line: string): number | undefined {
+  const m = line.trim().match(COUNT);
+  if (!m || (!m[1] && !m[2])) return undefined;
+  let n = m[1] ? Number(m[1]) : 0;
+  if (m[2]) n += FRACTIONS[m[2]] ?? (() => { const [a, b] = m[2]!.split("/").map(Number); return b ? a! / b : 0; })();
+  return n > 0 ? n : undefined;
+}
+/** Units whose count is the number of things to buy; spoons, cloves, pinches and so on count as one. */
+const BUY_UNIT = /^(?:[\d½¼¾⅓⅔⅛.,/\s-]+)(cans?|tins?|jars?|heads?|bunch(?:es)?|tbsp|tsp|cups?|cloves?|slices?|links?|scoops?|handfuls?|pinch(?:es)?)\b/i;
+const singular = (w: string) => w.replace(/ies$/, "y").replace(/(o)es$/, "$1").replace(/(?<!s)s$/, "");
+const isBerries = (key: string) => /^(?:mixed |frozen |fresh )*berry$/.test(key);
 
 /** "150 g (5 oz) salmon fillet" → salmon fillet, 150 g. Lines without a metric amount carry only the name. */
 export function parseIngredient(line: string): ParsedLine {
@@ -164,15 +189,23 @@ export function parseIngredient(line: string): ParsedLine {
     const u = m[2]!.toLowerCase();
     if (u === "g") grams = n; else if (u === "kg") grams = n * 1000; else if (u.startsWith("m")) ml = n; else ml = n * 1000;
     rest = rest.slice(m[0].length);
-  } else rest = rest.replace(LEAD, "");
+  }
+  let qty: number | undefined;
+  if (!m) {
+    const n = leadingCount(rest);
+    const unit = rest.match(BUY_UNIT)?.[1]?.toLowerCase();
+    if (n != null) qty = !unit || /^(can|tin|jar|head|bunch)/.test(unit) ? n : 1;
+    rest = rest.replace(LEAD, "");
+  }
   rest = rest.replace(/^[^:]*:\s*/, (p) => (/^(dressing|sauce|marinade|topping|to serve)/i.test(p) ? "" : p));
   const name = rest.split(",")[0]!
     .replace(/\(.*$/, "")
     .replace(/^(?:juice(?: and zest)? of (?:[\d½¼]+\s*)?|(?:small |large )?bunch of |pinch of |handful of |ripe |dry |plain |unflavou?red or vanilla |lean )+/i, "")
     .replace(/\s+to serve$/i, "")
     .replace(/\s+/g, " ").trim();
-  const key = name.toLowerCase().split(" ").map((w, i, a) => (i === a.length - 1 ? w.replace(/(?<!s)s$/, "") : w)).join(" ");
-  return { key, name: cap(name), grams, ml };
+  const key = name.toLowerCase().split(" ").map((w, i, a) => (i === a.length - 1 ? singular(w) : w)).join(" ");
+  if (isBerries(key)) return { key: "berries", name: "Berries", grams, ml, qty };
+  return { key, name: cap(name), grams, ml, qty };
 }
 
 const STAPLES = /\b(oil|salt|pepper(?!s)|spices?|seasoning|cumin|paprika|chili powder|chilli powder|oregano|cinnamon|thyme|rosemary|turmeric|cayenne|curry powder|garam masala|ras el hanout|herbs|italian herbs|garlic powder|onion powder|baking powder|baking soda|vinegar|broth cube|stock cube|bouillon|water|ice|cooking spray)\b/i;
@@ -206,47 +239,59 @@ export function weekCooks(plan: Pick<MealPlanContent, "entries" | "recipes">, we
   return out;
 }
 
-const pluralFruit = (label: string) => (/s$/i.test(label) ? label : /y$/i.test(label) ? label.replace(/y$/i, "ies") : `${label}s`);
+/** A berries fruit snack counts as 150 g. */
+export const FRUIT_BERRIES_G = 150;
 
-export function buildGroceries(plan: MealPlanContent, week: number, allergies: string[] = [], dislikes: string[] = []): { section: GrocerySection; items: GroceryItem[] }[] {
+export type GrocerySectionList = { section: GrocerySection; items: GroceryItem[] }[];
+
+export function buildGroceries(plan: MealPlanContent, week: number, allergies: string[] = [], dislikes: string[] = []): GrocerySectionList {
+  return buildGroceryList(plan, week, allergies, dislikes).sections;
+}
+
+export function buildGroceryList(plan: MealPlanContent, week: number, allergies: string[] = [], dislikes: string[] = []): { swaps: SwapInfo[]; sections: GrocerySectionList } {
   const cooks = weekCooks(plan, week);
   const recipes = recipeMap(plan);
   const merged = new Map<string, { name: string; grams: number; ml: number; count: number; section: GrocerySection }>();
   const add = (p: ParsedLine, times: number) => {
     const k = p.key; if (!k) return;
     const cur = merged.get(k) ?? { name: p.name, grams: 0, ml: 0, count: 0, section: grocerySection(p.name) };
-    if (p.grams) cur.grams += p.grams * times; else if (p.ml) cur.ml += p.ml * times; else cur.count += times;
+    if (p.grams) cur.grams += p.grams * times; else if (p.ml) cur.ml += p.ml * times; else cur.count += (p.qty ?? 1) * times;
     merged.set(k, cur);
   };
-  const swapItems = new Map<string, { notes: string[] }>();
-  const addSwap = (text: string, note: string) => {
-    const s = swapItems.get(text) ?? { notes: [] };
-    if (!s.notes.includes(note)) s.notes.push(note);
-    swapItems.set(text, s);
+  const swapItems = new Map<string, SwapInfo>();
+  const addSwap = (key: string, text: string, recipe: string) => {
+    const s = swapItems.get(key) ?? { key, text, recipes: [] };
+    if (!s.recipes.includes(recipe)) s.recipes.push(recipe);
+    swapItems.set(key, s);
   };
   for (const [slug, times] of cooks) {
     const r = recipes.get(slug); if (!r) continue;
     const sw = recipeSwaps(r, plan.swaps, allergies, dislikes);
     const drop = sw.allergy.flatMap((a) => foodsFor(a.word));
-    for (const a of sw.allergy) addSwap(cap(a.text), r.name);
-    for (const d of sw.dislike) addSwap(cap(d.text), `${r.name} · you don't like ${d.food.toLowerCase()}`);
+    for (const a of sw.allergy) addSwap(`allergy:${cap(a.text).toLowerCase()}`, cap(a.text), r.name);
+    for (const d of sw.dislike) addSwap(`dislike:${d.food.toLowerCase()}`, `You don't like ${d.food.toLowerCase()}: ${d.text.replace(/\.$/, "")}`, r.name);
     for (const line of r.ingredients) {
       if (drop.some((f) => hasFood(line, f))) continue;
       add(parseIngredient(line), times);
     }
   }
-  const fruit = new Map<string, number>();
-  for (const e of plan.entries) if (e.week === week && !e.recipe_slug) fruit.set(e.label, (fruit.get(e.label) ?? 0) + 1);
+  for (const e of plan.entries) {
+    if (e.week !== week || e.recipe_slug) continue;
+    const key = singular(e.label.trim().toLowerCase());
+    if (isBerries(key)) add({ key: "berries", name: "Berries", grams: FRUIT_BERRIES_G }, 1);
+    else add({ key, name: cap(key) }, 1);
+  }
   const sections = new Map<GrocerySection, GroceryItem[]>();
   const push = (s: GrocerySection, item: GroceryItem) => sections.set(s, [...(sections.get(s) ?? []), item]);
-  for (const [text, { notes }] of swapItems) push("Swaps for you", { key: `swap:${text}`, name: text, swapNote: notes.join(", ") });
-  for (const [label, n] of fruit) push("Produce", { key: `fruit:${label.toLowerCase()}`, name: `${pluralFruit(label)} ×${n}` });
   for (const [k, v] of merged) {
     const metric = fmtAmount(v.grams, v.ml);
-    const amount = metric ? (v.count ? `${metric} + ×${v.count}` : metric) : v.section === "You probably have these" ? undefined : `×${v.count}`;
-    push(v.section, { key: k, name: v.name, amount });
+    const n = Math.ceil(v.count - 1e-9);
+    const amount = metric ? (v.count ? `${metric} + ×${n}` : metric) : v.section === "You probably have these" ? undefined : `×${n}`;
+    // Counted-only items read in singular with the count on the right ("Bell pepper ×6").
+    const name = !metric && v.count && v.section !== "You probably have these" ? cap(k) : v.name;
+    push(v.section, { key: k, name, amount });
   }
-  return GROCERY_ORDER.filter((s) => sections.has(s)).map((s) => ({ section: s, items: sections.get(s)! }));
+  return { swaps: [...swapItems.values()], sections: GROCERY_ORDER.filter((s) => sections.has(s)).map((s) => ({ section: s, items: sections.get(s)! })) };
 }
 
 /* --------------------------------- emoji --------------------------------- */

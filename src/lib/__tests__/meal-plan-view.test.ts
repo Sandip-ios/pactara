@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getMealPlanContent } from "../meal-plans/content.server";
 import {
-  allergyBanner, buildGroceries, dailyAverages, dayTotals, dislikeBanner, mentions, mondayOf, parseIngredient, planDate, planToday, recipeSwaps, weekCooks,
+  allergyBanner, buildGroceries, buildGroceryList, ingredientSwap, leadingCount, dailyAverages, dayTotals, dislikeBanner, mentions, mondayOf, parseIngredient, planDate, planToday, recipeSwaps, weekCooks,
 } from "../meal-plans/plan-view";
 import type { MealPlanContent, MealRecipe } from "../meal-plans/types";
 
@@ -76,8 +76,39 @@ describe("groceries", () => {
   it("merges same ingredients, sums metric amounts and counts the rest", () => {
     const items = buildGroceries(p, 1).flatMap((s) => s.items);
     expect(items.find((i) => i.key === "ground turkey")?.amount).toBe("1 kg");
+    expect(items.find((i) => i.key === "onion")?.amount).toBe("×4");
+    expect(items.find((i) => i.key === "apple")).toMatchObject({ name: "Apple", amount: "×2" });
+  });
+  it("parses leading counts with fractions", () => {
+    expect(leadingCount("½ onion")).toBe(0.5);
+    expect(leadingCount("¼ red onion")).toBe(0.25);
+    expect(leadingCount("¾ cup oats")).toBe(0.75);
+    expect(leadingCount("1½ bell peppers")).toBe(1.5);
+    expect(leadingCount("1 1/2 onions")).toBe(1.5);
+    expect(leadingCount("2 bell peppers")).toBe(2);
+    expect(leadingCount("Salt")).toBeUndefined();
+  });
+  it("sums counts per ingredient, singular and plural merged, rounded up", () => {
+    const q = plan({
+      recipes: [recipe({ slug: "a", ingredients: ["½ onion, diced", "½ onion", "1 onion", "¼ onion", "1 bell pepper", "2 bell peppers, sliced", "½ red bell pepper"] })],
+      entries: [{ week: 1, day: 1, slot: "dinner", label: "A", recipe_slug: "a", leftovers: false }],
+    });
+    const items = buildGroceries(q, 1).flatMap((s) => s.items);
     expect(items.find((i) => i.key === "onion")?.amount).toBe("×3");
-    expect(items.find((i) => i.key === "fruit:apple")?.name).toBe("Apples ×2");
+    expect(items.find((i) => i.key === "bell pepper")?.amount).toBe("×3");
+  });
+  it("lists fruit snacks in singular and merges berries at 150 g each", () => {
+    const q = plan({
+      recipes: [recipe({ slug: "a", ingredients: ["150 g mixed berries", "100 g frozen berries"] })],
+      entries: [
+        { week: 1, day: 1, slot: "dinner", label: "A", recipe_slug: "a", leftovers: false },
+        { week: 1, day: 1, slot: "snack1", label: "Pear", recipe_slug: null, leftovers: false },
+        { week: 1, day: 2, slot: "snack1", label: "Berries", recipe_slug: null, leftovers: false },
+      ],
+    });
+    const produce = buildGroceries(q, 1).find((s) => s.section === "Produce")!.items;
+    expect(produce.find((i) => i.key === "pear")).toMatchObject({ name: "Pear", amount: "×1" });
+    expect(produce.filter((i) => /berr/i.test(i.name))).toEqual([{ key: "berries", name: "Berries", amount: "400 g" }]);
   });
 });
 
@@ -108,9 +139,28 @@ describe("personal swaps", () => {
   });
   it("drops the allergen's lines from groceries and lists the swap", () => {
     const p = plan({ swaps, recipes: [{ ...salmon, slug: "s" }], entries: [{ week: 1, day: 1, slot: "dinner", label: "S", recipe_slug: "s", leftovers: false }] });
-    const g = buildGroceries(p, 1, ["Fish"], []);
-    expect(g[0]).toEqual({ section: "Swaps for you", items: [{ key: "swap:Use a 150 g chicken breast", name: "Use a 150 g chicken breast", swapNote: "Salmon tray" }] });
-    expect(g.flatMap((s) => s.items).some((i) => /salmon fillet/i.test(i.name))).toBe(false);
+    const g = buildGroceryList(p, 1, ["Fish"], []);
+    expect(g.swaps).toEqual([{ key: "allergy:use a 150 g chicken breast", text: "Use a 150 g chicken breast", recipes: ["Salmon tray"] }]);
+    expect(g.sections.some((s) => s.section === "Swaps for you")).toBe(false);
+    expect(g.sections.flatMap((s) => s.items).some((i) => /salmon fillet/i.test(i.name))).toBe(false);
+  });
+  it("combines identical swaps across recipes and lists one row per disliked food", () => {
+    const other = { ...salmon, slug: "t", name: "Salmon bowl" };
+    const p = plan({ swaps, recipes: [{ ...salmon, slug: "s" }, other], entries: [
+      { week: 1, day: 1, slot: "dinner", label: "S", recipe_slug: "s", leftovers: false },
+      { week: 1, day: 2, slot: "dinner", label: "T", recipe_slug: "t", leftovers: false },
+    ] });
+    expect(buildGroceryList(p, 1, ["Fish"], ["Salmon"]).swaps).toEqual([
+      { key: "allergy:use a 150 g chicken breast", text: "Use a 150 g chicken breast", recipes: ["Salmon tray", "Salmon bowl"] },
+      { key: "dislike:salmon", text: "You don't like salmon: Chicken breast", recipes: ["Salmon tray", "Salmon bowl"] },
+    ]);
+  });
+  it("marks only the ingredient lines a swap applies to", () => {
+    const a = recipeSwaps(salmon, swaps, ["Fish"], []);
+    expect(ingredientSwap("150 g salmon fillet", a)).toBe("Use a 150 g chicken breast");
+    expect(ingredientSwap("1 lemon", a)).toBeNull();
+    const d = recipeSwaps(salmon, swaps, [], ["Salmon"]);
+    expect(ingredientSwap("150 g salmon fillet", d)).toBe("Chicken breast.");
   });
   it("real plan: Classic Lean week 1 Monday salmon is swapped for a fish allergy", () => {
     const cl = getMealPlanContent("classic-lean")!;

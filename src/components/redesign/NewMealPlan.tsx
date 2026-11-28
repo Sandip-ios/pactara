@@ -10,7 +10,7 @@ import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
 import {
-  DIET_EMOJI, allergyBanner, buildGroceries, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
+  DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
 } from "@/lib/meal-plans/plan-view";
 
@@ -379,7 +379,18 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
           {r.ingredients.map((ing, i) => (
             <div key={i} className="flex items-start gap-3 px-3.5 py-3" style={{ borderTop: i ? "1px solid #F0EDE9" : undefined }}>
               <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#A8A29E" }} aria-hidden />
-              <span className="min-w-0 flex-1 text-[15px] leading-snug">{ing}</span>
+              {(() => {
+                const swap = swapped ? ingredientSwap(ing, sw) : null;
+                if (!swap) return <span className="min-w-0 flex-1 text-[15px] leading-snug">{ing}</span>;
+                return (
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug">
+                      <span className="line-through" style={{ color: "#A8A29E" }}>{ing}</span><Tag swapped>Swapped</Tag>
+                    </span>
+                    <span className="mt-0.5 block text-[12px] leading-snug" style={{ color: PURPLE_TEXT }}>{`Swap: ${swap}`}</span>
+                  </span>
+                );
+              })()}
             </div>
           ))}
         </div>
@@ -453,7 +464,7 @@ function GroceryRow({ item, checked, onToggle, first }: { item: GroceryItem; che
 }
 
 function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
-  const sections = useMemo(() => buildGroceries(ctx.plan as MealPlanContent, week, ctx.allergies, ctx.dislikes), [ctx.plan, week, ctx.allergies, ctx.dislikes]);
+  const { swaps: swapInfo, sections } = useMemo(() => buildGroceryList(ctx.plan as MealPlanContent, week, ctx.allergies, ctx.dislikes), [ctx.plan, week, ctx.allergies, ctx.dislikes]);
   const { ticked, toggle } = useTicks(ctx.slug, week);
   const [staplesOpen, setStaplesOpen] = useState(false);
   const entries = ctx.plan.entries.filter((e) => e.week === week);
@@ -475,17 +486,28 @@ function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
 
       <div className="flex flex-col gap-3 px-4 pt-3" style={{ paddingBottom: "max(32px, env(safe-area-inset-bottom))" }}>
         <p className="px-1 text-[14px] leading-[1.45]" style={{ color: MUTED }}>{`Everything for this week's ${meals} meals and ${snacks} snacks. Tap to tick off.`}</p>
-        {sections.filter((s) => s !== staples).map((s) => {
-          const swaps = s.section === "Swaps for you";
-          return (
-            <section key={s.section} className="overflow-hidden rounded-[18px]" style={{ background: swaps ? "#F3EEFF" : "#FFFFFF" }}>
-              <h2 className="flex items-center gap-1.5 px-3.5 pb-2 pt-4 text-[17px] font-extrabold" style={swaps ? { color: PURPLE_TEXT } : undefined}>
-                {swaps && <Sparkles size={16} aria-hidden />}{s.section}
-              </h2>
-              {s.items.map((item, i) => <GroceryRow key={item.key} item={item} checked={ticked.has(item.key)} onToggle={() => toggle(item.key)} first={i === 0} />)}
-            </section>
-          );
-        })}
+        {swapInfo.length > 0 && (
+          <section className="overflow-hidden rounded-[18px] pb-1" style={{ background: "#F3EEFF" }}>
+            <h2 className="flex items-center gap-1.5 px-3.5 pb-2 pt-4 text-[17px] font-extrabold" style={{ color: PURPLE_TEXT }}>
+              <Sparkles size={16} aria-hidden />Swaps for you
+            </h2>
+            {swapInfo.map((sw, i) => (
+              <div key={sw.key} className="flex items-start gap-3 px-3.5 py-3" style={{ borderTop: i ? "1px solid #E9DFFF" : undefined }}>
+                <Sparkles size={16} className="mt-[2px] shrink-0" style={{ color: PURPLE }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] leading-snug" style={{ color: "#3B0764" }}>{sw.text}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug" style={{ color: PURPLE_TEXT }}>{sw.recipes.join(", ")}</span>
+                </span>
+              </div>
+            ))}
+          </section>
+        )}
+        {sections.filter((s) => s !== staples).map((s) => (
+          <section key={s.section} className="overflow-hidden rounded-[18px] bg-white">
+            <h2 className="px-3.5 pb-2 pt-4 text-[17px] font-extrabold">{s.section}</h2>
+            {s.items.map((item, i) => <GroceryRow key={item.key} item={item} checked={ticked.has(item.key)} onToggle={() => toggle(item.key)} first={i === 0} />)}
+          </section>
+        ))}
         {staples && (
           <section className="overflow-hidden rounded-[18px] bg-white">
             <button type="button" aria-expanded={staplesOpen} onClick={() => setStaplesOpen((o) => !o)} className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-4 text-left">
