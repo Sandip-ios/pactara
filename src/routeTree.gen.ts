@@ -26,6 +26,7 @@ import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './route
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAppleHealthRouteImport } from './routes/_authenticated/apple-health'
 import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticated/discover'
+import { Route as AuthenticatedFindMealPlanRouteImport } from './routes/_authenticated/find-meal-plan'
 import { Route as AuthenticatedFindPlanRouteImport } from './routes/_authenticated/find-plan'
 import { Route as AuthenticatedFollowRequestsRouteImport } from './routes/_authenticated/follow-requests'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
@@ -82,6 +83,7 @@ import { Route as AuthenticatedPostEditRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPostNewRouteImport } from './routes/_authenticated/post.new'
 import { Route as AuthenticatedPostShareWorkoutRouteImport } from './routes/_authenticated/post.share-workout'
 import { Route as AuthenticatedProfileEditRouteImport } from './routes/_authenticated/profile_.edit'
+import { Route as AuthenticatedProfilePreferencesRouteImport } from './routes/_authenticated/profile_.preferences'
 import { Route as AuthenticatedProfilePrivacyRouteImport } from './routes/_authenticated/profile_.privacy'
 import { Route as AuthenticatedProfileProgressRouteImport } from './routes/_authenticated/profile_.progress'
 import { Route as AuthenticatedUUserIdRouteImport } from './routes/_authenticated/u.$userId'
@@ -199,6 +201,12 @@ const AuthenticatedDiscoverRoute = AuthenticatedDiscoverRouteImport.update({
   path: '/discover',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFindMealPlanRoute =
+  AuthenticatedFindMealPlanRouteImport.update({
+    id: '/find-meal-plan',
+    path: '/find-meal-plan',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedFindPlanRoute = AuthenticatedFindPlanRouteImport.update({
   id: '/find-plan',
   path: '/find-plan',
@@ -506,6 +514,12 @@ const AuthenticatedProfileEditRoute =
     path: '/profile/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProfilePreferencesRoute =
+  AuthenticatedProfilePreferencesRouteImport.update({
+    id: '/profile_/preferences',
+    path: '/profile/preferences',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProfilePrivacyRoute =
   AuthenticatedProfilePrivacyRouteImport.update({
     id: '/profile_/privacy',
@@ -697,6 +711,7 @@ export interface FileRoutesByFullPath {
   '/activity': typeof AuthenticatedActivityRouteWithChildren
   '/apple-health': typeof AuthenticatedAppleHealthRoute
   '/discover': typeof AuthenticatedDiscoverRouteWithChildren
+  '/find-meal-plan': typeof AuthenticatedFindMealPlanRoute
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -748,6 +763,7 @@ export interface FileRoutesByFullPath {
   '/post/new': typeof AuthenticatedPostNewRoute
   '/post/share-workout': typeof AuthenticatedPostShareWorkoutRoute
   '/profile/edit': typeof AuthenticatedProfileEditRoute
+  '/profile/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/profile/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/profile/progress': typeof AuthenticatedProfileProgressRoute
   '/u/$userId': typeof AuthenticatedUUserIdRoute
@@ -800,6 +816,7 @@ export interface FileRoutesByTo {
   '/activity': typeof AuthenticatedActivityRouteWithChildren
   '/apple-health': typeof AuthenticatedAppleHealthRoute
   '/discover': typeof AuthenticatedDiscoverRouteWithChildren
+  '/find-meal-plan': typeof AuthenticatedFindMealPlanRoute
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -851,6 +868,7 @@ export interface FileRoutesByTo {
   '/post/new': typeof AuthenticatedPostNewRoute
   '/post/share-workout': typeof AuthenticatedPostShareWorkoutRoute
   '/profile/edit': typeof AuthenticatedProfileEditRoute
+  '/profile/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/profile/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/profile/progress': typeof AuthenticatedProfileProgressRoute
   '/u/$userId': typeof AuthenticatedUUserIdRoute
@@ -906,6 +924,7 @@ export interface FileRoutesById {
   '/_authenticated/activity': typeof AuthenticatedActivityRouteWithChildren
   '/_authenticated/apple-health': typeof AuthenticatedAppleHealthRoute
   '/_authenticated/discover': typeof AuthenticatedDiscoverRouteWithChildren
+  '/_authenticated/find-meal-plan': typeof AuthenticatedFindMealPlanRoute
   '/_authenticated/find-plan': typeof AuthenticatedFindPlanRoute
   '/_authenticated/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
@@ -957,6 +976,7 @@ export interface FileRoutesById {
   '/_authenticated/post/new': typeof AuthenticatedPostNewRoute
   '/_authenticated/post/share-workout': typeof AuthenticatedPostShareWorkoutRoute
   '/_authenticated/profile_/edit': typeof AuthenticatedProfileEditRoute
+  '/_authenticated/profile_/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/_authenticated/profile_/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/_authenticated/profile_/progress': typeof AuthenticatedProfileProgressRoute
   '/_authenticated/u/$userId': typeof AuthenticatedUUserIdRoute
@@ -1012,6 +1032,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/apple-health'
     | '/discover'
+    | '/find-meal-plan'
     | '/find-plan'
     | '/follow-requests'
     | '/home'
@@ -1063,6 +1084,7 @@ export interface FileRouteTypes {
     | '/post/new'
     | '/post/share-workout'
     | '/profile/edit'
+    | '/profile/preferences'
     | '/profile/privacy'
     | '/profile/progress'
     | '/u/$userId'
@@ -1115,6 +1137,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/apple-health'
     | '/discover'
+    | '/find-meal-plan'
     | '/find-plan'
     | '/follow-requests'
     | '/home'
@@ -1166,6 +1189,7 @@ export interface FileRouteTypes {
     | '/post/new'
     | '/post/share-workout'
     | '/profile/edit'
+    | '/profile/preferences'
     | '/profile/privacy'
     | '/profile/progress'
     | '/u/$userId'
@@ -1220,6 +1244,7 @@ export interface FileRouteTypes {
     | '/_authenticated/activity'
     | '/_authenticated/apple-health'
     | '/_authenticated/discover'
+    | '/_authenticated/find-meal-plan'
     | '/_authenticated/find-plan'
     | '/_authenticated/follow-requests'
     | '/_authenticated/home'
@@ -1271,6 +1296,7 @@ export interface FileRouteTypes {
     | '/_authenticated/post/new'
     | '/_authenticated/post/share-workout'
     | '/_authenticated/profile_/edit'
+    | '/_authenticated/profile_/preferences'
     | '/_authenticated/profile_/privacy'
     | '/_authenticated/profile_/progress'
     | '/_authenticated/u/$userId'
@@ -1460,6 +1486,13 @@ declare module '@tanstack/react-router' {
       path: '/discover'
       fullPath: '/discover'
       preLoaderRoute: typeof AuthenticatedDiscoverRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/find-meal-plan': {
+      id: '/_authenticated/find-meal-plan'
+      path: '/find-meal-plan'
+      fullPath: '/find-meal-plan'
+      preLoaderRoute: typeof AuthenticatedFindMealPlanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/find-plan': {
@@ -1854,6 +1887,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/profile_/preferences': {
+      id: '/_authenticated/profile_/preferences'
+      path: '/profile/preferences'
+      fullPath: '/profile/preferences'
+      preLoaderRoute: typeof AuthenticatedProfilePreferencesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/profile_/privacy': {
       id: '/_authenticated/profile_/privacy'
       path: '/profile/privacy'
@@ -2101,6 +2141,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRouteWithChildren
   AuthenticatedAppleHealthRoute: typeof AuthenticatedAppleHealthRoute
   AuthenticatedDiscoverRoute: typeof AuthenticatedDiscoverRouteWithChildren
+  AuthenticatedFindMealPlanRoute: typeof AuthenticatedFindMealPlanRoute
   AuthenticatedFindPlanRoute: typeof AuthenticatedFindPlanRoute
   AuthenticatedFollowRequestsRoute: typeof AuthenticatedFollowRequestsRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
@@ -2134,6 +2175,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPostNewRoute: typeof AuthenticatedPostNewRoute
   AuthenticatedPostShareWorkoutRoute: typeof AuthenticatedPostShareWorkoutRoute
   AuthenticatedProfileEditRoute: typeof AuthenticatedProfileEditRoute
+  AuthenticatedProfilePreferencesRoute: typeof AuthenticatedProfilePreferencesRoute
   AuthenticatedProfilePrivacyRoute: typeof AuthenticatedProfilePrivacyRoute
   AuthenticatedProfileProgressRoute: typeof AuthenticatedProfileProgressRoute
   AuthenticatedUUserIdRoute: typeof AuthenticatedUUserIdRoute
@@ -2163,6 +2205,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRouteWithChildren,
   AuthenticatedAppleHealthRoute: AuthenticatedAppleHealthRoute,
   AuthenticatedDiscoverRoute: AuthenticatedDiscoverRouteWithChildren,
+  AuthenticatedFindMealPlanRoute: AuthenticatedFindMealPlanRoute,
   AuthenticatedFindPlanRoute: AuthenticatedFindPlanRoute,
   AuthenticatedFollowRequestsRoute: AuthenticatedFollowRequestsRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
@@ -2200,6 +2243,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPostNewRoute: AuthenticatedPostNewRoute,
   AuthenticatedPostShareWorkoutRoute: AuthenticatedPostShareWorkoutRoute,
   AuthenticatedProfileEditRoute: AuthenticatedProfileEditRoute,
+  AuthenticatedProfilePreferencesRoute: AuthenticatedProfilePreferencesRoute,
   AuthenticatedProfilePrivacyRoute: AuthenticatedProfilePrivacyRoute,
   AuthenticatedProfileProgressRoute: AuthenticatedProfileProgressRoute,
   AuthenticatedUUserIdRoute: AuthenticatedUUserIdRoute,

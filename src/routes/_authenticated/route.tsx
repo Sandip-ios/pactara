@@ -121,6 +121,9 @@ function AuthLayout() {
     (appVersion === "new" && (
       pathname === "/account-settings" ||
       pathname.startsWith("/account-settings/") ||
+      // Meal plan quiz and Plan preferences (meal_plans_enabled only).
+      pathname === "/find-meal-plan" ||
+      pathname === "/profile/preferences" ||
       // Phase 4 full-screen pages (workout page, builder): only Discover keeps the nav.
       pathname.startsWith("/workouts/")
     )) ||

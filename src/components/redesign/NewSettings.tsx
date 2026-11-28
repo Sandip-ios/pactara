@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Mail, Lock, Bell, Heart, Scale, Zap, Undo2, CircleHelp, Sparkles, Shield, LogOut, Info, Trash2, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Lock, Bell, Heart, Scale, Zap, Undo2, CircleHelp, Sparkles, Shield, LogOut, Info, Trash2, Loader2, SlidersHorizontal } from "lucide-react";
 import { setWeightUnit } from "@/lib/lifts.functions";
 import { LIFT_HISTORY_KEY, useLiftHistory } from "@/lib/exercise-library";
 import type { WeightUnit } from "@/lib/lift-rules";
@@ -13,6 +13,7 @@ import { useAppleHealth } from "@/lib/use-apple-health";
 import { SwitchToClassicSheet } from "./SwitchToClassicSheet";
 import { WhatsNewScreen } from "./WhatsNewScreen";
 import { usePushPermission } from "@/lib/use-push-permission";
+import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 
 const PURPLE = "#7C3AED";
 const PURPLE_SOFT = "#EDE4FF";
@@ -24,6 +25,7 @@ export function NewSettings() {
   const queryClient = useQueryClient();
   const health = useAppleHealth();
   const push = usePushPermission();
+  const mealsOn = useMealPlansEnabled();
   const notifOff = push.native && push.permission === "denied";
   const [showGuide, setShowGuide] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
@@ -78,6 +80,7 @@ export function NewSettings() {
       <Section label="PREFERENCES">
         <Row icon={p(Bell)} title="Notifications" subtitle="Likes, follows, comments, reminders" onClick={() => navigate({ to: notifOff ? "/notifications-off" : "/account-settings/notifications" })}
           trailing={notifOff ? <span className="text-[13px] font-bold" style={{ color: MUTED }}>Off</span> : undefined} />
+        {mealsOn && <Row icon={p(SlidersHorizontal)} title="Plan preferences" subtitle="Goal, training and eating" onClick={() => navigate({ to: "/profile/preferences" })} />}
         {health.available && (
           <Row icon={tile(<Heart size={18} style={{ color: "#DC2626" }} />, "#FEE2E2")} title="Apple Health" subtitle="Workouts from your iPhone and Watch" onClick={() => navigate({ to: "/apple-health" })}
             trailing={health.connected ? <span className="text-[13px] font-bold" style={{ color: "#15803D" }}>Connected</span> : undefined} />

@@ -29,7 +29,7 @@ import { useSaveQuizResult } from "@/components/plans/QuizMatchCard";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewFindPlan } from "@/components/redesign/NewFindPlan";
 
-type QuizSearch = { step?: number; goal?: string; exp?: string; gear?: string; days?: number };
+type QuizSearch = { step?: number; goal?: string; exp?: string; gear?: string; days?: number; edit?: number };
 
 export const Route = createFileRoute("/_authenticated/find-plan")({
   // Answers live in the URL so going back from a plan page lands on the same results.
@@ -41,6 +41,8 @@ export const Route = createFileRoute("/_authenticated/find-plan")({
       exp: parseExperience(s.exp),
       gear: parseEquipment(s.gear).join(",") || undefined,
       days: parseQuizDays(s.days),
+      // Plan preferences edit mode (new version, meal_plans_enabled only).
+      edit: Number(s["edit"]) === 1 ? 1 : undefined,
     };
   },
   head: () => ({

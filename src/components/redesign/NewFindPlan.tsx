@@ -14,6 +14,10 @@ import type { EquipmentKey, Plan, PlanGoal } from "@/lib/workout-plans";
 import { GOAL_TILE, usePlans } from "@/components/plans/PlanBits";
 import { CrewAvatarOverlap } from "@/components/redesign/CrewAvatars";
 import { useSaveQuizResult } from "@/components/plans/QuizMatchCard";
+import { Button } from "@/components/ui/button";
+import { newToast } from "@/components/redesign/new-toast";
+import { useMealPlansEnabled, usePlanAnswers, useSavePlanAnswers } from "@/hooks/use-meal-plans";
+import { carriedMealGoal, mealQuestionCount, workoutGoalPreselect, type PlanAnswersRow } from "@/lib/meal-quiz";
 
 const BG = "#F5F2EC";
 const INK = "#1C1917";
@@ -25,7 +29,7 @@ const ABOVE_HOME = "max(16px, calc(env(safe-area-inset-bottom) + 12px))";
 const CARD_RING = "inset 0 0 0 1px #EDEAE6";
 const ON_RING = `inset 0 0 0 2px ${PURPLE}`;
 
-export type FindPlanSearch = { step?: number; goal?: string; exp?: string; gear?: string; days?: number };
+export type FindPlanSearch = { step?: number; goal?: string; exp?: string; gear?: string; days?: number; edit?: number };
 
 /** New-version quiz. Same URL steps, answers and matching as classic. */
 export function NewFindPlan({ search }: { search: FindPlanSearch }) {
@@ -37,6 +41,12 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
   const { data: plans } = usePlans();
   const { data: groupsData } = useQuery({ queryKey: ["my-groups"], queryFn: () => listMyGroups(), staleTime: 60_000 });
   const [loading, setLoading] = useState(false);
+  // Meal plan features (hidden unless meal_plans_enabled): goal preselect, edit mode, meals card.
+  const mealsOn = useMealPlansEnabled();
+  const savedAnswers = usePlanAnswers(mealsOn);
+  const saveAnswers = useSavePlanAnswers();
+  const edit = mealsOn && search.edit === 1;
+  const preselect = mealsOn ? workoutGoalPreselect(savedAnswers.data?.answers) : undefined;
 
   const goal = parseQuizGoal(search.goal);
   const experience = parseExperience(search.exp);
@@ -55,25 +65,35 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
 
   const wanted = search.step ?? 1;
   const firstMissing = !goal ? 1 : !experience ? 2 : equipment.length === 0 ? 3 : !pickedDays ? 4 : 5;
-  const step = Math.min(wanted, firstMissing);
+  const step = edit ? Math.min(Math.max(wanted, 1), QUIZ_STEPS) : Math.min(wanted, firstMissing);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [step, loading, scrollRef]);
 
   const go = (next: FindPlanSearch) => navigate({ to: "/find-plan", search: { ...search, ...next }, replace: true, resetScroll: false });
+  const toPrefs = () => navigate({ to: "/profile/preferences" });
+  const saveEdit = (patch: Partial<PlanAnswersRow>) =>
+    saveAnswers.mutateAsync(patch).then(
+      () => void toPrefs(),
+      () => newToast("Couldn't save your answers. Check your connection and try again."),
+    );
   const close = () => {
+    if (edit) return void toPrefs();
     if (canGoBack) router.history.back();
     else void navigate({ to: "/groups", search: { tab: "plans" } });
   };
-  const back = () => (step <= 1 ? close() : go({ step: step - 1 }));
+  const back = () => (edit || step <= 1 ? close() : go({ step: step - 1 }));
 
   const answers: QuizAnswers | null = goal && experience && equipment.length && pickedDays ? { goal, experience, equipment, days: pickedDays } : null;
   const saveResult = useSaveQuizResult();
   const key = answers ? `${answers.goal}|${answers.experience}|${answers.equipment.join(",")}|${answers.days}` : null;
   useEffect(() => {
-    if (step > QUIZ_STEPS && answers) void saveResult(answers);
+    if (step > QUIZ_STEPS && answers) {
+      void saveResult(answers);
+      if (mealsOn) saveAnswers.mutate({ workout_goal: answers.goal, experience: answers.experience, equipment: answers.equipment, days: answers.days });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, key]);
+  }, [step, key, mealsOn]);
 
   return (
     <div ref={scrollRef} data-scroll-root className="fixed inset-0 w-full overflow-y-auto overscroll-none" style={{ background: BG, color: INK, fontFamily: FONT }}>
@@ -82,11 +102,20 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
           <Loading />
         ) : step <= QUIZ_STEPS ? (
           <>
-            <TopBar step={step} onBack={back} onClose={close} />
-            {step === 1 && <GoalStep value={goal} onPick={(g) => go({ goal: g, step: 2 })} />}
-            {step === 2 && <ExperienceStep value={experience} onPick={(e) => go({ exp: e, step: 3 })} />}
-            {step === 3 && <GearStep initial={equipment} onContinue={(p) => go({ gear: p.join(","), step: 4 })} />}
-            {step === 4 && groupsData && (
+            <TopBar step={step} onBack={back} onClose={close} edit={edit} />
+            {step === 1 && (
+              <GoalStep
+                key={preselect ?? "goal"}
+                value={goal ?? preselect}
+                fromMeal={!goal ? preselect : undefined}
+                edit={edit}
+                onPick={(g) => (edit ? saveEdit({ workout_goal: g }) : go({ goal: g, step: 2 }))}
+              />
+            )}
+            {step === 2 && <ExperienceStep value={experience} edit={edit} onPick={(e) => (edit ? saveEdit({ experience: e }) : go({ exp: e, step: 3 }))} />}
+            {step === 3 && <GearStep initial={equipment} edit={edit} onContinue={(p) => (edit ? saveEdit({ equipment: p }) : go({ gear: p.join(","), step: 4 }))} />}
+            {step === 4 && edit && <DaysStep initial={pickedDays} crew={null} edit onContinue={(d) => saveEdit({ days: d })} />}
+            {step === 4 && !edit && groupsData && (
               <DaysStep
                 initial={pickedDays}
                 crew={crew}
@@ -106,6 +135,15 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
             answers={answers}
             crewDays={crew?.days ?? null}
             onClose={close}
+            onMeals={
+              mealsOn
+                ? () => {
+                    const carried = carriedMealGoal(answers.goal, savedAnswers.data?.teen ?? false);
+                    void navigate({ to: "/find-meal-plan", search: carried ? { step: 2, from: "workout", trainingGoal: answers.goal } : { step: 1 } });
+                  }
+                : undefined
+            }
+            mealQuestions={mealQuestionCount(answers.goal, savedAnswers.data?.teen ?? false)}
             onOpen={(slug) => navigate({ to: "/plans/$slug", params: { slug } })}
             onBrowse={() => {
               const { filters: f, dropped } = browseWithDropped(plans, answers);
@@ -131,17 +169,21 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
   );
 }
 
-function TopBar({ step, onBack, onClose }: { step: number; onBack: () => void; onClose: () => void }) {
+function TopBar({ step, onBack, onClose, edit = false }: { step: number; onBack: () => void; onClose: () => void; edit?: boolean }) {
   return (
     <div className="-mx-2 mb-5 flex items-center gap-2">
       <button type="button" onClick={onBack} aria-label={step <= 1 ? "Close" : "Back"} className="flex h-11 w-11 shrink-0 items-center justify-center">
         <ChevronLeft size={26} />
       </button>
-      <div className="flex flex-1 gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={QUIZ_STEPS} aria-valuenow={step} aria-label={`Question ${step} of ${QUIZ_STEPS}`}>
-        {Array.from({ length: QUIZ_STEPS }, (_, i) => (
-          <span key={i} className="h-1 flex-1 rounded-full" style={{ background: i < step ? PURPLE : "#E7E2DA" }} />
-        ))}
-      </div>
+      {edit ? (
+        <span className="flex-1" />
+      ) : (
+        <div className="flex flex-1 gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={QUIZ_STEPS} aria-valuenow={step} aria-label={`Question ${step} of ${QUIZ_STEPS}`}>
+          {Array.from({ length: QUIZ_STEPS }, (_, i) => (
+            <span key={i} className="h-1 flex-1 rounded-full" style={{ background: i < step ? PURPLE : "#E7E2DA" }} />
+          ))}
+        </div>
+      )}
       <button type="button" onClick={onClose} aria-label="Close quiz" className="flex h-11 w-11 shrink-0 items-center justify-center">
         <X size={22} />
       </button>
@@ -166,7 +208,7 @@ function Check22({ on }: { on: boolean }) {
   );
 }
 
-function useTapThenGo<T>(value: T | undefined, onPick: (v: T) => void) {
+function useTapThenGo<T>(value: T | undefined, onPick: (v: T) => void, edit = false) {
   const [picked, setPicked] = useState<T | undefined>(value);
   const timer = useRef<number | null>(null);
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
@@ -174,17 +216,21 @@ function useTapThenGo<T>(value: T | undefined, onPick: (v: T) => void) {
     picked,
     tap: (v: T) => {
       setPicked(v);
+      if (edit) return;
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => onPick(v), 220);
     },
   };
 }
 
-function GoalStep({ value, onPick }: { value?: PlanGoal; onPick: (g: PlanGoal) => void }) {
-  const { picked, tap } = useTapThenGo(value, onPick);
+function GoalStep({ value, onPick, fromMeal, edit = false }: { value?: PlanGoal; onPick: (g: PlanGoal) => void; fromMeal?: PlanGoal; edit?: boolean }) {
+  const { picked, tap } = useTapThenGo(value, onPick, edit);
   return (
     <>
-      <Title title="What do you want most?" sub="Tap one to keep going." />
+      <div className="relative">
+        <Title title="What do you want most?" sub="Tap one to keep going." />
+        {fromMeal && picked === fromMeal && <p className="-mt-3 mb-5 text-[14px]" style={{ color: GRAY }}>Based on your meal plan. Change it if you like.</p>}
+      </div>
       <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Goal">
         {QUIZ_GOALS.map((g) => {
           const on = picked === g.goal;
@@ -203,12 +249,13 @@ function GoalStep({ value, onPick }: { value?: PlanGoal; onPick: (g: PlanGoal) =
           You can switch plans anytime
         </div>
       </div>
+      {edit && <SaveBar disabled={!picked} onSave={() => picked && onPick(picked)} />}
     </>
   );
 }
 
-function ExperienceStep({ value, onPick }: { value?: QuizAnswers["experience"]; onPick: (e: QuizAnswers["experience"]) => void }) {
-  const { picked, tap } = useTapThenGo(value, onPick);
+function ExperienceStep({ value, onPick, edit = false }: { value?: QuizAnswers["experience"]; onPick: (e: QuizAnswers["experience"]) => void; edit?: boolean }) {
+  const { picked, tap } = useTapThenGo(value, onPick, edit);
   return (
     <>
       <Title title="How much have you worked out before?" sub="Be honest. We match the plan to where you are now." />
@@ -227,7 +274,16 @@ function ExperienceStep({ value, onPick }: { value?: QuizAnswers["experience"]; 
           );
         })}
       </div>
+      {edit && <SaveBar disabled={!picked} onSave={() => picked && onPick(picked)} />}
     </>
+  );
+}
+
+function SaveBar({ disabled, onSave }: { disabled?: boolean; onSave: () => void }) {
+  return (
+    <BottomBar>
+      <Primary disabled={disabled} onClick={onSave}>Save</Primary>
+    </BottomBar>
   );
 }
 
@@ -249,7 +305,7 @@ function Primary({ children, disabled, onClick }: { children: React.ReactNode; d
   );
 }
 
-function GearStep({ initial, onContinue }: { initial: EquipmentKey[]; onContinue: (p: EquipmentKey[]) => void }) {
+function GearStep({ initial, onContinue, edit = false }: { initial: EquipmentKey[]; onContinue: (p: EquipmentKey[]) => void; edit?: boolean }) {
   const [picked, setPicked] = useState<EquipmentKey[]>(initial);
   const toggle = (k: EquipmentKey) => setPicked((cur) => EQUIPMENT_OPTIONS.map((o) => o.value).filter((v) => (v === k ? !cur.includes(k) : cur.includes(v))));
   return (
@@ -271,7 +327,7 @@ function GearStep({ initial, onContinue }: { initial: EquipmentKey[]; onContinue
         })}
       </div>
       <BottomBar>
-        <Primary disabled={picked.length === 0} onClick={() => onContinue(picked)}>Continue</Primary>
+        <Primary disabled={picked.length === 0} onClick={() => onContinue(picked)}>{edit ? "Save" : "Continue"}</Primary>
       </BottomBar>
     </>
   );
@@ -279,7 +335,7 @@ function GearStep({ initial, onContinue }: { initial: EquipmentKey[]; onContinue
 
 type Crew = { name: string; days: number; mates: { id: string; name: string; avatarUrl: string | null; avatarColor: string }[] };
 
-function DaysStep({ initial, crew, onContinue }: { initial?: number; crew: Crew | null; onContinue: (d: number) => void }) {
+function DaysStep({ initial, crew, onContinue, edit = false }: { initial?: number; crew: Crew | null; onContinue: (d: number) => void; edit?: boolean }) {
   const [picked, setPicked] = useState<number | undefined>(initial);
   const state = daysStepState(crew?.days ?? null, picked);
   return (
@@ -307,7 +363,7 @@ function DaysStep({ initial, crew, onContinue }: { initial?: number; crew: Crew 
         </div>
       )}
       <BottomBar>
-        <Primary disabled={!state.canContinue} onClick={() => state.value !== undefined && onContinue(state.value)}>Show my plans</Primary>
+        <Primary disabled={!state.canContinue} onClick={() => state.value !== undefined && onContinue(state.value)}>{edit ? "Save" : "Show my plans"}</Primary>
       </BottomBar>
     </>
   );
@@ -334,7 +390,7 @@ function Cover({ plan, px, className }: { plan: Plan; px: number; className: str
   );
 }
 
-function Results({ plans, answers, crewDays, onClose, onOpen, onBrowse }: { plans: Plan[]; answers: QuizAnswers; crewDays: number | null; onClose: () => void; onOpen: (slug: string) => void; onBrowse: () => void }) {
+function Results({ plans, answers, crewDays, onClose, onOpen, onBrowse, onMeals, mealQuestions }: { plans: Plan[]; answers: QuizAnswers; crewDays: number | null; onClose: () => void; onOpen: (slug: string) => void; onBrowse: () => void; onMeals?: () => void; mealQuestions: number }) {
   const match = useMemo(() => matchPlans(plans, answers, crewDays), [plans, answers, crewDays]);
   if (!match) return null;
   const { best, also } = match;
@@ -377,6 +433,15 @@ function Results({ plans, answers, crewDays, onClose, onOpen, onBrowse }: { plan
             </button>
           ))}
         </section>
+      )}
+      {onMeals && (
+        <Button variant="ghost" onClick={onMeals} className="mt-6 h-auto w-full justify-start gap-3 whitespace-normal rounded-[16px] bg-white p-4 text-left hover:bg-white">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold" style={{ color: INK }}>Want meals to match?</span>
+            <span className="mt-0.5 block text-[13px] font-normal" style={{ color: GRAY }}>{mealQuestions} quick questions</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} />
+        </Button>
       )}
       <BottomBar>
         <Primary onClick={() => onOpen(bp.slug)}>See this plan</Primary>

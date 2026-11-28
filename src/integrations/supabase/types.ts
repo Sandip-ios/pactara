@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -65,6 +60,24 @@ export type Database = {
           platform?: string
           properties?: Json | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      app_flags: {
+        Row: {
+          enabled: boolean
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1023,6 +1036,63 @@ export type Database = {
         }
         Relationships: []
       }
+      meal_plans: {
+        Row: {
+          cover_url: string | null
+          created_at: string
+          days_per_week: number
+          diets: string[]
+          free_from: string[]
+          goals: string[]
+          id: string
+          ingredients: string[]
+          name: string
+          published: boolean
+          rhythms: string[]
+          slug: string
+          sort_order: number
+          summary: string | null
+          tags: string[]
+          weeks: number
+        }
+        Insert: {
+          cover_url?: string | null
+          created_at?: string
+          days_per_week?: number
+          diets?: string[]
+          free_from?: string[]
+          goals?: string[]
+          id?: string
+          ingredients?: string[]
+          name: string
+          published?: boolean
+          rhythms?: string[]
+          slug: string
+          sort_order?: number
+          summary?: string | null
+          tags?: string[]
+          weeks: number
+        }
+        Update: {
+          cover_url?: string | null
+          created_at?: string
+          days_per_week?: number
+          diets?: string[]
+          free_from?: string[]
+          goals?: string[]
+          id?: string
+          ingredients?: string[]
+          name?: string
+          published?: boolean
+          rhythms?: string[]
+          slug?: string
+          sort_order?: number
+          summary?: string | null
+          tags?: string[]
+          weeks?: number
+        }
+        Relationships: []
+      }
       meal_usda_budget: {
         Row: {
           hour: string
@@ -1395,6 +1465,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      plan_answers: {
+        Row: {
+          allergies: string[] | null
+          days: number | null
+          diet: string | null
+          dislikes: string[] | null
+          equipment: string[] | null
+          experience: string | null
+          meal_goal: string | null
+          meal_rhythm: string | null
+          restrictions: string[] | null
+          updated_at: string
+          user_id: string
+          workout_goal: string | null
+        }
+        Insert: {
+          allergies?: string[] | null
+          days?: number | null
+          diet?: string | null
+          dislikes?: string[] | null
+          equipment?: string[] | null
+          experience?: string | null
+          meal_goal?: string | null
+          meal_rhythm?: string | null
+          restrictions?: string[] | null
+          updated_at?: string
+          user_id: string
+          workout_goal?: string | null
+        }
+        Update: {
+          allergies?: string[] | null
+          days?: number | null
+          diet?: string | null
+          dislikes?: string[] | null
+          equipment?: string[] | null
+          experience?: string | null
+          meal_goal?: string | null
+          meal_rhythm?: string | null
+          restrictions?: string[] | null
+          updated_at?: string
+          user_id?: string
+          workout_goal?: string | null
+        }
+        Relationships: []
       }
       plan_days: {
         Row: {
@@ -2953,6 +3068,29 @@ export type Database = {
         }[]
       }
       get_my_logger_check_tip_seen: { Args: never; Returns: string }
+      get_my_plan_answers: {
+        Args: never
+        Returns: {
+          allergies: string[] | null
+          days: number | null
+          diet: string | null
+          dislikes: string[] | null
+          equipment: string[] | null
+          experience: string | null
+          meal_goal: string | null
+          meal_rhythm: string | null
+          restrictions: string[] | null
+          updated_at: string
+          user_id: string
+          workout_goal: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "plan_answers"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_my_post_audience: { Args: never; Returns: Json }
       get_new_home_checkins: { Args: { _ids: string[] }; Returns: Json }
       get_new_home_refs: {
@@ -3320,3 +3458,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+
