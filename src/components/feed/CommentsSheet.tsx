@@ -229,7 +229,7 @@ export function CommentsSheet({
   return (
     <>
     <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
-      <DrawerContent className="flex h-[85vh] flex-col p-0">
+      <DrawerContent className={`flex h-[85vh] flex-col p-0 ${isNew ? "new-sheet" : ""}`}>
         <DrawerHeader className="border-b py-3" style={{ borderColor: "#F0EDE9" }}>
           <DrawerTitle className="text-center text-[17px] font-bold">
             {count > 0 ? `Comments · ${count}` : "Comments"}
@@ -494,7 +494,7 @@ function CommentThread({
                 type="button"
                 aria-label={c.isMine ? "Options for your comment" : `Options for ${c.authorName.split(" ")[0]}'s comment`}
                 onClick={() => onMenu(menuTarget(c))}
-                className="-my-3 -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center text-[var(--new-chevron)]"
+                className="-my-3 -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center text-[var(--new-chevron,#A8A29E)]"
               >
                 <MoreHorizontal size={18} />
               </button>
