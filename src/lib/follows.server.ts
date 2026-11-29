@@ -36,7 +36,7 @@ export async function dispatchFollowPushes(actorId: string) {
     for (const event of events ?? []) {
       await notifyUsers([event.recipient_id], {
         title: 'Pactara', body: followNotificationText(actor?.name ?? '', event.kind as 'follow' | 'follow_request' | 'follow_accepted'),
-        url: `/u/${actorId}`,
+        url: `/m/${actorId}`,
         newUrl: activityOpenUrl({ kind: event.kind as 'follow' | 'follow_request' | 'follow_accepted', actorId }),
         actorUserId: actorId,
       }, 'group_activity_enabled');

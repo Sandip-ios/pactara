@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FONT, W } from "@/components/workout/WorkoutBits";
 import { getPublicProfile } from "@/lib/public-profile.functions";
 import { publicProfileHead, type PublicProfile } from "@/lib/public-profile";
-import { setPendingFollow } from "@/lib/pending-follow";
+import { setPendingFollow, setPendingProfileReturn } from "@/lib/pending-follow";
 
 // The shared profile link. Signed-out visitors (and link-preview crawlers) get
 // this server-rendered page; signed-in members are sent to the in-app profile
@@ -45,7 +45,7 @@ function PublicProfilePage() {
     return () => { alive = false; };
   }, [handle, navigate, search.tab]);
 
-  if (!checked) return <div className="fixed inset-0" style={{ background: W.bg }} />;
+  if (!checked) return <Frame profile={profile} handle={handle} headerOnly />;
   return <Frame profile={profile} handle={handle} />;
 }
 
@@ -53,11 +53,16 @@ function PublicProfileError(_props: ErrorComponentProps) {
   return <Frame profile={{ state: "unavailable" }} handle="" />;
 }
 
-function Frame({ profile, handle }: { profile: PublicProfile; handle: string }) {
+function Frame({ profile, handle, headerOnly = false }: { profile: PublicProfile; handle: string; headerOnly?: boolean }) {
   const navigate = useNavigate();
-  const go = (to: "/login" | "/signup") => {
+  // Only Join stores a follow. Sign in only remembers whose profile to open after login.
+  const join = () => {
     if (profile.state !== "unavailable" && handle) setPendingFollow(handle);
-    void navigate({ to });
+    void navigate({ to: "/signup" });
+  };
+  const signIn = () => {
+    if (profile.state !== "unavailable") setPendingProfileReturn(profile.id);
+    void navigate({ to: "/login" });
   };
   const cta = profile.state === "public" ? `Join free to follow ${profile.firstName}`
     : profile.state === "private" ? `Join free to ask to follow ${profile.firstName}` : "Join free";
@@ -71,11 +76,12 @@ function Frame({ profile, handle }: { profile: PublicProfile; handle: string }) 
           <span style={{ color: W.purple }}>P</span>
           <span style={{ color: W.ink }}>actara</span>
         </span>
-        <button type="button" onClick={() => go("/login")} className="flex h-11 items-center px-2 text-[15px] font-bold" style={{ color: W.violet }}>
+        <button type="button" onClick={signIn} className="flex h-11 items-center px-2 text-[15px] font-bold" style={{ color: W.violet }}>
           Sign in
         </button>
       </header>
 
+      {!headerOnly && <>
       <main className="pb-[calc(130px+env(safe-area-inset-bottom))]">
         {profile.state === "unavailable" ? (
           <div className="px-[30px] pt-[90px] text-center">
@@ -119,11 +125,12 @@ function Frame({ profile, handle }: { profile: PublicProfile; handle: string }) 
       </main>
 
       <div className="fixed inset-x-0 bottom-0 px-4 pb-[calc(30px+env(safe-area-inset-bottom))] pt-[14px]" style={{ background: "linear-gradient(180deg,rgba(245,242,238,0),#F5F2EE 28%)" }}>
-        <button type="button" onClick={() => go("/signup")} className="flex h-[52px] w-full items-center justify-center rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple, boxShadow: SHADOW_CTA }}>
+        <button type="button" onClick={join} className="flex h-[52px] w-full items-center justify-center rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple, boxShadow: SHADOW_CTA }}>
           {cta}
         </button>
         <p className="mt-2 text-center text-[12px]" style={{ color: W.muted }}>{help}</p>
       </div>
+      </>}
     </div>
   );
 }

@@ -50,7 +50,7 @@ export const resolveActivityDeepLink = createServerFn({ method: "GET" })
         if (await blockedPairs(actorId)) return null;
         const { data: profile, error } = await supabase.rpc("get_profile", { target: actorId });
         const person = profile as { relationship?: string } | null;
-        return !error && person && person.relationship !== "blocked" ? `/u/${actorId}` : null;
+        return !error && person && person.relationship !== "blocked" ? `/m/${actorId}` : null;
       };
       const crewHref = (groupId: string) => `/crews/${groupId}`;
 

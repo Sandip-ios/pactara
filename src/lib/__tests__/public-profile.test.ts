@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPublicProfile, canApplyPendingFollow, cleanHandle, handleLookups, profileState, publicProfileHead, type ProfileRow } from "../public-profile";
-import { setPendingFollow, takePendingFollow } from "../pending-follow";
+import { setPendingFollow, setPendingProfileReturn, takePendingFollow, takePendingProfileReturn } from "../pending-follow";
 
 const today = new Date(2026, 10, 29);
 const row = (over: Partial<ProfileRow> = {}): ProfileRow => ({
@@ -77,9 +77,17 @@ describe("pending follow", () => {
     expect(takePendingFollow()).toBe("josetogbe");
     expect(takePendingFollow()).toBeNull();
   });
-  it("expires after a week", () => {
+  it("expires after 24 hours", () => {
     setPendingFollow("josetogbe", 0);
-    expect(takePendingFollow(8 * 86400000)).toBeNull();
+    expect(takePendingFollow(86400000 + 1)).toBeNull();
+    setPendingFollow("josetogbe", 0);
+    expect(takePendingFollow(86400000 - 1)).toBe("josetogbe");
+  });
+  it("Sign in stores only a profile to open, never a follow", () => {
+    setPendingProfileReturn("a0000000-0000-4000-8000-000000000001");
+    expect(takePendingFollow()).toBeNull();
+    expect(takePendingProfileReturn()).toBe("a0000000-0000-4000-8000-000000000001");
+    expect(takePendingProfileReturn()).toBeNull();
   });
   it("is not applied to yourself, under 18 or a blocked pair", () => {
     const pub = buildPublicProfile(row(), extra, today);

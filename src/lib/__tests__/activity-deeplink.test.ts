@@ -24,7 +24,7 @@ describe("new-version Activity deep links", () => {
 
   it("adds Activity return state only to crew destinations", () => {
     expect(withActivityReturn("/crews/g1?crewTab=posts&post=p1")).toContain("from=activity");
-    expect(withActivityReturn("/u/a1")).toBe("/u/a1");
+    expect(withActivityReturn("/m/a1")).toBe("/m/a1");
   });
 
   it("changes only the new-version push destination", () => {

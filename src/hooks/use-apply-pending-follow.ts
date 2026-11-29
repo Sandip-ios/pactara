@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { followUser } from '@/lib/follows.functions';
 import { resolvePendingFollow } from '@/lib/public-profile.functions';
-import { takePendingFollow } from '@/lib/pending-follow';
+import { useNavigate } from '@tanstack/react-router';
+import { takePendingFollow, takePendingProfileReturn } from '@/lib/pending-follow';
 
 let applying = false;
 
@@ -17,6 +18,13 @@ export function useApplyPendingFollow(enabled: boolean) {
   const resolveFn = useServerFn(resolvePendingFollow);
   const followFn = useServerFn(followUser);
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  // "Sign in" from a profile link: open that profile in the app; the member taps Follow themselves.
+  useEffect(() => {
+    if (!enabled) return;
+    const id = takePendingProfileReturn();
+    if (id) void navigate({ to: '/m/$userId', params: { userId: id } });
+  }, [enabled, navigate]);
   useEffect(() => {
     if (!enabled || applying) return;
     const handle = takePendingFollow();
