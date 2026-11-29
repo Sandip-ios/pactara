@@ -1,7 +1,8 @@
 # Approved privacy policy replacement
-- [ ] Verify deleted-author behavior for workout copies saved by other members; clear surviving source-user links in a new migration if needed.
-- [ ] Verify teen calorie/macro hiding, private-profile follower approval, and "Also post to my followers" behavior.
-- [ ] Replace privacy page content with the supplied approved text and update the date after verification; run full tests, capture both requested views, confirm example data is unchanged, and commit.
+- [ ] Hide every calorie and macro number from signed-in members under 18 across all meal surfaces through the shared nutrition-visibility rule; preserve signed-out catalog pages and no-birthday behavior.
+- [ ] Delete owned workouts and original shared-workout snapshots on account deletion; clear deleted-author links and copied names from other members' saved workout and meal copies; add database regressions.
+- [ ] Replace privacy page content with the approved text, the exact private-profile rewording, November 29, 2026 date, and required Website visits disclosure after re-verifying every claim.
+- [ ] Run the full suite including database tests; capture and inspect pp-1-top.png, pp-2-section4.png and tn-1-teen-mealplan.png at 390x844 @2x; remove temporary data, confirm example data is unchanged, and commit.
 
 # Privacy policy update: five data-protection fixes
 - [x] Delete account-owned storage objects, hidden posts and old crew join requests without blocking account deletion; retain and document audit/report fields.
