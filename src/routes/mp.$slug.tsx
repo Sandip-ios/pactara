@@ -19,6 +19,7 @@ const PURPLE = "#7C3AED";
 const PURPLE_TEXT = "#6D28D9";
 const PAGE = "#F5F2EC";
 const FONT = "Inter, system-ui, sans-serif";
+const SHADOW_CTA = "0 8px 20px rgba(109,40,217,.3)";
 const HERO = "linear-gradient(160deg, #DCFCE7 0%, #FEF3C7 100%)";
 const label = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? cap(v);
 
@@ -107,24 +108,41 @@ function SharedMealPlanPage() {
 
   if (!plan) {
     return (
-      <div className="flex min-h-[100dvh] w-full flex-col items-center gap-5 px-6 pt-28 text-center" style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
-        <span className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: W.lilacSoft, color: W.violet }} aria-hidden>
-          <Utensils size={28} />
-        </span>
-        <h1 className="text-[22px] font-extrabold leading-tight">This meal plan isn't available</h1>
-        <p className="text-[15px]" style={{ color: W.stone }}>It may have been taken down. Pactara has other free plans to try.</p>
-        {auth === "in" ? (
-          <Link to="/home" className="flex h-[52px] w-full max-w-[340px] items-center justify-center rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple }}>
-            Go to Home
-          </Link>
-        ) : auth === "out" ? (
-          <div className="flex w-full max-w-[340px] flex-col gap-2">
-            <button type="button" onClick={() => void navigate({ to: "/signup" })} className="h-[52px] w-full rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple }}>
-              Join free
+      <div className="fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
+        <header className="sticky top-0 z-10 flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]" style={{ background: W.bg }}>
+          <span className="text-[22px] font-black tracking-[-0.5px]" aria-label="Pactara">
+            <span style={{ color: W.purple }}>P</span>
+            <span style={{ color: W.ink }}>actara</span>
+          </span>
+          {auth === "out" && (
+            <button type="button" onClick={() => void navigate({ to: "/login" })} className="flex h-11 items-center px-2 text-[15px] font-bold" style={{ color: W.violet }}>
+              Sign in
             </button>
-            <span className="text-[12px]" style={{ color: W.muted }}>Free workout and meal plans on Pactara.</span>
+          )}
+        </header>
+        {auth !== "unknown" && <>
+          <main className="pb-[calc(130px+env(safe-area-inset-bottom))]">
+            <div className="px-[30px] pt-[90px] text-center">
+              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full" style={{ background: "#EDE4FF", color: W.purple }} aria-hidden><Utensils size={28} /></span>
+              <h1 className="mt-4 text-[22px] font-extrabold">This meal plan isn't available</h1>
+              <p className="mt-2 text-[15px] leading-[1.45]" style={{ color: W.stone }}>It may have been taken down. Pactara has other free plans to try.</p>
+            </div>
+          </main>
+          <div className="fixed inset-x-0 bottom-0 px-4 pb-[calc(30px+env(safe-area-inset-bottom))] pt-[14px]" style={{ background: "linear-gradient(180deg,rgba(245,242,238,0),#F5F2EE 28%)" }}>
+            {auth === "in" ? (
+              <Link to="/home" className="flex h-[52px] w-full items-center justify-center rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple, boxShadow: SHADOW_CTA }}>
+                Go to Home
+              </Link>
+            ) : (
+              <>
+                <button type="button" onClick={() => void navigate({ to: "/signup" })} className="flex h-[52px] w-full items-center justify-center rounded-[26px] text-[16px] font-bold text-white" style={{ background: W.purple, boxShadow: SHADOW_CTA }}>
+                  Join free
+                </button>
+                <p className="mt-2 text-center text-[12px]" style={{ color: W.muted }}>Free workout and meal plans on Pactara.</p>
+              </>
+            )}
           </div>
-        ) : null}
+        </>}
       </div>
     );
   }
