@@ -25,11 +25,15 @@ describe("Get started card", () => {
     expect(p).toEqual({ answered: 2, next: { step: 3, goal: "muscle", exp: "new" } });
     expect(card({ ...base, workout: { ...base.workout, ...p } }).rows[0]!.subtitle).toBe("2 of 4 answered · Keep going");
   });
-  it("finished quiz shows the match; started plan is done with week line", () => {
+  it("finished quiz shows the match; started plan is done and points at the Today card", () => {
     expect(card({ ...base, workout: { ...base.workout, match: { name: "Strong Start", search: {} } } }).rows[0]!.subtitle).toBe("Your match is ready: Strong Start");
     const v = card({ ...base, workout: { ...base.workout, plan: { slug: "s", name: "Strong Start", week: 2, weeks: 6, active: true } } });
-    expect(v.rows[0]).toMatchObject({ title: "Strong Start", subtitle: "Week 2 of 6 · Open your plan", done: true });
+    expect(v.rows[0]).toMatchObject({ title: "Strong Start", subtitle: "Started · It's on your Today card", done: true });
     expect([v.done, v.barPercent]).toEqual([1, 33]);
+  });
+  it("started meal plan is done with the Started line", () => {
+    const v = card({ ...base, meal: { ...base.meal, plan: { slug: "m", name: "High Protein" } } });
+    expect(v.rows[1]).toMatchObject({ title: "High Protein", subtitle: "Started · Open your meal plan", done: true });
   });
   it("meal count uses the real question number", () => {
     expect(mealProgress({ meal_goal: null, diet: "vegan", allergies: null, restrictions: null, dislikes: null, meal_rhythm: null }, "build-muscle")).toMatchObject({ answered: 1, total: 4 });
