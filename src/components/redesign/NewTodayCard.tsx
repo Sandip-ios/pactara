@@ -108,7 +108,7 @@ export function NewTodayCard({
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-bold">{meal.name}</p>
         <p className="mt-0.5 truncate text-[12px] text-[var(--new-muted)]">
-          {selection.meal === "done" ? "Today · All meals logged" : `Today · ${meal.eaten} of ${meal.total} meals`}
+          {selection.meal === "done" ? "Today · All eaten" : `Today · ${meal.eaten} of ${meal.total} eaten`}
         </p>
       </div>
       {selection.meal === "done" ? (
