@@ -44,7 +44,8 @@ export function PlanSectionTopCard(props: SectionTopCardProps) {
     <div className="grid grid-cols-2 gap-2"><Button className="p5-purple md-match-button" onClick={props.onOpen}>See plan</Button><Button variant="ghost" className="p5-white md-match-button md-secondary" onClick={props.onSecondary}>{props.secondaryLabel}</Button></div>
   </section>;
 }
-export function MealPlanCard({ plan, forYou = false, full = false }: { plan: DiscoverMealPlan; forYou?: boolean; full?: boolean }) {
+/** nutrition comes from the server's canSeeNutrition result (Discover's teen flag). */
+export function MealPlanCard({ plan, forYou = false, full = false, nutrition }: { plan: DiscoverMealPlan; forYou?: boolean; full?: boolean; nutrition: boolean }) {
   const navigate = useNavigate();
   return <Button variant="ghost" className={`p5-card p5-plan-card md-plan-card${full ? ' md-full-card' : ''}`} onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: plan.slug } })}>
     <MealPlanEmoji plan={plan} hero />
@@ -52,7 +53,7 @@ export function MealPlanCard({ plan, forYou = false, full = false }: { plan: Dis
     <span className="p5-card-body block px-[14px] pt-3 pb-[14px]">
       <strong className="p5-title block">{plan.name}</strong>
       <span className="p5-meta block">{mealDietLabel(plan)} · {mealGoalLine(plan.goals)}</span>
-      <span className="p5-small block">{mealCaloriesLine(plan)}</span>
+      {nutrition && <span className="p5-small block">{mealCaloriesLine(plan)}</span>}
     </span>
   </Button>;
 }
@@ -68,7 +69,7 @@ export function MealPlanTopCard({ data }: { data: MealDiscoverData }) {
   if (state === 'match' && match && best) {
     const count = 1 + match.also.length;
     const open = () => void navigate({ to: '/meal-plans/$slug', params: { slug: best.slug } });
-    return <PlanSectionTopCard state="match" label="YOUR MEAL MATCH" ariaLabel="Your meal match" image={<MealPlanEmoji plan={best} />} name={best.name} subtitle={`${mealDietLabel(best)} · about ${mealCalories(best)} cal a day`} why={mealMatchReasons(match.best.why, best)} secondaryLabel={mealMatchButton(count)} onOpen={open} onRetake={() => openQuiz(1)} onSecondary={count > 1 ? () => openQuiz(6) : browse} />;
+    return <PlanSectionTopCard state="match" label="YOUR MEAL MATCH" ariaLabel="Your meal match" image={<MealPlanEmoji plan={best} />} name={best.name} subtitle={data.teen ? mealDietLabel(best) : `${mealDietLabel(best)} · about ${mealCalories(best)} cal a day`} why={mealMatchReasons(match.best.why, best)} secondaryLabel={mealMatchButton(count)} onOpen={open} onRetake={() => openQuiz(1)} onSecondary={count > 1 ? () => openQuiz(6) : browse} />;
   }
   return <PlanSectionTopCard state="quiz" title="Find your meal plan" subtitle="5 quick questions about how you eat" onOpen={() => openQuiz(1)} />;
 }
@@ -79,7 +80,7 @@ export function DiscoverMealPlansSection() {
   return <section aria-label="Meal plans">
     <div className="p5-heading"><div><h2>Meal plans</h2><p>4 weeks of meals, recipes and groceries</p></div><Button variant="ghost" className="p5-link shrink-0 text-[14px]" onClick={() => void navigate({ to: '/discover/meal-plans' })}>See all <ChevronRight /></Button></div>
     <div className="px-4 mb-3">{query.isError ? <div className="p5-error" role="alert"><strong>Couldn't load meal plans</strong><Button variant="ghost" className="p5-link ml-3" onClick={() => void query.refetch()}>Try again</Button></div> : query.data ? <MealPlanTopCard data={query.data} /> : <DiscoverListSkeleton n={1} />}</div>
-    <div className="p5-rail">{row?.plans.map(p => <MealPlanCard key={p.slug} plan={p} forYou={row.best === p.slug} />)}</div>
+    <div className="p5-rail">{row?.plans.map(p => <MealPlanCard key={p.slug} plan={p} forYou={row.best === p.slug} nutrition={!query.data?.teen} />)}</div>
   </section>;
 }
 export function DiscoverMealPlanSearch({ q }: { q: string }) {
@@ -91,6 +92,6 @@ export function DiscoverMealPlanSearch({ q }: { q: string }) {
   const results = searchMealPlans(query.data?.plans ?? [], q, query.data?.teen ?? true);
   if (!results.length) return null;
   return <div className="p5-white" aria-label="Meal plan search results"><div className="p5-group-heading"><h2>MEAL PLANS</h2>{mealSearchSeeAll(results.length, expanded) && <Button variant="ghost" className="p5-link text-[13px]" onClick={() => setExpanded(true)}>See all {results.length}</Button>}</div>
-    {results.slice(0, expanded ? undefined : 3).map(p => <div className="p5-result" key={p.slug}><Button variant="ghost" className="p5-result-main" onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: p.slug } })}><MealPlanEmoji plan={p} /><span className="min-w-0 flex-1"><strong className="block">{p.name}</strong><small>{mealDietLabel(p)} · {mealGoalLine(p.goals)}</small><small>{mealCaloriesLine(p)}</small></span><ChevronRight /></Button></div>)}
+    {results.slice(0, expanded ? undefined : 3).map(p => <div className="p5-result" key={p.slug}><Button variant="ghost" className="p5-result-main" onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: p.slug } })}><MealPlanEmoji plan={p} /><span className="min-w-0 flex-1"><strong className="block">{p.name}</strong><small>{mealDietLabel(p)} · {mealGoalLine(p.goals)}</small>{!query.data?.teen && <small>{mealCaloriesLine(p)}</small>}</span><ChevronRight /></Button></div>)}
   </div>;
 }

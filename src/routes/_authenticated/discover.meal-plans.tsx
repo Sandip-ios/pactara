@@ -36,6 +36,6 @@ function MealPlansList() {
     <DiscoverHeader title="Meal plans" />
     <div ref={chips} className="p5-rail p5-goal-rail" aria-label="Way of eating">{MEAL_DISCOVER_DIETS.filter(d => !teen || d !== 'keto').map(d => <Button variant="ghost" key={d} aria-pressed={chosen === d} className={`p5-chip ${chosen === d ? 'p5-purple' : 'p5-white'}`} onClick={() => void navigate({ search: d === 'all' ? {} : { diet: d }, replace: true })}>{d === 'all' ? 'All' : MEAL_DIETS.find(o => o.value === d)?.label}</Button>)}</div>
     <p className="px-4 pb-3 text-[13px] text-[var(--new-disabled-text)]">{list.length} plans</p>
-    <div className="md-list">{query.isPending ? <DiscoverListSkeleton /> : query.isError ? <div className="p5-error" role="alert"><strong>Couldn't load meal plans</strong><Button variant="ghost" className="p5-link ml-3" onClick={() => void query.refetch()}>Try again</Button></div> : list.map(p => <MealPlanCard plan={p} key={p.slug} full />)}</div>
+    <div className="md-list">{query.isPending ? <DiscoverListSkeleton /> : query.isError ? <div className="p5-error" role="alert"><strong>Couldn't load meal plans</strong><Button variant="ghost" className="p5-link ml-3" onClick={() => void query.refetch()}>Try again</Button></div> : list.map(p => <MealPlanCard plan={p} key={p.slug} full nutrition={!teen} />)}</div>
   </div>;
 }

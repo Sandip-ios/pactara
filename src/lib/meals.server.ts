@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isUnder18 } from './redesign-profile';
+import { canSeeNutrition } from './meals';
 import { foodPortions, newlyAddedFoodIds, mealForViewer, mealCopyCredit, buildSnapshot, type Meal, type Food, type MealInput, type MealFood, type MealSnapshot, type Nutrition } from './meals';
 type Context={supabase:SupabaseClient;userId:string};
 export async function mealAccess(context:Context) {
@@ -9,7 +9,7 @@ export async function mealAccess(context:Context) {
  if(versionError||!newVersion) throw new Error('Not available');
  const pref=Array.isArray(prefs)?prefs[0]:prefs;
  if(!pref) throw new Error('Could not load your settings');
- const under18=isUnder18((pref as Record<string,unknown>|null)?.['birthday'] as string|null);
+ const under18=!canSeeNutrition((pref as Record<string,unknown>|null)?.['birthday'] as string|null);
  return {admin,under18};
 }
 export async function visibleMealOwner(context:Context,target:string) {

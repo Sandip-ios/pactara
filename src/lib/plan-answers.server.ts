@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isUnder18 } from "./redesign-profile";
+import { canSeeNutrition } from "./meals";
 import { EMPTY_PLAN_ANSWERS, teenSafe, teenViolation, type MealPlan, type PlanAnswersRow } from "./meal-quiz";
 
 type Context = { supabase: SupabaseClient; userId: string };
@@ -8,7 +8,7 @@ async function teenFor(context: Context): Promise<boolean> {
   const { data, error } = await context.supabase.rpc("get_my_app_prefs");
   if (error) throw new Error("Could not load your settings");
   const pref = (Array.isArray(data) ? data[0] : data) as { birthday?: string | null } | null;
-  return isUnder18(pref?.birthday ?? null);
+  return !canSeeNutrition(pref?.birthday ?? null);
 }
 
 function pick(row: Record<string, unknown> | null | undefined): PlanAnswersRow {

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { isUnder18 } from './redesign-profile';
+/** The one rule for showing calorie and macro numbers: under-18 viewers never see them; a missing birthday keeps numbers. */
+export function canSeeNutrition(birthday: string | null | undefined, today: Date = new Date()): boolean { return !isUnder18(birthday ?? null, today); }
 export const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Supplements'] as const;
 export type MealType = typeof MEAL_TYPES[number];
 export type Nutrition = { calories: number | null; protein: number | null; carbs: number | null; fat: number | null };

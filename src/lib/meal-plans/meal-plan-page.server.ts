@@ -7,6 +7,8 @@ type Context = { supabase: SupabaseClient; userId: string };
 
 export type MealPlanPage = {
   plan: MealPlanContent;
+  /** From canSeeNutrition: false for under-18 viewers. */
+  canSeeNutrition: boolean;
   allergies: string[];
   dislikes: string[];
   /** Set only when the member's current meal plan is this one. */
@@ -20,7 +22,7 @@ export type MealPlanPage = {
 export async function loadMealPlanPage(context: Context, slug: string): Promise<MealPlanPage | null> {
   const plan = getMealPlanContent(slug);
   if (!plan) return null;
-  const [{ answers }, mine] = await Promise.all([
+  const [{ answers, teen }, mine] = await Promise.all([
     loadPlanAnswers(context),
     context.supabase.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", context.userId).maybeSingle(),
   ]);
@@ -29,6 +31,7 @@ export async function loadMealPlanPage(context: Context, slug: string): Promise<
   const other = otherSlug ? getMealPlanContent(otherSlug) : null;
   return {
     plan,
+    canSeeNutrition: !teen,
     allergies: answers.allergies ?? [],
     dislikes: answers.dislikes ?? [],
     startedOn: mine.data?.plan_slug === slug ? (mine.data.started_on as string) : null,

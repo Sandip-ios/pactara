@@ -42,8 +42,8 @@ export function dailyAverages(plan: Pick<MealPlanContent, "entries" | "recipes" 
 }
 
 export const fmtNum = (n: number) => n.toLocaleString("en-US");
-export const mealLine = (r: Pick<MealRecipe, "time" | "kcal" | "protein_g">) => `${r.time} · ${r.kcal} cal · ${r.protein_g} g protein`;
-export const fruitLine = () => `${FRUIT.kcal} cal · ${FRUIT.protein_g} g protein`;
+export const mealLine = (r: Pick<MealRecipe, "time" | "kcal" | "protein_g">, nutrition = true) => (nutrition ? `${r.time} · ${r.kcal} cal · ${r.protein_g} g protein` : r.time);
+export const fruitLine = (nutrition = true) => (nutrition ? `${FRUIT.kcal} cal · ${FRUIT.protein_g} g protein` : "");
 export const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /* --------------------------------- dates --------------------------------- */

@@ -156,14 +156,14 @@ function rowsFor(ctx: Ctx, week: number, day: number): Row[] {
   });
 }
 
-function MealRow({ row, first, onOpen, eaten, onToggle }: { row: Row; first: boolean; onOpen?: () => void; eaten?: boolean; onToggle?: () => void }) {
+function MealRow({ row, first, onOpen, eaten, onToggle, nutrition }: { row: Row; first: boolean; onOpen?: () => void; eaten?: boolean; onToggle?: () => void; nutrition: boolean }) {
   const { entry, recipe } = row;
   const body = (
     <>
       <Tile name={entry.label} />
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-bold leading-snug">{entry.label}</span>
-        <span className="block text-[13px]" style={{ color: MUTED }}>{recipe ? mealLine(recipe) : fruitLine()}</span>
+        {(recipe || nutrition) && <span className="block text-[13px]" style={{ color: MUTED }}>{recipe ? mealLine(recipe, nutrition) : fruitLine(nutrition)}</span>}
         {(entry.leftovers || row.swapped) && (
           <span className="mt-1 flex flex-wrap gap-1">
             {entry.leftovers && <Tag>Leftovers</Tag>}
@@ -258,12 +258,12 @@ function Overview({ ctx }: { ctx: Ctx }) {
           <Chip tone="purple">{label(MEAL_DIETS, plan.primary_diet)}</Chip>
         </div>
         <p className="text-[15px] leading-[1.45]" style={{ color: "#292524" }}>{plan.summary}</p>
-        <div className={`grid gap-2 ${net ? "grid-cols-3" : "grid-cols-2"}`}>
+        {ctx.canSeeNutrition && <><div className={`grid gap-2 ${net ? "grid-cols-3" : "grid-cols-2"}`}>
           <NewStatBox value={fmtNum(avg.kcal)} label="cal a day" />
           <NewStatBox value={`${avg.protein} g`} label="protein a day" />
           {net && <NewStatBox value={`${avg.carbs} g`} label="net carbs a day" />}
         </div>
-        <p className="-mt-1 text-center text-[12px]" style={{ color: MUTED }}>Daily average across the plan</p>
+        <p className="-mt-1 text-center text-[12px]" style={{ color: MUTED }}>Daily average across the plan</p></>}
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-bold" style={{ color: G700 }}>Free from</span>
           <div className="flex flex-wrap gap-1.5">{freeFrom.map((f) => <Chip key={f}>{f}</Chip>)}</div>
@@ -332,7 +332,7 @@ function MealWeeks({ ctx }: { ctx: Ctx }) {
         <span className="flex items-center gap-2 text-[16px] font-bold leading-snug">{name}
           {started && date === ctx.today && <span className="rounded-full px-[7px] py-[2px] text-[10px] font-extrabold" style={{ color: PURPLE_TEXT, background: "#EDE9FE" }}>TODAY</span>}
         </span>
-        <span className="block text-[13px]" style={{ color: MUTED }}>{mealDaySubtext(ctx.plan, w, d, actualStartDay, date, ctx.today, q.data ?? [])}</span>
+        <span className="block text-[13px]" style={{ color: MUTED }}>{mealDaySubtext(ctx.plan, w, d, actualStartDay, date, ctx.today, q.data ?? [], ctx.canSeeNutrition)}</span>
       </span>
       <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
     </button>;
@@ -403,11 +403,11 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
           ))}
         </div>
 
-        <div className="flex flex-col gap-2.5 rounded-[18px] bg-white p-3.5">
-          <span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{`${DAYS[day - 1]![2]} totals`}</span>
-          <MacroGrid items={[{ value: fmtNum(t.kcal), label: "cal" }, { value: `${t.protein} g`, label: "protein" }, { value: `${t.carbs} g`, label: net ? "net carbs" : "carbs" }, { value: `${t.fat} g`, label: "fat" }]} />
+        {(ctx.canSeeNutrition || eatingEnabled) && <div className="flex flex-col gap-2.5 rounded-[18px] bg-white p-3.5">
+          {ctx.canSeeNutrition && <><span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{`${DAYS[day - 1]![2]} totals`}</span>
+          <MacroGrid items={[{ value: fmtNum(t.kcal), label: "cal" }, { value: `${t.protein} g`, label: "protein" }, { value: `${t.carbs} g`, label: net ? "net carbs" : "carbs" }, { value: `${t.fat} g`, label: "fat" }]} /></>}
           {eatingEnabled && <span className="text-[13px]" style={{ color: MUTED }}>{`${done} of ${rows.length} eaten`}</span>}
-        </div>
+        </div>}
 
         {SECTIONS.map((s) => {
           const list = rows.filter((r) => s.slots.includes(r.entry.slot));
@@ -417,7 +417,7 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
               <Label>{s.title}</Label>
               <div className="overflow-hidden rounded-[18px] bg-white">
                 {list.map((r, i) => (
-                  <MealRow key={r.entry.slot} row={r} first={i === 0} eaten={eaten.has(r.entry.slot)} onToggle={eatingEnabled ? () => toggle(r.entry.slot) : undefined}
+                  <MealRow key={r.entry.slot} row={r} first={i === 0} nutrition={ctx.canSeeNutrition} eaten={eaten.has(r.entry.slot)} onToggle={eatingEnabled ? () => toggle(r.entry.slot) : undefined}
                     onOpen={r.recipe ? () => ctx.go({ view: "recipe", recipe: r.recipe?.slug, week, day, slot: r.entry.slot }) : undefined} />
                 ))}
               </div>
@@ -463,10 +463,10 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
           <h1 className="text-[24px] font-extrabold leading-tight tracking-[-0.4px]">{r.name}</h1>
           <div className="flex flex-wrap justify-center gap-1.5"><Chip>{cap(r.meal)}</Chip><Chip>{r.time}</Chip><Chip>{servingsText(r)}</Chip></div>
         </div>
-        <div className="mt-4">
+        {ctx.canSeeNutrition && <div className="mt-4">
           <MacroGrid items={[{ value: fmtNum(r.kcal), label: "cal" }, { value: `${r.protein_g} g`, label: "protein" }, { value: `${net ? r.net_carbs_g : r.carbs_g} g`, label: net ? "net carbs" : "carbs" }, { value: `${r.fat_g} g`, label: "fat" }]} />
           {swapped && <p className="mt-2 text-center text-[12px]" style={{ color: MUTED }}>Numbers are for the original recipe. Swaps change them a little.</p>}
-        </div>
+        </div>}
       </div>
 
       <div className="flex flex-col gap-2.5 px-4 pt-2" style={{ paddingBottom: showEatenBar ? "calc(max(16px, env(safe-area-inset-bottom)) + 100px)" : "max(32px, env(safe-area-inset-bottom))" }}>

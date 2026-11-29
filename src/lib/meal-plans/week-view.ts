@@ -19,6 +19,7 @@ export function mealDaySubtext(
   date: string,
   today: string,
   eaten: readonly { eaten_on: string; slot: MealSlot }[],
+  nutrition = true,
 ): string {
   const entries = dayEntries(plan, week, day);
   if (actualStartDay !== null && date >= actualStartDay && date <= today) {
@@ -31,7 +32,7 @@ export function mealDaySubtext(
     ...(meals ? [`${meals} meal${meals === 1 ? "" : "s"}`] : []),
     ...(snacks ? [`${snacks} snack${snacks === 1 ? "" : "s"}`] : []),
   ].join(" + ");
-  return `${counts || "0 meals"} · ${fmtNum(dayTotals(plan, week, day).kcal)} cal`;
+  return nutrition ? `${counts || "0 meals"} · ${fmtNum(dayTotals(plan, week, day).kcal)} cal` : counts || "0 meals";
 }
 /** Shared overview/profile subtitle; the catalog has five daily slots. */
 export const mealPlanSubtitle = (weeks: number) => `${weeks} weeks · 3 meals and 2 snacks a day`;
