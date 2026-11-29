@@ -45,6 +45,18 @@ export async function workoutCard(w: { name: string; lines: string[]; imageUrl: 
     drawCover(ctx, image, OG_W - imgW, 0, imgW, OG_H);
     ctx.fillStyle = 'rgba(20,18,24,0.10)';
     ctx.fillRect(OG_W - imgW, 0, imgW, OG_H);
+    // Soft scrims drawn as 1px strips (eased) so there are no visible box edges.
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const top = Math.round(OG_H * 0.55);
+    for (let y = top; y < OG_H; y++) {
+      ctx.fillStyle = `rgba(20,18,24,${(0.75 * ease((y - top) / (OG_H - top))).toFixed(3)})`;
+      ctx.fillRect(OG_W - imgW, y, imgW, 1);
+    }
+    const fade = 110;
+    for (let i = 0; i < fade; i++) {
+      ctx.fillStyle = `rgba(20,18,24,${(1 - ease(i / fade)).toFixed(3)})`;
+      ctx.fillRect(OG_W - imgW + i, 0, 1, OG_H);
+    }
   }
   const x = 74, maxW = OG_W - imgW - x - 50;
   setFont(ctx, 800, 50);
@@ -57,11 +69,6 @@ export async function workoutCard(w: { name: string; lines: string[]; imageUrl: 
   setFont(ctx, 500, 48);
   ctx.fillStyle = '#D6D3D1';
   w.lines.slice(0, 3).forEach((line, i) => ctx.fillText(fitText(ctx, line, maxW), x, 350 + i * 85));
-  if (image) {
-    // keep the wordmark readable over the photo
-    ctx.fillStyle = 'rgba(20,18,24,0.55)';
-    ctx.fillRect(OG_W - 330, OG_H - 120, 330, 120);
-  }
   drawWordmark(ctx, OG_W - 46, OG_H - 41, 64);
   return toPng(bmp);
 }
