@@ -1,3 +1,8 @@
+# Check-in meal row matches Post
+- [x] Share the empty and attached meal row between Post and Check-in without changing other compose UI.
+- [x] Captured and reviewed ci-1-empty.png, ci-2-added.png and ci-3-post.png at 390x844/2x using browser-only fixtures; no database or seed writes. Check-in Add/Remove verified; attached cards have identical text, #FFEDE0 fill and 14px radius.
+- [x] Full suite: 1744 tests across 161 files passed, including database tests; typecheck and preview build clean. Temporary browser route removed; no database or seed writes used for captures.
+
 # Profile tabs: plans inside Workouts and Meals
 - [x] Combine own/member tabs and current meal-plan summaries without data writes.
 - [x] Full suite: 1594 passed, 114 database tests skipped to honor no writes; automatic typecheck/build clean. Reviewed public/qa/pt3-workouts.png, pt3-meals.png, pt3-empty.png at 390x844/2x with Inter loaded. Browser-only own/member combined tabs, legacy Plans link, empty sections, delayed dual-query loading and flag-off verified. No database/seed writes; existing launch-screen hydration warning remains outside scope.
