@@ -9,7 +9,9 @@
 .new-all-set { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; overflow: hidden; background: var(--new-all-set-background); color: var(--new-ink-deep); }
 .new-all-set-content { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(170px, calc(env(safe-area-inset-top) + 28px)) 28px 28px; text-align: center; }
 .new-all-set-avatar { display: flex; justify-content: center; }
-.new-all-set h1 { margin: 22px 0 0; font-size: 32px; font-weight: 800; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
+.new-all-set h1 { margin: 22px 0 0; font-size: 32px; font-weight: 800; line-height: 1.2; letter-spacing: 0; overflow-wrap: normal; }
+.new-all-set h1[data-size="28"] { font-size: 28px; }
+.new-all-set h1[data-size="24"] { font-size: 24px; overflow-wrap: anywhere; }
 .new-all-set p { margin: 12px 0 0; font-size: 16px; color: var(--new-muted); line-height: 1.45; overflow-wrap: anywhere; }
 .new-all-set-footer { background: transparent; padding-bottom: max(40px, env(safe-area-inset-bottom)); }
 .new-whats-new.with-progress .new-whats-new-content { min-height: calc(100% - max(60px, calc(env(safe-area-inset-top) + 12px)) - 22px); padding-top: 40px; }
