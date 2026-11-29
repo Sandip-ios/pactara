@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/meal-plans/$slug")({
     day: int(s["day"], 7),
     recipe: typeof s["recipe"] === "string" && s["recipe"].length <= 120 ? s["recipe"] : undefined,
     slot: SLOTS.includes(s["slot"] as never) ? (s["slot"] as MealPlanSearch["slot"]) : undefined,
+    from: s["from"] === "plan" ? "plan" : undefined,
   }),
   head: () => ({ meta: [
     { title: "Meal plan · Pactara" },

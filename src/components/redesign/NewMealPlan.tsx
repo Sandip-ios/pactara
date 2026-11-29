@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { mealBackTarget } from "@/lib/meal-plan-back";
 import { notFound, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,7 +24,7 @@ import {
   mealStartAction,
 } from "@/lib/meal-plans/plan-view";
 
-export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot };
+export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot; from?: "plan" };
 
 const INK = "#1C1917";
 const G700 = "#44403C";
@@ -38,7 +39,7 @@ const SECTIONS: { title: string; slots: MealSlot[] }[] = [
   { title: "Breakfast", slots: ["breakfast"] }, { title: "Lunch", slots: ["lunch"] }, { title: "Dinner", slots: ["dinner"] }, { title: "Snacks", slots: ["snack1", "snack2"] },
 ];
 
-type Ctx = MealPlanPage & { slug: string; today: string; anchor: string; go: (s: MealPlanSearch) => void; back: (fallback: MealPlanSearch) => void; exit: () => void };
+type Ctx = MealPlanPage & { slug: string; today: string; anchor: string; go: (s: MealPlanSearch) => void; back: (week: number, day: number) => void; exit: () => void; focusWeek?: number };
 
 export function NewMealPlan({ slug, search }: { slug: string; search: MealPlanSearch }) {
   const fn = useServerFn(getMealPlanPage);
@@ -54,8 +55,14 @@ export function NewMealPlan({ slug, search }: { slug: string; search: MealPlanSe
     ...q.data, slug, today,
     // Not started yet: browse as if the plan began this Monday.
     anchor: q.data.startedOn ?? mondayOf(today),
-    go: (s) => void navigate({ search: s }),
-    back: (fallback) => (canGoBack ? router.history.back() : void navigate({ search: fallback, replace: true })),
+    // In-plan navigation marks from=plan so Back knows history stays inside the plan.
+    go: (s) => void navigate({ search: { ...s, from: "plan" } }),
+    back: (w, d) => {
+      const t = mealBackTarget(search, w, d);
+      if (t.kind === "history" && canGoBack) router.history.back();
+      else void navigate({ search: t.kind === "replace" ? t.search : { view: "day", week: w, day: d }, replace: true });
+    },
+    focusWeek: (search.view ?? "overview") === "overview" ? search.week : undefined,
     exit: () => (canGoBack ? router.history.back() : void navigate({ to: "/home", replace: true })),
   };
   const view = search.view ?? "overview";
@@ -300,8 +307,9 @@ function MealWeeks({ ctx }: { ctx: Ctx }) {
   const actualStartDay = started ? mealStartLocalDate(ctx.startedAt) : null;
   const current = planToday(ctx.anchor, ctx.today, ctx.plan.weeks);
   const week = started ? current.week : 1;
-  const [allWeeks, setAllWeeks] = useState(false);
-  const [openWeek, setOpenWeek] = useState<number | null>(week);
+  const focus = ctx.focusWeek;
+  const [allWeeks, setAllWeeks] = useState(focus != null && focus !== week);
+  const [openWeek, setOpenWeek] = useState<number | null>(focus ?? week);
   const load = useServerFn(getMealPlanEaten);
   // One date-range read for the visible weeks, never one request per day.
   const from = planDate(ctx.anchor, ctx.today, allWeeks ? 1 : week, 1, ctx.plan.weeks);
@@ -375,7 +383,7 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
     <Shell>
       <div className="bg-white px-4 pb-3" style={{ paddingTop: TOP }}>
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center">
-          <Circle label="Back" onClick={() => ctx.back({})}><ChevronLeft size={24} /></Circle>
+          <Circle label="Back" onClick={() => ctx.back(week, day)}><ChevronLeft size={24} /></Circle>
           <div className="min-w-0 text-center">
             <div className="truncate text-[17px] font-extrabold">{ctx.plan.name}</div>
             <div className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: PURPLE }}>{`Week ${week} of ${ctx.plan.weeks}`}</div>
@@ -438,7 +446,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
   return (
     <Shell>
       <div className="bg-white px-4 pb-5" style={{ paddingTop: TOP }}>
-        <Circle label="Back" stone onClick={() => ctx.back({ view: "day", week, day })}><ChevronLeft size={24} /></Circle>
+        <Circle label="Back" stone onClick={() => ctx.back(week, day)}><ChevronLeft size={24} /></Circle>
         {swapped && (
           <div className="mt-3 flex items-start gap-2 rounded-[12px] px-3 py-2 text-[13px] leading-snug" style={{ background: "#F3EEFF", color: "#3B0764" }}>
             <Sparkles size={15} className="mt-[2px] shrink-0" style={{ color: PURPLE }} aria-hidden />
@@ -561,7 +569,7 @@ function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
     <Shell>
       <div className="bg-white px-4 pb-3" style={{ paddingTop: TOP }}>
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center">
-          <Circle label="Back" onClick={() => ctx.back({ view: "day", week })}><ChevronLeft size={24} /></Circle>
+          <Circle label="Back" onClick={() => ctx.back(week, 1)}><ChevronLeft size={24} /></Circle>
           <div className="min-w-0 text-center">
             <div className="truncate text-[17px] font-extrabold">{`Week ${week} groceries`}</div>
             <div className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: PURPLE }}>{ctx.plan.name}</div>

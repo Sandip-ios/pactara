@@ -60,7 +60,7 @@ export function MealPlanTopCard({ data }: { data: MealDiscoverData }) {
   const browse = () => void navigate({ to: '/discover/meal-plans' });
   const state = mealTopState(data);
   const active = activeMealToday(data, localToday());
-  if (state === 'active' && active) return <PlanSectionTopCard state="active" label="YOUR MEAL PLAN" image={<MealPlanEmoji plan={active.plan} />} name={active.plan.name} subtitle={`Week ${active.week} of 4 · Tonight: ${active.dinner}`} onOpen={() => void navigate({ to: '/meal-plans/$slug', params: { slug: active.plan.slug }, search: { view: 'day', week: active.week, day: active.day } })} quizTaken={!!(data.answers.meal_goal && data.answers.meal_rhythm && data.answers.dislikes != null)} onQuiz={() => void navigate({ to: '/find-meal-plan', search: { step: 1, goal: data.answers.meal_goal ?? undefined } })} />;
+  if (state === 'active' && active) return <PlanSectionTopCard state="active" label="YOUR MEAL PLAN" image={<MealPlanEmoji plan={active.plan} />} name={active.plan.name} subtitle={`Week ${active.week} of 4 · Tonight: ${active.dinner}`} onOpen={() => void navigate({ to: '/meal-plans/$slug', params: { slug: active.plan.slug } })} quizTaken={!!(data.answers.meal_goal && data.answers.meal_rhythm && data.answers.dislikes != null)} onQuiz={() => void navigate({ to: '/find-meal-plan', search: { step: 1, goal: data.answers.meal_goal ?? undefined } })} />;
   const match = mealDiscoverMatches(data);
   const best = data.plans.find(p => p.slug === match?.best.plan.slug);
   if (state === 'match' && match && best) {
