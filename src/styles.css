@@ -12,11 +12,11 @@
   --new-meal-hero-lilac-rose: linear-gradient(160deg, #EDE9FE 0%, #FFE4E6 100%);
   --new-meal-hero-yellow-peach: linear-gradient(160deg, #FEF3C7 0%, #FFEDE0 100%);
 }
-[data-meal-tone="green-yellow"] { background: var(--new-meal-hero); }
-[data-meal-tone="peach-rose"] { background: var(--new-meal-hero-peach-rose); }
-[data-meal-tone="blue-mint"] { background: var(--new-meal-hero-blue-mint); }
-[data-meal-tone="lilac-rose"] { background: var(--new-meal-hero-lilac-rose); }
-[data-meal-tone="yellow-peach"] { background: var(--new-meal-hero-yellow-peach); }
+[data-meal-tone="green-yellow"], .p51-plan-card .cover[data-meal-tone="green-yellow"] { background: var(--new-meal-hero); }
+[data-meal-tone="peach-rose"], .p51-plan-card .cover[data-meal-tone="peach-rose"] { background: var(--new-meal-hero-peach-rose); }
+[data-meal-tone="blue-mint"], .p51-plan-card .cover[data-meal-tone="blue-mint"] { background: var(--new-meal-hero-blue-mint); }
+[data-meal-tone="lilac-rose"], .p51-plan-card .cover[data-meal-tone="lilac-rose"] { background: var(--new-meal-hero-lilac-rose); }
+[data-meal-tone="yellow-peach"], .p51-plan-card .cover[data-meal-tone="yellow-peach"] { background: var(--new-meal-hero-yellow-peach); }
 
 /* Scoped redesign colors: classic surfaces do not inherit these tokens. */
 .redesign-step3, .new-sheet, .new-confirm {
