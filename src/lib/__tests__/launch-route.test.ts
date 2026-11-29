@@ -9,7 +9,6 @@ const base: LaunchFacts = {
   signupResume: null,
   goalGroupId: null,
   pactGroupId: null,
-  partnerPending: false,
 };
 
 describe("where a cold launch lands", () => {
@@ -29,13 +28,13 @@ describe("where a cold launch lands", () => {
     });
   });
   it("unfinished goal comes before an unsigned pact", () => {
-    expect(decideLaunch({ ...base, goalGroupId: "g1", pactGroupId: "g2", partnerPending: true })).toEqual({ to: "goal", groupId: "g1" });
+    expect(decideLaunch({ ...base, goalGroupId: "g1", pactGroupId: "g2" })).toEqual({ to: "goal", groupId: "g1" });
   });
-  it("unsigned pact comes before a waiting match", () => {
-    expect(decideLaunch({ ...base, pactGroupId: "g2", partnerPending: true })).toEqual({ to: "pact", groupId: "g2" });
+  it("unsigned pact opens the pact screen", () => {
+    expect(decideLaunch({ ...base, pactGroupId: "g2" })).toEqual({ to: "pact", groupId: "g2" });
   });
-  it("a match waiting for you opens the partner screen", () => {
-    expect(decideLaunch({ ...base, partnerPending: true })).toEqual({ to: "partner" });
+  it("partner matching is retired: a resumed signup goes back to signup, never /partner", () => {
+    expect(decideLaunch({ ...base, signupResume: { groupId: "solo1" } })).toEqual({ to: "signup" });
   });
   it("otherwise Home (even if you haven't checked in today)", () => {
     expect(decideLaunch(base)).toEqual({ to: "home" });

@@ -9,7 +9,8 @@
  *     except a shared-workout or shared-plan link (/w/…, /p/…), which works signed out
  *  3. a notification tap or deep link (including /w/… and /p/…) → that screen
  *  4. signup left part-way → resume it
- *  5. unfinished goal → /goal, unsigned pact → /pact, match waiting for you → /partner
+ *  5. unfinished goal → /goal, unsigned pact → /pact
+ *     (partner matching is retired, so no launch goes to /partner)
  *  6. otherwise Home
  */
 export type LaunchFacts = {
@@ -17,10 +18,9 @@ export type LaunchFacts = {
   signedIn: boolean;
   inviteGroupId: string | null;
   linkPath: string | null;
-  signupResume: { onPartner: boolean; groupId: string | null } | null;
+  signupResume: { groupId: string | null } | null;
   goalGroupId: string | null;
   pactGroupId: string | null;
-  partnerPending: boolean;
 };
 
 export type LaunchDestination =
@@ -28,11 +28,9 @@ export type LaunchDestination =
   | { to: "login" }
   | { to: "landing" }
   | { to: "link"; href: string }
-  | { to: "signup-partner"; groupId: string | null }
   | { to: "signup" }
   | { to: "goal"; groupId: string }
   | { to: "pact"; groupId: string }
-  | { to: "partner" }
   | { to: "home" };
 
 /** Links that open a page signed in or out (a shared workout or plan). */
@@ -48,10 +46,9 @@ export function decideLaunch(f: LaunchFacts): LaunchDestination {
     return f.native ? { to: "login" } : { to: "landing" };
   }
   if (f.linkPath) return { to: "link", href: f.linkPath };
-  if (f.signupResume) return f.signupResume.onPartner ? { to: "signup-partner", groupId: f.signupResume.groupId } : { to: "signup" };
+  if (f.signupResume) return { to: "signup" };
   if (f.goalGroupId) return { to: "goal", groupId: f.goalGroupId };
   if (f.pactGroupId) return { to: "pact", groupId: f.pactGroupId };
-  if (f.partnerPending) return { to: "partner" };
   return { to: "home" };
 }
 

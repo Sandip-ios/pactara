@@ -83,7 +83,9 @@ export const getPartnerState = createServerFn({ method: "GET" })
           .maybeSingle();
         partnerLeft = last?.ended_reason === "partner_left" && last?.ended_by === userId;
       }
-      return { ...base, partnerLeft, status: queue?.status === "waiting" ? "waiting" : "none", partnership: null };
+      // Matching is retired, so a leftover waiting row reads as "none" (row untouched).
+      const waiting = queue?.status === "waiting" && !srv.PARTNER_MATCHING_RETIRED;
+      return { ...base, partnerLeft, status: waiting ? "waiting" : "none", partnership: null };
     }
 
     const iAmOne = current.user_1_id === userId;
@@ -162,6 +164,8 @@ export const findPartner = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const srv = await import("./partners.server");
+    // Retired: never joins the queue or pairs anyone.
+    if (srv.PARTNER_MATCHING_RETIRED) return { matched: false, partnershipId: null, instant: false, retired: true };
     await srv.trackPartnerEvent(context.userId, "partner_search_started");
     return srv.searchForPartner(context.userId, { soloGroupId: data.soloGroupId });
   });
@@ -178,6 +182,8 @@ export const acceptPartnership = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const srv = await import("./partners.server");
     const { filterOptedIn, pushToUsers } = await import("./notify.server");
+    // Retired: no pending match is accepted or turned into a group.
+    if (srv.PARTNER_MATCHING_RETIRED) throw new Error("This match is no longer available");
 
     const { data: p } = await supabaseAdmin.from("partnerships").select("*").eq("id", data.partnershipId).maybeSingle();
     if (!p || (p.user_1_id !== userId && p.user_2_id !== userId)) throw new Error("Partnership not found");
@@ -283,6 +289,8 @@ export const requestNewPartner = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const srv = await import("./partners.server");
+    // Retired: no rematch and nobody is put back in line.
+    if (srv.PARTNER_MATCHING_RETIRED) return { matched: false, partnershipId: null, instant: false, retired: true };
     const current = await srv.currentPartnership(userId);
     if (current) {
       await supabaseAdmin

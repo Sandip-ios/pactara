@@ -93,7 +93,6 @@ import {
   Plus,
   Star,
   Users,
-  Handshake,
 
   X,
 } from "lucide-react";
@@ -112,6 +111,7 @@ import {
   recordAuthenticatedOnboardingStep,
 } from "@/lib/onboarding-analytics.functions";
 import { getOnboardingJourney, signupStepToAnalytics } from "@/lib/onboarding-analytics";
+import { stepsFor, type StepKey } from "@/lib/signup-steps";
 import {
   clearContactsCache,
   getContactsAccess,
@@ -165,38 +165,6 @@ export const ICON_FOR_GOAL: Record<string, string> = {
   custom: "🎯",
 };
 
-type StepKey =
-  | "name"
-  | "email"
-  | "photo"
-  | "goal"
-  | "consistency"
-
-  | "commitment"
-  | "group"
-  | "company"
-  | "invite"
-  | "notify"
-  | "password"
-  | "greeting"
-  | "paywall"
-  | "personalGoal"
-  | "method";
-
-type Method = "people" | "partner";
-
-// Shared by everyone: who you are and what you're working toward.
-const SHARED_STEPS: StepKey[] = ["name", "email", "photo", "consistency", "personalGoal"];
-
-function stepsFor(isInvited: boolean, method: Method | null): StepKey[] {
-  // Invite-link arrivals are joining an existing group, so they skip the
-  // accountability choice and all group setup.
-  if (isInvited) return [...SHARED_STEPS, "company", "password", "notify", "greeting"];
-  if (method === "people")
-    return [...SHARED_STEPS, "method", "commitment", "group", "company", "password", "invite", "notify", "greeting"];
-  if (method === "partner") return [...SHARED_STEPS, "method", "company", "password", "notify"];
-  return [...SHARED_STEPS, "method"];
-}
 
 
 
@@ -231,9 +199,6 @@ function SignupFlow() {
   // Someone who closed the app part-way through (after their account existed)
   // comes back to the same screen rather than restarting or landing on Home.
   const [resume] = useState(() => getSignupResume());
-  const [method, setMethod] = useState<Method | null>(() =>
-    resume?.method === "people" || resume?.method === "partner" ? resume.method : null,
-  );
   // Reserved up-front so invite links point at the group's join screen even
   // though the group row is only created when signup finishes.
   const [pendingGroupId] = useState(
@@ -247,12 +212,10 @@ function SignupFlow() {
   const [invitedGroupId] = useState<string | null>(() => getPendingInvite());
   const isInvited = Boolean(invitedGroupId);
   const onboardingPath = isInvited ? "invitee" : "creator";
-  const STEPS = useMemo(() => stepsFor(isInvited, method), [isInvited, method]);
+  const STEPS = useMemo(() => stepsFor(isInvited), [isInvited]);
 
   const step = STEPS[stepIdx];
-  // Before a path is chosen, measure progress against the longer path.
-  const progressTotal = !isInvited && !method ? stepsFor(false, "people").length : STEPS.length;
-  const progress = ((stepIdx + 1) / progressTotal) * 100;
+  const progress = ((stepIdx + 1) / STEPS.length) * 100;
 
 
   // Invited users join an existing group, so the summary screen must reflect
@@ -280,10 +243,6 @@ function SignupFlow() {
     if (step === "goal") ensureGroupName();
     if (step === "password") {
       void provision();
-      return;
-    }
-    if (method === "partner" && stepIdx === STEPS.length - 1) {
-      goToPartner();
       return;
     }
     setStepIdx((i) => Math.min(i + 1, STEPS.length - 1));
@@ -320,27 +279,9 @@ function SignupFlow() {
   useEffect(() => {
     if (!provisioned || !step) return;
     if (step === "paywall") return;
-    saveSignupResume({ step, firstName, groupId: invitedGroupId ?? pendingGroupId, method: method ?? undefined });
-  }, [provisioned, step, firstName, invitedGroupId, pendingGroupId, method]);
+    saveSignupResume({ step, firstName, groupId: invitedGroupId ?? pendingGroupId });
+  }, [provisioned, step, firstName, invitedGroupId, pendingGroupId]);
 
-  const chooseMethod = (m: Method) => {
-    setMethod(m);
-    setStepIdx(SHARED_STEPS.length + 1);
-  };
-
-  // Partner seekers finish signup on the matching screen.
-  const goToPartner = () => {
-    // Keep the resume point on the notifications step so "back" on the
-    // partner intro returns here; cleared once the search starts.
-    saveSignupResume({ step: "notify", firstName, groupId: pendingGroupId, method: "partner", onPartner: true });
-    if (typeof sessionStorage !== "undefined") sessionStorage.setItem("show-welcome", "1");
-    if (typeof localStorage !== "undefined") {
-      // The intro offer shows after the pact is signed (set on the pact
-      // screen), not before — partner seekers haven't made a pact yet.
-      if (pendingGroupId) localStorage.setItem("active-group-id", pendingGroupId);
-    }
-    navigate({ to: "/partner", search: { solo: pendingGroupId }, replace: true });
-  };
 
 
   // Creates the account and the group up-front (right after the password step)
@@ -424,21 +365,6 @@ function SignupFlow() {
         clearPendingInvite();
         if (typeof localStorage !== "undefined") localStorage.setItem("active-group-id", pendingInvite);
 
-      } else if (method === "partner") {
-        // A personal space so they can check in and build a streak while a
-        // partner is found. The partnership itself gets its own space later.
-        await createGroupForUser({
-          data: {
-            id: pendingGroupId,
-            name: `${firstName.trim() || "My"}'s Pactara`,
-            emoji: "🎯",
-            durationDays: 90,
-            frequency: "daily",
-            daysPerWeek: 7,
-            kind: "solo",
-          },
-        });
-        goalGroupId = pendingGroupId;
       } else {
         goalGroupId = pendingGroupId;
         const finalGroupName = groupName.trim() || `${goalLabel} Crew`;
@@ -466,16 +392,6 @@ function SignupFlow() {
           await setMemberGoal({ data: { groupId: goalGroupId, goal: personalGoal.trim() } });
         } catch (err) {
           console.error("Saving personal goal during signup failed", err);
-        }
-      }
-      if (method) {
-        const { trackPartnerScreen } = await import("@/lib/partners.functions");
-        for (const event of [
-          "accountability_method_viewed",
-          "accountability_method_selected",
-          method === "partner" ? "find_partner_selected" : "bring_my_people_selected",
-        ]) {
-          await trackPartnerScreen({ data: { event } }).catch(() => undefined);
         }
       }
       const journey = getOnboardingJourney(onboardingPath);
@@ -634,7 +550,6 @@ function SignupFlow() {
         {step === "email" && <EmailStep firstName={firstName} email={email} setEmail={setEmail} />}
         {step === "photo" && <PhotoStep photo={photo} setPhoto={setPhoto} setPhotoFile={setPhotoFile} />}
         {step === "personalGoal" && <PersonalGoalStep goal={personalGoal} setGoal={setPersonalGoal} />}
-        {step === "method" && <MethodStep onChoose={chooseMethod} />}
 
 
         {step === "group" && (
@@ -687,7 +602,7 @@ function SignupFlow() {
               Skip for now
             </button>
           </>
-        ) : step === "notify" || step === "method" ? null : (
+        ) : step === "notify" ? null : (
           <PrimaryButton
             disabled={!canContinue || (step === "password" && finishing)}
             onClick={next}
@@ -738,42 +653,6 @@ export function PersonalGoalStep({ goal, setGoal }: { goal: string; setGoal: (v:
       />
       <div className="mt-1.5 text-right text-[12px]" style={{ color: TEXT_MUTED }}>
         {goal.length}/{GOAL_MAX}
-      </div>
-    </div>
-  );
-}
-
-/* ------------ Step: Choose accountability ------------ */
-function MethodStep({ onChoose }: { onChoose: (m: Method) => void }) {
-  const options: { id: Method; icon: ReactNode; title: string; text: string }[] = [
-    { id: "people", icon: <Users size={24} color={PURPLE} strokeWidth={2} />, title: "Bring my people", text: "Create a group with people you already know." },
-    { id: "partner", icon: <Handshake size={24} color={PURPLE} strokeWidth={2} />, title: "Find me a partner", text: "We'll match you with someone who wants accountability too." },
-  ];
-  return (
-    <div>
-      <h1 className="text-[40px] font-bold tracking-tight leading-[1.05]">How do you want to stay accountable?</h1>
-      <p className="mt-3 text-[16px]" style={{ color: TEXT_MUTED }}>
-        Choose what works best for you.
-      </p>
-      <div className="mt-8 flex flex-col gap-4">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onChoose(o.id)}
-            className="w-full rounded-2xl bg-white p-5 flex items-center text-left transition-all duration-200 active:scale-[0.98] hover:border-[#7C3AED]"
-            style={{ border: "1px solid #DDDDDD", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}
-          >
-            <span className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 mr-4" style={{ background: "#F5F3FF" }}>
-              {o.icon}
-            </span>
-            <span className="flex-1 min-w-0 pr-2">
-              <span className="block text-[17px] font-semibold leading-tight" style={{ color: "#222222" }}>{o.title}</span>
-              <span className="mt-1 block text-[14px] leading-tight" style={{ color: "#717171" }}>{o.text}</span>
-            </span>
-            <ArrowRight size={18} color={PURPLE} strokeWidth={2.5} className="ml-2 shrink-0" />
-          </button>
-        ))}
       </div>
     </div>
   );

@@ -30,7 +30,6 @@ import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { supabase } from "@/integrations/supabase/client";
 import { loadCheckInDraft, clearCheckInDraft, type CheckInDraft } from "@/lib/checkin-draft-store";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
-import { PartnerBanner } from "@/components/PartnerBanner";
 import { relationForGroup } from "@/lib/group-display";
 import { isNewMember as isNewAccount } from "@/lib/new-member";
 import { getPartnerState } from "@/lib/partners.functions";
@@ -492,7 +491,6 @@ function ClassicHomePage() {
           </div>
         )}
       </header>
-      <PartnerBanner />
 
       {/* One-time popover pointing at the "How Pactara works" button.
           Portaled to document.body so it stays fixed on screen instead of

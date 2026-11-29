@@ -13,7 +13,6 @@ import { getPendingPact } from "@/lib/pact.functions";
 import { getPendingGoal } from "@/lib/member-goal.functions";
 import { wasApprovedIntoCrew } from "@/lib/crew-join.functions";
 import { parseVersionParam, previewOverrideAllowed } from "@/lib/app-version";
-import { getPartnerState } from "@/lib/partners.functions";
 import { hasActiveMembership } from "@/lib/membership";
 import { didStartupChecksRun, useLaunchHold } from "@/lib/launch-screen";
 import { setLayoutOverlayState } from "@/lib/app-overlays";
@@ -35,7 +34,6 @@ export const Route = createFileRoute("/_authenticated")({
 // parallel, behind the launch screen), so the first run here is skipped.
 let pactCheckResolved = false;
 // Checked once per app launch so users can still leave the match screen.
-let matchCheckDone = false;
 // The launch's own run of the checks stands in for the first run here.
 let launchChecksConsumed = false;
 
@@ -55,19 +53,15 @@ function AuthLayout() {
     if (didStartupChecksRun() && !launchChecksConsumed) {
       launchChecksConsumed = true;
       pactCheckResolved = true;
-      matchCheckDone = true;
       setPactChecked(true);
       return;
     }
     let cancelled = false;
     (async () => {
       try {
-        const checkMatch = !matchCheckDone && pathname !== "/partner";
-        if (checkMatch) matchCheckDone = true;
-        const [goalRes, res, ps] = await Promise.all([
+        const [goalRes, res] = await Promise.all([
           getPendingGoal().catch(() => null),
           getPendingPact().catch(() => null),
-          checkMatch ? getPartnerState().catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         if (goalRes?.groupId) {
@@ -87,11 +81,6 @@ function AuthLayout() {
         }
         if (res?.groupId) {
           navigate({ to: "/pact/$groupId", params: { groupId: res.groupId }, replace: true });
-          return;
-        }
-        // App reopened with a match waiting for this user → show the match.
-        if (ps?.status === "pending" && ps.partnership && !ps.partnership.iAccepted) {
-          navigate({ to: "/partner", search: { solo: undefined }, replace: true });
           return;
         }
       } catch {

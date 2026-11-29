@@ -2,6 +2,11 @@
 import { filterOptedIn, pushToUsers } from "@/lib/notify.server";
 
 export const PARTNER_DAYS = 90;
+/**
+ * Partner matching is retired (partners become crews of 2). Nobody joins the
+ * queue and no new pair is created or activated. Existing rows stay untouched.
+ */
+export const PARTNER_MATCHING_RETIRED = true;
 const ACCEPT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const ACTIVE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 export const INACTIVE_DAYS = 4;
@@ -125,7 +130,11 @@ export async function currentPartnership(userId: string) {
 }
 
 /** Joins the pool, or pairs instantly with the best person already waiting. */
-export async function searchForPartner(userId: string, opts: { goal?: string | null; soloGroupId?: string | null }) {
+export async function searchForPartner(
+  userId: string,
+  opts: { goal?: string | null; soloGroupId?: string | null },
+): Promise<{ matched: boolean; partnershipId: string | null; instant: boolean; retired?: boolean }> {
+  if (PARTNER_MATCHING_RETIRED) return { matched: false, partnershipId: null, instant: false, retired: true };
   const db = await admin();
   await expireStaleMatches();
 

@@ -4,9 +4,8 @@ export type SignupResume = {
   step: string;
   firstName?: string;
   groupId?: string;
-  method?: "people" | "partner";
-  // Sitting on the partner intro screen (signup finished, search not started).
-  onPartner?: boolean;
+  // Older saves may still carry `method` / `onPartner` from the retired
+  // partner signup; they are ignored.
 };
 
 /**

@@ -7,7 +7,6 @@ import { claimDeferredInvite } from "@/lib/deferred-invite";
 import { getSignupResume } from "@/lib/signup-resume";
 import { getPendingGoal } from "@/lib/member-goal.functions";
 import { getPendingPact } from "@/lib/pact.functions";
-import { getPartnerState } from "@/lib/partners.functions";
 import { noteLaunchLink, takeLaunchLink } from "@/lib/launch-links";
 import { decideLaunch, type LaunchDestination } from "@/lib/launch-route";
 import { markStartupChecksRan } from "@/lib/launch-screen";
@@ -92,7 +91,7 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
   if (signedIn && !resume) prefetchHome(queryClient);
   const checksP =
     signedIn && !resume
-      ? Promise.all([orNull(getPendingGoal()), orNull(getPendingPact()), orNull(getPartnerState())])
+      ? Promise.all([orNull(getPendingGoal()), orNull(getPendingPact())])
       : null;
   const [invite, tapped, opened] = await Promise.all([inviteP, tappedP, openedP]);
   const linkPath = tapped ?? opened;
@@ -105,12 +104,10 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
 
   let goalGroupId: string | null = null;
   let pactGroupId: string | null = null;
-  let partnerPending = false;
   if (checksP && !invite && !linkPath) {
-    const [goal, pact, partner] = await checksP;
+    const [goal, pact] = await checksP;
     goalGroupId = goal?.groupId ?? null;
     pactGroupId = pact?.groupId ?? null;
-    partnerPending = partner?.status === "pending" && !!partner.partnership && !partner.partnership.iAccepted;
     markStartupChecksRan();
   }
   // A tapped notification or link wins at launch (priority order), so the
@@ -128,9 +125,8 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
     signedIn,
     inviteGroupId: invite,
     linkPath,
-    signupResume: resume ? { onPartner: !!resume.onPartner, groupId: resume.groupId ?? null } : null,
+    signupResume: resume ? { groupId: resume.groupId ?? null } : null,
     goalGroupId,
     pactGroupId,
-    partnerPending,
   });
 }

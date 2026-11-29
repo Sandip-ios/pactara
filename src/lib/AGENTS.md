@@ -19,3 +19,5 @@
 
 - Meal plan page: catalog content reaches the client only through `meal-plans/meal-plan-page.functions.ts` (never import catalog.json client-side); totals, swaps, groceries and week/day math are pure in `meal-plans/plan-view.ts`; progress lives in owner-only `member_meal_plans`/`meal_plan_eaten`, and an eaten tick never creates check-ins, posts, streaks or notifications. Why: the 900 KB catalog stays server-side and the rules stay testable.
 - Flag-gated Discover reads published meal summaries through meal-discover.functions.ts, with pure row/list/search/match rules in meal-discover.ts and server-only catalog averages; it reuses quiz answers and member progress. Why: teen exclusion and nutrition stay consistent without changing flag-off Discover or quiz matching.
+
+- Partner matching is retired: `PARTNER_MATCHING_RETIRED` in `partners.server.ts` blocks queueing, matching, accepting and rematching; signup has no partner path (`src/lib/signup-steps.ts`) and `/partner` redirects to Home. Partner tables, rows and group labels stay. Why: partners become crews of 2; no new pairs before the redesign rollout.

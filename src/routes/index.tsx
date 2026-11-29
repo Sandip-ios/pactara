@@ -18,16 +18,12 @@ export const Route = createFileRoute("/")({
         throw redirect({ to: "/login" });
       case "link":
         throw redirect({ href: dest.href });
-      case "signup-partner":
-        throw redirect({ to: "/partner", search: { solo: dest.groupId ?? undefined } });
       case "signup":
         throw redirect({ to: "/signup" });
       case "goal":
         throw redirect({ to: "/goal/$groupId", params: { groupId: dest.groupId } });
       case "pact":
         throw redirect({ to: "/pact/$groupId", params: { groupId: dest.groupId } });
-      case "partner":
-        throw redirect({ to: "/partner", search: { solo: undefined } });
       case "home":
         throw redirect({ to: "/home" });
       case "landing":
