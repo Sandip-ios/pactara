@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
+import { useVersionToast } from "@/components/redesign/new-toast";
 import { cheerWorkout, getWorkoutSession } from "@/lib/workouts.functions";
 import { MemberAvatar, LiveDot, elapsedLabel } from "@/components/groups/AccountabilityBits";
 import { trackWorkout } from "@/lib/workout-analytics";
@@ -19,6 +19,7 @@ export function WorkoutCheerSheet({
   sessionId: string;
   onClose: () => void;
 }) {
+  const toast = useVersionToast();
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: ["workout-session", sessionId],

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Ban, Flag, MoreHorizontal, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { newToastApi as toast } from "@/components/redesign/new-toast";
 import { addSocialPostComment, deleteSocialPostComment, getSocialPostComments, reportSocialPostComment } from "@/lib/posts.functions";
 import { setUserBlock } from "@/lib/safety.functions";
 import { reportConfirmation, reportReasons, type SafetyReport } from "@/lib/safety-rules";

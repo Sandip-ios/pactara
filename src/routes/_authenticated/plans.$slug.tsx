@@ -17,7 +17,7 @@ import {
   Share,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
+import { useVersionToast } from "@/components/redesign/new-toast";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewPlanPage } from "@/components/redesign/NewPlanPage";
 import { LeavePlanSheet, PlanOptionsSheet, SwitchPlanSheet, planWeekTitle } from "@/components/plans/PlanSheets";
@@ -54,6 +54,7 @@ function PlanRoute() {
 }
 
 function PlanDetailPage() {
+  const toast = useVersionToast();
   const { slug } = Route.useParams();
   const navigate = useNavigate();
   const router = useRouter();

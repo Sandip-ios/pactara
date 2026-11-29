@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Info, Play, RotateCw } from "lucide-react";
-import { toast } from "sonner";
+import { useVersionToast } from "@/components/redesign/new-toast";
 import { SwitchPlanSheet } from "@/components/plans/PlanSheets";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
@@ -68,6 +68,7 @@ const C = {
 
 /** One plan day as a full page. Viewing and starting workouts are free. */
 function PlanDayPage() {
+  const toast = useVersionToast();
   const { slug } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();

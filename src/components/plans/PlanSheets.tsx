@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
+import { useVersionToast } from "@/components/redesign/new-toast";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { ConfirmSheet } from "@/components/workout/ConfirmSheet";
 import { FONT, W } from "@/components/workout/WorkoutBits";
@@ -53,6 +53,7 @@ export function PlanOptionsSheet({
 
 /** "Leave Build Muscle?" confirm, then leaves and refreshes everything that shows the plan. */
 export function LeavePlanSheet({ plan, open, onClose, onLeft }: { plan: MyActivePlan | null; open: boolean; onClose: () => void; onLeft?: () => void }) {
+  const toast = useVersionToast();
   const qc = useQueryClient();
   const leave = useServerFn(leavePlan);
   const [busy, setBusy] = useState(false);
