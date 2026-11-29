@@ -13,11 +13,13 @@ export async function handleReportAlert(request: Request): Promise<Response> {
   if (claim.error) return Response.json({ ok: false }, { status: 503 });
   if (!claim.data) return Response.json({ ok: true });
   try {
-    const report = await admin.from('content_reports').select('target_type,reported_user_id,reason').eq('id', input.data.reportId).single();
+    const report = await admin.from('content_reports').select('target_type,target_id,reported_user_id,reason').eq('id', input.data.reportId).single();
     if (report.error || !report.data) throw Error('Report unavailable');
     const person = await admin.from('profiles').select('username').eq('id', report.data.reported_user_id).maybeSingle();
     if (person.error) throw Error('Member unavailable');
-    const message = reportAlertMessage(report.data.target_type, person.data?.username ?? null, report.data.reason);
+    const crew = report.data.target_type === 'crew' && report.data.target_id ? await admin.from('groups').select('name').eq('id', report.data.target_id).maybeSingle() : null;
+    if (crew?.error) throw Error('Crew unavailable');
+    const message = reportAlertMessage(report.data.target_type, person.data?.username ?? null, report.data.reason, crew?.data?.name ?? null);
     const result = await deliverReportAlerts(async () => {
       const recipient = z.string().uuid().safeParse(process.env['REPORT_ALERT_USER_ID']);
       if (!recipient.success) return false;

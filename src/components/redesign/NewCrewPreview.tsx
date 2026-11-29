@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, Copy, Flag, Lock, MoreHorizontal } from "lucide-react";
 import { newToastApi as toast } from "./new-toast";
-import { cancelCrewJoinRequest, getCrewPreview, requestCrewJoin } from "@/lib/crew-join.functions";
+import { cancelCrewJoinRequest, getCrewPreview, reportCrew, requestCrewJoin } from "@/lib/crew-join.functions";
+import { reportConfirmation } from "@/lib/safety-rules";
+import { NewReportSheet } from "./NewReportSheet";
 import { Button } from "@/components/ui/button";
 import { CrewAvatarOverlap } from "./CrewAvatars";
 import { NewSheet, NewSheetRow } from "./NewSheet";
@@ -22,6 +24,8 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const sendReport = useServerFn(reportCrew);
   const { data, isLoading, error } = useQuery({
     queryKey: ["crew-preview", groupId],
     queryFn: () => getCrewPreview({ data: { groupId } }),
@@ -153,9 +157,24 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
               }
             }}
           />
-          <NewSheetRow simple title="Report this crew" leading={<Flag size={22} />} onClick={() => { setMenu(false); void navigate({ to: "/support" }); }} />
+          <NewSheetRow simple title="Report this crew" leading={<Flag size={22} />} onClick={() => { setMenu(false); setTimeout(() => setReporting(true), 350); }} />
         </div>
       </NewSheet>
+      <NewReportSheet
+        open={reporting}
+        onOpenChange={setReporting}
+        title="Report this crew"
+        subtitle="What's going on? The crew won't know who reported it."
+        onSend={async ({ reason, details }) => {
+          try {
+            await sendReport({ data: { groupId, reason, details } });
+            setReporting(false);
+            toast.success(reportConfirmation());
+          } catch {
+            toast.error("Could not send report. Please try again.");
+          }
+        }}
+      />
     </div>
   );
 }

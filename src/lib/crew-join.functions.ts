@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { crewIdInput, requestIdInput, decisionInput, joinGoalInput, effectiveRequestStatus, type RequestStatus } from "./crew-join";
 import { MAX_GROUP_MEMBERS } from "./invite-resolver";
@@ -79,4 +80,10 @@ export const completeCrewJoinGoal = createServerFn({method:"POST"}).middleware([
 export const wasApprovedIntoCrew = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(input=>crewIdInput.parse(input)).handler(async({data,context})=>{
   const {data:rows}=await context.supabase.from("crew_join_requests").select("id").eq("group_id",data.groupId).eq("requester_id",context.userId).eq("status","approved").limit(1);
   return {approved:Boolean(rows?.length)};
+});
+export const reportCrew = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: { groupId: string; reason: string; details: string }) => z.object({ groupId: z.string().uuid(), reason: z.enum(["inappropriate_media", "harassment", "hate_or_threats", "spam_or_fake", "other"]), details: z.string().max(500) }).parse({ ...input, details: String(input?.details ?? "").trim().slice(0, 500) })).handler(async ({ data, context }) => {
+  // report_crew checks the reporter can see the crew and doesn't run it.
+  const { error } = await context.supabase.rpc("report_crew", { _id: data.groupId, _reason: data.reason, _details: data.details });
+  if (error) throw new Error("Could not send report. Please try again.");
+  return { ok: true };
 });
