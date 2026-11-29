@@ -359,3 +359,7 @@
 - [x] Replace only intro content/layout with the approved three emoji rows, Continue and Settings footer; preserve display rules, seen-date saving and Home destination.
 - [x] WebKit iPhone 14 captures at 390×844/2× and 375×667/2× saved to public/qa/wn-01.png and wn-02-se.png; compared against the supplied HTML side by side. Simulated 59px/34px safe areas and shorter scroll layout checked; Continue saved the seen date, opened Home and stayed dismissed after reload. Temporary draft member deleted.
 - [x] Full suite: 1563 tests across 143 files passed; typecheck and preview build clean. Not published.
+
+## Phase 7 screen 2: Pick your username
+- [x] Add persisted step selection, checked name-based prefill/suggestions, debounced input and unique-race handling; align intro progress and keyboard-safe Continue.
+- [x] WebKit iPhone 14 at 390×844/2×: four requested public/qa/un-* captures reviewed; available/taken, keyboard viewport 508px (Continue bottom 496px), Back, persisted resume, save/readback and existing-username skip verified. Both temporary draft members and their profiles removed. Full suite 1571 tests across 144 files passed; typecheck and preview build clean. Unpublished.

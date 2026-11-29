@@ -1,0 +1,28 @@
+.new-first-progress { padding: max(60px, calc(env(safe-area-inset-top) + 12px)) 24px 0; display: flex; gap: 12px; align-items: center; height: auto; }
+.new-first-progress .new-first-back { padding: 0; width: 22px; height: 22px; background: transparent; color: var(--new-ink-deep); border-radius: 0; }
+.new-first-progress .new-first-back svg { width: 22px; height: 22px; }
+.new-first-track { height: 5px; flex: 1; border-radius: 3px; overflow: hidden; background: var(--new-header-border); }
+.new-first-track > div { height: 100%; border-radius: 3px; background: var(--new-purple); }
+.new-first-open-shell { position: fixed; inset: 0; z-index: 90; background: var(--new-white); }
+.new-whats-new.with-progress .new-whats-new-content { min-height: calc(100% - max(60px, calc(env(safe-area-inset-top) + 12px)) - 22px); padding-top: 40px; }
+.new-whats-new.with-progress .new-first-progress { height: calc(max(60px, calc(env(safe-area-inset-top) + 12px)) + 22px); }
+.new-pick-username { --username-muted: #6B6660; --username-green: #16A34A; --username-disabled: #D9D2F5; position: fixed; inset: 0; z-index: 90; background: var(--new-white); color: var(--new-ink-deep); overflow: hidden; display: flex; flex-direction: column; }
+.new-username-content { padding: 40px 24px 24px; overflow-y: auto; flex: 1; min-height: 0; }
+.new-username-content h1 { margin: 0; font-size: 36px; font-weight: 800; line-height: 1.05; letter-spacing: 0; }
+.new-username-content > p { margin: 12px 0 0; font-size: 16px; color: var(--username-muted); line-height: 1.45; }
+.new-username-input { margin-top: 28px; height: 56px; border-radius: 16px; border: 1.5px solid var(--new-purple); padding: 0 16px; display: flex; align-items: center; gap: 0; font-size: 18px; }
+.new-username-input.invalid { border-color: var(--new-destructive); }
+.new-username-input > span { color: var(--new-chevron); }
+.new-username-input input { min-width: 0; width: 100%; flex: 1; border: 0; padding: 0; outline: none; background: transparent; color: var(--new-ink-deep); font-size: 18px; }
+.new-username-input svg { color: var(--username-green); width: 20px; height: 20px; stroke-width: 3; }
+.new-username-status { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--username-green); display: flex; gap: 6px; align-items: flex-start; }
+.new-username-status.error { color: var(--new-destructive); }
+.new-username-status svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+.new-username-or { margin-top: 22px; font-size: 14px; color: var(--username-muted); }
+.new-username-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.new-username-chips.taken { margin-top: 12px; }
+.new-username-chips .new-username-chip { height: 36px; border-radius: 18px; padding: 0 14px; background: var(--new-white); border: 1px solid var(--new-handle); color: var(--new-ink-deep); font-size: 14px; font-weight: 700; box-shadow: none; }
+.new-username-footer { flex-shrink: 0; padding: 12px 24px max(36px, env(safe-area-inset-bottom)); background: var(--new-white); }
+.new-username-footer.keyboard { padding-bottom: 12px; }
+.new-username-footer .new-username-continue { width: 100%; height: 56px; border-radius: 28px; background: var(--new-purple); color: var(--new-white); font-size: 17px; font-weight: 700; box-shadow: none; }
+.new-username-footer .new-username-continue:disabled { background: var(--username-disabled); opacity: 1; }

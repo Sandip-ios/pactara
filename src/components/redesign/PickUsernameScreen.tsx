@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, CircleX } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { availableUsernames, normalizeUsername, validUsername, savePickedUsername, type FirstOpenStep } from '@/lib/first-open';
+import { FirstOpenProgress } from './FirstOpenProgress';
+
+const check = async (candidate: string) => {
+  const { data, error } = await supabase.rpc('is_profile_username_available', { candidate });
+  if (error) throw new Error('Could not check your username. Please try again.');
+  return data === true;
+};
+export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: FirstOpenStep[]; onBack: () => void; onComplete: () => Promise<void> }) {
+  const [value, setValue] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [state, setState] = useState<'checking' | 'available' | 'taken' | 'invalid'>('checking');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [viewport, setViewport] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
+  const generation = useRef(0);
+  const initialized = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please sign in again.');
+      const { data, error: loadError } = await supabase.from('profiles').select('name').eq('id', auth.user.id).single();
+      if (loadError) throw loadError;
+      const names = await availableUsernames(data.name, check);
+      if (cancelled) return;
+      initialized.current = true;
+      setValue(names.prefill); setSuggestions(names.suggestions); setState('available');
+    })().catch(() => { if (!cancelled) { initialized.current = true; setError('Could not load suggestions. Enter a username to try again.'); } });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const update = () => setViewport({ height: vv?.height ?? window.innerHeight, top: vv?.offsetTop ?? 0, keyboard: window.innerHeight - (vv?.height ?? window.innerHeight) > 100 });
+    update(); vv?.addEventListener('resize', update); vv?.addEventListener('scroll', update);
+    return () => { vv?.removeEventListener('resize', update); vv?.removeEventListener('scroll', update); };
+  }, []);
+  const change = (candidate: string) => {
+    generation.current += 1;
+    setValue(normalizeUsername(candidate)); setError(''); setState(validUsername(normalizeUsername(candidate)) ? 'checking' : 'invalid');
+  };
+  useEffect(() => {
+    if (!initialized.current || state !== 'checking' || !validUsername(value)) return;
+    const version = generation.current;
+    const timer = setTimeout(() => {
+      check(value).then(available => { if (version === generation.current) setState(available ? 'available' : 'taken'); }).catch(e => { if (version === generation.current) setError(e.message); });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [value, state]);
+  const save = async () => {
+    if (state !== 'available' || busy) return;
+    setBusy(true); setError('');
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please sign in again.');
+      const result = await savePickedUsername(() => supabase.from('profiles').update({ username: value }).eq('id', auth.user.id));
+      if (result === 'taken') { setState('taken'); return; }
+      await onComplete();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save your username. Please try again.'); }
+    finally { setBusy(false); }
+  };
+  const invalid = state === 'taken' || state === 'invalid';
+  return <div className="redesign-step3 new-pick-username" style={viewport ? { height: viewport.height, top: viewport.top, bottom: 'auto' } : undefined}>
+    <FirstOpenProgress steps={steps} step="username" onBack={onBack} />
+    <div className="new-username-content">
+      <h1>Pick your username</h1>
+      <p>New in Pactara: people can find and tag you. We made this from your name. Change it now or any time.</p>
+      <div className={`new-username-input${invalid ? ' invalid' : ''}`}><span>@</span><input aria-label="Username" aria-invalid={invalid} aria-describedby="username-status" value={value} onChange={e => change(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={!initialized.current || busy} />{state === 'available' && <Check aria-label="Available" />}</div>
+      <div id="username-status" aria-live="polite" className={`new-username-status${invalid || error ? ' error' : ''}`}>
+        {(invalid || error) && <CircleX />}
+        {error || (state === 'available' ? "It's available." : state === 'taken' ? 'That username is taken. Try one of these:' : state === 'invalid' ? 'Use 3 to 30 letters, numbers, dots or underscores.' : '')}
+      </div>
+      {state !== 'taken' && suggestions.length > 0 && <div className="new-username-or">Or try</div>}
+      <div className={`new-username-chips${state === 'taken' ? ' taken' : ''}`}>{suggestions.map(name => <Button key={name} variant="outline" className="new-username-chip" disabled={busy} onClick={() => change(name)}>{name}</Button>)}</div>
+    </div>
+    <div className={`new-username-footer${viewport?.keyboard ? ' keyboard' : ''}`}><Button className="new-username-continue" onClick={save} disabled={state !== 'available' || busy}>Continue<ArrowRight /></Button></div>
+  </div>;
+}
