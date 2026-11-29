@@ -1,8 +1,14 @@
 import { OG_H, OG_W, decodeImage, drawCover, drawWordmark, fillPurple, fitText, genericCard, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
 
 /** Profile link card: avatar left, name and @username right, wordmark. No counts. */
-export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }): Promise<Uint8Array> {
-  const [, avatar] = await Promise.all([loadFonts(), loadImage(p.avatarUrl)]);
+export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }, fallbackBytes?: () => Promise<Uint8Array | null>): Promise<Uint8Array> {
+  const [, resolvedAvatar] = await Promise.all([loadFonts(), loadImage(p.avatarUrl, 'profile')]);
+  let avatar = resolvedAvatar;
+  if (!avatar && fallbackBytes) {
+    const bytes = await fallbackBytes();
+    avatar = bytes ? decodeImage(bytes) : null;
+    if (!avatar) console.warn('[og/profile] initial fallback: original avatar unavailable or undecodable');
+  }
   const { bmp, ctx } = newCard();
   fillPurple(ctx);
   const size = 366, x = 82, y = 132, ring = 14;
@@ -34,7 +40,7 @@ export async function profileCard(p: { name: string; username: string | null; av
 
 /** Workout link card: dark, WORKOUT label, name, three exercise lines, first exercise image right. */
 export async function workoutCard(w: { name: string; lines: string[]; imageUrl: string | null }): Promise<Uint8Array> {
-  const [, image] = await Promise.all([loadFonts(), loadImage(w.imageUrl)]);
+  const [, image] = await Promise.all([loadFonts(), loadImage(w.imageUrl, 'workout')]);
   const { bmp, ctx } = newCard();
   ctx.fillStyle = '#141218';
   ctx.fillRect(0, 0, OG_W, OG_H);

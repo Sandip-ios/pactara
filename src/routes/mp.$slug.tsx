@@ -1,3 +1,4 @@
+import "@/components/shared-link-page.css";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Utensils } from "lucide-react";
@@ -108,7 +109,7 @@ function SharedMealPlanPage() {
 
   if (!plan) {
     return (
-      <div className="fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
+      <div className="shared-link-page fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
         <header className="sticky top-0 z-10 flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]" style={{ background: W.bg }}>
           <span className="text-[22px] font-black tracking-[-0.5px]" aria-label="Pactara">
             <span style={{ color: W.purple }}>P</span>
@@ -160,11 +161,11 @@ function SharedMealPlanPage() {
 
   // Until the session check settles: background and header only.
   if (auth !== "out") {
-    return <div className="min-h-[100dvh] w-full" style={{ background: PAGE, fontFamily: FONT, color: INK }}><div style={{ background: HERO }} className="pb-4">{header}</div></div>;
+    return <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: PAGE, fontFamily: FONT, color: INK }}><div style={{ background: HERO }} className="pb-4">{header}</div></div>;
   }
 
   return (
-    <div className="min-h-[100dvh] w-full" style={{ background: PAGE, color: INK, fontFamily: FONT }}>
+    <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: PAGE, color: INK, fontFamily: FONT }}>
       <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden" style={{ background: HERO }}>
         {header}
         <span className="absolute right-6 text-[72px] leading-none" style={{ top: "calc(env(safe-area-inset-top) + 60px)" }} aria-hidden>

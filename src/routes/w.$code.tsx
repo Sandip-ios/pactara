@@ -1,3 +1,4 @@
+import "@/components/shared-link-page.css";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -121,7 +122,7 @@ function SharedWorkoutPage() {
     // Same frame as the other pushed screens (Edit workout, plan page): a fixed
     // full-screen scroll container that ignores the body's status-bar padding,
     // so the header clears the status bar once, not twice.
-    <div ref={scrollRef} className="fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
+    <div ref={scrollRef} className="shared-link-page fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
       {auth === "out" ? (
         <header className="sticky top-0 z-10 flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]" style={{ background: W.bg }}>
           <span className="text-[22px] font-black tracking-[-0.5px]" aria-label="Pactara">

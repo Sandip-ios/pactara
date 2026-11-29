@@ -1,3 +1,4 @@
+import "@/components/shared-link-page.css";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ListChecks } from "lucide-react";
@@ -86,7 +87,7 @@ function SharedPlanPage() {
 
   if (!plan) {
     return (
-      <div className="flex min-h-[100dvh] w-full flex-col items-center gap-5 px-6 pt-28 text-center" style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
+      <div className="shared-link-page flex min-h-[100dvh] w-full flex-col items-center gap-5 px-6 pt-28 text-center" style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
         <span className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: W.lilacSoft, color: W.violet }} aria-hidden>
           <ListChecks size={28} />
         </span>
@@ -110,7 +111,7 @@ function SharedPlanPage() {
   const cover = planCoverAt(plan.coverUrl, 900, 1200);
 
   return (
-    <div className="min-h-[100dvh] w-full" style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
+    <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
       <div className="relative flex min-h-[520px] flex-col justify-between overflow-hidden" style={{ background: "#2E1065" }}>
         {cover && <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async" />}
         <div

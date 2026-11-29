@@ -12,9 +12,9 @@ export const Route = createFileRoute("/api/public/og/profile/$handle")({
         let png: Uint8Array;
         try {
           const handle = cleanHandle(String(params.handle ?? ""));
-          const { loadPublicProfile } = await import("@/lib/public-profile.server");
-          const p = handle ? await loadPublicProfile(handle, 400) : ({ state: "unavailable" } as const);
-          png = p.state === "unavailable" ? await genericCard() : await profileCard(p);
+          const { loadPublicProfile, originalPublicAvatar } = await import("@/lib/public-profile.server");
+          const p = handle ? await loadPublicProfile(handle, 400, "origin") : ({ state: "unavailable" } as const);
+          png = p.state === "unavailable" ? await genericCard() : await profileCard(p, () => handle ? originalPublicAvatar(handle) : Promise.resolve(null));
         } catch (e) {
           console.error("[og/profile] render failed", e);
           png = await genericCard();

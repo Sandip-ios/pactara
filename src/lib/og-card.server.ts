@@ -33,14 +33,22 @@ export async function loadFonts() {
 }
 
 /** Fetch a JPEG or PNG and decode it; null on any failure. */
-export async function loadImage(url: string | null | undefined): Promise<PImage.Bitmap | null> {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return decodeImage(new Uint8Array(await res.arrayBuffer()));
-  } catch {
+export async function loadImage(url: string | null | undefined, context = 'image'): Promise<PImage.Bitmap | null> {
+  const fallback = (reason: string, details: Record<string, unknown> = {}) => {
+    // Never log signed URLs or their tokens.
+    console.warn(`[og/${context}] image fallback: ${reason}`, details);
     return null;
+  };
+  if (!url) return fallback('no resolved image URL');
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { Accept: 'image/png, image/jpeg' } });
+    if (!res.ok) return fallback('fetch failed', { status: res.status });
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const image = decodeImage(bytes);
+    if (!image) return fallback('unsupported format or decoder failure', { contentType: res.headers.get('content-type'), bytes: bytes.length });
+    return image;
+  } catch (error) {
+    return fallback(error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') ? 'fetch timed out after 15 seconds' : 'fetch exception', { error: error instanceof Error ? error.name : 'unknown' });
   }
 }
 

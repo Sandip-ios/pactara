@@ -1,3 +1,4 @@
+import "@/components/shared-link-page.css";
 import { createFileRoute, redirect, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Lock, User } from "lucide-react";
@@ -70,7 +71,7 @@ function Frame({ profile, handle, headerOnly = false }: { profile: PublicProfile
     : profile.state === "private" ? `After you sign up, your request goes to ${profile.firstName}.` : "Work out with your people on Pactara.";
 
   return (
-    <div className="fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
+    <div className="shared-link-page fixed inset-0 overflow-y-auto" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>
       <header className="sticky top-0 z-10 flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]" style={{ background: W.bg }}>
         <span className="text-[22px] font-black tracking-[-0.5px]" aria-label="Pactara">
           <span style={{ color: W.purple }}>P</span>

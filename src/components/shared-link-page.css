@@ -1,0 +1,12 @@
+/* Keep mobile shared links unchanged; constrain every band and pinned CTA on desktop. */
+@media (min-width: 481px) {
+  .shared-link-page > * {
+    width: 100%;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .shared-link-page > .fixed {
+    width: 480px;
+  }
+}

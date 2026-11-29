@@ -18,14 +18,15 @@ async function signImages(
   paths: string[],
   width: number,
   height?: number,
+  format?: "origin",
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   await Promise.all(
     paths.map(async (path) => {
       const { data } = await supabase.storage.from(bucket).createSignedUrl(path, TTL, {
         transform: height
-          ? { width, height, resize: "cover", quality: 75 }
-          : { width, resize: "contain", quality: 75 },
+          ? { width, height, resize: "cover", quality: 75, ...(format ? { format } : {}) }
+          : { width, resize: "contain", quality: 75, ...(format ? { format } : {}) },
       });
       if (data?.signedUrl) out.set(path, data.signedUrl);
     }),
@@ -38,9 +39,10 @@ export async function signAvatarThumbs(
   supabase: SupabaseClient,
   paths: (string | null | undefined)[],
   size = 192,
+  format?: "origin",
 ): Promise<Map<string, string>> {
   const unique = Array.from(new Set(paths.filter((p): p is string => !!p && !p.startsWith("http"))));
-  return signImages(supabase, "avatars", unique, size, size);
+  return signImages(supabase, "avatars", unique, size, size, format);
 }
 
 /** Check-in / comment media: images resized for phone screens, videos signed in one batch. */

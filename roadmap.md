@@ -388,3 +388,8 @@
 - [x] Review fixes verified in WebKit: title one line at 390 (36px) and 375 (34px), both 800/−0.8px/1.05; progress bars both x=58 to 366 at 390; keyboard input/status/Or try/chips visible above pinned Continue (bottom 496 with viewport 508), content scrollable. All five un-* captures refreshed/reviewed at 2×. Full suite 1571 passed; both temporary members and profiles removed. Unpublished.
 - [x] Add persisted step selection, checked name-based prefill/suggestions, debounced input and unique-race handling; align intro progress and keyboard-safe Continue.
 - [x] WebKit iPhone 14 at 390×844/2×: four requested public/qa/un-* captures reviewed; available/taken, keyboard viewport 508px (Continue bottom 496px), Back, persisted resume, save/readback and existing-username skip verified. Both temporary draft members and their profiles removed. Full suite 1571 tests across 144 files passed; typecheck and preview build clean. Unpublished.
+
+## Shared-link photo and desktop fixes
+- [x] Profile OG uses the public profile avatar signer with original-format transforms, logs fetch/format/timeout/signing failures without URL tokens and can recover original storage bytes. Production storage-path shape verified with a draft upload and profile.
+- [x] All four shared-link pages and unavailable states center content/header/pinned actions at 480px on desktop; 390px stays full width. Four requested captures saved in public/qa. Temporary member, uploads and flag removed; example-data file unchanged.
+- [x] Tests passed; production failure could not be reproduced locally, so exact production fallback cause remains unconfirmed until logged by the new diagnostics. Not published.

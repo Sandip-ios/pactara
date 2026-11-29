@@ -17,19 +17,38 @@ export async function findProfileRow(handle: string): Promise<ProfileRow | null>
   return (byId.data as ProfileRow | null) ?? null;
 }
 
-async function signAvatar(path: string | null, size = 192): Promise<string | null> {
+async function signAvatar(path: string | null, size = 192, format?: "origin"): Promise<string | null> {
   if (!path) return null;
   if (path.startsWith('https://')) return path;
   const { signAvatarThumbs } = await import('./media-urls');
-  return (await signAvatarThumbs(await admin(), [path], size)).get(path) ?? null;
+  const url = (await signAvatarThumbs(await admin(), [path], size, format)).get(path) ?? null;
+  if (!url) console.warn('[og/profile] avatar fallback: storage URL signing failed');
+  return url;
+}
+
+/** OG-only recovery when the transformed URL cannot be fetched/decoded on the server. */
+export async function originalPublicAvatar(handle: string): Promise<Uint8Array | null> {
+  const row = await findProfileRow(handle);
+  if (!row || profileState(row) === 'unavailable' || !row.avatar_url || row.avatar_url.startsWith('http')) return null;
+  try {
+    const { data, error } = await (await admin()).storage.from('avatars').download(row.avatar_url);
+    if (error || !data) {
+      console.warn('[og/profile] original avatar download failed', { reason: error?.name ?? 'no data' });
+      return null;
+    }
+    return new Uint8Array(await data.arrayBuffer());
+  } catch (error) {
+    console.warn('[og/profile] original avatar download exception', { reason: error instanceof Error ? error.name : 'unknown' });
+    return null;
+  }
 }
 
 /** Only fields the signed-out page shows; nothing is read for unavailable profiles. */
-export async function loadPublicProfile(handle: string, avatarSize = 192): Promise<PublicProfile> {
+export async function loadPublicProfile(handle: string, avatarSize = 192, avatarFormat?: "origin"): Promise<PublicProfile> {
   const row = await findProfileRow(handle);
   const state = profileState(row);
   if (state === 'unavailable' || !row) return { state: 'unavailable' };
-  const avatarUrl = await signAvatar(row.avatar_url, avatarSize);
+  const avatarUrl = await signAvatar(row.avatar_url, avatarSize, avatarFormat);
   if (state === 'private') return buildPublicProfile(row, { avatarUrl, plan: null, posts: [] });
   const [plan, posts] = await Promise.all([activePlan(row.id), publicPosts(row.id)]);
   return buildPublicProfile(row, { avatarUrl, plan, posts });
