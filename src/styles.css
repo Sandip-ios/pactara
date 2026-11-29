@@ -24,6 +24,7 @@
   --new-confirm-destructive: #B91C1C;
   --new-orange-icon: #EA580C;
   --new-soft: #EDE4FF;
+  --new-whats-new-tile: #EDE7FB;
   --new-post-attachment: #F5F0FF;
   --new-meal-surface: #FFF7ED;
   --new-meal-save: #FFEDD5;
@@ -73,6 +74,26 @@
   font-family: Inter, system-ui, sans-serif;
 }
 .redesign-step3 .new-plan-tile { background: linear-gradient(135deg, var(--new-purple), var(--new-home-plan-end)); }
+
+/* What's new: fixed overlay owns its insets, with a scrollable short-screen layout. */
+.new-whats-new { position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: var(--new-white); color: var(--new-ink-deep); }
+.new-whats-new-content { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; padding: calc(max(47px, env(safe-area-inset-top)) + 20px) 24px max(34px, env(safe-area-inset-bottom)); }
+.new-whats-new-kicker { font-size: 13px; font-weight: 800; letter-spacing: .6px; line-height: normal; color: var(--new-purple-text); }
+.new-whats-new h1 { margin: 4px 0 0; font-size: 30px; font-weight: 900; letter-spacing: -.8px; line-height: 1.1; }
+.new-whats-new-intro { margin: 8px 0 0; font-size: 15px; color: var(--new-muted); line-height: 1.4; }
+.new-whats-new-list { list-style: none; margin: 30px 0 0; padding: 0; display: flex; flex-direction: column; gap: 26px; }
+.new-whats-new-list li { display: flex; gap: 14px; align-items: flex-start; }
+.new-whats-new-emoji { display: flex; align-items: center; justify-content: center; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 14px; background: var(--new-whats-new-tile); }
+.new-whats-new-emoji.green { background: var(--new-green-soft); }
+.new-whats-new-emoji.orange { background: var(--new-meal-save); }
+.new-whats-new-emoji > span { display: flex; align-items: center; justify-content: center; flex: none; width: 48px; height: 48px; padding: 0; line-height: 1; font-size: 24px; font-family: "Apple Color Emoji", "Noto Color Emoji", sans-serif; overflow: visible; }
+.new-whats-new-item-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.new-whats-new-item-copy b { font-size: 17px; font-weight: 700; line-height: 1.25; }
+.new-whats-new-item-copy > span { font-size: 14px; color: var(--new-muted); line-height: 1.4; }
+.new-whats-new-footer { margin-top: auto; padding-top: 30px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.new-whats-new-continue, .new-whats-new-continue:hover { width: 100%; height: 54px; border-radius: 27px; background: var(--new-purple); color: var(--new-white); font-size: 16px; font-weight: 800; box-shadow: none; }
+.new-whats-new-footer p { margin: 0; text-align: center; font-size: 12px; line-height: normal; color: var(--new-disabled-text); }
+.new-whats-new-footer b { color: var(--new-ink-deep); font-weight: 700; }
 
 .new-avatar-fallback {
   --new-profile-avatar-bg: #E4DAFB;

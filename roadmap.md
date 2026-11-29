@@ -354,3 +354,8 @@
 - [x] Review fixes: comma-formatted calories, search diet line, five-tone sort-order gradient cycle; example-data file removed without changing the 15 draft rows. Recaptured and visually checked dr-02 through dr-07 at 390×844/2× with no browser errors; temporary member removed. Full tests passed, unpublished.
 - [x] Flag-only meal section, completed-match/active cards, published nutrition summaries, teen-safe search and See all. Discover parent now renders its lists; the index retains the existing redirect and preview flag.
 - [x] Eight 390×844/2× captures in public/qa/dr-01 through dr-08 reviewed. Real quiz save, one-match browse, retake, start/today view, adult search, teen row/search/list, Vegan filter and flag-off redirect verified. All 1554 tests passed; automatic typecheck/build clean. Temporary member and their answers/progress removed; 15 published example catalog rows stay only in this draft. Workout covers already missing in this draft use the unchanged fallback. No publish.
+
+## Phase 7 screen 1: What's new
+- [x] Replace only intro content/layout with the approved three emoji rows, Continue and Settings footer; preserve display rules, seen-date saving and Home destination.
+- [x] WebKit iPhone 14 captures at 390×844/2× and 375×667/2× saved to public/qa/wn-01.png and wn-02-se.png; compared against the supplied HTML side by side. Simulated 59px/34px safe areas and shorter scroll layout checked; Continue saved the seen date, opened Home and stayed dismissed after reload. Temporary draft member deleted.
+- [x] Full suite: 1563 tests across 143 files passed; typecheck and preview build clean. Not published.
