@@ -1,3 +1,7 @@
+# Approved Terms and confirmation capture
+- [x] Replace Terms exactly, preserve LegalPage, update Terms/Privacy titles only.
+- [x] Recaptured confirmation on actual NewHome/SocialPostCard through report controls with browser-only fixtures; captured and viewed Terms top and sections 5/6 at 390x844/2x. Approved text exact, 17 headings, 12 bullets, bold refund sentence and all 3 mailto links verified. Full suite: 1781 passed across 167 files including database checks. Temporary harness removed; zero accounts/profiles/reports remain. No publication.
+
 # Safety reports: alerts and 24-hour review
 - [x] Add insert-triggered per-report private alerts, independent channel failures and delivery logs; resolve push owner from REPORT_ALERT_USER_ID. Correct new-feed report wrapper to use authenticated caller_on_new_version rather than service-only is_new_version_user.
 - [ ] Push activation awaits owner adding REPORT_ALERT_USER_ID in Project Settings; email sending awaits a verified sender domain and built-in email setup. No provider or secret added, no real alerts sent.

@@ -4,9 +4,9 @@ import { LegalPage } from "@/components/LegalPage";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Pactara" },
+      { title: "Privacy Policy | Pactara" },
       { name: "description", content: "What Pactara collects, who can see it, and the choices you have." },
-      { property: "og:title", content: "Privacy Policy — Pactara" },
+      { property: "og:title", content: "Privacy Policy | Pactara" },
       { property: "og:description", content: "What Pactara collects, who can see it, and the choices you have." },
     ],
   }),
