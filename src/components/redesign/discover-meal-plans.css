@@ -6,7 +6,9 @@
 .md-emoji[data-tone="yellow-peach"] { background:var(--new-meal-hero-yellow-peach); }
 .md-hero { --md-emoji-size:104px; height:150px; width:100%; }
 .md-tile { width:52px; height:52px; border-radius:12px; }
-.md-plan-card { padding:0; }
+.md-plan-card { padding:0; display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:0; }
+.md-plan-card > .md-hero { flex-shrink:0; }
+.md-plan-card > .p5-card-body { flex:1 0 auto; }
 .md-plan-card > .p5-card-body { min-height:0; }
 .md-full-card { width:100%; }
 .md-for-you { position:absolute; left:12px; top:12px; background:var(--new-white); color:var(--new-ink); border-radius:999px; padding:4px 8px; font-size:10px; font-weight:800; }
