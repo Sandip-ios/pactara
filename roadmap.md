@@ -393,3 +393,7 @@
 - [x] Profile OG uses the public profile avatar signer with original-format transforms, logs fetch/format/timeout/signing failures without URL tokens and can recover original storage bytes. Production storage-path shape verified with a draft upload and profile.
 - [x] All four shared-link pages and unavailable states center content/header/pinned actions at 480px on desktop; 390px stays full width. Four requested captures saved in public/qa. Temporary member, uploads and flag removed; example-data file unchanged.
 - [x] Tests passed; production failure could not be reproduced locally, so exact production fallback cause remains unconfirmed until logged by the new diagnostics. Not published.
+
+## Meal plan week list
+- [x] Replace overview meals with week/day rows and batched eaten counts; hide eating controls before start. Pure row text and eating-visibility rules live in meal-plans/week-view.ts to keep browsing read-only and avoid per-row requests.
+- [x] Full suite: 1697 tests across 158 files passed; preview build clean. Four requested 390×844/2× screenshots reviewed in public/qa; real start, two eaten ticks read back on Sunday, future week navigation and unstarted recipe browsing verified. Temporary member, profile, meal progress, eaten ticks and subscription rows removed. No migrations or example-data file changes; unpublished.

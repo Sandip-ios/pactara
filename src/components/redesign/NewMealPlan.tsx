@@ -16,6 +16,7 @@ import { NewConfirm } from "./NewConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
+import { mealDaySubtext, mealEatingEnabled } from "@/lib/meal-plans/week-view";
 import {
   DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
@@ -78,7 +79,7 @@ function useEaten(ctx: Ctx, date: string) {
   const save = useServerFn(setMealEaten);
   const qc = useQueryClient();
   const key = ["meal-plan-eaten", ctx.slug, date];
-  const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { slug: ctx.slug, from: date, to: date } }), staleTime: 30_000 });
+  const q = useQuery({ queryKey: key, queryFn: () => fn({ data: { slug: ctx.slug, from: date, to: date } }), staleTime: 30_000, enabled: mealEatingEnabled(ctx.startedOn) });
   const m = useMutation({
     mutationFn: (v: { slot: MealSlot; eaten: boolean }) => save({ data: { slug: ctx.slug, eatenOn: date, slot: v.slot, eaten: v.eaten } }),
     onMutate: async (v) => {
@@ -88,7 +89,7 @@ function useEaten(ctx: Ctx, date: string) {
       return { prev };
     },
     onError: (_e, _v, c) => qc.setQueryData(key, c?.prev),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["today-meal"] }); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["meal-plan-eaten", ctx.slug] }); void qc.invalidateQueries({ queryKey: ["today-meal"] }); },
   });
   const eaten = new Set((q.data ?? []).map((r) => r.slot));
   return { eaten, toggle: (slot: MealSlot) => m.mutate({ slot, eaten: !eaten.has(slot) }) };
@@ -191,9 +192,6 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const { plan } = ctx;
   const avg = useMemo(() => dailyAverages(plan), [plan]);
   const net = usesNetCarbs(plan);
-  const rows = rowsFor(ctx, 1, 1);
-  const main = rows.filter((r) => !r.entry.slot.startsWith("snack"));
-  const snacks = rows.filter((r) => r.entry.slot.startsWith("snack"));
   const freeFrom = plan.free_from.filter((f) => f !== "Halal" && f !== "Kosher");
   const halal = plan.free_from.includes("Halal") || plan.free_from.includes("Kosher");
   const startFn = useServerFn(startMyMealPlan);
@@ -265,19 +263,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
       </section>
 
       <section className="flex flex-col gap-2.5 px-4 pt-5" style={{ paddingBottom: "130px" }}>
-        <span className="mx-1 text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>Week 1 · Monday</span>
-        <div className="overflow-hidden rounded-[18px] bg-white">
-          {main.map((r, i) => <MealRow key={r.entry.slot} row={r} first={i === 0} />)}
-          {snacks.length > 0 && (
-            <div className="flex w-full items-center gap-3 px-3.5 py-3" style={{ borderTop: "1px solid #F0EDE9" }}>
-              <Tile name={snacks[0]!.entry.label} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-bold">{`${snacks.length} snacks`}</span>
-                <span className="block truncate text-[13px]" style={{ color: MUTED }}>{snacks.map((s) => s.entry.label).join(", ")}</span>
-              </span>
-            </div>
-          )}
-        </div>
+        <MealWeeks ctx={ctx} />
         <div className="mt-2 overflow-hidden rounded-[18px] bg-white">
           <Collapsible title="Prep" text={plan.details.prep} first />
           <Collapsible title="Label checks" text={plan.details.label_checks} />
@@ -309,6 +295,58 @@ function Overview({ ctx }: { ctx: Ctx }) {
   );
 }
 
+function MealWeeks({ ctx }: { ctx: Ctx }) {
+  const started = mealEatingEnabled(ctx.startedOn);
+  const current = planToday(ctx.anchor, ctx.today, ctx.plan.weeks);
+  const week = started ? current.week : 1;
+  const [allWeeks, setAllWeeks] = useState(false);
+  const [openWeek, setOpenWeek] = useState<number | null>(week);
+  const load = useServerFn(getMealPlanEaten);
+  // One date-range read for the visible weeks, never one request per day.
+  const from = planDate(ctx.anchor, ctx.today, allWeeks ? 1 : week, 1, ctx.plan.weeks);
+  const to = planDate(ctx.anchor, ctx.today, allWeeks ? ctx.plan.weeks : week, 7, ctx.plan.weeks);
+  const q = useQuery({
+    queryKey: ["meal-plan-eaten", ctx.slug, from, to],
+    queryFn: () => load({ data: { slug: ctx.slug, from, to } }),
+    enabled: started, staleTime: 30_000,
+  });
+  const dayRows = (w: number) => DAYS.map(([, , name], i) => {
+    const d = i + 1;
+    const dinner = dayEntries(ctx.plan, w, d).find((e) => e.slot === "dinner");
+    const date = planDate(ctx.anchor, ctx.today, w, d, ctx.plan.weeks);
+    return <button key={name} type="button" onClick={() => ctx.go({ view: "day", week: w, day: d })}
+      className="flex w-full items-center gap-3 px-3.5 py-3 text-left" style={{ borderTop: i ? "1px solid #F0EDE9" : undefined }}>
+      <Tile name={dinner?.label ?? ""} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-[16px] font-bold leading-snug">{name}
+          {started && date === ctx.today && <span className="rounded-full px-[7px] py-[2px] text-[10px] font-extrabold" style={{ color: PURPLE_TEXT, background: "#EDE9FE" }}>TODAY</span>}
+        </span>
+        <span className="block text-[13px]" style={{ color: MUTED }}>{mealDaySubtext(ctx.plan, w, d, ctx.startedOn, date, ctx.today, q.data ?? [])}</span>
+      </span>
+      <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
+    </button>;
+  });
+  return <>
+    <div className="mx-1 flex items-center justify-between">
+      <span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{started ? "THIS WEEK" : "WEEK 1"}</span>
+      {started && <span className="text-[12px] font-extrabold" style={{ color: PURPLE }}>{`Week ${week} of ${ctx.plan.weeks}`}</span>}
+    </div>
+    <div className="overflow-hidden rounded-[18px] bg-white" data-meal-week-list>
+      {allWeeks ? Array.from({ length: ctx.plan.weeks }, (_, i) => i + 1).map((w) => <div key={w} style={{ borderTop: w > 1 ? "1px solid #F0EDE9" : undefined }}>
+        <button type="button" aria-expanded={openWeek === w} onClick={() => setOpenWeek(openWeek === w ? null : w)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+          <span className="flex-1 text-[16px] font-bold">Week {w}</span>
+          {openWeek === w ? <ChevronUp size={20} style={{ color: MUTED }} /> : <ChevronDown size={20} style={{ color: MUTED }} />}
+        </button>
+        {openWeek === w && dayRows(w)}
+      </div>) : dayRows(week)}
+      {started && !allWeeks && week < ctx.plan.weeks && <button type="button" onClick={() => { setAllWeeks(true); setOpenWeek(week); }}
+        className="block w-full px-3.5 py-3.5 text-left text-[14px] font-bold" style={{ color: PURPLE, borderTop: "1px solid #F0EDE9" }}>Show weeks {week + 1} to {ctx.plan.weeks}</button>}
+      {started && !allWeeks && week === ctx.plan.weeks && week > 1 && <button type="button" onClick={() => { setAllWeeks(true); setOpenWeek(week); }}
+        className="block w-full px-3.5 py-3.5 text-left text-[14px] font-bold" style={{ color: PURPLE, borderTop: "1px solid #F0EDE9" }}>All weeks</button>}
+    </div>
+  </>;
+}
+
 function Collapsible({ title, text, first }: { title: string; text: string; first?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
@@ -331,6 +369,7 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
   const t = dayTotals(ctx.plan, week, day);
   const net = usesNetCarbs(ctx.plan);
   const done = rows.filter((r) => eaten.has(r.entry.slot)).length;
+  const eatingEnabled = mealEatingEnabled(ctx.startedOn);
   return (
     <Shell>
       <div className="bg-white px-4 pb-3" style={{ paddingTop: TOP }}>
@@ -356,7 +395,7 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
         <div className="flex flex-col gap-2.5 rounded-[18px] bg-white p-3.5">
           <span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{`${DAYS[day - 1]![2]} totals`}</span>
           <MacroGrid items={[{ value: fmtNum(t.kcal), label: "cal" }, { value: `${t.protein} g`, label: "protein" }, { value: `${t.carbs} g`, label: net ? "net carbs" : "carbs" }, { value: `${t.fat} g`, label: "fat" }]} />
-          <span className="text-[13px]" style={{ color: MUTED }}>{`${done} of ${rows.length} eaten`}</span>
+          {eatingEnabled && <span className="text-[13px]" style={{ color: MUTED }}>{`${done} of ${rows.length} eaten`}</span>}
         </div>
 
         {SECTIONS.map((s) => {
@@ -367,8 +406,8 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
               <Label>{s.title}</Label>
               <div className="overflow-hidden rounded-[18px] bg-white">
                 {list.map((r, i) => (
-                  <MealRow key={r.entry.slot} row={r} first={i === 0} eaten={eaten.has(r.entry.slot)} onToggle={() => toggle(r.entry.slot)}
-                    onOpen={r.recipe ? () => ctx.go({ view: "recipe", recipe: r.recipe!.slug, week, day, slot: r.entry.slot }) : undefined} />
+                  <MealRow key={r.entry.slot} row={r} first={i === 0} eaten={eaten.has(r.entry.slot)} onToggle={eatingEnabled ? () => toggle(r.entry.slot) : undefined}
+                    onOpen={r.recipe ? () => ctx.go({ view: "recipe", recipe: r.recipe?.slug, week, day, slot: r.entry.slot }) : undefined} />
                 ))}
               </div>
             </div>
@@ -394,6 +433,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
   const { eaten, toggle } = useEaten(ctx, date);
   const notes = r.notes.filter((_, i) => !sw.usedNotes.has(i));
   const isEaten = !!slot && eaten.has(slot);
+  const showEatenBar = !!slot && mealEatingEnabled(ctx.startedOn);
   return (
     <Shell>
       <div className="bg-white px-4 pb-5" style={{ paddingTop: TOP }}>
@@ -418,7 +458,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 px-4 pt-2" style={{ paddingBottom: slot ? "calc(max(16px, env(safe-area-inset-bottom)) + 100px)" : "max(32px, env(safe-area-inset-bottom))" }}>
+      <div className="flex flex-col gap-2.5 px-4 pt-2" style={{ paddingBottom: showEatenBar ? "calc(max(16px, env(safe-area-inset-bottom)) + 100px)" : "max(32px, env(safe-area-inset-bottom))" }}>
         <Label>Ingredients</Label>
         <div className="overflow-hidden rounded-[18px] bg-white">
           {r.ingredients.map((ing, i) => (
@@ -463,7 +503,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
           </>
         )}
       </div>
-      {slot && (
+      {slot && showEatenBar && (
         <BottomBar>
           <button type="button" aria-pressed={isEaten} onClick={() => toggle(slot)}
             className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
