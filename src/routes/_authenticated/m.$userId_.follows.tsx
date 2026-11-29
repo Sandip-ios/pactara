@@ -4,7 +4,7 @@ import { NewSocialList } from '@/components/redesign/NewSocialList';
 import { socialListOptions } from '@/components/redesign/social-query';
 import { isNewProfileVisit } from '@/components/redesign/profile-query';
 
-export const Route = createFileRoute('/_authenticated/u/$userId_/follows')({
+export const Route = createFileRoute('/_authenticated/m/$userId_/follows')({
   validateSearch: (search: Record<string, unknown>): { socialTab: 'followers' | 'following' } => ({ socialTab: search['socialTab'] === 'following' ? 'following' : 'followers' }),
   loaderDeps: ({ search }) => ({ tab: search.socialTab }),
   loader: async ({ context, params, deps }) => { if (await isNewProfileVisit(context.queryClient)) await context.queryClient.ensureQueryData(socialListOptions(params.userId, deps.tab)); },

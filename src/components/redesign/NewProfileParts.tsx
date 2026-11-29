@@ -46,7 +46,7 @@ export function P51Stats({ userId, posts, followers, following, listsOpen }: { u
   return <div className="p51-counts">
     <div className="p51-stat"><strong>{posts}</strong><span>{statLabel('posts', posts)}</span></div>
     {(['followers', 'following'] as const).map(tab => listsOpen
-      ? <Button key={tab} variant="ghost" asChild className="p51-stat"><Link to="/u/$userId/follows" params={{ userId }} search={{ socialTab: tab }}><strong>{tab === 'followers' ? followers : following}</strong><span>{statLabel(tab, tab === 'followers' ? followers : following)}</span></Link></Button>
+      ? <Button key={tab} variant="ghost" asChild className="p51-stat"><Link to="/m/$userId/follows" params={{ userId }} search={{ socialTab: tab }}><strong>{tab === 'followers' ? followers : following}</strong><span>{statLabel(tab, tab === 'followers' ? followers : following)}</span></Link></Button>
       : <div key={tab} className="p51-stat"><strong>{tab === 'followers' ? followers : following}</strong><span>{statLabel(tab, tab === 'followers' ? followers : following)}</span></div>)}
   </div>;
 }

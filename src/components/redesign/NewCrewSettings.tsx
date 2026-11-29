@@ -103,7 +103,7 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
     </footer>}
     <NewSheet open={!!member && !remove} onOpenChange={(o) => { if (!o && !busy) setMemberId(null); }} title={member?.name ?? "Member"} subtitle={`In ${data.name} since ${member ? joinedCrewDate(member.joinedAt) : ""}`}>
       <div>
-        <NewSheetRow simple title="View profile" leading={<User size={22} />} trailing={<NewSheetChevron />} onClick={() => { if (member) navigate({ to: "/u/$userId", params: { userId: member.id } }); }} />
+        <NewSheetRow simple title="View profile" leading={<User size={22} />} trailing={<NewSheetChevron />} onClick={() => { if (member) navigate({ to: "/m/$userId", params: { userId: member.id } }); }} />
         <NewSheetRow simple disabled={busy} title={`Make ${member?.name.split(" ")[0] ?? "them"} run the crew`} leading={<Crown size={22} />} trailing={<NewSheetChevron />} onClick={() => void memberAction("transfer")} />
         <NewSheetRow simple destructive title={`Remove from ${data.name}`} leading={<UserMinus size={22} className="text-[var(--new-destructive)]" />} onClick={() => setRemove(true)} />
       </div>

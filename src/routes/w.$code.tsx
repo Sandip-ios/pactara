@@ -29,9 +29,17 @@ export const Route = createFileRoute("/w/$code")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
-        { name: "twitter:card", content: "summary" },
+        { name: "twitter:card", content: loaderData ? "summary_large_image" : "summary" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
+        ...(loaderData
+          ? [
+              { property: "og:image", content: `${SHARE_ORIGIN}/api/public/og/workout/${params.code}` },
+              { property: "og:image:width", content: "1200" },
+              { property: "og:image:height", content: "630" },
+              { name: "twitter:image", content: `${SHARE_ORIGIN}/api/public/og/workout/${params.code}` },
+            ]
+          : []),
       ],
       links: [{ rel: "canonical", href: url }],
     };

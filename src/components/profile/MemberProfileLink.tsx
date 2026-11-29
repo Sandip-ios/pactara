@@ -20,7 +20,7 @@ export function MemberProfileLink({
     );
   }
   return (
-    <Link to="/u/$userId" params={{ userId }} className={className}>
+    <Link to="/m/$userId" params={{ userId }} className={className}>
       {children}
     </Link>
   );

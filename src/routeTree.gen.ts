@@ -51,6 +51,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as JoinGroupIdRouteImport } from './routes/join.$groupId'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
+import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as WCodeRouteImport } from './routes/w.$code'
 import { Route as AuthenticatedAccountSettingsIndexRouteImport } from './routes/_authenticated/account-settings.index'
 import { Route as AuthenticatedAccountSettingsBlockedRouteImport } from './routes/_authenticated/account-settings.blocked'
@@ -76,6 +77,7 @@ import { Route as AuthenticatedExercisesExerciseIdRouteImport } from './routes/_
 import { Route as AuthenticatedGoalGroupIdRouteImport } from './routes/_authenticated/goal.$groupId'
 import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenticated/groups.index'
 import { Route as AuthenticatedGroupsGroupIdRouteImport } from './routes/_authenticated/groups.$groupId'
+import { Route as AuthenticatedMUserIdRouteImport } from './routes/_authenticated/m.$userId'
 import { Route as AuthenticatedMealPlansSlugRouteImport } from './routes/_authenticated/meal-plans.$slug'
 import { Route as AuthenticatedMealsNewRouteImport } from './routes/_authenticated/meals.new'
 import { Route as AuthenticatedPactGroupIdRouteImport } from './routes/_authenticated/pact.$groupId'
@@ -89,21 +91,21 @@ import { Route as AuthenticatedProfileEditRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProfilePreferencesRouteImport } from './routes/_authenticated/profile_.preferences'
 import { Route as AuthenticatedProfilePrivacyRouteImport } from './routes/_authenticated/profile_.privacy'
 import { Route as AuthenticatedProfileProgressRouteImport } from './routes/_authenticated/profile_.progress'
-import { Route as AuthenticatedUUserIdRouteImport } from './routes/_authenticated/u.$userId'
 import { Route as AuthenticatedWorkoutIndexRouteImport } from './routes/_authenticated/workout.index'
 import { Route as AuthenticatedWorkoutDoneRouteImport } from './routes/_authenticated/workout.done'
 import { Route as AuthenticatedWorkoutLogRouteImport } from './routes/_authenticated/workout.log'
 import { Route as AuthenticatedWorkoutsWorkoutIdRouteImport } from './routes/_authenticated/workouts_.$workoutId'
 import { Route as AuthenticatedWorkoutsNewRouteImport } from './routes/_authenticated/workouts_.new'
+import { Route as UHandleFollowsRouteImport } from './routes/u.$handle_.follows'
 import { Route as AuthenticatedCrewsGroupIdNextPactRouteImport } from './routes/_authenticated/crews.$groupId_.next-pact'
 import { Route as AuthenticatedCrewsGroupIdPactDoneRouteImport } from './routes/_authenticated/crews.$groupId_.pact-done'
 import { Route as AuthenticatedCrewsGroupIdPreviewRouteImport } from './routes/_authenticated/crews.$groupId_.preview'
 import { Route as AuthenticatedCrewsGroupIdRequestsRouteImport } from './routes/_authenticated/crews.$groupId_.requests'
 import { Route as AuthenticatedCrewsGroupIdSettingsRouteImport } from './routes/_authenticated/crews.$groupId_.settings'
 import { Route as AuthenticatedExercisesExerciseIdHowToRouteImport } from './routes/_authenticated/exercises.$exerciseId_.how-to'
+import { Route as AuthenticatedMUserIdFollowsRouteImport } from './routes/_authenticated/m.$userId_.follows'
 import { Route as AuthenticatedMealsMealIdEditRouteImport } from './routes/_authenticated/meals.$mealId.edit'
 import { Route as AuthenticatedPlansSlugDayRouteImport } from './routes/_authenticated/plans.$slug_.day'
-import { Route as AuthenticatedUUserIdFollowsRouteImport } from './routes/_authenticated/u.$userId_.follows'
 import { Route as AuthenticatedWorkoutsWorkoutIdEditRouteImport } from './routes/_authenticated/workouts_.$workoutId_.edit'
 import { Route as ApiPublicHooksAutoMissRouteImport } from './routes/api/public/hooks/auto-miss'
 import { Route as ApiPublicHooksDailyReminderRouteImport } from './routes/api/public/hooks/daily-reminder'
@@ -118,6 +120,8 @@ import { Route as ApiPublicInviteDeferRouteImport } from './routes/api/public/in
 import { Route as ApiPublicReferralInstallRouteImport } from './routes/api/public/referral/install'
 import { Route as ApiPublicReferralLinkRouteImport } from './routes/api/public/referral/link'
 import { Route as ApiPublicOgInviteGroupIdRouteImport } from './routes/api/public/og/invite/$groupId'
+import { Route as ApiPublicOgProfileHandleRouteImport } from './routes/api/public/og/profile/$handle'
+import { Route as ApiPublicOgWorkoutCodeRouteImport } from './routes/api/public/og/workout/$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -334,6 +338,11 @@ const RSlugRoute = RSlugRouteImport.update({
   path: '/r/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WCodeRoute = WCodeRouteImport.update({
   id: '/w/$code',
   path: '/w/$code',
@@ -481,6 +490,11 @@ const AuthenticatedGroupsGroupIdRoute =
     path: '/groups/$groupId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMUserIdRoute = AuthenticatedMUserIdRouteImport.update({
+  id: '/m/$userId',
+  path: '/m/$userId',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMealPlansSlugRoute =
   AuthenticatedMealPlansSlugRouteImport.update({
     id: '/meal-plans/$slug',
@@ -554,11 +568,6 @@ const AuthenticatedProfileProgressRoute =
     path: '/profile/progress',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedUUserIdRoute = AuthenticatedUUserIdRouteImport.update({
-  id: '/u/$userId',
-  path: '/u/$userId',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedWorkoutIndexRoute =
   AuthenticatedWorkoutIndexRouteImport.update({
     id: '/workout/',
@@ -588,6 +597,11 @@ const AuthenticatedWorkoutsNewRoute =
     path: '/workouts/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const UHandleFollowsRoute = UHandleFollowsRouteImport.update({
+  id: '/u/$handle_/follows',
+  path: '/u/$handle/follows',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedCrewsGroupIdNextPactRoute =
   AuthenticatedCrewsGroupIdNextPactRouteImport.update({
     id: '/crews/$groupId_/next-pact',
@@ -624,6 +638,12 @@ const AuthenticatedExercisesExerciseIdHowToRoute =
     path: '/exercises/$exerciseId/how-to',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMUserIdFollowsRoute =
+  AuthenticatedMUserIdFollowsRouteImport.update({
+    id: '/m/$userId_/follows',
+    path: '/m/$userId/follows',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMealsMealIdEditRoute =
   AuthenticatedMealsMealIdEditRouteImport.update({
     id: '/meals/$mealId/edit',
@@ -634,12 +654,6 @@ const AuthenticatedPlansSlugDayRoute =
   AuthenticatedPlansSlugDayRouteImport.update({
     id: '/plans/$slug_/day',
     path: '/plans/$slug/day',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedUUserIdFollowsRoute =
-  AuthenticatedUUserIdFollowsRouteImport.update({
-    id: '/u/$userId_/follows',
-    path: '/u/$userId/follows',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedWorkoutsWorkoutIdEditRoute =
@@ -721,6 +735,17 @@ const ApiPublicOgInviteGroupIdRoute =
     path: '/api/public/og/invite/$groupId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOgProfileHandleRoute =
+  ApiPublicOgProfileHandleRouteImport.update({
+    id: '/api/public/og/profile/$handle',
+    path: '/api/public/og/profile/$handle',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicOgWorkoutCodeRoute = ApiPublicOgWorkoutCodeRouteImport.update({
+  id: '/api/public/og/workout/$code',
+  path: '/api/public/og/workout/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -763,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/join/$groupId': typeof JoinGroupIdRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/u/$handle': typeof UHandleRoute
   '/w/$code': typeof WCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/account-settings/blocked': typeof AuthenticatedAccountSettingsBlockedRoute
@@ -783,6 +809,7 @@ export interface FileRoutesByFullPath {
   '/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/m/$userId': typeof AuthenticatedMUserIdRoute
   '/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/meals/new': typeof AuthenticatedMealsNewRoute
   '/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
@@ -796,11 +823,11 @@ export interface FileRoutesByFullPath {
   '/profile/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/profile/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/profile/progress': typeof AuthenticatedProfileProgressRoute
-  '/u/$userId': typeof AuthenticatedUUserIdRoute
   '/workout/done': typeof AuthenticatedWorkoutDoneRoute
   '/workout/log': typeof AuthenticatedWorkoutLogRoute
   '/workouts/$workoutId': typeof AuthenticatedWorkoutsWorkoutIdRoute
   '/workouts/new': typeof AuthenticatedWorkoutsNewRoute
+  '/u/$handle/follows': typeof UHandleFollowsRoute
   '/account-settings/': typeof AuthenticatedAccountSettingsIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
   '/check-in/': typeof AuthenticatedCheckInIndexRoute
@@ -814,9 +841,9 @@ export interface FileRoutesByFullPath {
   '/crews/$groupId/requests': typeof AuthenticatedCrewsGroupIdRequestsRoute
   '/crews/$groupId/settings': typeof AuthenticatedCrewsGroupIdSettingsRoute
   '/exercises/$exerciseId/how-to': typeof AuthenticatedExercisesExerciseIdHowToRoute
+  '/m/$userId/follows': typeof AuthenticatedMUserIdFollowsRoute
   '/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/plans/$slug/day': typeof AuthenticatedPlansSlugDayRoute
-  '/u/$userId/follows': typeof AuthenticatedUUserIdFollowsRoute
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
@@ -831,6 +858,8 @@ export interface FileRoutesByFullPath {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
+  '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -871,6 +900,7 @@ export interface FileRoutesByTo {
   '/join/$groupId': typeof JoinGroupIdRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/u/$handle': typeof UHandleRoute
   '/w/$code': typeof WCodeRoute
   '/admin': typeof AdminIndexRoute
   '/account-settings/blocked': typeof AuthenticatedAccountSettingsBlockedRoute
@@ -891,6 +921,7 @@ export interface FileRoutesByTo {
   '/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/m/$userId': typeof AuthenticatedMUserIdRoute
   '/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/meals/new': typeof AuthenticatedMealsNewRoute
   '/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
@@ -904,11 +935,11 @@ export interface FileRoutesByTo {
   '/profile/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/profile/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/profile/progress': typeof AuthenticatedProfileProgressRoute
-  '/u/$userId': typeof AuthenticatedUUserIdRoute
   '/workout/done': typeof AuthenticatedWorkoutDoneRoute
   '/workout/log': typeof AuthenticatedWorkoutLogRoute
   '/workouts/$workoutId': typeof AuthenticatedWorkoutsWorkoutIdRoute
   '/workouts/new': typeof AuthenticatedWorkoutsNewRoute
+  '/u/$handle/follows': typeof UHandleFollowsRoute
   '/account-settings': typeof AuthenticatedAccountSettingsIndexRoute
   '/chat': typeof AuthenticatedChatIndexRoute
   '/check-in': typeof AuthenticatedCheckInIndexRoute
@@ -922,9 +953,9 @@ export interface FileRoutesByTo {
   '/crews/$groupId/requests': typeof AuthenticatedCrewsGroupIdRequestsRoute
   '/crews/$groupId/settings': typeof AuthenticatedCrewsGroupIdSettingsRoute
   '/exercises/$exerciseId/how-to': typeof AuthenticatedExercisesExerciseIdHowToRoute
+  '/m/$userId/follows': typeof AuthenticatedMUserIdFollowsRoute
   '/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/plans/$slug/day': typeof AuthenticatedPlansSlugDayRoute
-  '/u/$userId/follows': typeof AuthenticatedUUserIdFollowsRoute
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
@@ -939,6 +970,8 @@ export interface FileRoutesByTo {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
+  '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -983,6 +1016,7 @@ export interface FileRoutesById {
   '/join/$groupId': typeof JoinGroupIdRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/u/$handle': typeof UHandleRoute
   '/w/$code': typeof WCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/account-settings/blocked': typeof AuthenticatedAccountSettingsBlockedRoute
@@ -1003,6 +1037,7 @@ export interface FileRoutesById {
   '/_authenticated/exercises/$exerciseId': typeof AuthenticatedExercisesExerciseIdRoute
   '/_authenticated/goal/$groupId': typeof AuthenticatedGoalGroupIdRoute
   '/_authenticated/groups/$groupId': typeof AuthenticatedGroupsGroupIdRoute
+  '/_authenticated/m/$userId': typeof AuthenticatedMUserIdRoute
   '/_authenticated/meal-plans/$slug': typeof AuthenticatedMealPlansSlugRoute
   '/_authenticated/meals/new': typeof AuthenticatedMealsNewRoute
   '/_authenticated/pact/$groupId': typeof AuthenticatedPactGroupIdRoute
@@ -1016,11 +1051,11 @@ export interface FileRoutesById {
   '/_authenticated/profile_/preferences': typeof AuthenticatedProfilePreferencesRoute
   '/_authenticated/profile_/privacy': typeof AuthenticatedProfilePrivacyRoute
   '/_authenticated/profile_/progress': typeof AuthenticatedProfileProgressRoute
-  '/_authenticated/u/$userId': typeof AuthenticatedUUserIdRoute
   '/_authenticated/workout/done': typeof AuthenticatedWorkoutDoneRoute
   '/_authenticated/workout/log': typeof AuthenticatedWorkoutLogRoute
   '/_authenticated/workouts_/$workoutId': typeof AuthenticatedWorkoutsWorkoutIdRoute
   '/_authenticated/workouts_/new': typeof AuthenticatedWorkoutsNewRoute
+  '/u/$handle_/follows': typeof UHandleFollowsRoute
   '/_authenticated/account-settings/': typeof AuthenticatedAccountSettingsIndexRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
   '/_authenticated/check-in/': typeof AuthenticatedCheckInIndexRoute
@@ -1034,9 +1069,9 @@ export interface FileRoutesById {
   '/_authenticated/crews/$groupId_/requests': typeof AuthenticatedCrewsGroupIdRequestsRoute
   '/_authenticated/crews/$groupId_/settings': typeof AuthenticatedCrewsGroupIdSettingsRoute
   '/_authenticated/exercises/$exerciseId_/how-to': typeof AuthenticatedExercisesExerciseIdHowToRoute
+  '/_authenticated/m/$userId_/follows': typeof AuthenticatedMUserIdFollowsRoute
   '/_authenticated/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/_authenticated/plans/$slug_/day': typeof AuthenticatedPlansSlugDayRoute
-  '/_authenticated/u/$userId_/follows': typeof AuthenticatedUUserIdFollowsRoute
   '/_authenticated/workouts_/$workoutId_/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
@@ -1051,6 +1086,8 @@ export interface FileRoutesById {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
+  '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1095,6 +1132,7 @@ export interface FileRouteTypes {
     | '/join/$groupId'
     | '/p/$slug'
     | '/r/$slug'
+    | '/u/$handle'
     | '/w/$code'
     | '/admin/'
     | '/account-settings/blocked'
@@ -1115,6 +1153,7 @@ export interface FileRouteTypes {
     | '/exercises/$exerciseId'
     | '/goal/$groupId'
     | '/groups/$groupId'
+    | '/m/$userId'
     | '/meal-plans/$slug'
     | '/meals/new'
     | '/pact/$groupId'
@@ -1128,11 +1167,11 @@ export interface FileRouteTypes {
     | '/profile/preferences'
     | '/profile/privacy'
     | '/profile/progress'
-    | '/u/$userId'
     | '/workout/done'
     | '/workout/log'
     | '/workouts/$workoutId'
     | '/workouts/new'
+    | '/u/$handle/follows'
     | '/account-settings/'
     | '/chat/'
     | '/check-in/'
@@ -1146,9 +1185,9 @@ export interface FileRouteTypes {
     | '/crews/$groupId/requests'
     | '/crews/$groupId/settings'
     | '/exercises/$exerciseId/how-to'
+    | '/m/$userId/follows'
     | '/meals/$mealId/edit'
     | '/plans/$slug/day'
-    | '/u/$userId/follows'
     | '/workouts/$workoutId/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
@@ -1163,6 +1202,8 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/profile/$handle'
+    | '/api/public/og/workout/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1203,6 +1244,7 @@ export interface FileRouteTypes {
     | '/join/$groupId'
     | '/p/$slug'
     | '/r/$slug'
+    | '/u/$handle'
     | '/w/$code'
     | '/admin'
     | '/account-settings/blocked'
@@ -1223,6 +1265,7 @@ export interface FileRouteTypes {
     | '/exercises/$exerciseId'
     | '/goal/$groupId'
     | '/groups/$groupId'
+    | '/m/$userId'
     | '/meal-plans/$slug'
     | '/meals/new'
     | '/pact/$groupId'
@@ -1236,11 +1279,11 @@ export interface FileRouteTypes {
     | '/profile/preferences'
     | '/profile/privacy'
     | '/profile/progress'
-    | '/u/$userId'
     | '/workout/done'
     | '/workout/log'
     | '/workouts/$workoutId'
     | '/workouts/new'
+    | '/u/$handle/follows'
     | '/account-settings'
     | '/chat'
     | '/check-in'
@@ -1254,9 +1297,9 @@ export interface FileRouteTypes {
     | '/crews/$groupId/requests'
     | '/crews/$groupId/settings'
     | '/exercises/$exerciseId/how-to'
+    | '/m/$userId/follows'
     | '/meals/$mealId/edit'
     | '/plans/$slug/day'
-    | '/u/$userId/follows'
     | '/workouts/$workoutId/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
@@ -1271,6 +1314,8 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/profile/$handle'
+    | '/api/public/og/workout/$code'
   id:
     | '__root__'
     | '/'
@@ -1314,6 +1359,7 @@ export interface FileRouteTypes {
     | '/join/$groupId'
     | '/p/$slug'
     | '/r/$slug'
+    | '/u/$handle'
     | '/w/$code'
     | '/admin/'
     | '/_authenticated/account-settings/blocked'
@@ -1334,6 +1380,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exercises/$exerciseId'
     | '/_authenticated/goal/$groupId'
     | '/_authenticated/groups/$groupId'
+    | '/_authenticated/m/$userId'
     | '/_authenticated/meal-plans/$slug'
     | '/_authenticated/meals/new'
     | '/_authenticated/pact/$groupId'
@@ -1347,11 +1394,11 @@ export interface FileRouteTypes {
     | '/_authenticated/profile_/preferences'
     | '/_authenticated/profile_/privacy'
     | '/_authenticated/profile_/progress'
-    | '/_authenticated/u/$userId'
     | '/_authenticated/workout/done'
     | '/_authenticated/workout/log'
     | '/_authenticated/workouts_/$workoutId'
     | '/_authenticated/workouts_/new'
+    | '/u/$handle_/follows'
     | '/_authenticated/account-settings/'
     | '/_authenticated/chat/'
     | '/_authenticated/check-in/'
@@ -1365,9 +1412,9 @@ export interface FileRouteTypes {
     | '/_authenticated/crews/$groupId_/requests'
     | '/_authenticated/crews/$groupId_/settings'
     | '/_authenticated/exercises/$exerciseId_/how-to'
+    | '/_authenticated/m/$userId_/follows'
     | '/_authenticated/meals/$mealId/edit'
     | '/_authenticated/plans/$slug_/day'
-    | '/_authenticated/u/$userId_/follows'
     | '/_authenticated/workouts_/$workoutId_/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
@@ -1382,6 +1429,8 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/profile/$handle'
+    | '/api/public/og/workout/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1402,7 +1451,9 @@ export interface RootRouteChildren {
   JoinGroupIdRoute: typeof JoinGroupIdRoute
   PSlugRoute: typeof PSlugRoute
   RSlugRoute: typeof RSlugRoute
+  UHandleRoute: typeof UHandleRoute
   WCodeRoute: typeof WCodeRoute
+  UHandleFollowsRoute: typeof UHandleFollowsRoute
   ApiPublicHooksAutoMissRoute: typeof ApiPublicHooksAutoMissRoute
   ApiPublicHooksDailyReminderRoute: typeof ApiPublicHooksDailyReminderRoute
   ApiPublicHooksEveningReminderRoute: typeof ApiPublicHooksEveningReminderRoute
@@ -1416,6 +1467,8 @@ export interface RootRouteChildren {
   ApiPublicReferralInstallRoute: typeof ApiPublicReferralInstallRoute
   ApiPublicReferralLinkRoute: typeof ApiPublicReferralLinkRoute
   ApiPublicOgInviteGroupIdRoute: typeof ApiPublicOgInviteGroupIdRoute
+  ApiPublicOgProfileHandleRoute: typeof ApiPublicOgProfileHandleRoute
+  ApiPublicOgWorkoutCodeRoute: typeof ApiPublicOgWorkoutCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1714,6 +1767,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/w/$code': {
       id: '/w/$code'
       path: '/w/$code'
@@ -1889,6 +1949,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/m/$userId': {
+      id: '/_authenticated/m/$userId'
+      path: '/m/$userId'
+      fullPath: '/m/$userId'
+      preLoaderRoute: typeof AuthenticatedMUserIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/meal-plans/$slug': {
       id: '/_authenticated/meal-plans/$slug'
       path: '/meal-plans/$slug'
@@ -1980,13 +2047,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileProgressRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/u/$userId': {
-      id: '/_authenticated/u/$userId'
-      path: '/u/$userId'
-      fullPath: '/u/$userId'
-      preLoaderRoute: typeof AuthenticatedUUserIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/workout/': {
       id: '/_authenticated/workout/'
       path: '/workout'
@@ -2021,6 +2081,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/workouts/new'
       preLoaderRoute: typeof AuthenticatedWorkoutsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/u/$handle_/follows': {
+      id: '/u/$handle_/follows'
+      path: '/u/$handle/follows'
+      fullPath: '/u/$handle/follows'
+      preLoaderRoute: typeof UHandleFollowsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/crews/$groupId_/next-pact': {
       id: '/_authenticated/crews/$groupId_/next-pact'
@@ -2064,6 +2131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExercisesExerciseIdHowToRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/m/$userId_/follows': {
+      id: '/_authenticated/m/$userId_/follows'
+      path: '/m/$userId/follows'
+      fullPath: '/m/$userId/follows'
+      preLoaderRoute: typeof AuthenticatedMUserIdFollowsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/meals/$mealId/edit': {
       id: '/_authenticated/meals/$mealId/edit'
       path: '/meals/$mealId/edit'
@@ -2076,13 +2150,6 @@ declare module '@tanstack/react-router' {
       path: '/plans/$slug/day'
       fullPath: '/plans/$slug/day'
       preLoaderRoute: typeof AuthenticatedPlansSlugDayRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/u/$userId_/follows': {
-      id: '/_authenticated/u/$userId_/follows'
-      path: '/u/$userId/follows'
-      fullPath: '/u/$userId/follows'
-      preLoaderRoute: typeof AuthenticatedUUserIdFollowsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workouts_/$workoutId_/edit': {
@@ -2183,6 +2250,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgInviteGroupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/profile/$handle': {
+      id: '/api/public/og/profile/$handle'
+      path: '/api/public/og/profile/$handle'
+      fullPath: '/api/public/og/profile/$handle'
+      preLoaderRoute: typeof ApiPublicOgProfileHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/workout/$code': {
+      id: '/api/public/og/workout/$code'
+      path: '/api/public/og/workout/$code'
+      fullPath: '/api/public/og/workout/$code'
+      preLoaderRoute: typeof ApiPublicOgWorkoutCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2249,6 +2330,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExercisesExerciseIdRoute: typeof AuthenticatedExercisesExerciseIdRoute
   AuthenticatedGoalGroupIdRoute: typeof AuthenticatedGoalGroupIdRoute
   AuthenticatedGroupsGroupIdRoute: typeof AuthenticatedGroupsGroupIdRoute
+  AuthenticatedMUserIdRoute: typeof AuthenticatedMUserIdRoute
   AuthenticatedMealPlansSlugRoute: typeof AuthenticatedMealPlansSlugRoute
   AuthenticatedMealsNewRoute: typeof AuthenticatedMealsNewRoute
   AuthenticatedPactGroupIdRoute: typeof AuthenticatedPactGroupIdRoute
@@ -2262,7 +2344,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfilePreferencesRoute: typeof AuthenticatedProfilePreferencesRoute
   AuthenticatedProfilePrivacyRoute: typeof AuthenticatedProfilePrivacyRoute
   AuthenticatedProfileProgressRoute: typeof AuthenticatedProfileProgressRoute
-  AuthenticatedUUserIdRoute: typeof AuthenticatedUUserIdRoute
   AuthenticatedWorkoutDoneRoute: typeof AuthenticatedWorkoutDoneRoute
   AuthenticatedWorkoutLogRoute: typeof AuthenticatedWorkoutLogRoute
   AuthenticatedWorkoutsWorkoutIdRoute: typeof AuthenticatedWorkoutsWorkoutIdRoute
@@ -2279,9 +2360,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrewsGroupIdRequestsRoute: typeof AuthenticatedCrewsGroupIdRequestsRoute
   AuthenticatedCrewsGroupIdSettingsRoute: typeof AuthenticatedCrewsGroupIdSettingsRoute
   AuthenticatedExercisesExerciseIdHowToRoute: typeof AuthenticatedExercisesExerciseIdHowToRoute
+  AuthenticatedMUserIdFollowsRoute: typeof AuthenticatedMUserIdFollowsRoute
   AuthenticatedMealsMealIdEditRoute: typeof AuthenticatedMealsMealIdEditRoute
   AuthenticatedPlansSlugDayRoute: typeof AuthenticatedPlansSlugDayRoute
-  AuthenticatedUUserIdFollowsRoute: typeof AuthenticatedUUserIdFollowsRoute
   AuthenticatedWorkoutsWorkoutIdEditRoute: typeof AuthenticatedWorkoutsWorkoutIdEditRoute
 }
 
@@ -2318,6 +2399,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExercisesExerciseIdRoute: AuthenticatedExercisesExerciseIdRoute,
   AuthenticatedGoalGroupIdRoute: AuthenticatedGoalGroupIdRoute,
   AuthenticatedGroupsGroupIdRoute: AuthenticatedGroupsGroupIdRoute,
+  AuthenticatedMUserIdRoute: AuthenticatedMUserIdRoute,
   AuthenticatedMealPlansSlugRoute: AuthenticatedMealPlansSlugRoute,
   AuthenticatedMealsNewRoute: AuthenticatedMealsNewRoute,
   AuthenticatedPactGroupIdRoute: AuthenticatedPactGroupIdRoute,
@@ -2331,7 +2413,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfilePreferencesRoute: AuthenticatedProfilePreferencesRoute,
   AuthenticatedProfilePrivacyRoute: AuthenticatedProfilePrivacyRoute,
   AuthenticatedProfileProgressRoute: AuthenticatedProfileProgressRoute,
-  AuthenticatedUUserIdRoute: AuthenticatedUUserIdRoute,
   AuthenticatedWorkoutDoneRoute: AuthenticatedWorkoutDoneRoute,
   AuthenticatedWorkoutLogRoute: AuthenticatedWorkoutLogRoute,
   AuthenticatedWorkoutsWorkoutIdRoute: AuthenticatedWorkoutsWorkoutIdRoute,
@@ -2354,9 +2435,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedCrewsGroupIdSettingsRoute,
   AuthenticatedExercisesExerciseIdHowToRoute:
     AuthenticatedExercisesExerciseIdHowToRoute,
+  AuthenticatedMUserIdFollowsRoute: AuthenticatedMUserIdFollowsRoute,
   AuthenticatedMealsMealIdEditRoute: AuthenticatedMealsMealIdEditRoute,
   AuthenticatedPlansSlugDayRoute: AuthenticatedPlansSlugDayRoute,
-  AuthenticatedUUserIdFollowsRoute: AuthenticatedUUserIdFollowsRoute,
   AuthenticatedWorkoutsWorkoutIdEditRoute:
     AuthenticatedWorkoutsWorkoutIdEditRoute,
 }
@@ -2413,7 +2494,9 @@ const rootRouteChildren: RootRouteChildren = {
   JoinGroupIdRoute: JoinGroupIdRoute,
   PSlugRoute: PSlugRoute,
   RSlugRoute: RSlugRoute,
+  UHandleRoute: UHandleRoute,
   WCodeRoute: WCodeRoute,
+  UHandleFollowsRoute: UHandleFollowsRoute,
   ApiPublicHooksAutoMissRoute: ApiPublicHooksAutoMissRoute,
   ApiPublicHooksDailyReminderRoute: ApiPublicHooksDailyReminderRoute,
   ApiPublicHooksEveningReminderRoute: ApiPublicHooksEveningReminderRoute,
@@ -2428,6 +2511,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicReferralInstallRoute: ApiPublicReferralInstallRoute,
   ApiPublicReferralLinkRoute: ApiPublicReferralLinkRoute,
   ApiPublicOgInviteGroupIdRoute: ApiPublicOgInviteGroupIdRoute,
+  ApiPublicOgProfileHandleRoute: ApiPublicOgProfileHandleRoute,
+  ApiPublicOgWorkoutCodeRoute: ApiPublicOgWorkoutCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

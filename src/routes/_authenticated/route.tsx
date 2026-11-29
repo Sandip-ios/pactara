@@ -18,6 +18,7 @@ import { parseVersionParam, previewOverrideAllowed } from "@/lib/app-version";
 import { hasActiveMembership } from "@/lib/membership";
 import { didStartupChecksRun, useLaunchHold } from "@/lib/launch-screen";
 import { setLayoutOverlayState } from "@/lib/app-overlays";
+import { useApplyPendingFollow } from "@/hooks/use-apply-pending-follow";
 
 const TRIAL_DAYS = 7;
 
@@ -107,6 +108,8 @@ function AuthLayout() {
   );
   const appVersion = useAppVersion();
   const appPrefs = useAppPrefs();
+  // A "Join free to follow" profile link, applied once after signup or login.
+  useApplyPendingFollow(pactChecked && !onPactRoute);
   const hideTabs =
     tabsHiddenByModal ||
     (appVersion === "new" && (

@@ -100,7 +100,7 @@ export function NewActivity() {
     try {
       if (row.grouped && row.kind === 'follow' && !profileOnly) {
         try { sessionStorage.setItem('activity-return-scroll', JSON.stringify({ index: activityIndex, top: scroll.current?.scrollTop ?? 0 })); } catch { /* private mode */ }
-        await navigate({ href: `/u/${user.id}/follows?socialTab=followers` });
+        await navigate({ href: `/m/${user.id}/follows?socialTab=followers` });
         return;
       }
       if (row.kind === 'tag' && row.postId) {

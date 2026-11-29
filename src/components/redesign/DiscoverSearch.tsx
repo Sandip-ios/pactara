@@ -195,7 +195,7 @@ export function DiscoverSearch({
                   person={person}
                   onOpen={() => {
                     save();
-                    void navigate({ to: "/u/$userId", params: { userId: person.id } });
+                    void navigate({ to: "/m/$userId", params: { userId: person.id } });
                   }}
                 />
               ))

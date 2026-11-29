@@ -193,3 +193,10 @@ export function crewsAlreadySent(messages: readonly { groupId: string; code: str
   if (!code) return [];
   return [...new Set(messages.filter((m) => m.code === code).map((m) => m.groupId))];
 }
+
+/** Share-card exercise line: "Barbell row · 4×8"; falls back to targetLine for timed or open sets. */
+export function ogExerciseLine(i: Pick<SnapshotItem, "sets" | "repsTarget" | "secondsTarget" | "reps"> & { name: string }): string {
+  const reps = i.reps?.trim() || i.repsTarget?.replace("-", "–");
+  if (reps) return `${i.name} · ${i.sets}×${reps}`;
+  return `${i.name} · ${targetLine(i)}`;
+}

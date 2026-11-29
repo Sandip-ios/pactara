@@ -38,7 +38,7 @@ function HomeSuggestions({ people }: { people: HomeSuggestion[] }) {
             className="flex items-center gap-3 border-b border-[var(--new-divider)] py-3 last:border-0"
           >
             <Link
-              to="/u/$userId"
+              to="/m/$userId"
               params={{ userId: person.id }}
               className="flex min-w-0 flex-1 items-center gap-3"
             >

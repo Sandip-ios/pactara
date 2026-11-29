@@ -6,7 +6,7 @@ import { isNewProfileVisit } from "@/components/redesign/profile-query";
 import { useAppVersion } from "@/hooks/use-app-version";
 
 // $userId is a member id (classic and new) or, in the new version, a username.
-export const Route = createFileRoute("/_authenticated/u/$userId")({
+export const Route = createFileRoute("/_authenticated/m/$userId")({
   validateSearch: (search: Record<string, unknown>): { tab?: ProfileTab } => { const tab = parseProfileTab(search['tab']); return tab ? { tab } : {}; },
   // Not awaited: the new profile shows its own loading and "Couldn't load" states.
   loader: async ({ context, params }) => { if (await isNewProfileVisit(context.queryClient)) void context.queryClient.prefetchQuery(memberProfileOptions(params.userId)); },
