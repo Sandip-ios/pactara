@@ -111,6 +111,7 @@ import { Route as ApiPublicHooksEveningReminderRouteImport } from './routes/api/
 import { Route as ApiPublicHooksMorningRitualReminderRouteImport } from './routes/api/public/hooks/morning-ritual-reminder'
 import { Route as ApiPublicHooksRevenuecatRouteImport } from './routes/api/public/hooks/revenuecat'
 import { Route as ApiPublicHooksStreakRiskRouteImport } from './routes/api/public/hooks/streak-risk'
+import { Route as ApiPublicHooksTrialReminderRouteImport } from './routes/api/public/hooks/trial-reminder'
 import { Route as ApiPublicHooksWarmFoodsRouteImport } from './routes/api/public/hooks/warm-foods'
 import { Route as ApiPublicInviteClaimRouteImport } from './routes/api/public/invite/claim'
 import { Route as ApiPublicInviteDeferRouteImport } from './routes/api/public/invite/defer'
@@ -682,6 +683,12 @@ const ApiPublicHooksStreakRiskRoute =
     path: '/api/public/hooks/streak-risk',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksTrialReminderRoute =
+  ApiPublicHooksTrialReminderRouteImport.update({
+    id: '/api/public/hooks/trial-reminder',
+    path: '/api/public/hooks/trial-reminder',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWarmFoodsRoute = ApiPublicHooksWarmFoodsRouteImport.update({
   id: '/api/public/hooks/warm-foods',
   path: '/api/public/hooks/warm-foods',
@@ -817,6 +824,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
+  '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
@@ -924,6 +932,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
+  '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
@@ -1035,6 +1044,7 @@ export interface FileRoutesById {
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
+  '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
@@ -1146,6 +1156,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
+    | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
@@ -1253,6 +1264,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
+    | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
@@ -1363,6 +1375,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
+    | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
@@ -1396,6 +1409,7 @@ export interface RootRouteChildren {
   ApiPublicHooksMorningRitualReminderRoute: typeof ApiPublicHooksMorningRitualReminderRoute
   ApiPublicHooksRevenuecatRoute: typeof ApiPublicHooksRevenuecatRoute
   ApiPublicHooksStreakRiskRoute: typeof ApiPublicHooksStreakRiskRoute
+  ApiPublicHooksTrialReminderRoute: typeof ApiPublicHooksTrialReminderRoute
   ApiPublicHooksWarmFoodsRoute: typeof ApiPublicHooksWarmFoodsRoute
   ApiPublicInviteClaimRoute: typeof ApiPublicInviteClaimRoute
   ApiPublicInviteDeferRoute: typeof ApiPublicInviteDeferRoute
@@ -2120,6 +2134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksStreakRiskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/trial-reminder': {
+      id: '/api/public/hooks/trial-reminder'
+      path: '/api/public/hooks/trial-reminder'
+      fullPath: '/api/public/hooks/trial-reminder'
+      preLoaderRoute: typeof ApiPublicHooksTrialReminderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/warm-foods': {
       id: '/api/public/hooks/warm-foods'
       path: '/api/public/hooks/warm-foods'
@@ -2400,6 +2421,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksMorningRitualReminderRoute,
   ApiPublicHooksRevenuecatRoute: ApiPublicHooksRevenuecatRoute,
   ApiPublicHooksStreakRiskRoute: ApiPublicHooksStreakRiskRoute,
+  ApiPublicHooksTrialReminderRoute: ApiPublicHooksTrialReminderRoute,
   ApiPublicHooksWarmFoodsRoute: ApiPublicHooksWarmFoodsRoute,
   ApiPublicInviteClaimRoute: ApiPublicInviteClaimRoute,
   ApiPublicInviteDeferRoute: ApiPublicInviteDeferRoute,

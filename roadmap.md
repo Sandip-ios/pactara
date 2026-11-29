@@ -1,3 +1,7 @@
+# New-version trial offer + 2-day trial reminder
+- [x] New-version intro offer, eligibility skip, trial fields from the RevenueCat webhook, reminder hook with once-per-trial claim. 1641 tests passed; WebKit 2x checks at 390x844 and 375x667; hook tested with temporary trial rows (deleted).
+- [ ] Schedule the hourly trial-reminder job after the draft is accepted (draft backend can't create scheduled web calls).
+
 # New signup Start a crew: signed creator handoff
 - [x] Automatically sign the new-signup creator server-side at crew setup and on resumed Notifications; preserve skipped optional goals as blank to avoid the classic goal gate. Classic signup, pact page and trial offer unchanged.
 - [x] 1622 tests passed; preview validation clean. WebKit 390x844/2x verified both Notifications actions, filled/skipped goals, signed DB timestamp at creation unchanged on retries, no pact/goal destination, active crew on Home, trial once then absent on reload, and exclusion from unsigned-pact reminder query. Recaptured ns-24; temporary accounts/crews deleted and flag off. Clean repeat had no page errors; no publication.

@@ -1,15 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, Star, Flame, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "@tanstack/react-router";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
-import {
-  getOfferings,
-  purchasePackage,
-  purchaseProduct,
-  restorePurchases,
-  type PactaraOfferings,
-} from "@/lib/revenuecat";
+import { usePaywallPurchase } from "@/lib/use-paywall-purchase";
 
 const PURPLE = "#7C3AED";
 const BG = "#F5F2EC";
@@ -31,42 +25,16 @@ export function TrialEndedPaywall({ firstName, daysActive, mode = "blocked", onD
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [plan, setPlan] = useState<"yearly" | "monthly">("yearly");
-  const [offerings, setOfferings] = useState<PactaraOfferings | null>(null);
-  const [loadingOfferings, setLoadingOfferings] = useState(true);
-  const [purchasing, setPurchasing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const isIntro = mode === "intro";
 
-  useEffect(() => {
-    let cancelled = false;
-    // Never let a slow/hanging offerings fetch keep the CTA disabled.
-    const safety = setTimeout(() => {
-      if (!cancelled) setLoadingOfferings(false);
-    }, 4000);
-    (async () => {
-      try {
-        setLoadingOfferings(true);
-        const result = await getOfferings();
-        if (!cancelled) setOfferings(result);
-      } catch (err) {
-        console.error("[paywall] failed to load offerings", err);
-        if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Could not connect to the App Store. Please try again.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoadingOfferings(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      clearTimeout(safety);
-    };
-  }, []);
+  const { offerings, purchasing, error, subscribe, restore } = usePaywallPurchase(() => {
+    if (isIntro && onDismiss) {
+      onDismiss();
+    } else {
+      // Blocked paywall: reload so the auth layout sees the active entitlement.
+      window.location.reload();
+    }
+  });
 
   const testimonials = [
     {
@@ -104,62 +72,8 @@ export function TrialEndedPaywall({ firstName, daysActive, mode = "blocked", onD
     navigate({ to: "/login" });
   }
 
-  async function handleSubscribe() {
-    if (purchasing) return;
-    setPurchasing(true);
-    setError(null);
-    let pkg = plan === "yearly" ? annualPkg : monthlyPkg;
-    let product = plan === "yearly" ? annualProduct : monthlyProduct;
-    if (!pkg && !product) {
-      // Plans may still be loading (slow App Store) — fetch again before failing.
-      for (let attempt = 0; attempt < 3 && !pkg && !product; attempt++) {
-        try {
-          const fresh = await getOfferings();
-          if (fresh) {
-            setOfferings(fresh);
-            pkg = plan === "yearly" ? fresh.annual : fresh.monthly;
-            product = plan === "yearly" ? fresh.annualProduct : fresh.monthlyProduct;
-          }
-        } catch (err) {
-          console.error("[paywall] offerings retry failed", err);
-        }
-        if (!pkg && !product) await new Promise((r) => setTimeout(r, 1500));
-      }
-    }
-    if (!pkg && !product) {
-      setPurchasing(false);
-      setError(
-        "Apple did not return this subscription. Please try again later or contact support at hello@pactara.app.",
-      );
-      return;
-    }
-    try {
-      const customerInfo = pkg ? await purchasePackage(pkg) : await purchaseProduct(product);
-      if (customerInfo) {
-        if (isIntro && onDismiss) {
-          onDismiss();
-        } else {
-          // Blocked paywall: reload so the auth layout sees the active entitlement.
-          window.location.reload();
-        }
-      }
-    } catch (err: any) {
-      setError(err?.message ?? "Something went wrong. Please try again.");
-    } finally {
-      setPurchasing(false);
-    }
-  }
-
-  async function handleRestore() {
-    try {
-      const customerInfo = await restorePurchases();
-      if (customerInfo) {
-        window.location.reload();
-      }
-    } catch (err: any) {
-      setError(err?.message ?? "Could not restore purchases.");
-    }
-  }
+  const handleSubscribe = () => subscribe(plan);
+  const handleRestore = restore;
 
   const eyebrow = isIntro ? "START YOUR 7-DAY FREE TRIAL" : "YOUR TRIAL HAS ENDED";
   const heading = isIntro ? (

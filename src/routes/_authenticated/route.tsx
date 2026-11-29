@@ -8,6 +8,8 @@ import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { WorkoutBar } from "@/components/workout/WorkoutBar";
 import { TimezoneSync } from "@/components/TimezoneSync";
 import { TrialEndedPaywall } from "@/components/TrialEndedPaywall";
+import { NewTrialOffer } from "@/components/redesign/NewTrialOffer";
+import { getTrialEligibility } from "@/lib/revenuecat";
 import { areBottomTabsHidden, subscribeBottomTabsHidden } from "@/hooks/use-hide-bottom-tabs";
 import { getPendingPact } from "@/lib/pact.functions";
 import { getPendingGoal } from "@/lib/member-goal.functions";
@@ -146,10 +148,27 @@ function AuthLayout() {
       try { localStorage.removeItem("show-intro-paywall"); } catch { /* ignore */ }
       return;
     }
-    if (typeof localStorage !== "undefined" && localStorage.getItem("show-intro-paywall") === "1") {
+    if (typeof localStorage === "undefined" || localStorage.getItem("show-intro-paywall") !== "1") return;
+    // Wait until we know which version this member uses, so the right offer shows.
+    if (!appPrefs.isFetched) return;
+    if (appVersion !== "new") {
       setIntroPaywall(true);
+      return;
     }
-  }, [pathname, onPactRoute, pactChecked, trialState]);
+    // New version: skip the free-week offer for people Apple says can't get a trial.
+    let cancelled = false;
+    getTrialEligibility().then((eligibility) => {
+      if (cancelled) return;
+      if (eligibility === "ineligible") {
+        try { localStorage.removeItem("show-intro-paywall"); } catch { /* ignore */ }
+        return;
+      }
+      setIntroPaywall(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, onPactRoute, pactChecked, trialState, appVersion, appPrefs.isFetched]);
 
   useEffect(() => {
     let cancelled = false;
@@ -208,7 +227,15 @@ function AuthLayout() {
       {!hideTabs && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
       {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
       <WorkoutBar tabsVisible={!hideTabs} />
-      {introPaywall && !(trialState?.expired) && (
+      {introPaywall && !(trialState?.expired) && appVersion === "new" && (
+        <NewTrialOffer
+          onDismiss={() => {
+            localStorage.removeItem("show-intro-paywall");
+            setIntroPaywall(false);
+          }}
+        />
+      )}
+      {introPaywall && !(trialState?.expired) && appVersion !== "new" && (
         <TrialEndedPaywall
           firstName={trialState?.firstName ?? null}
           mode="intro"

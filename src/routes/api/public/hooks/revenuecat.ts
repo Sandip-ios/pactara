@@ -74,6 +74,13 @@ export const Route = createFileRoute("/api/public/hooks/revenuecat")({
         if (type === "CANCELLATION" && expiresAtMs > Date.now()) isActive = true;
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { trialFieldsForEvent } = await import("@/lib/revenuecat-trial-fields");
+        const { data: existing } = await supabaseAdmin
+          .from("subscriptions")
+          .select("trial_ends_at")
+          .eq("user_id", userId)
+          .maybeSingle();
+        const trialFields = trialFieldsForEvent(event, existing?.trial_ends_at ?? null);
         const { error } = await supabaseAdmin.from("subscriptions").upsert(
           {
             user_id: userId,
@@ -86,6 +93,7 @@ export const Route = createFileRoute("/api/public/hooks/revenuecat")({
             last_event_type: type || null,
             last_event_at: new Date(Number(event.event_timestamp_ms ?? Date.now())).toISOString(),
             updated_at: new Date().toISOString(),
+            ...trialFields,
           },
           { onConflict: "user_id" },
         );

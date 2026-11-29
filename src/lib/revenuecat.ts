@@ -265,3 +265,31 @@ export {
   type PurchasesStoreProduct,
 };
 
+
+export type TrialEligibility = "eligible" | "ineligible" | "unknown";
+
+/**
+ * iOS only: can this person still get the yearly product's free trial?
+ * "ineligible" when Apple says they used it, or the product has no intro offer.
+ * Anything Apple can't answer (web, sandbox, slow store) is "unknown".
+ */
+export async function getTrialEligibility(timeoutMs = 3000): Promise<TrialEligibility> {
+  if (!isNative()) return "unknown";
+  const check = (async (): Promise<TrialEligibility> => {
+    try {
+      await ensureRevenueCatConfigured();
+      const Purchases = loadPurchases();
+      const id = REVENUECAT_PRODUCT_IDS.annual;
+      const result = await Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: [id] });
+      const status = Number(result?.[id]?.status);
+      if (status === 2) return "eligible";
+      if (status === 1 || status === 3) return "ineligible";
+      return "unknown";
+    } catch (err) {
+      console.warn("[revenuecat] eligibility check failed", errorMessage(err));
+      return "unknown";
+    }
+  })();
+  const timeout = new Promise<TrialEligibility>((r) => setTimeout(() => r("unknown"), timeoutMs));
+  return Promise.race([check, timeout]);
+}
