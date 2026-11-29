@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useAdmin } from '@/lib/admin/context';
 import { getContentReports, reviewContentReport } from '@/lib/admin/reports.functions';
-import { reportAge, reportReasons } from '@/lib/safety-rules';
+import { reportAge, reportReasons, reportTitle } from '@/lib/safety-rules';
 import { Button } from '@/components/ui/button';
 import { PageHeader, EmptyNote } from '@/components/admin/kit';
 import '@/components/safety/safety.css';
@@ -33,7 +33,7 @@ function ReportsPage() {
     {query.isError ? <div role="alert"><p>Could not load reports.</p><Button variant="outline" onClick={() => void query.refetch()}>Try again</Button></div> : query.isPending ? <p>Loading reports…</p> : !reports.length ? <EmptyNote>No reports.</EmptyNote> : <ul className="space-y-4">{reports.map(r => {
       const age = reportAge(r.created_at);
       return <li key={r.id} className="rounded-lg border border-border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{r.reporter} reported {r.reportedMember}</h2><span className={age.overdue && r.status === 'open' ? 'safety-danger-text text-sm font-bold' : 'text-sm text-muted-foreground'}>{r.status === 'open' ? `${age.hours} hours open` : r.status}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{reportTitle(r.target_type, r.reporter, r.reportedMember)}</h2><span className={age.overdue && r.status === 'open' ? 'safety-danger-text text-sm font-bold' : 'text-sm text-muted-foreground'}>{r.status === 'open' ? `${age.hours} hours open` : r.status}</span></div>
         <p className="mt-1 text-sm text-muted-foreground">{r.crewName} · {new Date(r.created_at).toLocaleString()} · {r.target_type}</p>
         <p className="mt-3 font-semibold">{reportReasons.find(([value]) => value === r.reason)?.[1] ?? r.reason}</p>
         {r.details && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{r.details}</p>}

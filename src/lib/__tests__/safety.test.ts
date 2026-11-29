@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { blockedPairs, requireInteraction, submitReport } from '../safety.server';
-import { visibleTo, visiblePost, reportSchema, reportAge, type SafetyReport } from '../safety-rules';
+import { visibleTo, visiblePost, reportSchema, reportAge, reportTitle, type SafetyReport } from '../safety-rules';
 import { nudgeDecision } from '../nudge-rules';
 
 const reporter = '11111111-1111-4111-8111-111111111111';
@@ -72,6 +72,21 @@ describe('bilateral member safety', () => {
   it('rejects unknown reasons and missing post/comment targets', () => {
     expect(reportSchema.safeParse({ ...report, reason: 'made_up' }).success).toBe(false);
     expect(reportSchema.safeParse({ ...report, targetId: null }).success).toBe(false);
+  });
+  it('names the reported member for post, comment and member reports', () => {
+    expect(reportTitle('post', 'José', 'Maya Owner')).toBe('José reported Maya Owner');
+    expect(reportTitle('comment', 'José', 'Maya Owner')).toBe('José reported Maya Owner');
+    expect(reportTitle('user', 'José', 'Maya Owner')).toBe('José reported Maya Owner');
+  });
+  it('says "a crew" for crew reports because the crew name is already in the preview', () => {
+    expect(reportTitle('crew', 'José', 'Maya Owner')).toBe('José reported a crew');
+  });
+  it('reads "A member" when the reporter has no name, for every report type', () => {
+    for (const name of ['', '   ', null, undefined]) {
+      expect(reportTitle('crew', name, 'Maya Owner')).toBe('A member reported a crew');
+      expect(reportTitle('post', name, 'Maya Owner')).toBe('A member reported Maya Owner');
+      expect(reportTitle('user', name, 'Maya Owner')).toBe('A member reported Maya Owner');
+    }
   });
   it('flags reports at the 24-hour review deadline', () => {
     const created = '2026-11-23T03:00:00Z';
