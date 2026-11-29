@@ -1,0 +1,15 @@
+UPDATE public.meal_plans SET summary = 'High protein and lots of vegetables keep you full on smaller portions, so losing fat doesn''t mean feeling hungry.' WHERE slug = 'classic-lean';
+UPDATE public.meal_plans SET summary = 'More food overall, plenty of protein, and carbs around your workouts to help you build muscle and keep your lifts going up.' WHERE slug = 'classic-build';
+UPDATE public.meal_plans SET summary = 'Whole foods, lots of plants, beans and olive oil, Mediterranean style. No numbers to chase, just good food every day.' WHERE slug = 'classic-everyday';
+UPDATE public.meal_plans SET summary = 'More carbs, steady protein and snacks timed around your workouts, so you have the energy to train hard and recover.' WHERE slug = 'classic-fuel';
+UPDATE public.meal_plans SET summary = 'Mostly plants, with dairy and eggs doing the heavy lifting on protein, plus meat or fish about 3 times a week.' WHERE slug = 'flexi-protein';
+UPDATE public.meal_plans SET summary = 'Mostly plants, with tofu, beans and lentils, plus meat about 3 times a week.' WHERE slug = 'flexi-balance';
+UPDATE public.meal_plans SET summary = 'Fish, eggs and dairy carry the protein, with fish at most dinners and some lunches.' WHERE slug = 'pescatarian-protein';
+UPDATE public.meal_plans SET summary = 'Fish, seafood, beans and whole grains, Mediterranean style.' WHERE slug = 'pescatarian-balance';
+UPDATE public.meal_plans SET summary = 'Greek yogurt, cottage cheese, tofu, beans and lentils carry the protein, with no eggs.' WHERE slug = 'veggie-protein';
+UPDATE public.meal_plans SET summary = 'Eggs, beans, lentils and whole grains, with no dairy or soy.' WHERE slug = 'veggie-balance';
+UPDATE public.meal_plans SET summary = 'Tofu, tempeh, edamame, lentils, beans and pea protein, with protein at every meal.' WHERE slug = 'plant-protein';
+UPDATE public.meal_plans SET summary = 'Beans, lentils, chickpeas, whole grains and pea protein, with no soy.' WHERE slug = 'plant-balance';
+UPDATE public.meal_plans SET summary = 'Meat, eggs, vegetables, fruit, potatoes and healthy fats, with no grains, beans or dairy.' WHERE slug = 'paleo-reset';
+UPDATE public.meal_plans SET summary = 'Meat, non-starchy vegetables, berries and healthy fats, with no grains, beans, sugar, dairy or eggs.' WHERE slug = 'low-carb-lean';
+UPDATE public.meal_plans SET summary = 'Very low carb, built on meat, eggs, cheese, non-starchy vegetables and healthy fats.' WHERE slug = 'keto-lean';
