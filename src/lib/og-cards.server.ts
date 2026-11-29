@@ -1,14 +1,10 @@
-import { OG_H, OG_W, decodeImage, drawCover, drawWordmark, fillPurple, fitText, genericCard, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
+import { OG_H, OG_W, drawCover, drawWordmark, fillPurple, fitText, genericCard, decodeImage, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
 
 /** Profile link card: avatar left, name and @username right, wordmark. No counts. */
-export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }, fallbackBytes?: () => Promise<Uint8Array | null>): Promise<Uint8Array> {
-  const [, resolvedAvatar] = await Promise.all([loadFonts(), loadImage(p.avatarUrl, 'profile')]);
-  let avatar = resolvedAvatar;
-  if (!avatar && fallbackBytes) {
-    const bytes = await fallbackBytes();
-    avatar = bytes ? decodeImage(bytes) : null;
-    if (!avatar) console.warn('[og/profile] initial fallback: original avatar unavailable or undecodable');
-  }
+export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }): Promise<Uint8Array> {
+  // Only the ~400px storage transform is decoded; never the full-size original.
+  const [, avatar] = await Promise.all([loadFonts(), loadImage(p.avatarUrl, 'profile')]);
+  if (!avatar && p.avatarUrl) console.warn('[og/profile] initial fallback: transformed avatar unavailable or undecodable');
   const { bmp, ctx } = newCard();
   fillPurple(ctx);
   const size = 366, x = 82, y = 132, ring = 14;

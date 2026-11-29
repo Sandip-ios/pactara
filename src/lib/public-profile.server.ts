@@ -26,23 +26,6 @@ async function signAvatar(path: string | null, size = 192, format?: "origin"): P
   return url;
 }
 
-/** OG-only recovery when the transformed URL cannot be fetched/decoded on the server. */
-export async function originalPublicAvatar(handle: string): Promise<Uint8Array | null> {
-  const row = await findProfileRow(handle);
-  if (!row || profileState(row) === 'unavailable' || !row.avatar_url || row.avatar_url.startsWith('http')) return null;
-  try {
-    const { data, error } = await (await admin()).storage.from('avatars').download(row.avatar_url);
-    if (error || !data) {
-      console.warn('[og/profile] original avatar download failed', { reason: error?.name ?? 'no data' });
-      return null;
-    }
-    return new Uint8Array(await data.arrayBuffer());
-  } catch (error) {
-    console.warn('[og/profile] original avatar download exception', { reason: error instanceof Error ? error.name : 'unknown' });
-    return null;
-  }
-}
-
 /** Only fields the signed-out page shows; nothing is read for unavailable profiles. */
 export async function loadPublicProfile(handle: string, avatarSize = 192, avatarFormat?: "origin"): Promise<PublicProfile> {
   const row = await findProfileRow(handle);

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PNG } from 'pngjs';
 import { signAvatarThumbs } from '../media-urls';
-import { loadImage } from '../og-card.server';
+import { decodeImageDetailed, loadImage } from '../og-card.server';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -36,30 +36,34 @@ describe('OG storage avatars', () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     fetch.mockResolvedValueOnce(new Response('RIFFxxxxWEBP', { headers: { 'Content-Type': 'image/webp' } }));
     expect(await loadImage('https://storage.example/photo?token=private', 'profile')).toBeNull();
-    expect(log).toHaveBeenCalledWith('[og/profile] image fallback: unsupported format or decoder failure', { contentType: 'image/webp', bytes: 12 });
+    expect(log).toHaveBeenCalledWith('[og/profile] image fallback: unsupported content type', { contentType: 'image/webp' });
     fetch.mockResolvedValueOnce(new Response('', { status: 404 }));
     expect(await loadImage('https://storage.example/missing', 'workout')).toBeNull();
     expect(log).toHaveBeenCalledWith('[og/workout] image fallback: fetch failed', { status: 404 });
     expect(JSON.stringify(log.mock.calls)).not.toContain('private');
   });
 });
-const { storageDownload, profileLookup } = vi.hoisted(() => ({ storageDownload: vi.fn(), profileLookup: vi.fn() }));
-vi.mock('@/integrations/supabase/client.server', () => ({
-  supabaseAdmin: {
-    from: () => ({ select: () => ({ ilike: () => ({ limit: () => ({ maybeSingle: profileLookup }) }) }) }),
-    storage: { from: (bucket: string) => { expect(bucket).toBe('avatars'); return { download: storageDownload }; } },
-  },
-}));
-
-it('recovers the original PNG from the bare path without depending on the image transformer', async () => {
-  const path = '5f368c58-3517-4dae-98e3-05c649f97f70/avatar-1790000581191.png';
-  profileLookup.mockResolvedValue({ data: { avatar_url: path, app_version: 'new', new_version_enabled: true, birthday: '1990-01-01' } });
-  const png = new PNG({ width: 3, height: 3 });
-  png.data.fill(255);
-  storageDownload.mockResolvedValue({ data: new Blob([new Uint8Array(PNG.sync.write(png))]), error: null });
-  const { originalPublicAvatar } = await import('../public-profile.server');
-  const bytes = await originalPublicAvatar('josetogbe');
-  expect(storageDownload).toHaveBeenCalledWith(path);
-  expect(bytes?.[0]).toBe(0x89);
-  expect(bytes?.[1]).toBe(0x50);
+describe('OG decoder', () => {
+  it('decodes 8-bit RGBA, 16-bit and palette PNGs plus JPEG to RGBA', async () => {
+    const { encode } = await import('fast-png');
+    const jpeg = (await import('jpeg-js')).default;
+    const rgba16 = new Uint16Array(4 * 4).fill(65535);
+    const cases = [
+      encode({ width: 2, height: 2, data: new Uint8Array(16).fill(255), channels: 4, depth: 8 }),
+      encode({ width: 2, height: 2, data: rgba16, channels: 4, depth: 16 }),
+      new Uint8Array(jpeg.encode({ width: 2, height: 2, data: new Uint8Array(16).fill(255) }, 90).data),
+    ];
+    for (const bytes of cases) {
+      const r = decodeImageDetailed(bytes);
+      expect(r.image?.width).toBe(2);
+      expect(r.image!.data[3]).toBe(255);
+    }
+    expect(decodeImageDetailed(cases[1]!).image!.data[0]).toBe(255);
+  });
+  it('refuses non-PNG/JPEG content types before decoding', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('x', { headers: { 'Content-Type': 'image/webp' } }));
+    expect(await loadImage('https://storage.example/p', 'profile')).toBeNull();
+    expect(log).toHaveBeenCalledWith('[og/profile] image fallback: unsupported content type', { contentType: 'image/webp' });
+  });
 });

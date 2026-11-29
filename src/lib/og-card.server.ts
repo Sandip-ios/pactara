@@ -4,6 +4,7 @@ import * as PImage from "pureimage";
 import opentype from "opentype.js";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
+import { convertIndexedToRgb, decode as decodePng, type DecodedPng } from "fast-png";
 
 export const OG_W = 1200;
 export const OG_H = 630;
@@ -43,32 +44,73 @@ export async function loadImage(url: string | null | undefined, context = 'image
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { Accept: 'image/png, image/jpeg' } });
     if (!res.ok) return fallback('fetch failed', { status: res.status });
+    const contentType = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+    if (contentType !== 'image/png' && contentType !== 'image/jpeg') return fallback('unsupported content type', { contentType });
     const bytes = new Uint8Array(await res.arrayBuffer());
-    const image = decodeImage(bytes);
-    if (!image) return fallback('unsupported format or decoder failure', { contentType: res.headers.get('content-type'), bytes: bytes.length });
-    return image;
+    if (bytes.length > MAX_OG_IMAGE_BYTES) return fallback('image too large to decode', { contentType, bytes: bytes.length });
+    const result = decodeImageDetailed(bytes);
+    if (!result.image) return fallback('unsupported format or decoder failure', { contentType, bytes: bytes.length, reason: result.reason });
+    return result.image;
   } catch (error) {
     return fallback(error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') ? 'fetch timed out after 15 seconds' : 'fetch exception', { error: error instanceof Error ? error.name : 'unknown' });
   }
 }
 
+/** Transformed OG images are ~400px; anything bigger means the transform was skipped. */
+const MAX_OG_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_OG_PIXELS = 1200 * 1200;
+
 /** Decode JPEG or PNG bytes (alpha kept); null when the bytes are neither. */
 export function decodeImage(buf: Uint8Array): PImage.Bitmap | null {
+  return decodeImageDetailed(buf).image;
+}
+
+/**
+ * Pure-JS decoders only (jpeg-js, fast-png): pngjs's inflate fails inside the
+ * Worker runtime. PNG of any bit depth, palette or alpha becomes 8-bit RGBA.
+ */
+export function decodeImageDetailed(buf: Uint8Array): { image: PImage.Bitmap | null; reason?: string } {
   try {
     let w: number, h: number, data: Uint8Array;
     if (buf[0] === 0xff && buf[1] === 0xd8) {
-      const img = jpeg.decode(buf, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 64 });
+      const img = jpeg.decode(buf, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 64, maxResolutionInMP: 2 });
       ({ width: w, height: h } = img); data = img.data;
     } else if (buf[0] === 0x89 && buf[1] === 0x50) {
-      const img = PNG.sync.read(Buffer.from(buf));
-      ({ width: w, height: h } = img); data = new Uint8Array(img.data);
-    } else return null;
+      const png = decodePng(buf);
+      if (png.width * png.height > MAX_OG_PIXELS) return { image: null, reason: `png too large ${png.width}x${png.height}` };
+      ({ width: w, height: h } = png);
+      data = pngToRgba(png);
+    } else return { image: null, reason: 'not png or jpeg bytes' };
     const bmp = PImage.make(w, h);
     bmp.data.set(data);
-    return bmp;
-  } catch {
-    return null;
+    return { image: bmp };
+  } catch (error) {
+    return { image: null, reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown' };
   }
+}
+
+function pngToRgba(png: DecodedPng): Uint8Array {
+  const n = png.width * png.height;
+  if (png.palette) {
+    const rgb = convertIndexedToRgb(png);
+    const ch = png.palette[0]?.length === 4 ? 4 : 3;
+    const out = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      out[i * 4] = rgb[i * ch]!; out[i * 4 + 1] = rgb[i * ch + 1]!; out[i * 4 + 2] = rgb[i * ch + 2]!;
+      out[i * 4 + 3] = ch === 4 ? rgb[i * ch + 3]! : 255;
+    }
+    return out;
+  }
+  const ch = png.channels, src = png.data, shift = png.depth === 16 ? 8 : 0;
+  const scale = png.depth < 8 ? 255 / ((1 << png.depth) - 1) : 1;
+  const v = (i: number) => (shift ? src[i]! >> shift : Math.round(src[i]! * scale));
+  const out = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const s = i * ch, o = i * 4;
+    if (ch >= 3) { out[o] = v(s); out[o + 1] = v(s + 1); out[o + 2] = v(s + 2); out[o + 3] = ch === 4 ? v(s + 3) : 255; }
+    else { const g = v(s); out[o] = g; out[o + 1] = g; out[o + 2] = g; out[o + 3] = ch === 2 ? v(s + 1) : 255; }
+  }
+  return out;
 }
 
 export function setFont(ctx: Ctx, weight: 500 | 600 | 800 | 900, size: number) {
