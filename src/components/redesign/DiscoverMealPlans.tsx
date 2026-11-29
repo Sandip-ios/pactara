@@ -26,13 +26,16 @@ export function MealPlanEmoji({ plan, hero = false }: { plan: DiscoverMealPlan; 
 }
 type SectionTopCardProps =
   | { state: 'quiz'; title: string; subtitle: string; onOpen: () => void }
-  | { state: 'active'; label: string; image: ReactNode; name: string; subtitle: string; onOpen: () => void }
+  | { state: 'active'; label: string; image: ReactNode; name: string; subtitle: string; onOpen: () => void; quizTaken: boolean; onQuiz: () => void }
   | { state: 'match'; label: string; ariaLabel: string; image: ReactNode; name: string; subtitle: string; why: string; secondaryLabel: string; onOpen: () => void; onRetake: () => void; onSecondary: () => void };
 
 /** Workout and meal sections share the same quiz, match and active panel layout. */
 export function PlanSectionTopCard(props: SectionTopCardProps) {
   if (props.state === 'quiz') return <Button variant="ghost" className="p5-card md-quiz" onClick={props.onOpen}><Sparkles className="size-[22px]! shrink-0 text-[var(--new-purple)]" /><span className="min-w-0 flex-1"><strong className="block text-[16px] font-extrabold">{props.title}</strong><span className="p5-meta block">{props.subtitle}</span></span><ChevronRight /></Button>;
-  if (props.state === 'active') return <Button variant="ghost" className="p5-card p5-active-card md-active w-full gap-3 rounded-[16px] px-3 py-[10px]" onClick={props.onOpen}>{props.image}<span className="min-w-0 flex-1"><span className="md-kicker">{props.label}</span><strong className="p5-title block">{props.name}</strong><span className="p5-small block">{props.subtitle}</span></span><ChevronRight className="shrink-0" /></Button>;
+  if (props.state === 'active') return <div className="p5-card p5-active-card md-active flex-col rounded-[16px] px-3 pt-[10px] pb-3">
+    <div className="flex items-center justify-between gap-2"><span className="md-kicker">{props.label}</span><Button variant="ghost" className="p5-link -my-2 min-h-10 text-[13px]" onClick={props.onQuiz}>{!props.quizTaken && <Sparkles className="size-[14px]!" aria-hidden />}{props.quizTaken ? 'Retake quiz' : 'Take the quiz'}</Button></div>
+    <Button variant="ghost" className="md-match-row items-center" style={{ margin: '4px 0 0' }} onClick={props.onOpen}>{props.image}<span className="min-w-0 flex-1"><strong className="p5-title block">{props.name}</strong><span className="p5-small block">{props.subtitle}</span></span><ChevronRight className="shrink-0" /></Button>
+  </div>;
   return <section className="md-match" aria-label={props.ariaLabel}>
     <div className="flex items-center justify-between"><span className="md-kicker">{props.label}</span><Button variant="ghost" className="p5-link min-h-10 text-[13px]" onClick={props.onRetake}>Retake quiz</Button></div>
     <Button variant="ghost" className="md-match-row" onClick={props.onOpen}>{props.image}<span className="min-w-0 flex-1"><strong className="p5-title block">{props.name}</strong><span className="p5-meta block">{props.subtitle}</span>{props.why && <span className="md-why">{props.why}</span>}</span><ChevronRight className="shrink-0" /></Button>
@@ -57,7 +60,7 @@ export function MealPlanTopCard({ data }: { data: MealDiscoverData }) {
   const browse = () => void navigate({ to: '/discover/meal-plans' });
   const state = mealTopState(data);
   const active = activeMealToday(data, localToday());
-  if (state === 'active' && active) return <PlanSectionTopCard state="active" label="YOUR MEAL PLAN" image={<MealPlanEmoji plan={active.plan} />} name={active.plan.name} subtitle={`Week ${active.week} of 4 · Tonight: ${active.dinner}`} onOpen={() => void navigate({ to: '/meal-plans/$slug', params: { slug: active.plan.slug }, search: { view: 'day', week: active.week, day: active.day } })} />;
+  if (state === 'active' && active) return <PlanSectionTopCard state="active" label="YOUR MEAL PLAN" image={<MealPlanEmoji plan={active.plan} />} name={active.plan.name} subtitle={`Week ${active.week} of 4 · Tonight: ${active.dinner}`} onOpen={() => void navigate({ to: '/meal-plans/$slug', params: { slug: active.plan.slug }, search: { view: 'day', week: active.week, day: active.day } })} quizTaken={!!(data.answers.meal_goal && data.answers.meal_rhythm && data.answers.dislikes != null)} onQuiz={() => void navigate({ to: '/find-meal-plan', search: { step: 1, goal: data.answers.meal_goal ?? undefined } })} />;
   const match = mealDiscoverMatches(data);
   const best = data.plans.find(p => p.slug === match?.best.plan.slug);
   if (state === 'match' && match && best) {

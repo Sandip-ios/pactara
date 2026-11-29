@@ -54,6 +54,10 @@ export function NewDiscover() {
   const cards = (workouts.data?.pages[0]?.items ?? []).slice(0, 10);
   const mostStarted = popularPlans(all, starts.data ?? {}, null)[0];
   const openPlan = (slug: string) => void navigate({ to: "/plans/$slug", params: { slug } });
+  const quizLink = {
+    quizTaken: !!quiz.data,
+    onQuiz: () => void navigate(quiz.data ? { to: "/find-plan", search: quizSearchFor(quiz.data.answers, 1) } : { to: "/find-plan" }),
+  };
   const sectionTop = plans.isPending || mine.isPending || quiz.isPending ? (
     <div className="p5-skeleton h-[80px] animate-pulse" />
   ) : active && activePlan ? (
@@ -61,7 +65,7 @@ export function NewDiscover() {
       image={<DiscoverImage url={activePlan.coverUrl} className="h-12 w-12 rounded-[10px]" />}
       name={activePlan.name}
       subtitle={`Week ${active.currentWeek} of ${active.weeks} · Today: ${activePlan.days.find(d => d.dayNumber === active.nextDay && (!d.weekNumber || d.weekNumber === active.currentWeek))?.title ?? "Workout"}`}
-      onOpen={() => openPlan(activePlan.slug)} />
+      onOpen={() => openPlan(activePlan.slug)} {...quizLink} />
   ) : quiz.data && workoutMatch ? (
     <WorkoutSectionMatch saved={quiz.data} match={workoutMatch} />
   ) : (
@@ -123,30 +127,11 @@ export function NewDiscover() {
             ) : top === "onPlan" ? (
               active &&
               activePlan && (
-                <Button
-                  variant="ghost"
-                  className="p5-card p5-active-card w-full gap-3 rounded-[16px] px-3 py-[10px]"
-                  onClick={() => openPlan(activePlan.slug)}
-                >
-                  <DiscoverImage url={activePlan.coverUrl} className="h-12 w-12 rounded-[10px]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="text-[11px] font-extrabold text-[var(--new-purple)]">
-                      YOUR PLAN
-                    </span>
-                    <span className="p5-title block text-[15px] line-clamp-2">
-                      {activePlan.name}
-                    </span>
-                    <span className="p5-small block">
-                      Week {active.currentWeek} of {active.weeks} · Today:{" "}
-                      {activePlan.days.find(
-                        (d) =>
-                          d.dayNumber === active.nextDay &&
-                          (!d.weekNumber || d.weekNumber === active.currentWeek),
-                      )?.title ?? "Workout"}
-                    </span>
-                  </span>
-                  <ChevronRight className="shrink-0" />
-                </Button>
+                <PlanSectionTopCard state="active" label="YOUR PLAN"
+                  image={<DiscoverImage url={activePlan.coverUrl} className="h-12 w-12 rounded-[10px]" />}
+                  name={activePlan.name}
+                  subtitle={`Week ${active.currentWeek} of ${active.weeks} · Today: ${activePlan.days.find(d => d.dayNumber === active.nextDay && (!d.weekNumber || d.weekNumber === active.currentWeek))?.title ?? "Workout"}`}
+                  onOpen={() => openPlan(activePlan.slug)} {...quizLink} />
               )
             ) : top === "quizTaken" && quiz.data ? (
               <MatchCard saved={quiz.data} plans={all} activeSlug={null} />
