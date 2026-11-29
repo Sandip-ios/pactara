@@ -1,5 +1,5 @@
 import { DiscoverMealsRow } from "./DiscoverMeals";
-import { DiscoverMealPlansSection } from "./DiscoverMealPlans";
+import { DiscoverMealPlansSection, PlanSectionTopCard } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,7 +16,7 @@ import { useMyPlans, usePlans } from "@/components/plans/PlanBits";
 import { planGearLevelLine } from "@/lib/new-discover";
 import { cardByline } from "@/lib/discover-workouts";
 import { useSavedQuiz } from "@/components/plans/QuizMatchCard";
-import { discoverTopCard, popularPlans, showDiscoverRow } from "@/lib/discover-page";
+import { discoverTopCard, popularPlans, showDiscoverRow, workoutSectionLayout, workoutMatchAction } from "@/lib/discover-page";
 import { getDiscoverPlanStarts } from "@/lib/discover-page.functions";
 import { useDiscoverWorkouts } from "./NewDiscoverWorkouts";
 import { DiscoverError, DiscoverImage } from "./DiscoverBits";
@@ -48,10 +48,25 @@ export function NewDiscover() {
   const active = mine.data?.active;
   const activePlan = all.find((p) => p.slug === active?.slug);
   const top = discoverTopCard(!!active, !!quiz.data);
-  const row = popularPlans(all, starts.data ?? {}, active?.slug ?? null);
+  const workoutMatch = useWorkoutMatch(mealsOn ? quiz.data ?? null : null, all);
+  const layout = workoutSectionLayout(mealsOn, all, starts.data ?? {}, active?.slug ?? null, workoutMatch?.best.plan.slug ?? null);
+  const row = layout.row;
   const cards = (workouts.data?.pages[0]?.items ?? []).slice(0, 10);
   const mostStarted = popularPlans(all, starts.data ?? {}, null)[0];
   const openPlan = (slug: string) => void navigate({ to: "/plans/$slug", params: { slug } });
+  const sectionTop = plans.isPending || mine.isPending || quiz.isPending ? (
+    <div className="p5-skeleton h-[80px] animate-pulse" />
+  ) : active && activePlan ? (
+    <PlanSectionTopCard state="active" label="YOUR PLAN"
+      image={<DiscoverImage url={activePlan.coverUrl} className="h-12 w-12 rounded-[10px]" />}
+      name={activePlan.name}
+      subtitle={`Week ${active.currentWeek} of ${active.weeks} · Today: ${activePlan.days.find(d => d.dayNumber === active.nextDay && (!d.weekNumber || d.weekNumber === active.currentWeek))?.title ?? "Workout"}`}
+      onOpen={() => openPlan(activePlan.slug)} />
+  ) : quiz.data && workoutMatch ? (
+    <WorkoutSectionMatch saved={quiz.data} match={workoutMatch} />
+  ) : (
+    <PlanSectionTopCard state="quiz" title="Find your workout plan" subtitle="4 quick questions to find your match" onOpen={() => void navigate({ to: "/find-plan" })} />
+  );
   return (
     <div
       ref={scroll}
@@ -102,7 +117,7 @@ export function NewDiscover() {
         <DiscoverSearch query={query} onQuery={setQuery} plans={all} onWorkout={setOpened} />
       ) : (
         <>
-          <div className="px-4 pt-4">
+          {layout.topPlacement === "above" && <div className="px-4 pt-4">
             {plans.isPending || mine.isPending || quiz.isPending ? (
               <div className="p5-skeleton h-[80px] animate-pulse" />
             ) : top === "onPlan" ? (
@@ -138,14 +153,15 @@ export function NewDiscover() {
             ) : (
               <QuizCard mealsOn={mealsOn} onOpen={() => void navigate({ to: "/find-plan" })} />
             )}
-          </div>
+          </div>}
           {showDiscoverRow(row.length, plans.isPending, plans.isError) && (
-            <section>
+            <section aria-label={mealsOn ? "Workout plans" : "Plans"}>
               <SectionHeader
                 title={mealsOn ? "Workout plans" : "Plans"}
                 subtitle="A few weeks of workouts, day by day"
                 onAll={() => void navigate({ to: "/discover/plans" })}
               />
+              {layout.topPlacement === "section" && <div className="px-4 mb-3">{sectionTop}</div>}
               {plans.isError ? (
                 <div className="px-4">
                   <DiscoverError kind="plans" retry={() => void plans.refetch()} />
@@ -164,7 +180,8 @@ export function NewDiscover() {
                           onClick={() => openPlan(p.slug)}
                         >
                           <DiscoverImage url={p.coverUrl} fallbackSize={32} className="h-[150px] w-full" />
-                          {p.id === mostStarted?.id && (starts.data?.[p.id] ?? 0) > 0 && (
+                          {layout.forYou === p.slug && <span className="md-for-you">FOR YOU</span>}
+                          {layout.forYou !== p.slug && p.id === mostStarted?.id && (starts.data?.[p.id] ?? 0) > 0 && (
                             <span className="p5-white absolute left-3 top-3 rounded-full px-2 py-1 text-[10px] font-extrabold">
                               POPULAR
                             </span>
@@ -266,6 +283,36 @@ function QuizCard({ onOpen, mealsOn }: { onOpen: () => void; mealsOn: boolean })
     </Button>
   );
 }
+function useWorkoutMatch(saved: SavedQuiz | null, plans: Plan[]) {
+  const { data } = useQuery({
+    queryKey: ["my-groups"],
+    queryFn: () => listMyGroups(),
+    staleTime: 60_000,
+    enabled: !!saved,
+  });
+  const targets = (data?.groups ?? []).map((g) =>
+    weeklyTarget({ frequency: g.frequency, days_per_week: g.daysPerWeek }),
+  );
+  const crewDays = targets.length ? Math.max(...targets) : null;
+  return useMemo(
+    () => (saved && plans.length ? matchPlans(plans, saved.answers, crewDays) : null),
+    [plans, saved, crewDays],
+  );
+}
+function WorkoutSectionMatch({ saved, match }: { saved: SavedQuiz; match: NonNullable<ReturnType<typeof useWorkoutMatch>> }) {
+  const navigate = useNavigate();
+  const bp = match.best.plan;
+  const action = workoutMatchAction(1 + match.also.length);
+  return <PlanSectionTopCard state="match" label="YOUR BEST MATCH" ariaLabel="Your best match"
+    image={<DiscoverImage url={bp.coverUrl} className="h-14 w-14 rounded-[12px]" />}
+    name={bp.name} subtitle={`${bp.weeks} weeks · ${bp.daysPerWeek} days a week · ${bp.minutes} min`}
+    why={match.best.why.slice(0, 2).join(" · ")} secondaryLabel={action.label}
+    onOpen={() => void navigate({ to: "/plans/$slug", params: { slug: bp.slug } })}
+    onRetake={() => void navigate({ to: "/find-plan", search: quizSearchFor(saved.answers, 1) })}
+    onSecondary={() => action.destination === "browse"
+      ? void navigate({ to: "/discover/plans" })
+      : void navigate({ to: "/find-plan", search: quizSearchFor(saved.answers, 5) })} />;
+}
 export function MatchCard({
   saved,
   plans,
@@ -276,19 +323,7 @@ export function MatchCard({
   activeSlug: string | null;
 }) {
   const navigate = useNavigate();
-  const { data } = useQuery({
-    queryKey: ["my-groups"],
-    queryFn: () => listMyGroups(),
-    staleTime: 60_000,
-  });
-  const targets = (data?.groups ?? []).map((g) =>
-    weeklyTarget({ frequency: g.frequency, days_per_week: g.daysPerWeek }),
-  );
-  const crewDays = targets.length ? Math.max(...targets) : null;
-  const match = useMemo(
-    () => (plans.length ? matchPlans(plans, saved.answers, crewDays) : null),
-    [plans, saved, crewDays],
-  );
+  const match = useWorkoutMatch(saved, plans);
   if (!match) return null;
   const shown = discoverCardMatch(match, activeSlug);
   const bp = shown.plan;

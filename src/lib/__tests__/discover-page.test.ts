@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   workoutEmptyLine,
   popularPlans,
+  workoutSectionLayout,
+  workoutMatchAction,
   discoverTopCard,
   showDiscoverRow,
   searchGroups,
@@ -57,6 +59,43 @@ describe("Discover one page", () => {
     expect(discoverTopCard(false, false)).toBe("quizNotTaken"));
   it("saved answers without a plan show the match", () =>
     expect(discoverTopCard(false, true)).toBe("quizTaken"));
+  const sectionPlans = Array.from({ length: 10 }, (_, i) => ({ id: String(i), slug: String(i) }));
+  const sectionStarts = Object.fromEntries(sectionPlans.map(p => [p.id, Number(p.id)]));
+  it("flag off preserves the above-section card and original row for every workout state", () => {
+    for (const active of [null, "9"]) for (const match of [null, "0"]) {
+      const layout = workoutSectionLayout(false, sectionPlans, sectionStarts, active, match);
+      expect(layout.topPlacement).toBe("above");
+      expect(layout.row).toEqual(popularPlans(sectionPlans, sectionStarts, active));
+      expect(layout.forYou).toBeNull();
+    }
+  });
+  it("flag on always places the workout top card inside its section", () => {
+    for (const active of [null, "9"]) for (const match of [null, "0"]) {
+      expect(workoutSectionLayout(true, sectionPlans, sectionStarts, active, match).topPlacement).toBe("section");
+    }
+  });
+  it("no quiz has no FOR YOU and keeps popular order", () => {
+    const layout = workoutSectionLayout(true, sectionPlans, sectionStarts, null, null);
+    expect(layout.forYou).toBeNull();
+    expect(layout.row).toEqual(popularPlans(sectionPlans, sectionStarts, null));
+  });
+  it("saved match moves to first even outside the popular eight, without duplicates", () => {
+    const layout = workoutSectionLayout(true, sectionPlans, sectionStarts, null, "0");
+    expect(layout.forYou).toBe("0");
+    expect(layout.row.map(p => p.slug)).toEqual(["0", "9", "8", "7", "6", "5", "4", "3"]);
+  });
+  it("an active plan suppresses FOR YOU even with saved answers", () => {
+    const layout = workoutSectionLayout(true, sectionPlans, sectionStarts, "9", "0");
+    expect(layout.forYou).toBeNull();
+    expect(layout.row).toEqual(popularPlans(sectionPlans, sectionStarts, "9"));
+  });
+  it("one workout match browses workout plans", () => {
+    expect(workoutMatchAction(1)).toEqual({ label: "Browse workout plans", destination: "browse" });
+  });
+  it("multiple workout matches open the saved results", () => {
+    expect(workoutMatchAction(2)).toEqual({ label: "See all 2 matches", destination: "results" });
+    expect(workoutMatchAction(3)).toEqual({ label: "See all 3 matches", destination: "results" });
+  });
   it("hides empty rows but preserves loading and errors", () => {
     expect(showDiscoverRow(0, false, false)).toBe(false);
     expect(showDiscoverRow(0, true, false)).toBe(true);

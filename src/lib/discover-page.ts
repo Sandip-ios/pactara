@@ -30,6 +30,26 @@ export function popularPlans<T extends Pick<Plan, "id" | "slug">>(
     .sort((a, b) => (starts[b.id] ?? 0) - (starts[a.id] ?? 0))
     .slice(0, 8);
 }
+/** Flag-off keeps its original top area and ranking; flag-on puts the match first in its section. */
+export function workoutSectionLayout<T extends Pick<Plan, "id" | "slug">>(
+  mealsOn: boolean,
+  plans: readonly T[],
+  starts: Record<string, number>,
+  activeSlug: string | null,
+  matchedSlug: string | null,
+) {
+  const best = mealsOn && !activeSlug ? matchedSlug : null;
+  const ranked = popularPlans(plans, starts, activeSlug);
+  const matched = best ? plans.find(p => p.slug === best) : null;
+  return {
+    topPlacement: mealsOn ? 'section' as const : 'above' as const,
+    forYou: matched?.slug ?? null,
+    row: matched ? [matched, ...ranked.filter(p => p.slug !== matched.slug)].slice(0, 8) : ranked,
+  };
+}
+export const workoutMatchAction = (count: number) => count === 1
+  ? { label: 'Browse workout plans', destination: 'browse' as const }
+  : { label: `See all ${count} matches`, destination: 'results' as const };
 export type SearchPerson = {
   id: string;
   name: string;

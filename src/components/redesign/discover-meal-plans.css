@@ -1,10 +1,11 @@
-.md-emoji { display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--new-meal-hero); }
+.md-emoji { --md-emoji-size:52px; display:flex; align-items:center; justify-content:center; flex-shrink:0; padding:0; line-height:1; overflow:visible; background:var(--new-meal-hero); }
+.md-emoji-glyph { display:flex; align-items:center; justify-content:center; flex:none; width:var(--md-emoji-size); height:var(--md-emoji-size); padding:0; line-height:1; font-size:calc(var(--md-emoji-size) * .6); font-family:"Apple Color Emoji", "Noto Color Emoji", sans-serif; overflow:visible; }
 .md-emoji[data-tone="peach-rose"] { background:var(--new-meal-hero-peach-rose); }
 .md-emoji[data-tone="blue-mint"] { background:var(--new-meal-hero-blue-mint); }
 .md-emoji[data-tone="lilac-rose"] { background:var(--new-meal-hero-lilac-rose); }
 .md-emoji[data-tone="yellow-peach"] { background:var(--new-meal-hero-yellow-peach); }
-.md-hero { height:150px; width:100%; font-size:64px; }
-.md-tile { width:52px; height:52px; border-radius:12px; font-size:28px; }
+.md-hero { --md-emoji-size:104px; height:150px; width:100%; }
+.md-tile { width:52px; height:52px; border-radius:12px; }
 .md-plan-card { padding:0; }
 .md-plan-card > .p5-card-body { min-height:0; }
 .md-full-card { width:100%; }
@@ -14,9 +15,9 @@
 .md-kicker { display:block; font-size:11px; font-weight:800; color:var(--new-purple); }
 .md-match .md-kicker { font-size:12px; }
 .md-match-row { display:flex; gap:12px; width:100%; padding:0; height:auto; margin:0 0 12px; text-align:left; white-space:normal; background:transparent!important; color:var(--new-ink)!important; }
-.md-match-row .md-tile { width:56px; height:56px; }
+.md-match-row .md-tile { --md-emoji-size:56px; width:56px; height:56px; }
 .md-why { display:block; font-size:12px; font-weight:700; color:var(--new-purple-text); margin-top:3px; }
 .md-match-button { height:44px; border-radius:999px; padding:0 8px; font-size:13px; font-weight:700; }
 .md-match .md-secondary { color:var(--new-purple)!important; }
-.md-active .md-tile { width:48px; height:48px; border-radius:10px; }
+.md-active .md-tile { --md-emoji-size:48px; width:48px; height:48px; border-radius:10px; }
 .md-list { padding:0 16px; display:flex; flex-direction:column; gap:12px; }

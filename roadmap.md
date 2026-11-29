@@ -1,3 +1,8 @@
+# Discover workout quiz in section and emoji centering
+- [x] Shared workout/meal section panels only with meal plans enabled; preserved flag-off above-section card/ranking, with no catalog or flag writes.
+- [x] All 1563 tests across 143 files passed; typecheck and preview validation clean. Six requested WebKit iPhone 14 captures saved at 390x844/2x and visually reviewed against the approved mock. Real quiz save, Retake prefill, multi-match results, one-match Browse, See plan and plan start/readback verified; FOR YOU only in matched state. Temporary member removed (lookup 404), including owned quiz/plan rows.
+- [x] Meal row, active tile, See all hero and search tile centered in WebKit. This draft has no published meal rows, so meal captures used browser-only catalog/active examples from the approved mock; search used browser-only results after the existing search call failed. No example data was inserted. The additional meal-match tile browser check did not reach its saved-answer state; shared layout and matching unit tests pass. Nothing published.
+
 # Create sheet crew label
 - [x] Use the shared active-crew query and a pure tested label rule without changing the other row details or navigation.
 - [x] Captured and viewed public/qa/cs-one-crew.png and cs-two-crews.png at 390x844; removed all temporary accounts, crews and subscription rows. Full suite: 1255 tests across 135 files passed; typecheck clean.
