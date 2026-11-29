@@ -60,3 +60,7 @@ input.new-signup-field:focus, .new-signup-password:focus-within { border: 1.5px 
 @media (max-height: 700px) { .new-signup-avatar, .new-signup-photo { margin-top: 32px; } }
 .new-signup-chevron { width: 20px; height: 20px; color: #A8A29E; flex-shrink: 0; }
 .new-signup-sheet-cancel { display: block; width: 100%; height: 48px; margin-top: 8px; font-size: 16px; font-weight: 700; color: #6B6660; background: transparent; }
+.new-signup-step .new-username-footer .new-username-continue { transition: none; } /* enabled color shows the moment it is ready */
+/* The signup steps sit at z-index 90, so the photo sheet and its scrim go above them (same as the birthday sheet). */
+.new-signup-photo-sheet { z-index: 100; }
+body:has(.new-signup-photo-sheet) [data-vaul-overlay] { z-index: 99; }

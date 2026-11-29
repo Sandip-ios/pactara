@@ -106,7 +106,7 @@ export function PhotoScreen({ progress, preview, uploading, busy, onPickLibrary,
     <p>It shows on your profile and next to your check-ins.</p>
     {preview ? <img className="new-signup-photo" src={preview} alt="Your profile photo" />
       : <div className="new-signup-avatar" aria-hidden="true"><NewAvatarFallback /></div>}
-    <NewSheet open={sheet} onOpenChange={setSheet} title="Add a photo">
+    <NewSheet open={sheet} onOpenChange={setSheet} title="Add a photo" contentClassName="new-signup-photo-sheet">
       <NewSheetRow title="Choose from library" leading={<NewSheetIcon><ImageIcon /></NewSheetIcon>} trailing={<ChevronRight className="new-signup-chevron" />} onClick={() => pick(onPickLibrary)} />
       <NewSheetRow title="Take a photo" leading={<NewSheetIcon><Camera /></NewSheetIcon>} trailing={<ChevronRight className="new-signup-chevron" />} onClick={() => pick(onPickCamera)} />
       <Button variant="ghost" className="new-signup-sheet-cancel" onClick={() => setSheet(false)}>Cancel</Button>
