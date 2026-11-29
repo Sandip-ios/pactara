@@ -48,3 +48,9 @@
 .new-birthday-sheet { z-index: 100; }
 body:has(.new-birthday-sheet) [data-vaul-overlay] { z-index: 99; }
 .new-birthday-explainer { font-size: 14px; line-height: 1.45; color: var(--new-muted); margin: 0; }
+@media (max-height: 739px) {
+  .new-birthday-content { padding-bottom: 12px; }
+  .new-birthday-wheels { height: 132px; }
+  .new-birthday-selection { top: 44px; }
+  .new-birthday-wheel { height: 132px; padding-block: 44px; }
+}
