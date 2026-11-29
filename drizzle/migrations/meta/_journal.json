@@ -960,6 +960,13 @@
       "when": 1795982310191,
       "tag": "0136_validate_new_feed_comment_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1795984199448,
+      "tag": "0137_new_feed_comment_report_and_own_delete",
+      "breakpoints": true
     }
   ]
 }

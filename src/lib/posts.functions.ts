@@ -380,7 +380,7 @@ export const getSocialPostComments = createServerFn({ method: "GET" })
     const ids = [...new Set(((rows ?? []) as Row[]).map((r) => r["user_id"] as string))];
     const { data: people } = ids.length ? await supabase.from("profiles").select("id, name").in("id", ids) : { data: [] };
     const names = new Map(((people ?? []) as Row[]).map((p) => [p["id"] as string, (p["name"] as string) || "Member"]));
-    return ((rows ?? []) as Row[]).map((r) => ({ id: r["id"] as string, name: r["user_id"] === context.userId ? "You" : names.get(r["user_id"] as string) ?? "Member", body: r["body"] as string, at: r["created_at"] as string }));
+    return ((rows ?? []) as Row[]).map((r) => ({ id: r["id"] as string, userId: r["user_id"] as string, mine: r["user_id"] === context.userId, name: r["user_id"] === context.userId ? "You" : names.get(r["user_id"] as string) ?? "Member", body: r["body"] as string, at: r["created_at"] as string }));
   });
 
 export const addSocialPostComment = createServerFn({ method: "POST" })
@@ -390,6 +390,29 @@ export const addSocialPostComment = createServerFn({ method: "POST" })
     if (!data.body) throw new Error("Write something first");
     const { error } = await sb(context.supabase).from("social_post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body });
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Only the author may delete their comment; RLS enforces the same rule. */
+export const deleteSocialPostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await sb(context.supabase).from("social_post_comments").delete().eq("id", data.id).eq("user_id", context.userId).select("id");
+    if (error || !rows || (rows as Row[]).length === 0) throw new Error("Couldn't delete comment");
+    return { ok: true };
+  });
+
+export const reportSocialPostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; reason: string; details: string; alsoBlock: boolean }) => {
+    const reasons = ["inappropriate_media", "harassment", "hate_or_threats", "spam_or_fake", "other"];
+    if (!reasons.includes(input.reason)) throw new Error("Invalid reason");
+    return { id: String(input.id), reason: input.reason, details: String(input.details ?? "").slice(0, 500), alsoBlock: !!input.alsoBlock };
+  })
+  .handler(async ({ context, data }) => {
+    const { error } = await sb(context.supabase).rpc("report_new_feed_comment", { _id: data.id, _reason: data.reason, _details: data.details, _block: data.alsoBlock });
+    if (error) throw new Error("Could not send report. Please try again.");
     return { ok: true };
   });
 

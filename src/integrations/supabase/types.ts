@@ -3376,6 +3376,15 @@ export type Database = {
         Args: { _post_id: string }
         Returns: undefined
       }
+      report_new_feed_comment: {
+        Args: {
+          _block: boolean
+          _details: string
+          _id: string
+          _reason: string
+        }
+        Returns: undefined
+      }
       report_new_home_post: {
         Args: {
           _block: boolean

@@ -9,8 +9,8 @@ export function NewConfirm({ open, onOpenChange, title, subtitle, action, cancel
 }) {
   return <AlertDialog.Root open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
     <AlertDialog.Portal>
-      <AlertDialog.Overlay className="new-confirm fixed inset-0 z-50 bg-[var(--new-sheet-overlay)]" />
-      <AlertDialog.Content className="new-confirm fixed left-1/2 top-1/2 z-50 w-[310px] max-w-[calc(100%-48px)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] bg-[var(--new-white)] px-5 pt-6 pb-3 text-center text-[var(--new-ink)] outline-none">
+      <AlertDialog.Overlay className="new-confirm fixed inset-0 z-[80] bg-[var(--new-sheet-overlay)]" />
+      <AlertDialog.Content className="new-confirm fixed left-1/2 top-1/2 z-[80] w-[310px] max-w-[calc(100%-48px)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] bg-[var(--new-white)] px-5 pt-6 pb-3 text-center text-[var(--new-ink)] outline-none">
         {top && <div className="mb-3 flex justify-center">{top}</div>}
         <AlertDialog.Title className="text-[18px] font-extrabold">{title}</AlertDialog.Title>
         <AlertDialog.Description className={subtitle ? "mt-2 text-[14px] leading-[1.45] text-[var(--new-muted)]" : "sr-only"}>{subtitle || title}</AlertDialog.Description>
