@@ -72,7 +72,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}
       <FeedCardActions cheer={() => void cheer()} cheered={cheered} cheers={Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe))} comments={post.comments} openComments={() => setComments(true)} cheerLine={socialCheerLine(post.reactors ?? [], cheered)} preview={preview} canComment={canComment} save={save} />
       {post.isMine && <OwnPostMenu post={post} open={menu} onOpenChange={setMenu} />}
-      <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} />
+      <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} ownPost={post.isMine} authorName={post.author.name} />
     </article>
   );
 }

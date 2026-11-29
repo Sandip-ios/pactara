@@ -91,7 +91,7 @@ export function NewOwnPost({ postId }: { postId: string }) {
       </div>
 
       {post.isMine && <OwnPostMenu post={post} open={menu} onOpenChange={setMenu} onDeleted={back} />}
-      <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} />
+      <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} ownPost />
     </div>
   );
 }

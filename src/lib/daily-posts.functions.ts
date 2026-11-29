@@ -624,6 +624,8 @@ export type PostComment = {
   mediaKind: "image" | "video" | null;
   createdAt: string;
   isMine: boolean;
+  /** The author or the check-in/post owner may delete it. */
+  canDelete: boolean;
   likeCount: number;
   likedByMe: boolean;
   parentCommentId: string | null;
@@ -1323,6 +1325,16 @@ export const addPostComment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** The comment's author or the check-in owner may delete it (RLS enforces the same); replies go with it. No one is notified. */
+export const deletePostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { commentId: string }) => ({ commentId: String(data.commentId) }))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).from("post_comments").delete().eq("id", data.commentId).select("id");
+    if (error || !rows?.length) throw new Error("Couldn't delete comment");
+    return { ok: true };
+  });
+
 export const toggleCommentLike = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { commentId: string }) => data)
@@ -1388,6 +1400,8 @@ export const getPostComments = createServerFn({ method: "GET" })
     ) as string[];
     const mediaSigned = await signFeedMedia(supabase as SupabaseClient, mediaPaths);
     const commentIds = (rows ?? []).map((r: any) => r.id) as string[];
+    const { data: ownerRow } = await (supabase as any).from("daily_posts").select("user_id").eq("id", data.postId).maybeSingle();
+    const ownsPost = ownerRow?.user_id === userId;
     const likeCounts = new Map<string, number>();
     const likedByMe = new Set<string>();
     if (commentIds.length) {
@@ -1430,6 +1444,7 @@ export const getPostComments = createServerFn({ method: "GET" })
         mediaKind: rawMedia ? (String(r.media_type ?? "").startsWith("video/") ? "video" : "image") : null,
         createdAt: r.created_at,
         isMine: r.user_id === userId,
+        canDelete: r.user_id === userId || ownsPost,
         likeCount: likeCounts.get(r.id) ?? 0,
         likedByMe: likedByMe.has(r.id),
         parentCommentId: r.parent_comment_id ?? null,

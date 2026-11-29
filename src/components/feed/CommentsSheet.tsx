@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVersionToast } from "@/components/redesign/new-toast";
-import { Heart, ImagePlus, Loader2, Send } from "lucide-react";
+import { Heart, ImagePlus, Loader2, MoreHorizontal, Send } from "lucide-react";
 import { stabilizeSignedUrls } from "@/lib/stable-urls";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
 import { writeErrorMessage } from "@/lib/word-filter";
-import { addPostComment, getPostComments, toggleCommentLike, type FeedItem } from "@/lib/daily-posts.functions";
+import { addPostComment, deletePostComment, getPostComments, toggleCommentLike, type FeedItem, type PostComment } from "@/lib/daily-posts.functions";
+import { addSocialPostComment, deleteSocialPostComment, getSocialPostComments, reportSocialPostComment, toggleSocialCommentLike } from "@/lib/posts.functions";
+import { sendContentReport } from "@/lib/safety.functions";
+import { useAppVersion } from "@/hooks/use-app-version";
+import { useCommentMenu, type CommentMenuTarget } from "@/components/redesign/CommentMenu";
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from "@/components/redesign/BlockedWordsNote";
 import { getMyGroupStatus } from "@/lib/groups.functions";
 import { getUnreadCommentCounts, markPostCommentsRead } from "@/lib/comment-reads.functions";
 import { markReadAndSyncBadge } from "@/lib/badge-client";
@@ -29,6 +35,17 @@ export const commentsQueryOptions = (postId: string, scope: CommentScope = null)
   staleTime: 30_000,
   gcTime: 5 * 60_000,
 });
+
+/** New-version library posts (social_post_comments): same comment shape as check-ins. */
+export const socialCommentsQueryOptions = (postId: string) => ({
+  queryKey: ["social-post-comments", postId] as readonly string[],
+  queryFn: () => getSocialPostComments({ data: { id: postId } }).then(stabilizeSignedUrls),
+  staleTime: 30_000,
+  gcTime: 5 * 60_000,
+});
+
+/** Feed queries a social post comment change touches. */
+const SOCIAL_KEYS = [["social-post"], ["crew-social-posts"], ["home-social-posts"], ["my-social-posts"], ["member-social-posts"], ["group-feed"]];
 
 export const unreadCommentsQueryOptions = () => ({
   queryKey: ["comment-unreads"] as const,
@@ -127,15 +144,15 @@ export function useCommentsSheet(item: Pick<FeedItem, "id" | "groupId" | "commen
   return { unread, openSheet, prefetch, sheet };
 }
 
-function CommentLikeButton({ comment, postId }: { comment: { id: string; likeCount: number; likedByMe: boolean }; postId: string }) {
+function CommentLikeButton({ comment, postId, social }: { comment: { id: string; likeCount: number; likedByMe: boolean }; postId: string; social: boolean }) {
   const toast = useVersionToast();
   const queryClient = useQueryClient();
   const [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null);
   const liked = optimistic ? optimistic.liked : comment.likedByMe;
   const count = optimistic ? optimistic.count : comment.likeCount;
   const like = useMutation({
-    mutationFn: () => toggleCommentLike({ data: { commentId: comment.id } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["post-comments", postId] }),
+    mutationFn: () => (social ? toggleSocialCommentLike : toggleCommentLike)({ data: { commentId: comment.id } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [social ? "social-post-comments" : "post-comments", postId] }),
     onError: () => {
       setOptimistic(null);
       toast.error("Couldn't update like");
@@ -161,7 +178,8 @@ function CommentLikeButton({ comment, postId }: { comment: { id: string; likeCou
   );
 }
 
-function CommentsSheet({
+export function CommentsSheet({
+  social = false,
   open,
   onOpenChange,
   postId,
@@ -173,6 +191,8 @@ function CommentsSheet({
   highlightCommentId,
   scope = null,
 }: {
+  /** True for new-version library posts (social_post_comments). */
+  social?: boolean;
   scope?: CommentScope;
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -184,7 +204,23 @@ function CommentsSheet({
   fallbackCount: number;
   highlightCommentId: string | null;
 }) {
-  const { data } = useQuery({ ...commentsQueryOptions(postId, scope), enabled: open });
+  const { data } = useQuery({ ...(social ? socialCommentsQueryOptions(postId) : commentsQueryOptions(postId, scope)), enabled: open });
+  const isNew = useAppVersion() === "new";
+  const qc = useQueryClient();
+  const deleteCheckIn = useServerFn(deletePostComment);
+  const deleteSocial = useServerFn(deleteSocialPostComment);
+  const reportCheckIn = useServerFn(sendContentReport);
+  const reportSocial = useServerFn(reportSocialPostComment);
+  const menu = useCommentMenu({
+    onDelete: async (id) => {
+      if (social) await deleteSocial({ data: { id } }); else await deleteCheckIn({ data: { commentId: id } });
+      await qc.invalidateQueries({ queryKey: [social ? "social-post-comments" : "post-comments", postId] });
+      for (const queryKey of social ? SOCIAL_KEYS : [["group-feed"], ["home-social-posts"], ["new-checkin-post"]]) void qc.invalidateQueries({ queryKey });
+    },
+    onReport: (t, reason, details, alsoBlock) => social
+      ? reportSocial({ data: { id: t.id, reason, details, alsoBlock } })
+      : reportCheckIn({ data: { reportedUserId: t.userId, targetType: "comment", targetId: t.id, groupId, reason, details, alsoBlock } }),
+  });
   const [safetyTarget, setSafetyTarget] = useState<SafetyTarget | null>(null);
   const [safetyReady, setSafetyReady] = useState(false);
   const safetyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -201,13 +237,15 @@ function CommentsSheet({
         </DrawerHeader>
         {open && (
           <CommentThread
+            social={social}
+            onMenu={isNew ? menu.open : null}
             postId={postId}
             scope={scope}
             groupId={groupId}
             authorFirstName={authorFirstName}
             ownPost={ownPost}
             unreadAtOpen={unreadAtOpen}
-            selectedCommentId={safetyTarget?.targetId ?? null}
+            selectedCommentId={menu.selectedId ?? safetyTarget?.targetId ?? null}
             highlightCommentId={highlightCommentId}
             onSafety={target => {
               setSafetyTarget(target);
@@ -221,12 +259,15 @@ function CommentsSheet({
         )}
       </DrawerContent>
     </Drawer>
+    {isNew && menu.ui}
     {safetyTarget && safetyReady && <SafetyActions target={safetyTarget} initialOpen onClose={() => { setSafetyTarget(null); setSafetyReady(false); }} />}
     </>
   );
 }
 
 function CommentThread({
+  social = false,
+  onMenu,
   postId,
   groupId,
   authorFirstName,
@@ -237,6 +278,9 @@ function CommentThread({
   onSafety,
   scope = null,
 }: {
+  social?: boolean;
+  /** New version: ••• and long-press open the shared comment menu. Null in classic. */
+  onMenu: ((t: CommentMenuTarget) => void) | null;
   scope?: CommentScope;
   postId: string;
   groupId: string;
@@ -264,7 +308,9 @@ function CommentThread({
   const [lightbox, setLightbox] = useState<{ src: string; kind: "image" | "video" } | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const { data, isLoading } = useQuery(commentsQueryOptions(postId, scope));
+  const { data, isLoading } = useQuery<{ comments: PostComment[] }>(social ? socialCommentsQueryOptions(postId) : commentsQueryOptions(postId, scope));
+  const words = useBlockedWords();
+  const menuTarget = (c: PostComment): CommentMenuTarget => ({ id: c.id, userId: c.userId, name: c.authorName, body: c.body || (c.mediaUrl ? (c.mediaKind === "video" ? "Video" : "Photo") : ""), mine: c.isMine, canDelete: c.canDelete });
   const { data: me } = useQuery({ queryKey: ["my-group-status"], queryFn: () => getMyGroupStatus() });
 
   const clearPending = () => {
@@ -278,16 +324,17 @@ function CommentThread({
 
   const add = useMutation({
     mutationFn: (vars: { body: string; mediaUrl?: string | null; mediaType?: string | null; parentCommentId?: string | null }) =>
-      addPostComment({ data: { postId, ...vars, ...(scope && !scope.includeUnscoped ? { checkInId: scope.checkInId } : {}) } }),
+      social
+        ? addSocialPostComment({ data: { id: postId, ...vars } })
+        : addPostComment({ data: { postId, ...vars, ...(scope && !scope.includeUnscoped ? { checkInId: scope.checkInId } : {}) } }),
+    onError: (e) => { if (onMenu) words.catchServer(e); },
     onSuccess: (_res, vars) => {
       setText("");
       if (vars.parentCommentId) setExpanded((prev) => ({ ...prev, [vars.parentCommentId!]: true }));
       setReplyTo(null);
       clearPending();
-      queryClient.invalidateQueries({ queryKey: ["post-comments", postId] });
-      queryClient.invalidateQueries({ queryKey: ["group-feed"] });
-      queryClient.invalidateQueries({ queryKey: ["home-social-posts"] });
-      queryClient.invalidateQueries({ queryKey: ["new-checkin-post"] });
+      queryClient.invalidateQueries({ queryKey: [social ? "social-post-comments" : "post-comments", postId] });
+      for (const queryKey of social ? SOCIAL_KEYS : [["group-feed"], ["home-social-posts"], ["new-checkin-post"]]) queryClient.invalidateQueries({ queryKey });
     },
   });
 
@@ -310,6 +357,7 @@ function CommentThread({
     const body = text.trim();
     if (add.isPending || uploading) return;
     if (!body && !pendingFile) return;
+    if (onMenu && (words.blocked || words.precheck(body))) return;
     let mediaUrl: string | null = null;
     let mediaType: string | null = null;
     if (pendingFile) {
@@ -321,9 +369,11 @@ function CommentThread({
         if (!userId) throw new Error("Not signed in");
         const mime = pendingFile.type || "image/jpeg";
         const ext = (pendingFile.name.split(".").pop() || (mime.startsWith("video/") ? "mp4" : "jpg")).toLowerCase();
-        const path = `${groupId}/${userId}-comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        // Post comments live in the commenter's own folder of the posts bucket; check-in comments in the crew's chat folder.
+        const path = social ? `${userId}/comment-${stamp}` : `${groupId}/${userId}-comment-${stamp}`;
         const { error: upErr } = await supabase.storage
-          .from("chat-photos")
+          .from(social ? "posts" : "chat-photos")
           .upload(path, pendingFile, { contentType: mime, upsert: false });
         if (upErr) throw upErr;
         mediaUrl = path;
@@ -339,7 +389,7 @@ function CommentThread({
   };
 
   const busy = add.isPending || uploading;
-  const canSend = (!!text.trim() || !!pendingFile) && !busy;
+  const canSend = (!!text.trim() || !!pendingFile) && !busy && !(onMenu && words.blocked);
 
   const allComments = data?.comments ?? [];
   const topLevel = allComments.filter((c) => !c.parentCommentId);
@@ -406,12 +456,13 @@ function CommentThread({
     const isNew = newIds.has(c.id);
     return (
       <div data-comment-id={c.id} className={`relative flex items-start gap-3 rounded-lg select-none ${selectedCommentId === c.id ? 'safety-selected-comment' : ''}`}
-        onContextMenu={event => { if (!c.isMine) event.preventDefault(); }}
+        onContextMenu={event => { if (onMenu || !c.isMine) event.preventDefault(); }}
         onPointerDown={event => {
-          if (c.isMine || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a'))) return;
+          if ((!onMenu && c.isMine) || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a'))) return;
           cancelHold(); holdStart.current = { x: event.clientX, y: event.clientY };
           holdTimer.current = setTimeout(() => {
             void hapticLight(); window.getSelection()?.removeAllRanges();
+            if (onMenu) { onMenu(menuTarget(c)); cancelHold(); return; }
             onSafety({ userId: c.userId, name: c.authorName, avatarUrl: c.authorAvatarUrl, avatarColor: c.authorColor, groupId, type: 'comment', targetId: c.id });
             cancelHold();
           }, 500);
@@ -430,13 +481,23 @@ function CommentThread({
           <FeedAvatar url={c.authorAvatarUrl} color={c.authorColor} name={c.authorName} size={isReply ? 28 : 36} />
         </MemberProfileLink>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <span className="text-[14px] font-bold text-neutral-900">{c.isMine ? "You" : c.authorName}</span>
-            <span className="text-[12px] text-neutral-500">{timeAgo(c.createdAt)}</span>
+          <div className={`flex items-center gap-x-2 ${onMenu ? "" : "flex-wrap"}`}>
+            <span className={`text-[14px] font-bold text-neutral-900 ${onMenu ? "min-w-0 truncate" : ""}`}>{c.isMine ? "You" : c.authorName}</span>
+            <span className="shrink-0 text-[12px] text-neutral-500">{timeAgo(c.createdAt)}</span>
             {isNew && (
-              <span className="rounded-full px-1.5 py-px text-[10px] font-extrabold text-white" style={{ background: PURPLE }}>
+              <span className="shrink-0 rounded-full px-1.5 py-px text-[10px] font-extrabold text-white" style={{ background: PURPLE }}>
                 New
               </span>
+            )}
+            {onMenu && (
+              <button
+                type="button"
+                aria-label={c.isMine ? "Options for your comment" : `Options for ${c.authorName.split(" ")[0]}'s comment`}
+                onClick={() => onMenu(menuTarget(c))}
+                className="-my-3 -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center text-[var(--new-chevron)]"
+              >
+                <MoreHorizontal size={18} />
+              </button>
             )}
           </div>
           {c.body && (
@@ -457,7 +518,7 @@ function CommentThread({
             </button>
           )}
           <div className="mt-0.5 flex items-center gap-3">
-            <CommentLikeButton comment={c} postId={postId} />
+            <CommentLikeButton comment={c} postId={postId} social={social} />
             <button
               type="button"
               onClick={() => startReply(c.parentCommentId ?? c.id, c.authorName, c.isMine)}
@@ -578,11 +639,12 @@ function CommentThread({
           onChange={(e) => pickFile(e.target.files?.[0])}
         />
         <FeedAvatar url={me?.avatarUrl ?? null} color={PURPLE} name={me?.firstName ?? "You"} size={32} />
-        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-0.5 rounded-full bg-[#F4F2EF] py-1 pl-4 pr-1 focus-within:ring-2 focus-within:ring-pactara-purple/20">
+        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-0.5 rounded-full bg-[#F4F2EF] py-1 pl-4 pr-1 focus-within:ring-2 focus-within:ring-pactara-purple/20" style={onMenu ? blockedOutline(words.blocked) : undefined}>
           <input
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); words.clear(); }}
+            aria-invalid={(onMenu && words.blocked) || undefined}
             placeholder={replyTo ? `Reply to ${replyTo.name}…` : "Add a comment…"}
             maxLength={1000}
             aria-label="Add a comment"
@@ -620,7 +682,8 @@ function CommentThread({
           )}
         </div>
       </form>
-      {(add.isError || uploadError) && (
+      {onMenu && <BlockedWordsNote show={words.blocked} className="-mt-2 px-4 pb-3" />}
+      {(add.isError || uploadError) && !(onMenu && words.blocked) && (
         <div className="px-4 pb-2 text-[12px] text-red-600">{uploadError ?? writeErrorMessage(add.error, (add.error as Error)?.message)}</div>
       )}
       {lightbox && <MediaLightbox src={lightbox.src} kind={lightbox.kind} onClose={() => setLightbox(null)} />}
@@ -630,6 +693,7 @@ function CommentThread({
         onSelect={(url) => {
           setGifOpen(false);
           if (add.isPending || uploading) return;
+          if (onMenu && (words.blocked || words.precheck(text))) return;
           add.mutate({ body: text.trim(), mediaUrl: url, mediaType: "image/gif", parentCommentId: replyTo?.id ?? null });
         }}
       />

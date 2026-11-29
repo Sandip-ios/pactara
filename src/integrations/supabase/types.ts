@@ -2285,18 +2285,50 @@ export type Database = {
           },
         ]
       }
+      social_post_comment_likes: {
+        Row: {
+          comment_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          comment_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_post_comment_likes_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "social_post_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       social_post_comments: {
         Row: {
           body: string
           created_at: string
           id: string
+          media_type: string | null
+          media_url: string | null
+          parent_comment_id: string | null
           post_id: string
           user_id: string
         }
         Insert: {
-          body: string
+          body?: string
           created_at?: string
           id?: string
+          media_type?: string | null
+          media_url?: string | null
+          parent_comment_id?: string | null
           post_id: string
           user_id: string
         }
@@ -2304,10 +2336,20 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          media_type?: string | null
+          media_url?: string | null
+          parent_comment_id?: string | null
           post_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "social_post_comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "social_post_comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "social_post_comments_post_id_fkey"
             columns: ["post_id"]

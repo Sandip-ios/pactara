@@ -1002,6 +1002,27 @@
       "when": 1795991323857,
       "tag": "0142_word_filter_friendly_message",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1795992147274,
+      "tag": "0143_unified_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1795992355781,
+      "tag": "0144_social_comment_likes_policy_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1795992627495,
+      "tag": "0145_fix_social_comment_reply_policy",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import type { TaggablePerson } from "./post-tags";
 import { isUnder18 } from "./redesign-profile";
 import { signAvatarThumbs } from "./media-urls";
 import { stabilizeSignedUrls } from "./stable-urls";
+import type { PostComment } from "./daily-posts.functions";
 import type { PostItemInput, PostWorkout, PostWorkoutChoice, PostWorkoutMove, SocialPostView } from "./social-post-types";
 
 /*
@@ -371,28 +372,105 @@ export const toggleSocialPostSave = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Same shape as check-in comments so both share one sheet. RLS hides unreadable and blocked rows. */
 export const getSocialPostComments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
-  .handler(async ({ context, data }) => {
+  .handler(async ({ context, data }): Promise<{ comments: PostComment[] }> => {
     const supabase = sb(context.supabase);
-    const { data: rows } = await supabase.from("social_post_comments").select("id, user_id, body, created_at").eq("post_id", data.id).order("created_at").limit(200);
-    const ids = [...new Set(((rows ?? []) as Row[]).map((r) => r["user_id"] as string))];
+    const { data: rows } = await supabase.from("social_post_comments").select("id, post_id, user_id, body, media_url, media_type, parent_comment_id, created_at").eq("post_id", data.id).order("created_at").limit(300);
+    const list = (rows ?? []) as Row[];
+    const ids = [...new Set(list.map((r) => r["user_id"] as string))];
     const { data: postRow } = await supabase.from("social_posts").select("user_id").eq("id", data.id).maybeSingle();
     const ownsPost = (postRow as Row | null)?.["user_id"] === context.userId;
-    const { data: people } = ids.length ? await supabase.from("profiles").select("id, name").in("id", ids) : { data: [] };
-    const names = new Map(((people ?? []) as Row[]).map((p) => [p["id"] as string, (p["name"] as string) || "Member"]));
-    return ((rows ?? []) as Row[]).map((r) => ({ id: r["id"] as string, userId: r["user_id"] as string, mine: r["user_id"] === context.userId, canDelete: r["user_id"] === context.userId || ownsPost, name: r["user_id"] === context.userId ? "You" : names.get(r["user_id"] as string) ?? "Member", body: r["body"] as string, at: r["created_at"] as string }));
+    const { data: people } = ids.length ? await supabase.from("profiles").select("id, name, avatar_color, avatar_url").in("id", ids) : { data: [] };
+    const profs = (people ?? []) as Row[];
+    const avatars = await signAvatarThumbs(supabase, profs.map((p) => p["avatar_url"] as string | null));
+    const byId = new Map(profs.map((p) => [p["id"] as string, p]));
+    // Comment uploads live in the commenter's own folder; only rows this caller can read get signed.
+    const paths = list.map((r) => r["media_url"] as string | null).filter((m): m is string => !!m && !m.startsWith("http"));
+    const media = new Map<string, string>();
+    if (paths.length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: signed } = await supabaseAdmin.storage.from(BUCKET).createSignedUrls(paths, 3600);
+      for (const s of signed ?? []) if (s.path && s.signedUrl) media.set(s.path, s.signedUrl);
+    }
+    const commentIds = list.map((r) => r["id"] as string);
+    const likeCounts = new Map<string, number>();
+    const liked = new Set<string>();
+    if (commentIds.length) {
+      const { data: likes } = await supabase.from("social_post_comment_likes").select("comment_id, user_id").in("comment_id", commentIds);
+      for (const l of (likes ?? []) as Row[]) {
+        const c = l["comment_id"] as string;
+        likeCounts.set(c, (likeCounts.get(c) ?? 0) + 1);
+        if (l["user_id"] === context.userId) liked.add(c);
+      }
+    }
+    return {
+      comments: list.map((r) => {
+        const uid = r["user_id"] as string;
+        const p = byId.get(uid);
+        const raw = (r["media_url"] as string | null) ?? null;
+        const avatarPath = (p?.["avatar_url"] as string | null) ?? null;
+        return {
+          id: r["id"] as string,
+          postId: r["post_id"] as string,
+          userId: uid,
+          authorName: (p?.["name"] as string) || "Member",
+          authorColor: (p?.["avatar_color"] as string) || "#22C55E",
+          authorAvatarUrl: avatarPath ? avatars.get(avatarPath) ?? null : null,
+          body: (r["body"] as string) ?? "",
+          mediaUrl: raw ? (raw.startsWith("http") ? raw : media.get(raw) ?? null) : null,
+          mediaKind: raw ? (String(r["media_type"] ?? "").startsWith("video/") ? "video" : "image") : null,
+          createdAt: r["created_at"] as string,
+          isMine: uid === context.userId,
+          canDelete: uid === context.userId || ownsPost,
+          likeCount: likeCounts.get(r["id"] as string) ?? 0,
+          likedByMe: liked.has(r["id"] as string),
+          parentCommentId: (r["parent_comment_id"] as string | null) ?? null,
+        };
+      }),
+    };
   });
 
 export const addSocialPostComment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; body: string }) => ({ id: String(input.id), body: String(input.body ?? "").trim().slice(0, 1000) }))
+  .inputValidator((input: { id: string; body: string; mediaUrl?: string | null; mediaType?: string | null; parentCommentId?: string | null }) => ({
+    id: String(input.id),
+    body: String(input.body ?? "").trim().slice(0, 1000),
+    mediaUrl: input.mediaUrl ? String(input.mediaUrl).trim() : null,
+    mediaType: input.mediaUrl && input.mediaType ? String(input.mediaType) : null,
+    parentCommentId: input.parentCommentId ? String(input.parentCommentId) : null,
+  }))
   .handler(async ({ context, data }) => {
-    if (!data.body) throw new Error("Write something first");
-    const { error } = await sb(context.supabase).from("social_post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body });
+    if (!data.body && !data.mediaUrl) throw new Error("Write something first");
+    const supabase = sb(context.supabase);
+    // One level of replies: a reply to a reply joins the same top-level thread.
+    let parentId: string | null = null;
+    if (data.parentCommentId) {
+      const { data: parent } = await supabase.from("social_post_comments").select("id, post_id, parent_comment_id").eq("id", data.parentCommentId).maybeSingle();
+      const pr = parent as Row | null;
+      if (pr && pr["post_id"] === data.id) parentId = (pr["parent_comment_id"] as string | null) ?? (pr["id"] as string);
+    }
+    const { error } = await supabase.from("social_post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body, media_url: data.mediaUrl, media_type: data.mediaType, parent_comment_id: parentId });
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const toggleSocialCommentLike = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { commentId: string }) => ({ commentId: String(input.commentId) }))
+  .handler(async ({ context, data }) => {
+    const t = sb(context.supabase).from("social_post_comment_likes");
+    const { data: existing } = await t.select("comment_id").eq("comment_id", data.commentId).eq("user_id", context.userId).maybeSingle();
+    if (existing) {
+      const { error } = await sb(context.supabase).from("social_post_comment_likes").delete().eq("comment_id", data.commentId).eq("user_id", context.userId);
+      if (error) throw new Error("Couldn't update like");
+      return { liked: false };
+    }
+    const { error } = await sb(context.supabase).from("social_post_comment_likes").insert({ comment_id: data.commentId, user_id: context.userId });
+    if (error) throw new Error("Couldn't update like");
+    return { liked: true };
   });
 
 /** The comment's author or the post's owner may delete it; RLS enforces the same rule. No one is notified. */

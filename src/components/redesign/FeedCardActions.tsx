@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, Flame, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { commentsQueryOptions, type CommentScope } from "@/components/feed/CommentsSheet";
-import { getSocialPostComments } from "@/lib/posts.functions";
+import { commentsQueryOptions, socialCommentsQueryOptions, type CommentScope } from "@/components/feed/CommentsSheet";
 import { firstVisibleComment, type CommentPreview } from "@/lib/first-comment";
 
 export function useCheckInFirstComment(postId: string, count: number, scope: CommentScope = null) {
@@ -11,9 +10,9 @@ export function useCheckInFirstComment(postId: string, count: number, scope: Com
 }
 
 export function useLibraryFirstComment(postId: string, count: number, allowed: boolean) {
-  const query = useQuery({ queryKey: ["social-post-comments", postId], queryFn: () => getSocialPostComments({ data: { id: postId } }), enabled: allowed && count > 0 });
+  const query = useQuery({ ...socialCommentsQueryOptions(postId), enabled: allowed && count > 0 });
   // The authenticated comment read excludes blocked pairs before returning rows.
-  return allowed && count > 0 ? firstVisibleComment((query.data ?? []).map(c => ({ ...c, userId: "" }))) : null;
+  return allowed && count > 0 ? firstVisibleComment((query.data?.comments ?? []).map(c => ({ id: c.id, userId: c.userId, name: c.isMine ? "You" : c.authorName, body: c.body, at: c.createdAt }))) : null;
 }
 
 /** New-only shared card actions. Comments and their count share one tap target. */
