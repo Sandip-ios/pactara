@@ -967,6 +967,13 @@
       "when": 1795984199448,
       "tag": "0137_new_feed_comment_report_and_own_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1795985723935,
+      "tag": "0138_post_owner_can_delete_comments",
+      "breakpoints": true
     }
   ]
 }

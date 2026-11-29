@@ -21,7 +21,7 @@ async function comment(user: Account, body: string) {
 
 describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KEY'])('new-feed comment actions', () => {
   beforeAll(async () => {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const email = `${randomUUID()}@example.com`; const password = randomUUID();
       const user = await admin<{ id: string }>('/auth/v1/admin/users', 'POST', { email, password, email_confirm: true });
       await admin('/rest/v1/profiles?id=eq.' + user.id, 'PATCH', { name: 'Temporary comment QA', birthday: '1990-01-01', is_private: false, app_version: 'new', new_version_enabled: true });
@@ -30,7 +30,7 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     }
     const { author, viewer } = who();
     crew = (await admin<{ id: string }[]>('/rest/v1/groups', 'POST', { name: 'Temporary comment QA', owner_id: author.id }))[0]!.id;
-    await admin('/rest/v1/group_members', 'POST', [{ group_id: crew, user_id: author.id }, { group_id: crew, user_id: viewer.id }]);
+    await admin('/rest/v1/group_members', 'POST', [{ group_id: crew, user_id: author.id }, { group_id: crew, user_id: viewer.id }, { group_id: crew, user_id: accounts[2]!.id }]);
     post = (await admin<{ id: string }[]>('/rest/v1/social_posts', 'POST', { user_id: author.id, caption: 'Temporary', status: 'live', audience: 'everyone' }))[0]!.id;
     await admin('/rest/v1/social_post_crews', 'POST', { post_id: post, group_id: crew });
   });
@@ -44,12 +44,38 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     for (const a of accounts) { await admin('/rest/v1/subscriptions?user_id=eq.' + a.id, 'DELETE'); await admin('/auth/v1/admin/users/' + a.id, 'DELETE'); }
   });
 
-  it('only the comment author can delete it, not the post owner', async () => {
+  const del = (id: string, token: string) => request<unknown[]>('/rest/v1/social_post_comments?id=eq.' + id, token, 'DELETE');
+  const exists = async (id: string) => (await admin<unknown[]>('/rest/v1/social_post_comments?id=eq.' + id)).length === 1;
+
+  it('the author can delete their own comment', async () => {
+    const { viewer } = who();
+    const id = await comment(viewer, 'Viewer comment');
+    expect(await del(id, viewer.token)).toHaveLength(1);
+    expect(await exists(id)).toBe(false);
+  });
+
+  it("the post owner can delete someone else's comment on their post", async () => {
     const { author, viewer } = who();
     const id = await comment(viewer, 'Viewer comment');
-    expect(await request<unknown[]>('/rest/v1/social_post_comments?id=eq.' + id, author.token, 'DELETE')).toEqual([]);
-    expect(await admin<unknown[]>('/rest/v1/social_post_comments?id=eq.' + id)).toHaveLength(1);
-    expect(await request<unknown[]>('/rest/v1/social_post_comments?id=eq.' + id, viewer.token, 'DELETE')).toHaveLength(1);
+    expect(await del(id, author.token)).toHaveLength(1);
+    expect(await exists(id)).toBe(false);
+  });
+
+  it('a third member cannot delete a comment that is not theirs on a post that is not theirs', async () => {
+    const { viewer } = who();
+    const id = await comment(viewer, 'Viewer comment');
+    expect(await del(id, accounts[2]!.token)).toEqual([]);
+    expect(await exists(id)).toBe(true);
+  });
+
+  it("a commenter cannot delete other people's comments on someone else's post", async () => {
+    const { author, viewer } = who();
+    const id = await comment(author, 'Post owner comment');
+    const other = await comment(accounts[2]!, 'Third member comment');
+    expect(await del(id, viewer.token)).toEqual([]);
+    expect(await del(other, viewer.token)).toEqual([]);
+    expect(await exists(id)).toBe(true);
+    expect(await exists(other)).toBe(true);
   });
 
   it("reports someone else's comment without a crew and can also block", async () => {

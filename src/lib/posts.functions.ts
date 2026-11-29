@@ -378,9 +378,11 @@ export const getSocialPostComments = createServerFn({ method: "GET" })
     const supabase = sb(context.supabase);
     const { data: rows } = await supabase.from("social_post_comments").select("id, user_id, body, created_at").eq("post_id", data.id).order("created_at").limit(200);
     const ids = [...new Set(((rows ?? []) as Row[]).map((r) => r["user_id"] as string))];
+    const { data: postRow } = await supabase.from("social_posts").select("user_id").eq("id", data.id).maybeSingle();
+    const ownsPost = (postRow as Row | null)?.["user_id"] === context.userId;
     const { data: people } = ids.length ? await supabase.from("profiles").select("id, name").in("id", ids) : { data: [] };
     const names = new Map(((people ?? []) as Row[]).map((p) => [p["id"] as string, (p["name"] as string) || "Member"]));
-    return ((rows ?? []) as Row[]).map((r) => ({ id: r["id"] as string, userId: r["user_id"] as string, mine: r["user_id"] === context.userId, name: r["user_id"] === context.userId ? "You" : names.get(r["user_id"] as string) ?? "Member", body: r["body"] as string, at: r["created_at"] as string }));
+    return ((rows ?? []) as Row[]).map((r) => ({ id: r["id"] as string, userId: r["user_id"] as string, mine: r["user_id"] === context.userId, canDelete: r["user_id"] === context.userId || ownsPost, name: r["user_id"] === context.userId ? "You" : names.get(r["user_id"] as string) ?? "Member", body: r["body"] as string, at: r["created_at"] as string }));
   });
 
 export const addSocialPostComment = createServerFn({ method: "POST" })
@@ -393,12 +395,21 @@ export const addSocialPostComment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Only the author may delete their comment; RLS enforces the same rule. */
+/** The comment's author or the post's owner may delete it; RLS enforces the same rule. No one is notified. */
 export const deleteSocialPostComment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ context, data }) => {
-    const { data: rows, error } = await sb(context.supabase).from("social_post_comments").delete().eq("id", data.id).eq("user_id", context.userId).select("id");
+    const supabase = sb(context.supabase);
+    const { data: c } = await supabase.from("social_post_comments").select("user_id, post_id").eq("id", data.id).maybeSingle();
+    if (!c) throw new Error("Couldn't delete comment");
+    let allowed = (c as Row)["user_id"] === context.userId;
+    if (!allowed) {
+      const { data: p } = await supabase.from("social_posts").select("user_id").eq("id", (c as Row)["post_id"] as string).maybeSingle();
+      allowed = (p as Row | null)?.["user_id"] === context.userId;
+    }
+    if (!allowed) throw new Error("Couldn't delete comment");
+    const { data: rows, error } = await supabase.from("social_post_comments").delete().eq("id", data.id).select("id");
     if (error || !rows || (rows as Row[]).length === 0) throw new Error("Couldn't delete comment");
     return { ok: true };
   });

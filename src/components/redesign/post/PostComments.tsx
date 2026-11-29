@@ -101,6 +101,7 @@ export function PostCommentsSheet({ postId, open, onOpenChange, canComment }: { 
           ? <NewSheetRow destructive title="Delete comment" leading={<NewSheetMenuIcon><Trash2 className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={() => later(() => { setError(null); setConfirm("delete"); })} />
           : <>
             <NewSheetRow title="Report comment" subtitle="Tell us what's going on. We review every report within 24 hours." leading={<NewSheetMenuIcon><Flag /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => { setReason(null); setDetails(""); setAlsoBlock(false); setSheet("report"); }} />
+            {target.canDelete && <NewSheetRow destructive title="Delete comment" leading={<NewSheetMenuIcon><Trash2 className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={() => later(() => { setError(null); setConfirm("delete"); })} />}
             <NewSheetRow destructive title={`Block ${first}`} leading={<NewSheetMenuIcon><Ban className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={() => later(() => { setError(null); setConfirm("block"); })} />
           </>}
       </>}
@@ -115,8 +116,8 @@ export function PostCommentsSheet({ postId, open, onOpenChange, canComment }: { 
     </NewSheet>
     </>}
     <NewConfirm open={confirm !== null} onOpenChange={(o) => { if (!o) setConfirm(null); }}
-      title={confirm === "delete" ? "Delete comment?" : `Block ${first}?`}
-      subtitle={confirm === "delete" ? "This can't be undone." : blockConfirmBody(first, null)}
+      title={confirm === "delete" ? (target && !target.mine ? `Delete ${first}'s comment?` : "Delete comment?") : `Block ${first}?`}
+      subtitle={confirm === "delete" ? (target && !target.mine ? `This can't be undone. ${first} won't be told.` : "This can't be undone.") : blockConfirmBody(first, null)}
       {...(confirm === "block" ? { note: "You can unblock them in Blocked people." } : {})}
       action={confirm === "delete" ? "Delete" : "Block"} busy={busy} error={error} onConfirm={() => void doConfirm()} />
     </>
