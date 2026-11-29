@@ -1,4 +1,5 @@
 # Phase 7 screen 4: Profile privacy
+- [x] Layout follow-up: fixed 2px card borders, requested short-screen title/spacing and 10px inner gaps. Fresh WebKit screenshots recaptured; card/text/icon rectangles identical across selections (0px shift). At 375×667 note ends y=553.22, footer begins y=563, Continue begins y=575; content scrollHeight/clientHeight both 481, so no scrolling or overlap. Full suite 1590 passed and typecheck clean. Temporary member/profile removed. Not published.
 - [x] Add private-by-default choice, atomic save/completion, new-app backfill and adult-only step re-evaluation after birthday.
 - [x] Full suite 1590 tests across 145 files passed; typecheck and preview build clean. WebKit verified adult private/public save/readback/reload, offline inline error/retry, Back to intro/birthday, in-flow 16-year-old skip and server-forced teen privacy. Temporary member deleted; zero profiles remain. No real users changed.
 - [x] Reviewed WebKit 2× captures pv-01-default.png and pv-02-public.png at 390×844, pv-03-se.png at 375×667 in public/qa. Continue stays pinned and short-screen content scrolls clear of it. Not published.

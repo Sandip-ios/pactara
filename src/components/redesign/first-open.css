@@ -50,7 +50,7 @@ body:has(.new-birthday-sheet) [data-vaul-overlay] { z-index: 99; }
 .new-birthday-explainer { font-size: 14px; line-height: 1.45; color: var(--new-muted); margin: 0; }
 .new-privacy-content h1 { white-space: normal; font-size: 36px; letter-spacing: -.8px; }
 .new-privacy-options { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
-.new-privacy-options .new-privacy-option { display: flex; align-items: flex-start; gap: 14px; height: auto; width: 100%; padding: 16px; border-radius: 18px; border: 1px solid var(--new-privacy-border); background: var(--new-white); color: var(--new-ink-deep); white-space: normal; text-align: left; box-shadow: none; }
+.new-privacy-options .new-privacy-option { display: flex; align-items: flex-start; gap: 14px; height: auto; width: 100%; padding: 16px; border-radius: 18px; border: 2px solid var(--new-privacy-border); background: var(--new-white); color: var(--new-ink-deep); white-space: normal; text-align: left; box-shadow: none; }
 .new-privacy-options .new-privacy-option[data-selected="true"] { border: 2px solid var(--new-purple); background: var(--new-soft); }
 .new-privacy-option:focus-visible { outline: 3px solid var(--new-purple); outline-offset: 3px; }
 .new-privacy-icon { width: 44px; height: 44px; border-radius: 22px; background: var(--new-control); color: var(--new-ink-deep); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -68,6 +68,11 @@ body:has(.new-birthday-sheet) [data-vaul-overlay] { z-index: 99; }
 .new-privacy-note svg { flex: none; margin-top: 1px; }
 .new-privacy-content .new-privacy-error { color: var(--new-destructive); font-size: 14px; }
 @media (max-height: 739px) {
+  .new-privacy-content { padding-top: 28px; padding-bottom: 0; }
+  .new-privacy-content h1 { font-size: 32px; }
+  .new-privacy-options { margin-top: 20px; gap: 10px; }
+  .new-privacy-options .new-privacy-option { padding: 14px; gap: 10px; }
+  .new-privacy-note { margin-top: 16px; }
   .new-birthday-content { padding-bottom: 12px; }
   .new-birthday-wheels { height: 132px; }
   .new-birthday-selection { top: 44px; }
