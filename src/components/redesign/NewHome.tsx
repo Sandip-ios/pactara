@@ -18,6 +18,9 @@ import { useActiveWorkout } from "@/lib/active-workout";
 import { dayForWeek, dayMinutes } from "@/lib/workout-plans";
 import { cancelNewHomeRest, getNewHomePlanStatus } from "@/lib/home-today.functions";
 import { selectTodayState, type TodayPlanInput } from "@/lib/home-today";
+import { getTodayMeal } from "@/lib/today-meal.functions";
+import { localToday } from "@/lib/meal-plans/plan-view";
+import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { NewNotifBanner } from "./NewNotifBanner";
 import { PostingStrip } from "./post/PostingStrip";
 import { HOME_INITIAL_TAB, showHomeToday, type HomeTab } from "@/lib/home-feed";
@@ -38,6 +41,9 @@ export function NewHome() {
   const mine = useMyPlans();
   const catalog = usePlans();
   const planStatus = useQuery({ queryKey: ["new-home-plan-status"], queryFn: () => getNewHomePlanStatus(), staleTime: 30_000 });
+  const mealsOn = useMealPlansEnabled();
+  const mealToday = localToday();
+  const mealQuery = useQuery({ queryKey: ["today-meal", mealToday], queryFn: () => getTodayMeal({ data: { today: mealToday } }), staleTime: 30_000, enabled: mealsOn });
   const activeWorkout = useActiveWorkout();
   const starter = useStartWorkout();
   const cancelRest = useServerFn(cancelNewHomeRest);
@@ -79,12 +85,15 @@ export function NewHome() {
     plan = { slug: "", name: "", week: 1, day: 1, title: "", minutes: "", coverUrl: null, status: "checked_in", elapsedMinutes: 0 };
   }
 
-  const hasCrews = (crewsQuery.data?.groups.length ?? 0) > 0;
-  const planLoading = hasCrews && (mine.isLoading || catalog.isLoading || planStatus.isLoading);
+  const planLoading = mine.isLoading || catalog.isLoading || planStatus.isLoading;
+  // A failed or loading meal call just leaves the meal row out; it never blocks the card.
+  const meal = mealsOn && mealQuery.isSuccess ? mealQuery.data : null;
   const selection = selectTodayState({
     status: crewsQuery.isError ? "error" : crewsQuery.isLoading || !crewsQuery.data || planLoading ? "loading" : "ready",
     crews,
     plan,
+    meal,
+    mealPending: mealsOn && mealQuery.isPending,
   });
 
   const openCheckIn = (ids: string[]) => {
@@ -135,6 +144,8 @@ export function NewHome() {
           selection={selection}
           crews={crews}
           plan={plan}
+          meal={meal}
+          onOpenMeal={(m) => void navigate({ to: "/meal-plans/$slug", params: { slug: m.slug }, search: { view: "day", week: m.week, day: m.day } })}
           onRetry={() => void crewsQuery.refetch()}
           onOpenCrew={(groupId) => void navigate({ to: "/crews/$groupId", params: { groupId } })}
           onCheckIn={openCheckIn}

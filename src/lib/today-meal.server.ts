@@ -1,0 +1,22 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { TodayMealInput } from "./home-today";
+import { getMealPlanContent } from "./meal-plans/content.server";
+import type { MealSlot } from "./meal-plans/types";
+import { todayMeal } from "./today-meal";
+
+export async function loadTodayMeal(context: { supabase: SupabaseClient; userId: string }, today: string): Promise<TodayMealInput | null> {
+  const { supabase, userId } = context;
+  const mine = await supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", userId).maybeSingle();
+  if (mine.error) throw new Error("Could not load your meal plan");
+  if (!mine.data) return null;
+  const slug = mine.data.plan_slug as string;
+  const content = getMealPlanContent(slug);
+  if (!content) return null;
+  const [row, eaten] = await Promise.all([
+    supabase.from("meal_plans").select("cover_url").eq("slug", slug).maybeSingle(),
+    supabase.from("meal_plan_eaten").select("slot").eq("user_id", userId).eq("plan_slug", slug).eq("eaten_on", today),
+  ]);
+  if (eaten.error) throw new Error("Could not load today's meals");
+  return todayMeal(content, (row.data?.cover_url as string | null | undefined) ?? null, mine.data.started_on as string, today,
+    (eaten.data ?? []).map((r) => r.slot as MealSlot));
+}

@@ -53,7 +53,7 @@ export function GetStartedCard() {
       <section className="new-get-started" aria-label="Get started" style={{ padding: 16 }}>
         <div className="gs-row" style={{ padding: 0 }}>
           <span className="gs-ico gs-ico-done" style={{ borderRadius: 20 }}><Check size={20} strokeWidth={3} /></span>
-          <span className="min-w-0"><span className="gs-rt">You're all set</span><span className="gs-rs">Your plans are always in Discover.</span></span>
+          <span className="min-w-0"><span className="gs-rt">You're all set</span><span className="gs-rs">Your plans are always on your Today card.</span></span>
         </div>
       </section>
     );

@@ -80,7 +80,7 @@ function useEaten(ctx: Ctx, date: string) {
       return { prev };
     },
     onError: (_e, _v, c) => qc.setQueryData(key, c?.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["today-meal"] }); },
   });
   const eaten = new Set((q.data ?? []).map((r) => r.slot));
   return { eaten, toggle: (slot: MealSlot) => m.mutate({ slot, eaten: !eaten.has(slot) }) };

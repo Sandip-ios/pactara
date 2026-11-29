@@ -52,3 +52,40 @@ describe("new Home Today state selection", () => {
   it("0 crews keeps the first-run state", () => expect(select([]).crew).toBe("empty"));
   it("a check-in wins over a rest or freeze row", () => expect(select([crew("a", true, "freeze")])).toMatchObject({ crew: "single-checked", cover: null }));
 });
+
+const meal = (eaten: number, total = 5) => ({ slug: "classic-lean", name: "Classic Lean", coverUrl: null, week: 1, day: 1, eaten, total });
+const selectWith = (crews: TodayCrewInput[], currentPlan: TodayPlanInput | null, m: ReturnType<typeof meal> | null, mealPending = false) => {
+  const result = selectTodayState({ status: "ready", crews, plan: currentPlan, meal: m, mealPending });
+  if (result.card !== "ready") throw new Error("Expected a ready card");
+  return result;
+};
+
+describe("Today card: no crew and meal plan rows", () => {
+  it("no crew still shows the workout plan row state", () => {
+    const s = selectWith([], plan("not_started"), null);
+    expect(s.crew).toBe("empty");
+    expect(s.plan).toBe("not-started");
+    expect(s.collapsed).toBe(false);
+  });
+  it("no crew, no plans: just the top line, never collapsed", () => expect(selectWith([], null, null).collapsed).toBe(false));
+  it("meal row is open until every meal is logged, then done", () => {
+    expect(selectWith([], null, meal(2)).meal).toBe("open");
+    expect(selectWith([], null, meal(5)).meal).toBe("done");
+  });
+  it("no crew collapses when the workout and all meals are done", () => {
+    expect(selectWith([], plan("done"), meal(5)).collapsed).toBe(true);
+    expect(selectWith([], plan("done"), meal(4)).collapsed).toBe(false);
+    expect(selectWith([], plan("not_started"), meal(5)).collapsed).toBe(false);
+    expect(selectWith([], plan("in_progress"), meal(5)).collapsed).toBe(false);
+  });
+  it("crew collapse waits for all of today's meals", () => {
+    expect(selectWith([crew("a", true)], plan("checked_in"), meal(3)).collapsed).toBe(false);
+    expect(selectWith([crew("a", true)], plan("checked_in"), meal(5)).collapsed).toBe(true);
+  });
+  it("never collapses while meals are still loading", () => expect(selectWith([], plan("done"), null, true).collapsed).toBe(false));
+  it("rest day hides the workout row but keeps the meal row", () => {
+    const s = selectWith([crew("a", false, "rest")], plan("not_started"), meal(1));
+    expect(s.plan).toBe("none");
+    expect(s.meal).toBe("open");
+  });
+});

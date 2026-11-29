@@ -60,7 +60,7 @@ export function workoutRow(w: WorkoutInput): GetStartedRow {
 }
 
 export function mealRow(m: MealInput): GetStartedRow {
-  if (m.plan) return { key: "meal", title: m.plan.name, subtitle: "Started · Open your meal plan", done: true, link: { to: "/meal-plans/$slug", slug: m.plan.slug } };
+  if (m.plan) return { key: "meal", title: m.plan.name, subtitle: "Started · It's on your Today card", done: true, link: { to: "/meal-plans/$slug", slug: m.plan.slug } };
   if (m.priorPlan) return { key: "meal", title: "Find your meal plan", subtitle: "Done", done: true, link: { to: "/find-meal-plan", search: {} } };
   if (m.match) return { key: "meal", title: "Find your meal plan", subtitle: `Your match is ready: ${m.match.name}`, done: false, link: { to: "/find-meal-plan", search: m.next } };
   if (m.answered > 0) return { key: "meal", title: "Find your meal plan", subtitle: `${Math.min(m.answered, m.total)} of ${m.total} answered · Keep going`, done: false, link: { to: "/find-meal-plan", search: m.next } };

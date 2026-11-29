@@ -21,6 +21,18 @@ export type TodayPlanInput = {
   elapsedMinutes: number;
 };
 
+export type TodayMealInput = {
+  slug: string;
+  name: string;
+  coverUrl: string | null;
+  week: number;
+  day: number;
+  eaten: number;
+  total: number;
+};
+
+export type TodayMealState = "none" | "open" | "done";
+
 export type TodayCrewState =
   | "empty"
   | "single-not-checked"
@@ -43,6 +55,9 @@ export type TodaySelection =
       plan: TodayPlanState;
       checkedInCrewIds: string[];
       missingCrewIds: string[];
+      meal: TodayMealState;
+      /** Everything for today is done: show one slim line and no plan rows. */
+      collapsed: boolean;
     };
 
 /** Pure state selection for every new-version Home Today card. */
@@ -50,6 +65,9 @@ export function selectTodayState(input: {
   status: "loading" | "error" | "ready";
   crews: TodayCrewInput[];
   plan: TodayPlanInput | null;
+  meal?: TodayMealInput | null;
+  /** Meals still loading: never collapse yet. */
+  mealPending?: boolean;
 }): TodaySelection {
   if (input.status === "loading") return { card: "loading" };
   if (input.status === "error") return { card: "error" };
@@ -84,5 +102,18 @@ export function selectTodayState(input: {
           ? "done"
           : "checked-in";
 
-  return { card: "ready", crew, cover, plan, checkedInCrewIds, missingCrewIds };
+  const mealInput = input.meal ?? null;
+  const meal: TodayMealState = !mealInput || mealInput.total <= 0 ? "none" : mealInput.eaten >= mealInput.total ? "done" : "open";
+  const mealSettled = meal !== "open" && !input.mealPending;
+  let collapsed: boolean;
+  if (crew === "empty") {
+    // No crew means no check-in: done once the workout (if any) and the meals (if any) are done.
+    const hasAny = !!input.plan || meal !== "none";
+    collapsed = hasAny && (plan === "none" || plan === "done" || plan === "checked-in") && mealSettled;
+  } else {
+    const crewDone = crew === "single-checked" || crew === "multi-all-checked" || crew === "single-covered" || crew === "multi-covered";
+    collapsed = crewDone && (plan === "none" || plan === "checked-in") && mealSettled && meal !== "none";
+  }
+
+  return { card: "ready", crew, cover, plan, checkedInCrewIds, missingCrewIds, meal, collapsed };
 }

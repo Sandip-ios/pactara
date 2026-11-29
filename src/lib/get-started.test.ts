@@ -33,7 +33,7 @@ describe("Get started card", () => {
   });
   it("started meal plan is done with the Started line", () => {
     const v = card({ ...base, meal: { ...base.meal, plan: { slug: "m", name: "High Protein" } } });
-    expect(v.rows[1]).toMatchObject({ title: "High Protein", subtitle: "Started · Open your meal plan", done: true });
+    expect(v.rows[1]).toMatchObject({ title: "High Protein", subtitle: "Started · It's on your Today card", done: true });
   });
   it("meal count uses the real question number", () => {
     expect(mealProgress({ meal_goal: null, diet: "vegan", allergies: null, restrictions: null, dislikes: null, meal_rhythm: null }, "build-muscle")).toMatchObject({ answered: 1, total: 4 });

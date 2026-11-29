@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { setTodayResumeVisible } from "@/lib/today-resume";
-import { ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell, Moon, Snowflake, Users } from "lucide-react";
-import type { TodayCrewInput, TodayPlanInput, TodaySelection } from "@/lib/home-today";
+import { ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell, Moon, Snowflake, Users, Utensils } from "lucide-react";
+import type { TodayCrewInput, TodayMealInput, TodayPlanInput, TodaySelection } from "@/lib/home-today";
 import { coverThumb } from "@/lib/plan-filters";
 
 const PURPLE = "#7C3AED";
@@ -14,6 +14,8 @@ export function NewTodayCard({
   selection,
   crews,
   plan,
+  meal = null,
+  onOpenMeal,
   onRetry,
   onOpenCrew,
   onCheckIn,
@@ -25,6 +27,8 @@ export function NewTodayCard({
   selection: TodaySelection;
   crews: TodayCrewInput[];
   plan: TodayPlanInput | null;
+  meal?: TodayMealInput | null;
+  onOpenMeal: (meal: TodayMealInput) => void;
   onRetry: () => void;
   onOpenCrew: (id: string) => void;
   onCheckIn: (ids: string[]) => void;
@@ -58,13 +62,81 @@ export function NewTodayCard({
     );
   }
 
+  const startPlan = async () => {
+    if (starting) return;
+    setStarting(true);
+    try { await onStartPlan(); } finally { setStarting(false); }
+  };
+
+  const showPlanRow = selection.plan !== "none" && selection.plan !== "checked-in" && !!plan && !selection.collapsed;
+  const planRow = showPlanRow && plan ? (
+    <div className="mx-3.5 flex min-h-[74px] items-center gap-3 border-t border-[#F0EDE9] py-3">
+      {coverThumb(plan.coverUrl) ? (
+        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#EDE4FF]">
+          <img src={coverThumb(plan.coverUrl)!} alt="" className="h-full w-full object-cover" />
+        </span>
+      ) : (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#EDE4FF]"><Dumbbell size={20} color="#7C3AED" /></span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-bold">{plan.name}</p>
+        {selection.plan === "in-progress" ? (
+          <p className="mt-0.5 text-[12px] font-semibold text-[#15803D]">● In progress · {plan.elapsedMinutes} min</p>
+        ) : (
+          <p className="mt-0.5 truncate text-[12px] text-[var(--new-muted)]">Week {plan.week}, day {plan.day} · {plan.title} · {plan.minutes} min</p>
+        )}
+      </div>
+      {selection.plan === "in-progress" ? (
+        <button type="button" onClick={onResumePlan} className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#7C3AED] px-3 text-[13px] font-bold text-white"><ArrowRight size={15} />Resume</button>
+      ) : selection.plan === "done" ? (
+        <span className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#DCFCE7] px-3 text-[13px] font-bold text-[#15803D]"><Check size={14} strokeWidth={3} />Done</span>
+      ) : (
+        <button type="button" disabled={starting} onClick={() => void startPlan()} className="h-9 shrink-0 rounded-full bg-[#EDE4FF] px-4 text-[13px] font-bold text-[#7C3AED] disabled:opacity-60">Start</button>
+      )}
+    </div>
+  ) : null;
+
+  const mealRow = selection.meal !== "none" && meal && !selection.collapsed ? (
+    <div className="mx-3.5 flex min-h-[74px] items-center gap-3 border-t border-[#F0EDE9] py-3">
+      {coverThumb(meal.coverUrl) ? (
+        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#EDE4FF]">
+          <img src={coverThumb(meal.coverUrl)!} alt="" className="h-full w-full object-cover" />
+        </span>
+      ) : (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#EDE4FF]"><Utensils size={20} color="#7C3AED" /></span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-bold">{meal.name}</p>
+        <p className="mt-0.5 truncate text-[12px] text-[var(--new-muted)]">
+          {selection.meal === "done" ? "Today · All meals logged" : `Today · ${meal.eaten} of ${meal.total} meals`}
+        </p>
+      </div>
+      {selection.meal === "done" ? (
+        <span className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#DCFCE7] px-3 text-[13px] font-bold text-[#15803D]"><Check size={14} strokeWidth={3} />Done</span>
+      ) : (
+        <button type="button" onClick={() => onOpenMeal(meal)} className="h-9 shrink-0 rounded-full bg-[#EDE4FF] px-4 text-[13px] font-bold text-[#7C3AED]">Open</button>
+      )}
+    </div>
+  ) : null;
+
   if (selection.crew === "empty") {
     return (
-      <section aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)] px-3.5 py-1.5">
-        <div className="flex items-center justify-between gap-2 py-4">
-          <span className="text-[17px] font-extrabold">Start or join a crew</span>
-          <button type="button" className="h-10 rounded-full bg-[var(--new-soft)] px-4 text-[14px] font-bold text-[var(--new-purple-text)]" onClick={onStartCrew}>Start</button>
+      <section ref={sectionRef} aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)]">
+        <div className="flex items-center gap-3 p-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-extrabold leading-[1.3]">Start or join a crew</p>
+            <p className="mt-0.5 text-[13px] text-[#6B6660]">Friends notice when you show up</p>
+          </div>
+          <button type="button" className="h-9 shrink-0 rounded-full bg-[#EDE4FF] px-4 text-[13px] font-bold text-[#7C3AED]" onClick={onStartCrew}>Find a crew</button>
         </div>
+        {selection.collapsed ? (
+          <div className="mx-3.5 flex min-h-[56px] items-center gap-2 border-t border-[#F0EDE9] py-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7]"><Check size={18} color="#15803D" strokeWidth={3} /></span>
+            <span className="text-[14px] font-semibold">All done for today</span>
+          </div>
+        ) : (
+          <>{planRow}{mealRow}</>
+        )}
       </section>
     );
   }
@@ -76,12 +148,6 @@ export function NewTodayCard({
   const lightCheckIn = selection.plan === "in-progress";
   const planDoneLine = selection.plan === "checked-in" && selection.checkedInCrewIds.length > 0;
   const showCrewList = expandable && open;
-
-  const startPlan = async () => {
-    if (starting) return;
-    setStarting(true);
-    try { await onStartPlan(); } finally { setStarting(false); }
-  };
 
   const checkInButton = (small = false) => (
     <button
@@ -179,32 +245,8 @@ export function NewTodayCard({
           )}
         </div>
       )}
-      {selection.plan !== "none" && selection.plan !== "checked-in" && plan && (
-        <div className="mx-3.5 flex min-h-[74px] items-center gap-3 border-t border-[#F0EDE9] py-3">
-          {coverThumb(plan.coverUrl) ? (
-            <span className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#EDE4FF]">
-              <img src={coverThumb(plan.coverUrl)!} alt="" className="h-full w-full object-cover" />
-            </span>
-          ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#EDE4FF]"><Dumbbell size={20} color="#7C3AED" /></span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold">{plan.name}</p>
-            {selection.plan === "in-progress" ? (
-              <p className="mt-0.5 text-[12px] font-semibold text-[#15803D]">● In progress · {plan.elapsedMinutes} min</p>
-            ) : (
-              <p className="mt-0.5 truncate text-[12px] text-[var(--new-muted)]">Week {plan.week}, day {plan.day} · {plan.title} · {plan.minutes} min</p>
-            )}
-          </div>
-          {selection.plan === "in-progress" ? (
-            <button type="button" onClick={onResumePlan} className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#7C3AED] px-3 text-[13px] font-bold text-white"><ArrowRight size={15} />Resume</button>
-          ) : selection.plan === "done" ? (
-            <span className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#DCFCE7] px-3 text-[13px] font-bold text-[#15803D]"><Check size={14} strokeWidth={3} />Done</span>
-          ) : (
-            <button type="button" disabled={starting} onClick={() => void startPlan()} className="h-9 shrink-0 rounded-full bg-[#EDE4FF] px-4 text-[13px] font-bold text-[#7C3AED] disabled:opacity-60">Start</button>
-          )}
-        </div>
-      )}
+      {planRow}
+      {mealRow}
     </section>
   );
 }
