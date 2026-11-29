@@ -33,6 +33,21 @@ export const finishNewSignupSetup = createServerFn({ method: 'POST' }).middlewar
     return { ok: true };
   });
 
+/** New signup only: the creator is signed before leaving setup, including resumed crews. */
+export const signNewSignupCrew = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ groupId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: group, error } = await context.supabase.from('groups').select('owner_id,kind')
+      .eq('id', data.groupId).is('ended_at', null).maybeSingle();
+    if (error || !group || group.owner_id !== context.userId || group.kind !== 'group') throw new Error('Only the crew creator can do this.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: profile } = await supabaseAdmin.from('profiles').select('app_version,new_version_enabled')
+      .eq('id', context.userId).maybeSingle();
+    if (profile?.app_version !== 'new' || profile.new_version_enabled !== true) throw new Error('New signup is not available.');
+    const { signSignupCreator } = await import('@/lib/signup-pact.server');
+    return signSignupCreator(supabaseAdmin, data.groupId, context.userId);
+  });
+
 /** Saves the optional "What's it about" and owner goal for a crew made in the new signup (owner only). */
 export const saveSignupCrewDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator(input => z.object({ groupId: z.string().uuid(), about: z.string().max(120), goal: z.string().max(80) }).parse(input))

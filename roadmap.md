@@ -1,3 +1,7 @@
+# New signup Start a crew: signed creator handoff
+- [x] Automatically sign the new-signup creator server-side at crew setup and on resumed Notifications; preserve skipped optional goals as blank to avoid the classic goal gate. Classic signup, pact page and trial offer unchanged.
+- [x] 1622 tests passed; preview validation clean. WebKit 390x844/2x verified both Notifications actions, filled/skipped goals, signed DB timestamp at creation unchanged on retries, no pact/goal destination, active crew on Home, trial once then absent on reload, and exclusion from unsigned-pact reminder query. Recaptured ns-24; temporary accounts/crews deleted and flag off. Clean repeat had no page errors; no publication.
+
 # Phase 7 screen 4: Profile privacy
 - [x] Layout follow-up: fixed 2px card borders, requested short-screen title/spacing and 10px inner gaps. Fresh WebKit screenshots recaptured; card/text/icon rectangles identical across selections (0px shift). At 375×667 note ends y=553.22, footer begins y=563, Continue begins y=575; content scrollHeight/clientHeight both 481, so no scrolling or overlap. Full suite 1590 passed and typecheck clean. Temporary member/profile removed. Not published.
 - [x] Add private-by-default choice, atomic save/completion, new-app backfill and adult-only step re-evaluation after birthday.

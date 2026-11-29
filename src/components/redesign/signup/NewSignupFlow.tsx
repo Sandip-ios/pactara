@@ -11,7 +11,7 @@ import { savePickedUsername } from '@/lib/first-open';
 import { chooseProfilePrivacy } from '@/lib/follows.functions';
 import { createGroupForUser, joinGroupById, renameGroup, setMyName, updateGroupCommitment } from '@/lib/groups.functions';
 import { saveMyTimezone } from '@/lib/daily-posts.functions';
-import { checkSignupUsername, finishNewSignupSetup, saveSignupCrewDetails } from '@/lib/new-signup.functions';
+import { checkSignupUsername, finishNewSignupSetup, saveSignupCrewDetails, signNewSignupCrew } from '@/lib/new-signup.functions';
 import { inviteLinkFor } from '@/components/groups/GroupOverflowMenu';
 import { usePushPermission } from '@/lib/use-push-permission';
 import { ageBand, nextSignupStep, previousSignupStep, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
@@ -67,6 +67,7 @@ export function NewSignupFlow() {
   const renameCrew = useServerFn(renameGroup);
   const updatePact = useServerFn(updateGroupCommitment);
   const saveCrewDetails = useServerFn(saveSignupCrewDetails);
+  const signCrew = useServerFn(signNewSignupCrew);
   const push = usePushPermission();
   const [invitedGroupId, setInvitedGroupId] = useState<string | null>(() => (typeof window === 'undefined' ? null : getPendingInvite()));
   const [crew, setCrewState] = useState<CrewDraft | null>(null);
@@ -207,12 +208,16 @@ export function NewSignupFlow() {
       catch (err) { if (!(err instanceof Error && /duplicate key/i.test(err.message))) throw err; }
       if (current.about || current.goal) await saveCrewDetails({ data: { groupId: current.id, about: current.about, goal: current.goal } }).catch(e => console.error('Crew details save failed', e));
     }
+    await signCrew({ data: { groupId: current.id } });
     setCrew({ ...current, created: true, pact, custom });
     go('members');
   });
-  const turnOnNotifications = () => void run(async () => {
-    await push.request().catch(() => undefined);
-    if (crew) await leave('/home', crew.id);
+  const finishNotifications = (allow: boolean) => void run(async () => {
+    if (!crew) return;
+    if (allow) await push.request().catch(() => undefined);
+    // Also covers a signup that was saved before automatic signing shipped.
+    await signCrew({ data: { groupId: crew.id } });
+    await leave('/home', crew.id);
   });
 
   const noop = async () => undefined;
@@ -249,6 +254,6 @@ export function NewSignupFlow() {
     case 'pact': return shell(<PactScreen progress={progress('pact')} busy={busy} initial={crew?.pact ?? 30} initialCustom={crew?.custom ?? ''} onBack={back} onSubmit={submitPact} />);
     case 'members': return shell(<MembersSayScreen progress={progress('members')} onBack={back} onContinue={() => go('invite')} />);
     case 'invite': return crew ? shell(<InviteFriendsScreen progress={progress('invite')} crewName={crew.name} link={inviteLinkFor(crew.id)} invited={crew.invited.map(i => i.id)} onInvited={c => setCrew({ ...crew, invited: [...crew.invited.filter(i => i.id !== c.id), { id: c.id, name: c.name }] })} onBack={back} onContinue={() => go('notify')} />) : null;
-    case 'notify': return crew ? shell(<NotifyScreen progress={progress('notify')} crewName={crew.name} invitedNames={crew.invited.map(i => i.name)} busy={busy} onBack={back} onAllow={turnOnNotifications} onSkip={() => void leave('/home', crew.id)} />) : null;
+    case 'notify': return crew ? shell(<NotifyScreen progress={progress('notify')} crewName={crew.name} invitedNames={crew.invited.map(i => i.name)} busy={busy} onBack={back} onAllow={() => finishNotifications(true)} onSkip={() => finishNotifications(false)} />) : null;
   }
 }
