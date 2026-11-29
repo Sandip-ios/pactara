@@ -35,7 +35,7 @@ function EmptyFeed({ onInvite, solo }: { onInvite?: () => void; solo?: boolean }
       </h2>
       <p className="mt-1.5 max-w-[280px] text-[14px]" style={{ color: MUTED }}>
         {solo
-          ? "Check in today while we find your accountability partner."
+          ? "Check in today. When someone joins your crew, they'll see it here."
           : "Your crew's check-ins show up here. Post yours and they'll see it right away."}
       </p>
       <button
