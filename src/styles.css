@@ -74,6 +74,8 @@
   --new-profile-ice-ink: #075985;
   --new-profile-avatar-bg: #E4DAFB;
   --new-profile-avatar-ink: #F8F5FF;
+  --new-profile-plan-current: #EDE9FE;
+  --new-profile-plan-track: #ECE8E1;
   --new-ink-deep: #141218;
   font-family: Inter, system-ui, sans-serif;
 }
@@ -786,6 +788,16 @@ body [class*="min-h-[100dvh]"] {
 .p51-plan-card .body { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; }
 .p51-plan-card strong { display: block; font-size: 17px; font-weight: 800; color: var(--new-ink); }
 .p51-plan-card small { display: block; font-size: 13px; color: var(--new-muted); margin-top: 2px; }
+.p51-plan-card.is-finished .cover img, .p51-plan-card.is-ended .cover img { opacity: .75; filter: grayscale(.6); }
+.p51-plan-status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; margin-top: 8px; }
+.p51-plan-status.is-current { color: var(--new-purple-text); background: var(--new-profile-plan-current); }
+.p51-plan-status.is-paused { color: var(--new-warning-ink); background: var(--new-warning-soft); }
+.p51-plan-status.is-finished { color: var(--new-green); background: var(--new-green-soft); }
+.p51-plan-status.is-ended { color: var(--new-muted); background: var(--new-checkin-back); }
+.p51-plan-progress { display: block; appearance: none; border: 0; width: 100%; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 8px; background: var(--new-profile-plan-track); color: var(--new-purple); }
+.p51-plan-progress::-webkit-progress-bar { background: var(--new-profile-plan-track); }
+.p51-plan-progress::-webkit-progress-value { background: var(--new-purple); }
+.p51-plan-progress::-moz-progress-bar { background: var(--new-purple); }
 .p51-empty { margin: 16px; padding: 28px 20px; background: var(--new-white); border-radius: 20px; text-align: center; display: flex; flex-direction: column; align-items: center; }
 .p51-empty .ic { width: 56px; height: 56px; border-radius: 50%; background: #EDE4FF; color: #7C3AED; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
 .p51-empty h3 { font-size: 18px; font-weight: 800; color: var(--new-ink); }

@@ -3,7 +3,7 @@ import { MealsProfileTab } from './MealViews';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, ChevronLeft, Dumbbell, Flame, LayoutGrid, Lock, MoreHorizontal, Pencil, Plus, Share, Trash2, Users } from 'lucide-react';
+import { Check, ChevronLeft, Dumbbell, Flame, LayoutGrid, Lock, MoreHorizontal, Pause, Pencil, Plus, Share, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getProfilePlans, getProfileWorkouts } from '@/lib/profile-content.functions';
 import { deleteSavedWorkout } from '@/lib/lifts.functions';
@@ -177,10 +177,18 @@ export function PlansTab({ target }: { target: string | null }) {
     : <P51Empty title="No plans yet" body="Start a plan and it shows up here for people who visit you." action={<Button variant="ghost" asChild className="p51-btn primary"><Link to="/groups" search={{ tab: 'plans' }}>Browse plans</Link></Button>} />;
   return <section className="p51-section">
     <div className="p51-section-head"><h2>{target ? 'PLANS' : 'YOUR PLANS'} · {data.length}</h2></div>
-    {data.map(p => <div key={p.slug} className="p51-plan-card">
+    {data.map(p => <div key={p.slug} className={`p51-plan-card is-${p.state}`}>
       <Link to="/plans/$slug" params={{ slug: p.slug }} className="cover" aria-hidden tabIndex={-1}>{p.coverUrl ? <img src={p.coverUrl} alt="" loading="lazy" /> : <FlatDumbbell size={32} />}</Link>
       <div className="body">
-        <Link to="/plans/$slug" params={{ slug: p.slug }} className="min-w-0"><strong>{p.name}</strong><small>{p.weeks} weeks · {p.daysPerWeek} days · {p.minutes} min</small><small>{peopleStarted(p.started)}</small></Link>
+        <Link to="/plans/$slug" params={{ slug: p.slug }} className="min-w-0"><strong>{p.name}</strong><small>{p.weeks} weeks · {p.daysPerWeek} days · {peopleStarted(p.started)}</small>
+          <span className={`p51-plan-status is-${p.state}`}>
+            {p.state === 'current' && `● Current · Week ${p.week} of ${p.weeks}`}
+            {p.state === 'paused' && <><Pause size={12} aria-hidden />Paused · Week {p.week} of {p.weeks}</>}
+            {p.state === 'finished' && `✓ Finished${p.finishedAt ? ` · ${new Date(p.finishedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ''}`}
+            {p.state === 'ended' && (p.endedWeek ? `Ended at week ${p.endedWeek} of ${p.weeks}` : 'Ended')}
+          </span>
+          {p.state === 'current' && <progress className="p51-plan-progress" value={p.week} max={p.weeks} aria-label={`Week ${p.week} of ${p.weeks}`} />}
+        </Link>
         <Button variant="ghost" className="p51-dots" aria-label={`Options for ${p.name}`} onClick={() => setMenu(p)}><MoreHorizontal size={20} /></Button>
       </div>
     </div>)}

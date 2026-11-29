@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ProfileWorkoutRow } from './profile-state';
+import { distinctPlanStarters, profilePlanPriority, profilePlanStatus, type ProfilePlanStatus } from './profile-plans';
 
 const input = (i: unknown) => z.object({ target: z.string().uuid().nullable() }).parse(i);
 
@@ -66,7 +67,7 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
     });
   });
 
-export type ProfilePlanRow = { slug: string; name: string; coverUrl: string | null; weeks: number; daysPerWeek: number; minutes: string; started: number; status: string };
+export type ProfilePlanRow = { slug: string; name: string; coverUrl: string | null; weeks: number; daysPerWeek: number; started: number } & ProfilePlanStatus;
 
 /** Profile Plans tab: plans this member has started (newest run per plan). */
 export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(input)
@@ -75,13 +76,23 @@ export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([req
     const target = data.target ?? userId;
     if (!(await canSeeContent(context, target))) return [];
     const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-    const { data: runs, error } = await admin.from('user_plans').select('plan_id, status, created_at, plans!inner(slug, name, cover_url, weeks, days_per_week, minutes, is_published)').eq('user_id', target).eq('plans.is_published', true).order('created_at', { ascending: false });
+    const { data: runs, error } = await admin.from('user_plans').select('plan_id, status, current_week, paused_at, completed_at, created_at, updated_at, plans!inner(slug, name, cover_url, weeks, days_per_week, is_published)').eq('user_id', target).eq('plans.is_published', true).order('created_at', { ascending: false });
     if (error) throw new Error('Could not load plans');
     const seen = new Set<string>();
     const list = (runs ?? []).filter((r: any) => !seen.has(r.plan_id) && seen.add(r.plan_id));
-    const counts = await Promise.all(list.map((r: any) => admin.from('user_plans').select('user_id', { count: 'exact', head: true }).eq('plan_id', r.plan_id)));
-    return list.map((r: any, i: number) => ({
+    if (!list.length) return [];
+    // One batched query across plans, paged to avoid the Data API row cap.
+    const starters: { plan_id: string; user_id: string }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await admin.from('user_plans').select('plan_id, user_id').in('plan_id', list.map(r => r.plan_id)).order('id').range(offset, offset + 999);
+      if (page.error) throw new Error('Could not load plan counts');
+      starters.push(...(page.data ?? []));
+      if ((page.data?.length ?? 0) < 1000) break;
+    }
+    const counts = distinctPlanStarters(starters);
+    list.sort((a, b) => profilePlanPriority(profilePlanStatus(a).state) - profilePlanPriority(profilePlanStatus(b).state) || Date.parse(b.updated_at) - Date.parse(a.updated_at));
+    return list.map(r => ({
       slug: r.plans.slug, name: r.plans.name, coverUrl: r.plans.cover_url, weeks: r.plans.weeks, daysPerWeek: r.plans.days_per_week,
-      minutes: String(r.plans.minutes ?? ''), started: counts[i]?.count ?? 0, status: r.status,
+      started: counts.get(r.plan_id) ?? 0, ...profilePlanStatus(r),
     }));
   });
