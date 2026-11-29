@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,8 @@ export function NewOwnPost({ postId }: { postId: string }) {
   const cheerFn = useServerFn(toggleSocialPostCheer);
   const [cheerOverride, setCheerOverride] = useState<boolean | null>(null);
   const [menu, setMenu] = useState(false);
-  const [comments, setComments] = useState(false);
+  const openComments = useRouterState({ select: (st) => new URLSearchParams(st.location.searchStr).get("comments") === "1" });
+  const [comments, setComments] = useState(openComments);
   const canComment = !!post && postCommentsVisible(post);
   const preview = useLibraryFirstComment(postId, post?.comments ?? 0, canComment);
   const save = useFeedSave("post", postId, post?.savedByMe);

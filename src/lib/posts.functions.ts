@@ -452,9 +452,109 @@ export const addSocialPostComment = createServerFn({ method: "POST" })
       const pr = parent as Row | null;
       if (pr && pr["post_id"] === data.id) parentId = (pr["parent_comment_id"] as string | null) ?? (pr["id"] as string);
     }
-    const { error } = await supabase.from("social_post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body, media_url: data.mediaUrl, media_type: data.mediaType, parent_comment_id: parentId });
+    const { data: inserted, error } = await supabase.from("social_post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body, media_url: data.mediaUrl, media_type: data.mediaType, parent_comment_id: parentId }).select("id").single();
     if (error) throw new Error(error.message);
+    await notifySocialComment(context.userId, data.id, parentId, (inserted as Row)["id"] as string, data.body, data.mediaUrl, data.mediaType);
     return { ok: true };
+  });
+
+/** Push the post owner (and a reply's parent author), like check-in comments. Never throws. */
+async function notifySocialComment(actorId: string, postId: string, parentId: string | null, commentId: string, body: string, mediaUrl: string | null, mediaType: string | null) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: post }, { data: parent }] = await Promise.all([
+      supabaseAdmin.from("social_posts").select("user_id, status").eq("id", postId).maybeSingle(),
+      parentId ? supabaseAdmin.from("social_post_comments").select("user_id").eq("id", parentId).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    if (!post || (post as Row)["status"] !== "live") return;
+    const { blockedPairs } = await import("./safety.server");
+    const { socialCommentRecipients, socialCommentUrl } = await import("./social-comment-notify");
+    const recipients = socialCommentRecipients({
+      actorId,
+      ownerId: ((post as Row)["user_id"] as string | null) ?? null,
+      parentAuthorId: ((parent as Row | null)?.["user_id"] as string | null) ?? null,
+      blocked: await blockedPairs(supabaseAdmin, actorId),
+    });
+    if (!recipients.length) return;
+    const { notifyUsers, displayName } = await import("./notify.server");
+    const { commentPush, commentMediaKind } = await import("./comment-media");
+    const name = await displayName(actorId);
+    const url = socialCommentUrl(postId, commentId);
+    await notifyUsers(recipients.map((r) => r.userId), { ...commentPush(name, body, commentMediaKind(mediaUrl, mediaType)), url, newUrl: url, actorUserId: actorId } as Parameters<typeof notifyUsers>[1], "group_activity_enabled");
+  } catch (err) {
+    console.warn("[social comment] push failed", err);
+  }
+}
+
+/** Activity rows for comments on my library posts and replies to my comments, read live so deleted comments drop out. */
+export const getSocialCommentActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const me = context.userId;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [{ data: myPosts }, { data: myComments }] = await Promise.all([
+      supabaseAdmin.from("social_posts").select("id").eq("user_id", me).eq("status", "live").limit(200),
+      supabaseAdmin.from("social_post_comments").select("id").eq("user_id", me).gte("created_at", since).limit(300),
+    ]);
+    const postIds = ((myPosts ?? []) as Row[]).map((p) => p["id"] as string);
+    const myCommentIds = ((myComments ?? []) as Row[]).map((c) => c["id"] as string);
+    const cols = "id, post_id, user_id, parent_comment_id, created_at";
+    const [{ data: onMine }, { data: replies }] = await Promise.all([
+      postIds.length ? supabaseAdmin.from("social_post_comments").select(cols).in("post_id", postIds).neq("user_id", me).gte("created_at", since).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+      myCommentIds.length ? supabaseAdmin.from("social_post_comments").select(cols).in("parent_comment_id", myCommentIds).neq("user_id", me).gte("created_at", since).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    ]);
+    const { blockedPairs } = await import("./safety.server");
+    const { socialCommentRecipients } = await import("./social-comment-notify");
+    const blocked = await blockedPairs(supabaseAdmin, me);
+    const mineSet = new Set(postIds);
+    const myCommentSet = new Set(myCommentIds);
+    const byId = new Map<string, Row>();
+    for (const c of [...((onMine ?? []) as Row[]), ...((replies ?? []) as Row[])]) byId.set(c["id"] as string, c);
+    const rows = [...byId.values()].flatMap((c) => {
+      const parent = c["parent_comment_id"] as string | null;
+      const mine = socialCommentRecipients({
+        actorId: c["user_id"] as string,
+        ownerId: mineSet.has(c["post_id"] as string) ? me : null,
+        parentAuthorId: parent && myCommentSet.has(parent) ? me : null,
+        blocked,
+      })[0];
+      return mine ? [{ c, kind: mine.kind }] : [];
+    });
+    if (!rows.length) return [];
+    const actorIds = [...new Set(rows.map((r) => r.c["user_id"] as string))];
+    const ids = [...new Set(rows.map((r) => r.c["post_id"] as string))];
+    const [{ data: actors }, { data: items }, { data: live }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, name, username, avatar_url").in("id", actorIds),
+      supabaseAdmin.from("social_post_items").select("post_id, kind, path, poster_path, position").in("post_id", ids).order("position"),
+      supabaseAdmin.from("social_posts").select("id").in("id", ids).eq("status", "live"),
+    ]);
+    const liveIds = new Set(((live ?? []) as Row[]).map((p) => p["id"] as string));
+    const byActor = new Map(((actors ?? []) as Row[]).map((a) => [a["id"] as string, a]));
+    const firstItem = new Map<string, Row>();
+    for (const i of (items ?? []) as Row[]) if (!firstItem.has(i["post_id"] as string)) firstItem.set(i["post_id"] as string, i);
+    const thumb = (i: Row | undefined) => (i ? ((i["kind"] === "video" ? i["poster_path"] : i["path"]) as string | null) : null);
+    const { signFeedMedia } = await import("./media-urls");
+    const [signed, avatars] = await Promise.all([
+      signFeedMedia(supabaseAdmin, [...firstItem.values()].map(thumb).filter((p): p is string => !!p), "posts"),
+      signAvatarThumbs(supabaseAdmin, ((actors ?? []) as Row[]).map((a) => a["avatar_url"] as string | null)),
+    ]);
+    return rows.flatMap(({ c, kind }) => {
+      const postId = c["post_id"] as string;
+      const a = byActor.get(c["user_id"] as string);
+      if (!a || !liveIds.has(postId)) return [];
+      const item = firstItem.get(postId);
+      const path = thumb(item);
+      const av = (a["avatar_url"] as string | null) ?? null;
+      return [{
+        key: `social-comment:${c["id"] as string}`, kind, postId, commentId: c["id"] as string, actorId: a["id"] as string,
+        actorName: ((a["name"] as string | null) ?? "").trim() || (a["username"] as string | null) || "Someone",
+        avatar: av ? (av.startsWith("http") ? av : avatars.get(av) ?? null) : null,
+        createdAt: c["created_at"] as string,
+        media: path ? signed.get(path) ?? null : null,
+        mediaKind: (item?.["kind"] as "photo" | "video" | undefined) ?? null,
+      }];
+    });
   });
 
 export const toggleSocialCommentLike = createServerFn({ method: "POST" })
