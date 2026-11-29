@@ -16,7 +16,7 @@ import { NewConfirm } from "./NewConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
-import { mealDaySubtext, mealEatingEnabled } from "@/lib/meal-plans/week-view";
+import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate } from "@/lib/meal-plans/week-view";
 import {
   DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
@@ -223,7 +223,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const start = useMutation({
     mutationFn: () => startFn({ data: { slug: ctx.slug, startedOn: mondayOf(ctx.today) } }),
     onSuccess: (res) => {
-      qc.setQueryData<MealPlanPage | null>(["meal-plan-page", ctx.slug], (p) => (p ? { ...p, startedOn: res.startedOn, otherActive: null } : p));
+      qc.setQueryData<MealPlanPage | null>(["meal-plan-page", ctx.slug], (p) => (p ? { ...p, startedOn: res.startedOn, startedAt: res.startedAt, otherActive: null } : p));
       setConfirmSwitch(false);
       ctx.go({ view: "day" });
     },
@@ -297,6 +297,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
 
 function MealWeeks({ ctx }: { ctx: Ctx }) {
   const started = mealEatingEnabled(ctx.startedOn);
+  const actualStartDay = started ? mealStartLocalDate(ctx.startedAt) : null;
   const current = planToday(ctx.anchor, ctx.today, ctx.plan.weeks);
   const week = started ? current.week : 1;
   const [allWeeks, setAllWeeks] = useState(false);
@@ -321,20 +322,20 @@ function MealWeeks({ ctx }: { ctx: Ctx }) {
         <span className="flex items-center gap-2 text-[16px] font-bold leading-snug">{name}
           {started && date === ctx.today && <span className="rounded-full px-[7px] py-[2px] text-[10px] font-extrabold" style={{ color: PURPLE_TEXT, background: "#EDE9FE" }}>TODAY</span>}
         </span>
-        <span className="block text-[13px]" style={{ color: MUTED }}>{mealDaySubtext(ctx.plan, w, d, ctx.startedOn, date, ctx.today, q.data ?? [])}</span>
+        <span className="block text-[13px]" style={{ color: MUTED }}>{mealDaySubtext(ctx.plan, w, d, actualStartDay, date, ctx.today, q.data ?? [])}</span>
       </span>
       <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
     </button>;
   });
   return <>
     <div className="mx-1 flex items-center justify-between">
-      <span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{started ? "THIS WEEK" : "WEEK 1"}</span>
+      <span className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{started ? (allWeeks ? "ALL WEEKS" : "THIS WEEK") : "WEEK 1"}</span>
       {started && <span className="text-[12px] font-extrabold" style={{ color: PURPLE }}>{`Week ${week} of ${ctx.plan.weeks}`}</span>}
     </div>
     <div className="overflow-hidden rounded-[18px] bg-white" data-meal-week-list>
       {allWeeks ? Array.from({ length: ctx.plan.weeks }, (_, i) => i + 1).map((w) => <div key={w} style={{ borderTop: w > 1 ? "1px solid #F0EDE9" : undefined }}>
         <button type="button" aria-expanded={openWeek === w} onClick={() => setOpenWeek(openWeek === w ? null : w)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
-          <span className="flex-1 text-[16px] font-bold">Week {w}</span>
+          <span className="flex-1 text-[16px] font-bold">Week {w}{w === week && <span style={{ color: PURPLE }}> · This week</span>}</span>
           {openWeek === w ? <ChevronUp size={20} style={{ color: MUTED }} /> : <ChevronDown size={20} style={{ color: MUTED }} />}
         </button>
         {openWeek === w && dayRows(w)}

@@ -11,6 +11,8 @@ export type MealPlanPage = {
   dislikes: string[];
   /** Set only when the member's current meal plan is this one. */
   startedOn: string | null;
+  /** Actual Start tap timestamp; separate from the Monday schedule anchor. */
+  startedAt: string | null;
   /** The member's current meal plan when it is a different one (name only, never its content). */
   otherActive: { slug: string; name: string; weeks: number; startedOn: string } | null;
 };
@@ -20,7 +22,7 @@ export async function loadMealPlanPage(context: Context, slug: string): Promise<
   if (!plan) return null;
   const [{ answers }, mine] = await Promise.all([
     loadPlanAnswers(context),
-    context.supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", context.userId).maybeSingle(),
+    context.supabase.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", context.userId).maybeSingle(),
   ]);
   if (mine.error) throw new Error("Could not load your meal plan");
   const otherSlug = mine.data && mine.data.plan_slug !== slug ? (mine.data.plan_slug as string) : null;
@@ -30,16 +32,19 @@ export async function loadMealPlanPage(context: Context, slug: string): Promise<
     allergies: answers.allergies ?? [],
     dislikes: answers.dislikes ?? [],
     startedOn: mine.data?.plan_slug === slug ? (mine.data.started_on as string) : null,
+    startedAt: mine.data?.plan_slug === slug ? (mine.data.updated_at as string) : null,
     otherActive: other && otherSlug ? { slug: otherSlug, name: other.name, weeks: other.weeks, startedOn: mine.data!.started_on as string } : null,
   };
 }
 
-export async function startMealPlan(context: Context, slug: string, startedOn: string): Promise<{ startedOn: string }> {
+export async function startMealPlan(context: Context, slug: string, startedOn: string): Promise<{ startedOn: string; startedAt: string }> {
   if (!getMealPlanContent(slug)) throw new Error("Meal plan not found");
+  // This is the only application writer of updated_at; eating ticks use a separate table.
+  const startedAt = new Date().toISOString();
   const { error } = await context.supabase.from("member_meal_plans")
-    .upsert({ user_id: context.userId, plan_slug: slug, started_on: startedOn, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    .upsert({ user_id: context.userId, plan_slug: slug, started_on: startedOn, updated_at: startedAt }, { onConflict: "user_id" });
   if (error) throw new Error("Could not start the plan");
-  return { startedOn };
+  return { startedOn, startedAt };
 }
 
 export async function loadEaten(context: Context, slug: string, from: string, to: string): Promise<{ eaten_on: string; slot: MealSlot }[]> {

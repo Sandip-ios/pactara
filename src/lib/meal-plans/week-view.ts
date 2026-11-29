@@ -1,20 +1,27 @@
-import { dayEntries, dayTotals, fmtNum } from "./plan-view";
+import { dayEntries, dayTotals, fmtNum, localToday } from "./plan-view";
 import type { MealPlanContent, MealSlot } from "./types";
 
 /** Browsing never exposes personal eating controls or progress. */
 export const mealEatingEnabled = (startedOn: string | null) => startedOn !== null;
 
+/** Convert the Start timestamp on the client, using the member's local calendar. */
+export function mealStartLocalDate(startedAt: string | null): string | null {
+  if (!startedAt) return null;
+  const date = new Date(startedAt);
+  return Number.isNaN(date.getTime()) ? null : localToday(date);
+}
+
 export function mealDaySubtext(
   plan: Pick<MealPlanContent, "entries" | "recipes">,
   week: number,
   day: number,
-  startedOn: string | null,
+  actualStartDay: string | null,
   date: string,
   today: string,
   eaten: readonly { eaten_on: string; slot: MealSlot }[],
 ): string {
   const entries = dayEntries(plan, week, day);
-  if (mealEatingEnabled(startedOn) && date <= today) {
+  if (actualStartDay !== null && date >= actualStartDay && date <= today) {
     const slots = new Set(eaten.filter((r) => r.eaten_on === date).map((r) => r.slot));
     return `${entries.filter((e) => slots.has(e.slot)).length} of ${entries.length} eaten`;
   }
