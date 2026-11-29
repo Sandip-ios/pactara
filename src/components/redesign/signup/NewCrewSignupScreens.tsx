@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { ProgressOverride } from '../FirstOpenProgress';
 import { ContinueButton, SignupStep } from './NewSignupScreens';
-import { EARLY_MEMBER_REVIEWS } from '@/lib/early-member-reviews';
 import { inviteContinueLabel, pactDays, sampleCheckInName, type PactChoice } from '@/lib/new-signup';
 import { loadContacts, sendInvite, type DeviceContact } from '@/lib/contacts';
 import { shareLink } from '@/lib/share-link';
@@ -66,6 +65,28 @@ export function PactScreen({ progress, initial, initialCustom, busy, onBack, onS
       : <button type="button" className="new-signup-pact-custom" onClick={() => setChoice('custom')}>Custom duration</button>}
   </SignupStep>;
 }
+
+/** Copied from classic CompanyStep (wording unchanged); classic keeps its own copy. */
+const EARLY_MEMBER_REVIEWS = [
+  {
+    name: "Marcus",
+    date: "June 28, 2026",
+    stars: 5,
+    text: "Been trying to stay consistent with workouts for years. Something about my group seeing when I miss a day just… works. Two weeks in and I haven't skipped once.",
+  },
+  {
+    name: "Priya",
+    date: "July 1, 2026",
+    stars: 4,
+    text: "Really solid app. Wish there were a few more filter options for the check-in videos, but the group accountability piece is exactly what I needed.",
+  },
+  {
+    name: "DJ",
+    date: "July 4, 2026",
+    stars: 5,
+    text: "My roommate and I started a group as a joke and now we're both 3 weeks into actually working out consistently for the first time ever. Didn't expect that.",
+  },
+] as const;
 
 export function MembersSayScreen({ progress, onBack, onContinue }: { progress: ProgressOverride; onBack: () => void; onContinue: () => void }) {
   return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton onClick={onContinue} />}>
