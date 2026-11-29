@@ -127,7 +127,6 @@ export function InviteFriendsScreen({ progress, crewName, link, invited, onInvit
   const count = invited.length;
   return <SignupStep progress={progress} onBack={onBack} footer={<>
     <ContinueButton onClick={onContinue}>{inviteContinueLabel(count)}</ContinueButton>
-    <Button variant="ghost" className="new-signup-text-button" onClick={onContinue}>Skip for now</Button>
   </>}>
     <h1 className="new-signup-wrap">Invite friends to {crewName}</h1>
     <p>Anyone you invite joins right away. No approval needed.</p>
