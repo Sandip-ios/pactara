@@ -203,3 +203,14 @@ describe("personal swaps", () => {
     expect(recipeSwaps(r, cl.swaps, ["Fish"], ["Salmon"]).allergy[0]?.word).toBe("fish");
   });
 });
+
+import { mealStartAction as startAction } from "../meal-plans/plan-view";
+describe("meal plan switch confirmation", () => {
+  it("asks first when another meal plan is active, so start waits for the confirm", () => {
+    expect(startAction({ slug: "classic-lean" }, "classic-build")).toBe("confirm");
+  });
+  it("starts straight away with no active plan or on the same plan", () => {
+    expect(startAction(null, "classic-build")).toBe("start");
+    expect(startAction({ slug: "classic-build" }, "classic-build")).toBe("start");
+  });
+});

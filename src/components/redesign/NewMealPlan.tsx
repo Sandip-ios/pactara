@@ -12,12 +12,14 @@ import { mealPlanShareTitle, mealPlanShareUrl } from "@/lib/meal-plans/public-me
 import { NewStatBox } from "@/components/redesign/NewStatBox";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
+import { NewConfirm } from "./NewConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
 import {
   DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
+  mealStartAction,
 } from "@/lib/meal-plans/plan-view";
 
 export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot };
@@ -198,6 +200,13 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const qc = useQueryClient();
   const version = useAppVersion();
   const [sharing, setSharing] = useState(false);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const other = ctx.otherActive;
+  const otherWeek = other ? planToday(other.startedOn, ctx.today, other.weeks).week : 0;
+  const onStartTap = () => {
+    if (mealStartAction(other, ctx.slug) === "confirm") setConfirmSwitch(true);
+    else start.mutate();
+  };
   const share = async () => {
     if (sharing) return;
     setSharing(true);
@@ -216,7 +225,8 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const start = useMutation({
     mutationFn: () => startFn({ data: { slug: ctx.slug, startedOn: mondayOf(ctx.today) } }),
     onSuccess: (res) => {
-      qc.setQueryData<MealPlanPage | null>(["meal-plan-page", ctx.slug], (p) => (p ? { ...p, startedOn: res.startedOn } : p));
+      qc.setQueryData<MealPlanPage | null>(["meal-plan-page", ctx.slug], (p) => (p ? { ...p, startedOn: res.startedOn, otherActive: null } : p));
+      setConfirmSwitch(false);
       ctx.go({ view: "day" });
     },
   });
@@ -278,12 +288,23 @@ function Overview({ ctx }: { ctx: Ctx }) {
         {ctx.startedOn ? (
           <button type="button" onClick={() => ctx.go({ view: "day" })} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold text-white" style={{ background: PURPLE }}>Open today</button>
         ) : (
-          <button type="button" disabled={start.isPending} onClick={() => start.mutate()} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold text-white disabled:opacity-70" style={{ background: PURPLE }}>
+          <button type="button" disabled={start.isPending} onClick={onStartTap} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold text-white disabled:opacity-70" style={{ background: PURPLE }}>
             <Play size={18} fill="currentColor" aria-hidden /> Start plan
           </button>
         )}
         {start.isError && <p role="alert" className="mt-2 text-center text-[13px]" style={{ color: "#B91C1C" }}>Couldn't start the plan. Try again.</p>}
       </BottomBar>
+      <NewConfirm
+        open={confirmSwitch}
+        onOpenChange={setConfirmSwitch}
+        tone="primary"
+        title={`Switch to ${plan.name}?`}
+        subtitle={other ? `You're on ${other.name} (week ${otherWeek} of ${other.weeks}). Starting ${plan.name} replaces it and starts this week.` : ""}
+        action="Switch plan"
+        busy={start.isPending}
+        error={start.isError ? "Couldn't start the plan. Try again." : null}
+        onConfirm={() => start.mutate()}
+      />
     </Shell>
   );
 }

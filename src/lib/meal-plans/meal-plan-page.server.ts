@@ -11,6 +11,8 @@ export type MealPlanPage = {
   dislikes: string[];
   /** Set only when the member's current meal plan is this one. */
   startedOn: string | null;
+  /** The member's current meal plan when it is a different one (name only, never its content). */
+  otherActive: { slug: string; name: string; weeks: number; startedOn: string } | null;
 };
 
 export async function loadMealPlanPage(context: Context, slug: string): Promise<MealPlanPage | null> {
@@ -21,11 +23,14 @@ export async function loadMealPlanPage(context: Context, slug: string): Promise<
     context.supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", context.userId).maybeSingle(),
   ]);
   if (mine.error) throw new Error("Could not load your meal plan");
+  const otherSlug = mine.data && mine.data.plan_slug !== slug ? (mine.data.plan_slug as string) : null;
+  const other = otherSlug ? getMealPlanContent(otherSlug) : null;
   return {
     plan,
     allergies: answers.allergies ?? [],
     dislikes: answers.dislikes ?? [],
     startedOn: mine.data?.plan_slug === slug ? (mine.data.started_on as string) : null,
+    otherActive: other && otherSlug ? { slug: otherSlug, name: other.name, weeks: other.weeks, startedOn: mine.data!.started_on as string } : null,
   };
 }
 

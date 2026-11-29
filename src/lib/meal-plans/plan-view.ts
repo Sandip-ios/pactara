@@ -66,6 +66,11 @@ export function planToday(startedOn: string, today: string, weeks = 4): { week: 
   return { week: (Math.floor(days / 7) % weeks) + 1, day: weekdayOf(today) };
 }
 
+/** Starting a meal plan while on a different one asks first; otherwise it starts straight away. */
+export function mealStartAction(otherActive: { slug: string } | null, slug: string): "confirm" | "start" {
+  return otherActive && otherActive.slug !== slug ? "confirm" : "start";
+}
+
 /** The calendar date a week/day of the current four-week cycle falls on. */
 export function planDate(startedOn: string, today: string, week: number, day: number, weeks = 4): string {
   const days = Math.max(0, daysBetween(startedOn, today));
