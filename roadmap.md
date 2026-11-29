@@ -1,3 +1,7 @@
+# Phase 7 screen 3: Birthday
+- [x] Add birthday-only-when-null step, stable progress/back/resume, accessible date wheels and existing profile save/privacy rules.
+- [x] WebKit iPhone 14 at 390×844/2×: reviewed all four public/qa/bd-* captures against the design; keyboard and scroll-snap selection, disabled untouched Continue, save/error recovery, Home/readback/reload, three-step and two-step progress/Back and teen privacy verified. At 375×667 Continue is visible and Why we ask scrolls above it. Temporary member and profile removed; no page errors. Full suite 1584 tests across 145 files passed; typecheck and preview build clean. Not published.
+
 # Discover workout quiz in section and emoji centering
 - [x] Shared workout/meal section panels only with meal plans enabled; preserved flag-off above-section card/ranking, with no catalog or flag writes.
 - [x] All 1563 tests across 143 files passed; typecheck and preview validation clean. Six requested WebKit iPhone 14 captures saved at 390x844/2x and visually reviewed against the approved mock. Real quiz save, Retake prefill, multi-match results, one-match Browse, See plan and plan start/readback verified; FOR YOU only in matched state. Temporary member removed (lookup 404), including owned quiz/plan rows.

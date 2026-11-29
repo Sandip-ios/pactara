@@ -30,3 +30,21 @@
 .new-username-footer.keyboard { padding-bottom: 12px; }
 .new-username-footer .new-username-continue { width: 100%; height: 56px; border-radius: 28px; background: var(--new-purple); color: var(--new-white); font-size: 17px; font-weight: 700; box-shadow: none; }
 .new-username-footer .new-username-continue:disabled { background: var(--username-disabled); opacity: 1; }
+.new-birthday-content h1 { white-space: normal; letter-spacing: 0; }
+.new-birthday-summary { margin-top: 26px; height: 56px; border-radius: 16px; border: 1.5px solid var(--new-purple); padding: 0 16px; display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.new-birthday-summary svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--new-muted); }
+.new-birthday-summary > span { flex: 1; min-width: 0; }
+.new-birthday-summary .placeholder { color: var(--new-chevron); }
+.new-birthday-summary small { font-size: 14px; color: var(--new-muted); white-space: nowrap; }
+.new-birthday-wheels { margin-top: 22px; position: relative; padding: 0 8px; display: grid; grid-template-columns: 1.4fr .7fr 1fr; height: 220px; }
+.new-birthday-selection { position: absolute; inset: 88px 0 auto; height: 44px; border-radius: 12px; background: var(--new-control); pointer-events: none; }
+.new-birthday-wheel { position: relative; height: 220px; padding-block: 88px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-snap-type: y mandatory; touch-action: pan-y; outline: none; }
+.new-birthday-wheel::-webkit-scrollbar { display: none; }
+.new-birthday-wheel:focus-visible { outline: 2px solid var(--new-purple); outline-offset: -2px; border-radius: 12px; }
+.new-birthday-wheel-item { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; opacity: .2; scroll-snap-align: center; cursor: pointer; user-select: none; }
+.new-birthday-wheel-item[data-distance="1"] { opacity: .45; }
+.new-birthday-wheel-item[data-distance="0"] { opacity: 1; font-size: 20px; font-weight: 700; }
+.new-birthday-why { display: flex; margin: 20px auto 0; height: 40px; padding: 0 8px; font-size: 14px; font-weight: 700; color: var(--new-purple); background: transparent; }
+.new-birthday-sheet { z-index: 100; }
+body:has(.new-birthday-sheet) [data-vaul-overlay] { z-index: 99; }
+.new-birthday-explainer { font-size: 14px; line-height: 1.45; color: var(--new-muted); margin: 0; }

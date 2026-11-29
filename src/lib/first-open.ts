@@ -1,10 +1,11 @@
-export type FirstOpenStep = 'whats-new' | 'username';
-export function firstOpenSteps(username: string | null): FirstOpenStep[] {
-  return username === null ? ['whats-new', 'username'] : ['whats-new'];
+export type FirstOpenStep = 'whats-new' | 'username' | 'birthday';
+export function firstOpenSteps(username: string | null, birthday: string | null): FirstOpenStep[] {
+  return ['whats-new', ...(username === null ? ['username' as const] : []), ...(birthday === null ? ['birthday' as const] : [])];
 }
-export function unfinishedStep(seen: string | null, username: string | null): FirstOpenStep | null {
+export function unfinishedStep(seen: string | null, username: string | null, birthday: string | null): FirstOpenStep | null {
   if (!seen) return 'whats-new';
-  return username === null ? 'username' : null;
+  if (username === null) return 'username';
+  return birthday === null ? 'birthday' : null;
 }
 export function stepProgress(step: FirstOpenStep, steps: FirstOpenStep[]) {
   return (steps.indexOf(step) + 1) / steps.length;
