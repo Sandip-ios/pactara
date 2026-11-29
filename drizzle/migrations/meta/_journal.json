@@ -911,6 +911,13 @@
       "when": 1795941021201,
       "tag": "0129_trial_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1795942928924,
+      "tag": "0130_get_started_card",
+      "breakpoints": true
     }
   ]
 }

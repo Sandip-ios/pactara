@@ -28,7 +28,7 @@ export const finishNewSignupSetup = createServerFn({ method: 'POST' }).middlewar
     if (flag?.enabled !== true) throw new Error('New signup is not available.');
     const { data: profile } = await supabaseAdmin.from('profiles').select('created_at,new_version_seen_at').eq('id', context.userId).maybeSingle();
     if (!profile || Date.now() - new Date(profile.created_at).getTime() > 2 * 60 * 60 * 1000) throw new Error('Only new accounts can finish signup.');
-    const { error } = await supabaseAdmin.from('profiles').update({ app_version: 'new', new_version_enabled: true, new_version_seen_at: profile.new_version_seen_at ?? new Date().toISOString() }).eq('id', context.userId);
+    const { error } = await supabaseAdmin.from('profiles').update({ app_version: 'new', new_version_enabled: true, signup_flow: 'new', new_version_seen_at: profile.new_version_seen_at ?? new Date().toISOString() }).eq('id', context.userId);
     if (error) throw new Error('Could not finish setting up your account.');
     return { ok: true };
   });

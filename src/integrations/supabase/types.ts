@@ -619,6 +619,47 @@ export type Database = {
         }
         Relationships: []
       }
+      get_started: {
+        Row: {
+          all_done_shown_at: string | null
+          created_at: string
+          hidden_at: string | null
+          how_it_works_done_at: string | null
+          prior_meal_plan: boolean
+          prior_plan: boolean
+          rows: string[]
+          user_id: string
+        }
+        Insert: {
+          all_done_shown_at?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          how_it_works_done_at?: string | null
+          prior_meal_plan?: boolean
+          prior_plan?: boolean
+          rows: string[]
+          user_id: string
+        }
+        Update: {
+          all_done_shown_at?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          how_it_works_done_at?: string | null
+          prior_meal_plan?: boolean
+          prior_plan?: boolean
+          rows?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "get_started_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_member_departures: {
         Row: {
           group_id: string
@@ -1887,6 +1928,7 @@ export type Database = {
           plan_quiz: Json | null
           privacy_chosen_at: string | null
           seen_logger_check_tip_at: string | null
+          signup_flow: string | null
           streak_freezes_available: number
           timezone: string
           username: string | null
@@ -1911,6 +1953,7 @@ export type Database = {
           plan_quiz?: Json | null
           privacy_chosen_at?: string | null
           seen_logger_check_tip_at?: string | null
+          signup_flow?: string | null
           streak_freezes_available?: number
           timezone?: string
           username?: string | null
@@ -1935,6 +1978,7 @@ export type Database = {
           plan_quiz?: Json | null
           privacy_chosen_at?: string | null
           seen_logger_check_tip_at?: string | null
+          signup_flow?: string | null
           streak_freezes_available?: number
           timezone?: string
           username?: string | null

@@ -24,6 +24,7 @@ import { HOME_INITIAL_TAB, showHomeToday, type HomeTab } from "@/lib/home-feed";
 import { HomeSocialFeed } from "./HomeSocialFeed";
 import { NewTodayCard } from "./NewTodayCard";
 import { newToast } from "./new-toast";
+import { GetStartedCard } from "./home/GetStartedCard";
 
 export function NewHome() {
   const navigate = useNavigate();
@@ -143,6 +144,7 @@ export function NewHome() {
           onResumePlan={() => void navigate({ to: "/workout/log" })}
         />
       )}
+      {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
     </div>
   );

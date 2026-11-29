@@ -70,7 +70,17 @@ export function NewFindPlan({ search }: { search: FindPlanSearch }) {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [step, loading, scrollRef]);
 
-  const go = (next: FindPlanSearch) => navigate({ to: "/find-plan", search: { ...search, ...next }, replace: true, resetScroll: false });
+  // Each answer is saved as you go so Home's Get started card can resume the quiz.
+  const go = (next: FindPlanSearch) => {
+    const patch: Partial<PlanAnswersRow> = {};
+    if (next.goal) patch.workout_goal = next.goal as PlanAnswersRow["workout_goal"];
+    if (next.exp) patch.experience = next.exp as PlanAnswersRow["experience"];
+    if (next.gear) patch.equipment = next.gear.split(",") as PlanAnswersRow["equipment"];
+    if (next.days) patch.days = next.days as PlanAnswersRow["days"];
+    if (Object.keys(patch).length) saveAnswers.mutate(patch);
+    return goTo(next);
+  };
+  const goTo = (next: FindPlanSearch) => navigate({ to: "/find-plan", search: { ...search, ...next }, replace: true, resetScroll: false });
   const toPrefs = () => navigate({ to: "/profile/preferences" });
   const saveEdit = (patch: Partial<PlanAnswersRow>) =>
     saveAnswers.mutateAsync(patch).then(
