@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Check, LockKeyholeOpen, Star, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { isNative } from "@/lib/native";
@@ -54,14 +54,37 @@ export function NewTrialOffer({ onDismiss }: Props) {
   const showPicker = decision.show && decision.plans.length > 1;
   const onlyPlan = decision.show && decision.plans.length === 1 ? decision.plans[0] : null;
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [footH, setFootH] = useState(180);
+  const visible = ready && decision.show;
+  useEffect(() => {
+    if (!visible) return;
+    const sc = scrollRef.current, ft = footRef.current;
+    if (!sc || !ft) return;
+    const measure = () => {
+      const h = ft.offsetHeight;
+      setFootH(h);
+      // Content overflows when it would reach under the footer (excluding the reserved padding).
+      setOverflow(sc.scrollHeight > sc.clientHeight + 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(sc); ro.observe(ft);
+    if (sc.firstElementChild) ro.observe(sc.firstElementChild);
+    return () => ro.disconnect();
+  }, [visible]);
+
   if (!ready || !decision.show) return <div className="nto-root" aria-hidden="true" />;
 
   return (
-    <div className="nto-root" role="dialog" aria-modal="true" aria-label="How your free week works">
-      <button type="button" className="nto-close" aria-label="Close" onClick={onDismiss}>
-        <X size={18} strokeWidth={2.2} />
-      </button>
-      <div className="nto-scroll">
+    <div ref={rootRef} className="nto-root" data-overflow={overflow} style={{ ["--nto-foot-h" as string]: `${footH}px` }} role="dialog" aria-modal="true" aria-label="How your free week works">
+      <div ref={scrollRef} className="nto-scroll">
+        <button type="button" className="nto-close" aria-label="Close" onClick={onDismiss}>
+          <X size={18} strokeWidth={2.2} />
+        </button>
         <div className="nto-body">
           <h1 className="nto-h1">
             How your free
@@ -154,7 +177,7 @@ export function NewTrialOffer({ onDismiss }: Props) {
         </div>
       </div>
 
-      <div className="nto-foot">
+      <div ref={footRef} className="nto-foot">
         {error ? <p className="nto-error">{error}</p> : null}
         <button type="button" className="nto-cta" disabled={purchasing} onClick={() => subscribe(plan)}>
           {purchasing ? "Starting..." : "Start my free week"}
