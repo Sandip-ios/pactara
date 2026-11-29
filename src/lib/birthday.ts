@@ -3,13 +3,13 @@ export const birthdayMonths = ['January', 'February', 'March', 'April', 'May', '
 export function daysInMonth(year: number, month: number) {
   return new Date(year, month, 0).getDate();
 }
-export function birthdayBounds(today: Date) {
-  const year = today.getFullYear() - 13;
+export function birthdayBounds(today: Date, minAge = 13) {
+  const year = today.getFullYear() - minAge;
   const month = today.getMonth() + 1;
   return { minYear: today.getFullYear() - 100, max: { year, month, day: Math.min(today.getDate(), daysInMonth(year, month)) } };
 }
-export function clampBirthday(value: BirthdayParts, today: Date): BirthdayParts {
-  const { minYear, max } = birthdayBounds(today);
+export function clampBirthday(value: BirthdayParts, today: Date, minAge = 13): BirthdayParts {
+  const { minYear, max } = birthdayBounds(today, minAge);
   const year = Math.max(minYear, Math.min(max.year, value.year));
   const month = Math.max(1, Math.min(year === max.year ? max.month : 12, value.month));
   const day = Math.max(1, Math.min(daysInMonth(year, month), year === max.year && month === max.month ? max.day : 31, value.day));

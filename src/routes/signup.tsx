@@ -2,6 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { getPendingInvite, clearPendingInvite } from "@/lib/pending-invite";
 import { clearSignupResume, getSignupResume, saveSignupResume } from "@/lib/signup-resume";
+import { NEW_SIGNUP_RESUME_STEP } from "@/lib/new-signup";
+import { getNewSignupEnabled } from "@/lib/new-signup.functions";
+import { NewSignupFlow } from "@/components/redesign/signup/NewSignupFlow";
 
 
 /**
@@ -129,8 +132,17 @@ export const Route = createFileRoute("/signup")({
       { name: "description", content: "Set up your group and start your commitment." },
     ],
   }),
-  component: SignupFlow,
+  loader: () => getNewSignupEnabled(),
+  component: SignupRoute,
 });
+
+/** new_signup_enabled off: classic signup, unchanged. On (or a new-signup resume): the new signup. */
+function SignupRoute() {
+  const { enabled } = Route.useLoaderData();
+  const [newResume, setNewResume] = useState(false);
+  useEffect(() => { if (getSignupResume()?.step === NEW_SIGNUP_RESUME_STEP) setNewResume(true); }, []);
+  return enabled || newResume ? <NewSignupFlow /> : <SignupFlow />;
+}
 
 export const PURPLE = "#7C3AED";
 export const PURPLE_DEEP = "#5B21B6";
@@ -198,7 +210,8 @@ function SignupFlow() {
   const [invitedFriends, setInvitedFriends] = useState<string[]>([]);
   // Someone who closed the app part-way through (after their account existed)
   // comes back to the same screen rather than restarting or landing on Home.
-  const [resume] = useState(() => getSignupResume());
+  // A resume saved by the new signup belongs to NewSignupFlow, never to this flow.
+  const [resume] = useState(() => { const saved = getSignupResume(); return saved && saved.step !== NEW_SIGNUP_RESUME_STEP ? saved : null; });
   // Reserved up-front so invite links point at the group's join screen even
   // though the group row is only created when signup finishes.
   const [pendingGroupId] = useState(

@@ -3,23 +3,27 @@ import { ArrowRight, Cake } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import type { FirstOpenStep } from '@/lib/first-open';
-import { birthdayAge, birthdayBounds, birthdayCanContinue, birthdayISO, birthdayMonths, clampBirthday, daysInMonth, initialBirthday, saveBirthdayAndContinue } from '@/lib/birthday';
-import { FirstOpenProgress } from './FirstOpenProgress';
+import { type BirthdayParts, birthdayAge, birthdayBounds, birthdayCanContinue, birthdayISO, birthdayMonths, clampBirthday, daysInMonth, initialBirthday, saveBirthdayAndContinue } from '@/lib/birthday';
+import { FirstOpenProgress, type ProgressOverride } from './FirstOpenProgress';
 import { BirthdayWheel } from './BirthdayWheel';
 import { NewSheet, NewSheetButton } from './NewSheet';
 import { newToastApi } from './new-toast';
 
-export function PickBirthdayScreen({ steps, onBack, onComplete }: { steps: FirstOpenStep[]; onBack: () => void; onComplete: () => Promise<void> }) {
+/** Signup mode: nothing is saved here (no account yet); Continue hands the date back, and any age can be picked so under-13s can be stopped. */
+export type BirthdaySignup = { initial: BirthdayParts | null; progress: ProgressOverride; submit: (value: BirthdayParts) => void };
+export function PickBirthdayScreen({ steps, onBack, onComplete, signup }: { steps: FirstOpenStep[]; onBack: () => void; onComplete: () => Promise<void>; signup?: BirthdaySignup }) {
   const [today] = useState(() => new Date());
-  const [value, setValue] = useState(() => initialBirthday(today));
-  const [moved, setMoved] = useState(false);
+  const minAge = signup ? 0 : 13;
+  const [value, setValue] = useState(() => signup?.initial ?? initialBirthday(today));
+  const [moved, setMoved] = useState(Boolean(signup?.initial));
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState(false);
-  const { minYear, max } = birthdayBounds(today);
+  const { minYear, max } = birthdayBounds(today, minAge);
   const range = (min: number, last: number) => Array.from({ length: last - min + 1 }, (_, i) => min + i);
-  const change = (key: 'year' | 'month' | 'day', next: number) => { setMoved(true); setValue(current => clampBirthday({ ...current, [key]: next }, today)); };
+  const change = (key: 'year' | 'month' | 'day', next: number) => { setMoved(true); setValue(current => clampBirthday({ ...current, [key]: next }, today, minAge)); };
   const save = async () => {
     if (!birthdayCanContinue(moved, busy)) return;
+    if (signup) { signup.submit(value); return; }
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
@@ -29,7 +33,7 @@ export function PickBirthdayScreen({ steps, onBack, onComplete }: { steps: First
     finally { setBusy(false); }
   };
   return <div className="redesign-step3 new-pick-username new-pick-birthday">
-    <FirstOpenProgress steps={steps} step="birthday" onBack={onBack} />
+    <FirstOpenProgress steps={steps} step="birthday" onBack={onBack} override={signup?.progress} />
     <div className="new-username-content new-birthday-content">
       <h1>When's your birthday?</h1>
       <p>You need to be 13 or older to use Pactara. This won't show on your profile.</p>

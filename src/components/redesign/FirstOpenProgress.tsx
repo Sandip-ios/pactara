@@ -2,10 +2,15 @@ import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { stepProgress, type FirstOpenStep } from '@/lib/first-open';
 import './first-open.css';
-export function FirstOpenProgress({ step, steps, onBack }: { step: FirstOpenStep; steps: FirstOpenStep[]; onBack?: () => void }) {
-  const progress = stepProgress(step, steps);
+export type ProgressOverride = { index: number; total: number; label: string; backLabel?: string };
+/** `override` lets another flow (the new signup) reuse this header with its own position. */
+export function FirstOpenProgress({ step, steps, onBack, override }: { step: FirstOpenStep; steps: FirstOpenStep[]; onBack?: () => void; override?: ProgressOverride | undefined }) {
+  const index = override ? override.index : steps.indexOf(step) + 1;
+  const total = override ? override.total : steps.length;
+  const progress = override ? override.index / override.total : stepProgress(step, steps);
+  const backLabel = override ? override.backLabel ?? 'Back' : steps[steps.indexOf(step) - 1] === 'birthday' ? 'Back to Pick your birthday' : steps[steps.indexOf(step) - 1] === 'username' ? 'Back to Pick your username' : "Back to What's new";
   return <div className="new-first-progress">
-    {onBack ? <Button variant="ghost" className="new-first-back" aria-label={steps[steps.indexOf(step) - 1] === 'birthday' ? 'Back to Pick your birthday' : steps[steps.indexOf(step) - 1] === 'username' ? 'Back to Pick your username' : "Back to What's new"} onClick={onBack}><ChevronLeft /></Button> : <span className="new-first-back-space" aria-hidden="true" />}
-    <div className="new-first-track" role="progressbar" aria-label="First-open progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={steps.indexOf(step) + 1}><div style={{ width: `${progress * 100}%` }} /></div>
+    {onBack ? <Button variant="ghost" className="new-first-back" aria-label={backLabel} onClick={onBack}><ChevronLeft /></Button> : <span className="new-first-back-space" aria-hidden="true" />}
+    <div className="new-first-track" role="progressbar" aria-label={override?.label ?? 'First-open progress'} aria-valuemin={0} aria-valuemax={total} aria-valuenow={index}><div style={{ width: `${progress * 100}%` }} /></div>
   </div>;
 }

@@ -3,14 +3,17 @@ import { ArrowRight, Check, CircleX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { availableUsernames, normalizeUsername, validUsername, savePickedUsername, type FirstOpenStep } from '@/lib/first-open';
-import { FirstOpenProgress } from './FirstOpenProgress';
+import { FirstOpenProgress, type ProgressOverride } from './FirstOpenProgress';
 
 const check = async (candidate: string) => {
   const { data, error } = await supabase.rpc('is_profile_username_available', { candidate });
   if (error) throw new Error('Could not check your username. Please try again.');
   return data === true;
 };
-export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: FirstOpenStep[]; onBack: () => void; onComplete: () => Promise<void> }) {
+/** Signup mode: prefill from the typed name, check through `check`, and hand the pick to `submit` ('taken' shows the taken state). */
+export type UsernameSignup = { name: string; initial: string | null; initialTaken?: boolean; progress: ProgressOverride; check: (candidate: string) => Promise<boolean>; submit: (username: string) => Promise<'ok' | 'taken'> };
+export function PickUsernameScreen({ steps, onBack, onComplete, signup }: { steps: FirstOpenStep[]; onBack?: () => void; onComplete: () => Promise<void>; signup?: UsernameSignup }) {
+  const checkName = signup?.check ?? check;
   const [value, setValue] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [state, setState] = useState<'checking' | 'available' | 'taken' | 'invalid'>('checking');
@@ -46,14 +49,21 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Please sign in again.');
-      const { data, error: loadError } = await supabase.from('profiles').select('name').eq('id', auth.user.id).single();
-      if (loadError) throw loadError;
-      const names = await availableUsernames(data.name, check);
+      let name = signup?.name ?? '';
+      if (!signup) {
+        const { data: auth } = await supabase.auth.getUser();
+        if (!auth.user) throw new Error('Please sign in again.');
+        const { data, error: loadError } = await supabase.from('profiles').select('name').eq('id', auth.user.id).single();
+        if (loadError) throw loadError;
+        name = data.name;
+      }
+      const names = await availableUsernames(name, checkName);
       if (cancelled) return;
       initialized.current = true;
-      setValue(names.prefill); setSuggestions(names.suggestions); setState('available');
+      if (signup?.initial) {
+        const others = [names.prefill, ...names.suggestions].filter(n => n !== signup.initial);
+        setValue(signup.initial); setSuggestions(others.slice(0, 3)); setState(signup.initialTaken ? 'taken' : 'checking');
+      } else { setValue(names.prefill); setSuggestions(names.suggestions); setState('available'); }
     })().catch(() => { if (!cancelled) { initialized.current = true; setError('Could not load suggestions. Enter a username to try again.'); } });
     return () => { cancelled = true; };
   }, []);
@@ -71,7 +81,7 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
     if (!initialized.current || state !== 'checking' || !validUsername(value)) return;
     const version = generation.current;
     const timer = setTimeout(() => {
-      check(value).then(available => { if (version === generation.current) setState(available ? 'available' : 'taken'); }).catch(e => { if (version === generation.current) setError(e.message); });
+      checkName(value).then(available => { if (version === generation.current) setState(available ? 'available' : 'taken'); }).catch(e => { if (version === generation.current) setError(e.message); });
     }, 400);
     return () => clearTimeout(timer);
   }, [value, state]);
@@ -79,6 +89,10 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
     if (state !== 'available' || busy) return;
     setBusy(true); setError('');
     try {
+      if (signup) {
+        if (await signup.submit(value) === 'taken') setState('taken');
+        return;
+      }
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please sign in again.');
       const result = await savePickedUsername(() => supabase.from('profiles').update({ username: value }).eq('id', auth.user.id));
@@ -89,10 +103,10 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
   };
   const invalid = state === 'taken' || state === 'invalid';
   return <div className="redesign-step3 new-pick-username" style={viewport ? { height: viewport.height, top: viewport.top, bottom: 'auto' } : undefined}>
-    <FirstOpenProgress steps={steps} step="username" onBack={onBack} />
+    <FirstOpenProgress steps={steps} step="username" onBack={onBack} override={signup?.progress} />
     <div className="new-username-content" ref={contentRef}>
       <h1>Pick your username</h1>
-      <p>New in Pactara: people can find and tag you. We made this from your name. Change it now or any time.</p>
+      <p>{signup ? 'People can find and tag you. We made this from your name. Change it now or any time.' : 'New in Pactara: people can find and tag you. We made this from your name. Change it now or any time.'}</p>
       <div className="new-username-fields" ref={fieldsRef}>
       <div className={`new-username-input${invalid ? ' invalid' : ''}`}><span>@</span><input ref={inputRef} onFocus={() => { requestAnimationFrame(revealInput); }} aria-label="Username" aria-invalid={invalid} aria-describedby="username-status" value={value} onChange={e => change(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={!initialized.current || busy} />{state === 'available' && <Check aria-label="Available" />}</div>
       <div id="username-status" aria-live="polite" className={`new-username-status${invalid || error ? ' error' : ''}`}>

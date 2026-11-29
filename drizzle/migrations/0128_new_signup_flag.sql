@@ -1,0 +1,1 @@
+INSERT INTO public.app_flags (key, enabled) VALUES ('new_signup_enabled', false) ON CONFLICT (key) DO NOTHING;
