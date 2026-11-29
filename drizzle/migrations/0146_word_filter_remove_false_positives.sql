@@ -1,0 +1,1 @@
+DELETE FROM public.blocked_terms WHERE term IN ('chink','dyke','coon');
