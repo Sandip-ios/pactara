@@ -370,6 +370,11 @@
 - [x] WebKit iPhone 14 captures at 390×844/2× and 375×667/2× saved to public/qa/wn-01.png and wn-02-se.png; compared against the supplied HTML side by side. Simulated 59px/34px safe areas and shorter scroll layout checked; Continue saved the seen date, opened Home and stayed dismissed after reload. Temporary draft member deleted.
 - [x] Full suite: 1563 tests across 143 files passed; typecheck and preview build clean. Not published.
 
+## Phase 7 final screen: All set
+- [x] Flow-only All set follows the last applicable step (not a persisted step); Go to Home replaces the URL. Reuse the signed own-profile query/avatar fallback and fresh saved privacy prefs, forcing teen display private; scrollable content and existing pinned Continue styling keep short screens clear.
+- [x] WebKit captures in public/qa/as-01-photo-private.png, as-02-initials-public.png and as-03-se.png at 2×; real privacy save, photo/fallback, public state, long-name wrap, pinned Home, Home/reload and image-error fallback verified. Insets simulated at 59px/34px. All temporary members/profiles and uploaded photo removed. Existing new-version fallback is a silhouette, reused unchanged. WebKit reported a module-import warning, but all requested flows completed.
+- [x] Full suite 1600 tests across 146 files passed; typecheck and preview build clean. No publishing.
+
 ## Phase 7 screen 2: Pick your username
 - [x] Review fixes verified in WebKit: title one line at 390 (36px) and 375 (34px), both 800/−0.8px/1.05; progress bars both x=58 to 366 at 390; keyboard input/status/Or try/chips visible above pinned Continue (bottom 496 with viewport 508), content scrollable. All five un-* captures refreshed/reviewed at 2×. Full suite 1571 passed; both temporary members and profiles removed. Unpublished.
 - [x] Add persisted step selection, checked name-based prefill/suggestions, debounced input and unique-race handling; align intro progress and keyboard-safe Continue.

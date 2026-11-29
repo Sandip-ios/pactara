@@ -1,5 +1,15 @@
 import { isUnder18 } from './redesign-profile';
 export type FirstOpenStep = 'whats-new' | 'username' | 'birthday' | 'privacy';
+export type FirstOpenScreen = FirstOpenStep | 'all-set';
+export function nextFirstOpenScreen(step: FirstOpenStep, steps: FirstOpenStep[]): FirstOpenScreen {
+  return step === 'privacy' ? 'all-set' : steps[steps.indexOf(step) + 1] ?? 'all-set';
+}
+export function firstOpenHome(navigate: (options: { to: '/home'; replace: true }) => unknown) {
+  return navigate({ to: '/home', replace: true });
+}
+export function allSetIsPrivate(isPrivate: boolean, birthday: string | null, today = new Date()) {
+  return isPrivate || isUnder18(birthday, today);
+}
 export function needsPrivacyChoice(birthday: string | null, privacyChosenAt: string | null, today = new Date()) {
   return birthday !== null && privacyChosenAt === null && !isUnder18(birthday, today);
 }

@@ -1,5 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { availableUsernames, firstOpenSteps, normalizeUsername, refreshFirstOpenSteps, savePickedUsername, stepProgress, unfinishedStep, usernameCandidates, validUsername } from '../first-open';
+import { describe, expect, it, vi } from 'vitest';
+import { allSetIsPrivate, firstOpenHome, nextFirstOpenScreen, availableUsernames, firstOpenSteps, normalizeUsername, refreshFirstOpenSteps, savePickedUsername, stepProgress, unfinishedStep, usernameCandidates, validUsername } from '../first-open';
+
+describe('All set final screen', () => {
+  it.each(['whats-new', 'username', 'birthday', 'privacy'] as const)('ends on All set after final applicable %s', step => {
+    expect(nextFirstOpenScreen(step, ['whats-new', ...(step === 'whats-new' ? [] : [step])])).toBe('all-set');
+  });
+  it('continues through applicable steps before All set', () => {
+    const steps = refreshFirstOpenSteps(['whats-new', 'username', 'birthday'], '1991-06-12', null);
+    expect(nextFirstOpenScreen('whats-new', steps)).toBe('username');
+    expect(nextFirstOpenScreen('username', steps)).toBe('birthday');
+    expect(nextFirstOpenScreen('birthday', steps)).toBe('privacy');
+    expect(nextFirstOpenScreen('privacy', refreshFirstOpenSteps(steps, '1991-06-12', 'saved'))).toBe('all-set');
+  });
+  it('Go to Home replaces the current location', () => {
+    const navigate = vi.fn();
+    firstOpenHome(navigate);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/home', replace: true });
+  });
+  it('does not resume All set when every saved step is done', () => {
+    expect(unfinishedStep('seen', 'member', '1991-06-12', 'saved')).toBeNull();
+  });
+  it('uses current privacy and always keeps teens private', () => {
+    expect(allSetIsPrivate(false, '1991-06-12')).toBe(false);
+    expect(allSetIsPrivate(true, '1991-06-12')).toBe(true);
+    expect(allSetIsPrivate(false, '2010-06-12')).toBe(true);
+  });
+});
 
 describe('Current-member first-open flow', () => {
   it('prefills lowercase name with accents and spaces removed', async () => {
