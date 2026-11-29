@@ -2,23 +2,25 @@ import { useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { APP_PREFS_KEY, useAppPrefs } from '@/hooks/use-app-version';
-import { firstOpenSteps, unfinishedStep, type FirstOpenStep } from '@/lib/first-open';
+import { firstOpenSteps, refreshFirstOpenSteps, unfinishedStep, type FirstOpenStep } from '@/lib/first-open';
 import { WhatsNewScreen } from './WhatsNewScreen';
 import { PickUsernameScreen } from './PickUsernameScreen';
 import { PickBirthdayScreen } from './PickBirthdayScreen';
+import { PickPrivacyScreen } from './PickPrivacyScreen';
 export function FirstOpenFlow() {
   const prefs = useAppPrefs();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [cursor, setCursor] = useState<FirstOpenStep | null>(null);
-  // Keep the member's own step list stable through saves in this open flow.
+  // Retain visited steps, while birthday saves re-evaluate adult-only privacy.
   const ownSteps = useRef<FirstOpenStep[] | null>(null);
   if (!prefs.isSuccess || !prefs.data) return null;
   const username = prefs.data.username ?? null;
   const birthday = prefs.data.birthday ?? null;
-  const steps = ownSteps.current ?? firstOpenSteps(username, birthday);
+  const privacyChosenAt = prefs.data.privacy_chosen_at ?? null;
+  const steps = ownSteps.current ? refreshFirstOpenSteps(ownSteps.current, birthday, privacyChosenAt) : firstOpenSteps(username, birthday, privacyChosenAt);
   ownSteps.current = steps;
-  const step = cursor ?? unfinishedStep(prefs.data.new_version_seen_at ?? null, username, birthday);
+  const step = cursor ?? unfinishedStep(prefs.data.new_version_seen_at ?? null, username, birthday, privacyChosenAt);
   if (!step) return null;
   const advance = () => {
     const next = steps[steps.indexOf(step) + 1];
@@ -29,10 +31,16 @@ export function FirstOpenFlow() {
   const onComplete = async () => {
     await qc.invalidateQueries({ queryKey: APP_PREFS_KEY });
     await qc.invalidateQueries({ queryKey: ['new-own-profile'] });
-    advance();
+    const fresh = qc.getQueryData<typeof prefs.data>(APP_PREFS_KEY);
+    const updated = refreshFirstOpenSteps(steps, fresh?.birthday ?? birthday, fresh?.privacy_chosen_at ?? null);
+    ownSteps.current = updated;
+    const next = step === 'privacy' ? undefined : updated[updated.indexOf(step) + 1];
+    setCursor(next ?? null);
+    if (!next) navigate({ to: '/home' });
   };
   if (step === 'whats-new') return <WhatsNewScreen steps={steps} onContinue={advance} />;
-  return <div className="redesign-step3 new-first-open-shell">{step === 'birthday'
+  return <div className="redesign-step3 new-first-open-shell">{step === 'privacy'
+    ? <PickPrivacyScreen steps={steps} onBack={onBack} onComplete={onComplete} /> : step === 'birthday'
     ? <PickBirthdayScreen steps={steps} onBack={onBack} onComplete={onComplete} />
     : <PickUsernameScreen steps={steps} onBack={onBack} onComplete={onComplete} />}</div>;
 }

@@ -1,3 +1,8 @@
+# Phase 7 screen 4: Profile privacy
+- [x] Add private-by-default choice, atomic save/completion, new-app backfill and adult-only step re-evaluation after birthday.
+- [x] Full suite 1590 tests across 145 files passed; typecheck and preview build clean. WebKit verified adult private/public save/readback/reload, offline inline error/retry, Back to intro/birthday, in-flow 16-year-old skip and server-forced teen privacy. Temporary member deleted; zero profiles remain. No real users changed.
+- [x] Reviewed WebKit 2× captures pv-01-default.png and pv-02-public.png at 390×844, pv-03-se.png at 375×667 in public/qa. Continue stays pinned and short-screen content scrolls clear of it. Not published.
+
 # Phase 7 screen 3: Birthday
 - [x] Add birthday-only-when-null step, stable progress/back/resume, accessible date wheels and existing profile save/privacy rules.
 - [x] WebKit iPhone 14 at 390×844/2×: reviewed all four public/qa/bd-* captures against the design; keyboard and scroll-snap selection, disabled untouched Continue, save/error recovery, Home/readback/reload, three-step and two-step progress/Back and teen privacy verified. At 375×667 Continue is visible and Why we ask scrolls above it. Temporary member and profile removed; no page errors. Full suite 1584 tests across 145 files passed; typecheck and preview build clean. Not published.

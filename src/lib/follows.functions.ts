@@ -49,6 +49,16 @@ export const setProfilePrivacy = createServerFn({ method: 'POST' }).middleware([
     return { isPrivate: prefs?.[0]?.is_private ?? true };
   });
 
+/** First-open privacy and completion timestamp commit atomically, with existing teen forcing. */
+export const chooseProfilePrivacy = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ private: z.boolean() }).parse(input)).handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc('choose_profile_privacy', data);
+    if (error) throw new Error(error.message);
+    const { dispatchFollowPushes } = await import('./follows.server');
+    await dispatchFollowPushes(context.userId);
+    return { ok: true };
+  });
+
 // The DB get_profile RPC returns safe identity/relationship fields. This
 // authenticated read adds the existing local-date streak logic server-side.
 export const get_profile = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])

@@ -1,11 +1,20 @@
-export type FirstOpenStep = 'whats-new' | 'username' | 'birthday';
-export function firstOpenSteps(username: string | null, birthday: string | null): FirstOpenStep[] {
-  return ['whats-new', ...(username === null ? ['username' as const] : []), ...(birthday === null ? ['birthday' as const] : [])];
+import { isUnder18 } from './redesign-profile';
+export type FirstOpenStep = 'whats-new' | 'username' | 'birthday' | 'privacy';
+export function needsPrivacyChoice(birthday: string | null, privacyChosenAt: string | null, today = new Date()) {
+  return birthday !== null && privacyChosenAt === null && !isUnder18(birthday, today);
 }
-export function unfinishedStep(seen: string | null, username: string | null, birthday: string | null): FirstOpenStep | null {
+export function firstOpenSteps(username: string | null, birthday: string | null, privacyChosenAt: string | null, today = new Date()): FirstOpenStep[] {
+  return ['whats-new', ...(username === null ? ['username' as const] : []), ...(birthday === null ? ['birthday' as const] : []), ...(needsPrivacyChoice(birthday, privacyChosenAt, today) ? ['privacy' as const] : [])];
+}
+/** Retain visited steps for Back, but re-evaluate privacy after the birthday save. */
+export function refreshFirstOpenSteps(steps: FirstOpenStep[], birthday: string | null, privacyChosenAt: string | null, today = new Date()): FirstOpenStep[] {
+  return [...steps.filter(step => step !== 'privacy'), ...(needsPrivacyChoice(birthday, privacyChosenAt, today) ? ['privacy' as const] : [])];
+}
+export function unfinishedStep(seen: string | null, username: string | null, birthday: string | null, privacyChosenAt: string | null): FirstOpenStep | null {
   if (!seen) return 'whats-new';
   if (username === null) return 'username';
-  return birthday === null ? 'birthday' : null;
+  if (birthday === null) return 'birthday';
+  return needsPrivacyChoice(birthday, privacyChosenAt) ? 'privacy' : null;
 }
 export function stepProgress(step: FirstOpenStep, steps: FirstOpenStep[]) {
   return (steps.indexOf(step) + 1) / steps.length;

@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -1890,6 +1885,7 @@ export type Database = {
           new_version_enabled: boolean
           new_version_seen_at: string | null
           plan_quiz: Json | null
+          privacy_chosen_at: string | null
           seen_logger_check_tip_at: string | null
           streak_freezes_available: number
           timezone: string
@@ -1913,6 +1909,7 @@ export type Database = {
           new_version_enabled?: boolean
           new_version_seen_at?: string | null
           plan_quiz?: Json | null
+          privacy_chosen_at?: string | null
           seen_logger_check_tip_at?: string | null
           streak_freezes_available?: number
           timezone?: string
@@ -1936,6 +1933,7 @@ export type Database = {
           new_version_enabled?: boolean
           new_version_seen_at?: string | null
           plan_quiz?: Json | null
+          privacy_chosen_at?: string | null
           seen_logger_check_tip_at?: string | null
           streak_freezes_available?: number
           timezone?: string
@@ -2914,6 +2912,7 @@ export type Database = {
         Args: { _check_in: string; _post: string }
         Returns: boolean
       }
+      choose_profile_privacy: { Args: { private: boolean }; Returns: undefined }
       claim_evening_push: {
         Args: { _hour: number; _local_date: string; _user_id: string }
         Returns: boolean
@@ -3120,6 +3119,7 @@ export type Database = {
           is_private: boolean
           new_version_enabled: boolean
           new_version_seen_at: string
+          privacy_chosen_at: string
           username: string
         }[]
       }
@@ -3514,3 +3514,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

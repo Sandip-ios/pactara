@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableUsernames, firstOpenSteps, normalizeUsername, savePickedUsername, stepProgress, unfinishedStep, usernameCandidates, validUsername } from '../first-open';
+import { availableUsernames, firstOpenSteps, normalizeUsername, refreshFirstOpenSteps, savePickedUsername, stepProgress, unfinishedStep, usernameCandidates, validUsername } from '../first-open';
 
 describe('Current-member first-open flow', () => {
   it('prefills lowercase name with accents and spaces removed', async () => {
@@ -32,45 +32,79 @@ describe('Current-member first-open flow', () => {
     await expect(savePickedUsername(async () => ({ error: { code: '42501', message: 'denied' } }))).rejects.toThrow('Could not save');
   });
   it('skips username for members who already have one', () => {
-    expect(firstOpenSteps('jose', '1991-06-12')).toEqual(['whats-new']);
-    expect(unfinishedStep(null, 'jose', '1991-06-12')).toBe('whats-new');
-    expect(unfinishedStep('seen', 'jose', '1991-06-12')).toBeNull();
+    expect(firstOpenSteps('jose', '1991-06-12', 'chosen')).toEqual(['whats-new']);
+    expect(unfinishedStep(null, 'jose', '1991-06-12', 'chosen')).toBe('whats-new');
+    expect(unfinishedStep('seen', 'jose', '1991-06-12', 'chosen')).toBeNull();
   });
   it('resumes at the first unfinished persisted step on relaunch', () => {
-    expect(unfinishedStep(null, null, '1991-06-12')).toBe('whats-new');
-    expect(unfinishedStep('2026-11-29T02:08:00Z', null, '1991-06-12')).toBe('username');
-    expect(unfinishedStep('2026-11-29T02:08:00Z', 'jose', '1991-06-12')).toBeNull();
+    expect(unfinishedStep(null, null, '1991-06-12', 'chosen')).toBe('whats-new');
+    expect(unfinishedStep('2026-11-29T02:08:00Z', null, '1991-06-12', 'chosen')).toBe('username');
+    expect(unfinishedStep('2026-11-29T02:08:00Z', 'jose', '1991-06-12', 'chosen')).toBeNull();
   });
   it('uses half/full progress for two steps and full for one', () => {
-    expect(stepProgress('whats-new', firstOpenSteps(null, '1991-06-12'))).toBe(0.5);
-    expect(stepProgress('username', firstOpenSteps(null, '1991-06-12'))).toBe(1);
-    expect(stepProgress('whats-new', firstOpenSteps('jose', '1991-06-12'))).toBe(1);
+    expect(stepProgress('whats-new', firstOpenSteps(null, '1991-06-12', 'chosen'))).toBe(0.5);
+    expect(stepProgress('username', firstOpenSteps(null, '1991-06-12', 'chosen'))).toBe(1);
+    expect(stepProgress('whats-new', firstOpenSteps('jose', '1991-06-12', 'chosen'))).toBe(1);
   });
 });
 
 
 describe('Birthday first-open step', () => {
   it('includes birthday only when null, after username if needed', () => {
-    expect(firstOpenSteps(null, null)).toEqual(['whats-new', 'username', 'birthday']);
-    expect(firstOpenSteps('jose', null)).toEqual(['whats-new', 'birthday']);
-    expect(firstOpenSteps(null, '1991-06-12')).toEqual(['whats-new', 'username']);
-    expect(firstOpenSteps('jose', '1991-06-12')).toEqual(['whats-new']);
+    expect(firstOpenSteps(null, null, 'chosen')).toEqual(['whats-new', 'username', 'birthday']);
+    expect(firstOpenSteps('jose', null, 'chosen')).toEqual(['whats-new', 'birthday']);
+    expect(firstOpenSteps(null, '1991-06-12', 'chosen')).toEqual(['whats-new', 'username']);
+    expect(firstOpenSteps('jose', '1991-06-12', 'chosen')).toEqual(['whats-new']);
   });
   it('resumes from persisted fields through birthday and finishes after saving', () => {
-    expect(unfinishedStep(null, null, null)).toBe('whats-new');
-    expect(unfinishedStep('seen', null, null)).toBe('username');
-    expect(unfinishedStep('seen', 'jose', null)).toBe('birthday');
-    expect(unfinishedStep('seen', 'jose', '1991-06-12')).toBeNull();
+    expect(unfinishedStep(null, null, null, 'chosen')).toBe('whats-new');
+    expect(unfinishedStep('seen', null, null, 'chosen')).toBe('username');
+    expect(unfinishedStep('seen', 'jose', null, 'chosen')).toBe('birthday');
+    expect(unfinishedStep('seen', 'jose', '1991-06-12', 'chosen')).toBeNull();
   });
   it('uses thirds with username, halves without it and full on birthday', () => {
-    const three = firstOpenSteps(null, null);
+    const three = firstOpenSteps(null, null, 'chosen');
     expect(stepProgress('whats-new', three)).toBe(1 / 3);
     expect(stepProgress('username', three)).toBe(2 / 3);
     expect(stepProgress('birthday', three)).toBe(1);
-    const two = firstOpenSteps('jose', null);
+    const two = firstOpenSteps('jose', null, 'chosen');
     expect(stepProgress('whats-new', two)).toBe(.5);
     expect(stepProgress('birthday', two)).toBe(1);
     expect(three[three.indexOf('birthday') - 1]).toBe('username');
     expect(two[two.indexOf('birthday') - 1]).toBe('whats-new');
+  });
+});
+
+
+describe('Privacy first-open step', () => {
+  const today = new Date(2026, 10, 29);
+  it('includes privacy for an adult who has not chosen', () => {
+    expect(firstOpenSteps('member', '1991-06-12', null, today)).toEqual(['whats-new', 'privacy']);
+    expect(unfinishedStep('seen', 'member', '1991-06-12', null)).toBe('privacy');
+  });
+  it('skips privacy under 18', () => {
+    expect(firstOpenSteps('member', '2010-06-12', null, today)).toEqual(['whats-new']);
+    expect(unfinishedStep('seen', 'member', '2010-06-12', null)).toBeNull();
+  });
+  it('skips privacy when already chosen', () => {
+    expect(firstOpenSteps('member', '1991-06-12', 'chosen', today)).toEqual(['whats-new']);
+    expect(unfinishedStep('seen', 'member', '1991-06-12', 'chosen')).toBeNull();
+  });
+  it('re-evaluates an in-flow birthday picked as 16 and retains Back history', () => {
+    const steps = firstOpenSteps(null, null, null, today);
+    expect(steps).toEqual(['whats-new', 'username', 'birthday']);
+    expect(refreshFirstOpenSteps(steps, '2010-06-12', null, today)).toEqual(steps);
+    expect(refreshFirstOpenSteps([...steps, 'privacy'], '2010-06-12', null, today)).toEqual(steps);
+  });
+  it('adds privacy after an adult birthday save and includes it in progress', () => {
+    const steps = refreshFirstOpenSteps(firstOpenSteps(null, null, null, today), '1991-06-12', null, today);
+    expect(steps).toEqual(['whats-new', 'username', 'birthday', 'privacy']);
+    expect(stepProgress('birthday', steps)).toBe(.75);
+    expect(stepProgress('privacy', steps)).toBe(1);
+    expect(steps[steps.indexOf('privacy') - 1]).toBe('birthday');
+  });
+  it('includes the step on the eighteenth birthday', () => {
+    expect(firstOpenSteps('member', '2008-11-29', null, today)).toContain('privacy');
+    expect(firstOpenSteps('member', '2008-11-30', null, today)).not.toContain('privacy');
   });
 });
