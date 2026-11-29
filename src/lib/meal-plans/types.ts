@@ -14,11 +14,12 @@ export interface MealRecipe {
   servings: number;
   servings_note: string | null;
   time: string;
-  kcal: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
-  net_carbs_g: number | null;
+  /** Left out of the payload for under-18 viewers (stripPlanNutrition). */
+  kcal?: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fat_g?: number;
+  net_carbs_g?: number | null;
   per_serving: boolean;
   ingredients: string[];
   steps: string[];

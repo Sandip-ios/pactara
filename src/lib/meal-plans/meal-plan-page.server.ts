@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPlanAnswers } from "../plan-answers.server";
 import { getMealPlanContent } from "./content.server";
+import { planForViewer } from "./plan-view";
 import type { MealPlanContent, MealSlot } from "./types";
 
 type Context = { supabase: SupabaseClient; userId: string };
@@ -30,7 +31,7 @@ export async function loadMealPlanPage(context: Context, slug: string): Promise<
   const otherSlug = mine.data && mine.data.plan_slug !== slug ? (mine.data.plan_slug as string) : null;
   const other = otherSlug ? getMealPlanContent(otherSlug) : null;
   return {
-    plan,
+    plan: planForViewer(plan, !teen),
     canSeeNutrition: !teen,
     allergies: answers.allergies ?? [],
     dislikes: answers.dislikes ?? [],

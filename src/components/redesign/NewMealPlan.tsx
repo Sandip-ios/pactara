@@ -464,7 +464,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
           <div className="flex flex-wrap justify-center gap-1.5"><Chip>{cap(r.meal)}</Chip><Chip>{r.time}</Chip><Chip>{servingsText(r)}</Chip></div>
         </div>
         {ctx.canSeeNutrition && <div className="mt-4">
-          <MacroGrid items={[{ value: fmtNum(r.kcal), label: "cal" }, { value: `${r.protein_g} g`, label: "protein" }, { value: `${net ? r.net_carbs_g : r.carbs_g} g`, label: net ? "net carbs" : "carbs" }, { value: `${r.fat_g} g`, label: "fat" }]} />
+          <MacroGrid items={[{ value: fmtNum(r.kcal ?? 0), label: "cal" }, { value: `${r.protein_g} g`, label: "protein" }, { value: `${net ? r.net_carbs_g : r.carbs_g} g`, label: net ? "net carbs" : "carbs" }, { value: `${r.fat_g} g`, label: "fat" }]} />
           {swapped && <p className="mt-2 text-center text-[12px]" style={{ color: MUTED }}>Numbers are for the original recipe. Swaps change them a little.</p>}
         </div>}
       </div>

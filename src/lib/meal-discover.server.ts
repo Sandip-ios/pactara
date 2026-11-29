@@ -15,7 +15,7 @@ export async function loadMealDiscover(context: { supabase: SupabaseClient; user
     const content = getMealPlanContent(p.slug);
     if (!content) continue;
     const { kcal, protein } = dailyAverages(content);
-    summaries.push({ ...p, averages: { kcal, protein }, dinners: content.entries.filter(e => e.slot === 'dinner').map(({ week, day, label }) => ({ week, day, label })) });
+    summaries.push({ ...p, ...(prefs.teen ? {} : { averages: { kcal, protein } }), dinners: content.entries.filter(e => e.slot === 'dinner').map(({ week, day, label }) => ({ week, day, label })) });
   }
   return { plans: summaries, ...prefs, active: mine.data ? { slug: mine.data.plan_slug, startedOn: mine.data.started_on } : null };
 }

@@ -31,7 +31,11 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     const [wCopy] = await admin<{ id: string }[]>('/rest/v1/workouts', 'POST', { user_id: saver, name: 'Leg day', source_user_id: author, source_share_code: code });
     const [meal] = await admin<{ id: string }[]>('/rest/v1/meals', 'POST', { user_id: author, name: 'Oats', snapshot: { title: 'Oats', type: null, foods: [], items: [] } });
     const [mCopy] = await admin<{ id: string }[]>('/rest/v1/meals', 'POST', { user_id: saver, name: 'Oats', snapshot: { title: 'Oats', type: null, foods: [], items: [], fromName: authorName }, source_user_id: author, source_name: authorName, source_meal_id: meal!.id });
-    const attId = randomUUID(); await admin('/rest/v1/meal_attachments', 'POST', { kind: 'post', content_id: attId, owner_id: saver, snapshot: { title: 'Oats', fromName: authorName, mealId: mCopy!.id } });
+    const attId = randomUUID(); await admin('/rest/v1/meal_attachments', 'POST', { kind: 'post', content_id: attId, owner_id: saver, snapshot: { title: 'Oats', fromName: authorName, fromUserId: author, mealId: mCopy!.id } });
+    // Same name, no id link (or a different person's id): must survive.
+    const twin = await account(authorName);
+    const [twinCopy] = await admin<{ id: string }[]>('/rest/v1/meals', 'POST', { user_id: saver, name: 'Rice', snapshot: { title: 'Rice', type: null, foods: [], items: [] }, source_user_id: twin, source_name: authorName });
+    const nameOnlyId = randomUUID(); await admin('/rest/v1/meal_attachments', 'POST', { kind: 'post', content_id: nameOnlyId, owner_id: saver, snapshot: { title: 'Toast', fromName: authorName } });
 
     await admin(`/auth/v1/admin/users/${author}`, 'DELETE');
 
@@ -42,9 +46,15 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     const [m] = await rows('meals', `id=eq.${mCopy!.id}`);
     expect(m?.['source_user_id']).toBeNull();
     expect(m?.['source_name']).toBeNull();
-    expect((m?.['snapshot'] as Record<string, unknown>)['fromName']).toBeUndefined();
+    expect(m?.['source_meal_id']).toBeNull();
     const [a] = await rows('meal_attachments', `content_id=eq.${attId}`);
     expect((a?.['snapshot'] as Record<string, unknown>)['fromName']).toBeUndefined();
-    await admin(`/rest/v1/meal_attachments?content_id=eq.${attId}`, 'DELETE');
+    expect((a?.['snapshot'] as Record<string, unknown>)['fromUserId']).toBeUndefined();
+    const [t] = await rows('meals', `id=eq.${twinCopy!.id}`);
+    expect(t?.['source_name']).toBe(authorName);
+    expect(t?.['source_user_id']).toBe(twin);
+    const [n] = await rows('meal_attachments', `content_id=eq.${nameOnlyId}`);
+    expect((n?.['snapshot'] as Record<string, unknown>)['fromName']).toBe(authorName);
+    await admin(`/rest/v1/meal_attachments?content_id=in.(${attId},${nameOnlyId})`, 'DELETE');
   });
 });

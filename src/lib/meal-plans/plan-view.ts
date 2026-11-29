@@ -13,7 +13,7 @@ const recipeMap = (plan: Pick<MealPlanContent, "recipes">) => new Map(plan.recip
 function entryMacros(e: MealPlanEntry, recipes: Map<string, MealRecipe>, net: boolean): Macros {
   const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
   if (!r) return { kcal: FRUIT.kcal, protein: FRUIT.protein_g, carbs: FRUIT.carbs_g, fat: FRUIT.fat_g };
-  return { kcal: r.kcal, protein: r.protein_g, carbs: net ? (r.net_carbs_g ?? r.carbs_g) : r.carbs_g, fat: r.fat_g };
+  return { kcal: r.kcal ?? 0, protein: r.protein_g ?? 0, carbs: (net ? (r.net_carbs_g ?? r.carbs_g) : r.carbs_g) ?? 0, fat: r.fat_g ?? 0 };
 }
 
 export function dayEntries(plan: Pick<MealPlanContent, "entries">, week: number, day: number): MealPlanEntry[] {
@@ -348,3 +348,10 @@ export function mealEmoji(name: string): { emoji: string; tint: string } {
   return hit ? { emoji: hit[1], tint: hit[2] } : { emoji: "🍽️", tint: "#F0EDE8" };
 }
 export const DIET_EMOJI: Record<string, string> = { classic: "🥗", flexitarian: "🥙", pescatarian: "🐟", vegetarian: "🥕", vegan: "🌱", paleo: "🥩", "low-carb": "🥑", keto: "🥑" };
+
+const PLAN_NUMBER_KEYS = ["kcal", "protein_g", "carbs_g", "fat_g", "net_carbs_g"] as const;
+/** The plan as sent to a viewer: under-18 (canSeeNutrition false) gets recipes without any calorie or macro field. */
+export function planForViewer(plan: MealPlanContent, canSeeNutrition: boolean): MealPlanContent {
+  if (canSeeNutrition) return plan;
+  return { ...plan, recipes: plan.recipes.map((r) => { const out = { ...r }; for (const k of PLAN_NUMBER_KEYS) delete out[k]; return out; }) };
+}

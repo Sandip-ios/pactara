@@ -2,7 +2,8 @@ import { MEAL_DIETS, matchMealPlans, mealAnswersFrom, type MealPlan, type PlanAn
 import { planToday } from './meal-plans/plan-view';
 
 export type DiscoverMealPlan = MealPlan & {
-  averages: { kcal: number; protein: number };
+  /** Left out for under-18 viewers. */
+  averages?: { kcal: number; protein: number };
   dinners: { week: number; day: number; label: string }[];
 };
 export type MealDiscoverData = {
@@ -20,8 +21,8 @@ export function mealGoalLine(goals: string[]) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 export const mealDietLabel = (p: MealPlan) => MEAL_DIETS.find(d => d.value === p.primaryDiet)?.label ?? '';
-export const mealCalories = (p: DiscoverMealPlan) => p.averages.kcal.toLocaleString('en-US');
-export const mealCaloriesLine = (p: DiscoverMealPlan) => `about ${mealCalories(p)} cal · ${p.averages.protein} g protein a day`;
+export const mealCalories = (p: DiscoverMealPlan) => (p.averages?.kcal ?? 0).toLocaleString('en-US');
+export const mealCaloriesLine = (p: DiscoverMealPlan) => (p.averages ? `about ${mealCalories(p)} cal · ${p.averages.protein} g protein a day` : '');
 export { mealPlanTone, MEAL_PLAN_EMOJI } from './meal-plan-art';
 export const MEAL_DISCOVER_DIETS = ['all', 'classic', 'flexitarian', 'pescatarian', 'vegetarian', 'vegan', 'paleo', 'low-carb', 'keto'];
 export function visibleMealPlans<T extends MealPlan>(plans: T[], teen: boolean): T[] {
