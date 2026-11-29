@@ -20,6 +20,7 @@ import { CrewAvatar } from "@/components/redesign/CrewAvatars";
 import { useAppVersion } from '@/hooks/use-app-version';
 import { BlockedWordsNote, blockedOutline, useBlockedWords } from '@/components/redesign/BlockedWordsNote';
 import { BLOCKED_WORDS_MESSAGE } from '@/lib/word-filter';
+import { chatEmptyLine } from "@/lib/chat-empty";
 import { NewAvatarFallback } from '@/components/redesign/NewAvatarFallback';
 
 const PURPLE = "#7C3AED";
@@ -311,6 +312,10 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
   const displayName = relation?.name ?? group?.name ?? "";
   const displayEmoji = relation?.emoji ?? group?.emoji ?? "💬";
   const messages = data?.messages ?? [];
+  // Partner chats address the other person by first name; crews use their own name and emoji.
+  const emptyLine = !data ? null : relation?.kind === "partner"
+    ? chatEmptyLine(partnerState?.partnership?.partner.name.split(" ")[0], null)
+    : chatEmptyLine(relation?.name ?? group?.name, relation ? relation.emoji : group?.emoji);
   const currentUserId = data?.currentUserId;
   const members = data?.members ?? [];
 
@@ -428,14 +433,14 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
         className="flex-1 overflow-y-auto overscroll-none px-4 py-4"
         style={{ background: BG }}
       >
-        {messages.length === 0 ? (
+        {!data ? null : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center px-6 -mt-16">
             <div className="h-16 w-16 rounded-full bg-white flex items-center justify-center shadow-sm mb-4">
               <MessageSquareMore size={28} className="text-neutral-400" />
             </div>
             <div className="text-[20px] font-bold">No messages yet</div>
             <div className="text-[14px] text-neutral-500 mt-1 text-center">
-               Be the first to say something to {displayEmoji} {displayName}!
+              {emptyLine}
             </div>
           </div>
         ) : (
