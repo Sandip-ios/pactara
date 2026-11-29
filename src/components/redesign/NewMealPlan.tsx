@@ -13,13 +13,14 @@ import { mealPlanShareTitle, mealPlanShareUrl } from "@/lib/meal-plans/public-me
 import { NewStatBox } from "@/components/redesign/NewStatBox";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
+import { mealPlanArt } from "@/lib/meal-plan-art";
 import { NewConfirm } from "./NewConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
 import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate, mealPlanSubtitle } from "@/lib/meal-plans/week-view";
 import {
-  DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
+  allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
   mealStartAction,
 } from "@/lib/meal-plans/plan-view";
@@ -197,6 +198,7 @@ const label = (list: { value: string; label: string }[], v: string) => list.find
 
 function Overview({ ctx }: { ctx: Ctx }) {
   const { plan } = ctx;
+  const art = mealPlanArt(plan);
   const avg = useMemo(() => dailyAverages(plan), [plan]);
   const net = usesNetCarbs(plan);
   const freeFrom = plan.free_from.filter((f) => f !== "Halal" && f !== "Kosher");
@@ -237,8 +239,8 @@ function Overview({ ctx }: { ctx: Ctx }) {
   });
   return (
     <Shell>
-      <div className="relative flex h-[280px] items-end overflow-hidden px-5 pb-5" style={{ background: "linear-gradient(160deg, #DCFCE7 0%, #FEF3C7 100%)" }}>
-        <span className="absolute right-6 top-[96px] text-[88px] leading-none" aria-hidden>{DIET_EMOJI[plan.primary_diet] ?? "🥗"}</span>
+      <div className="relative flex h-[280px] items-end overflow-hidden px-5 pb-5" data-meal-tone={art.tone}>
+        <span className="absolute right-6 top-[96px] text-[88px] leading-none" aria-hidden>{art.emoji}</span>
         <div className="absolute left-4 right-4 flex justify-between" style={{ top: TOP }}>
           <Circle label="Back" onClick={ctx.exit}><ChevronLeft size={24} /></Circle>
           <Circle label="Share" onClick={() => void share()}><Share size={20} /></Circle>

@@ -13,6 +13,7 @@ export type PublicMealPlan = {
   weeks: number;
   goals: string[];
   primaryDiet: string;
+  sortOrder: number;
   avgKcal: number;
   avgProtein: number;
   usesNetCarbs: boolean;
@@ -46,6 +47,7 @@ export function buildPublicMealPlan(plan: MealPlanContent, sharer: string | null
     weeks: plan.weeks,
     goals: [...plan.goals],
     primaryDiet: plan.primary_diet,
+    sortOrder: plan.sort_order,
     avgKcal: avg.kcal,
     avgProtein: avg.protein,
     usesNetCarbs: net,

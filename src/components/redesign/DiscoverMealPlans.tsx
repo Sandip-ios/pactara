@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button';
 import { usePlanAnswers } from '@/hooks/use-meal-plans';
 import { getMealDiscover } from '@/lib/meal-discover.functions';
 import {
-  activeMealToday, mealCalories, mealCaloriesLine, mealPlanTone, mealDietLabel, mealDiscoverMatches, mealDiscoverRow,
+  activeMealToday, mealCalories, mealCaloriesLine, mealDietLabel, mealDiscoverMatches, mealDiscoverRow,
   mealGoalLine, mealMatchButton, mealMatchReasons, mealSearchSeeAll, mealTopState,
-  searchMealPlans, MEAL_PLAN_EMOJI, type DiscoverMealPlan, type MealDiscoverData,
+  searchMealPlans, type DiscoverMealPlan, type MealDiscoverData,
 } from '@/lib/meal-discover';
-import { DIET_EMOJI, localToday } from '@/lib/meal-plans/plan-view';
+import { localToday } from '@/lib/meal-plans/plan-view';
+import { mealPlanArt } from '@/lib/meal-plan-art';
 import { DiscoverListSkeleton } from './DiscoverBits';
 import './discover-meal-plans.css';
 
@@ -22,7 +23,8 @@ export function useMealDiscover(enabled = true) {
   return { ...query, data: query.data ? { ...query.data, ...(answers.data ?? {}) } : undefined };
 }
 export function MealPlanEmoji({ plan, hero = false }: { plan: DiscoverMealPlan; hero?: boolean }) {
-  return <span aria-hidden className={`md-emoji ${hero ? 'md-hero' : 'md-tile'}`} data-tone={mealPlanTone(plan)}><span className="md-emoji-glyph">{MEAL_PLAN_EMOJI[plan.slug] ?? DIET_EMOJI[plan.primaryDiet ?? ''] ?? '🥗'}</span></span>;
+  const art = mealPlanArt(plan);
+  return <span aria-hidden className={`md-emoji ${hero ? 'md-hero' : 'md-tile'}`} data-meal-tone={art.tone}><span className="md-emoji-glyph">{art.emoji}</span></span>;
 }
 type SectionTopCardProps =
   | { state: 'quiz'; title: string; subtitle: string; onOpen: () => void }

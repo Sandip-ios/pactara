@@ -10,10 +10,11 @@ export const Route = createFileRoute("/api/public/og/meal-plan/$slug")({
         let png: Uint8Array;
         try {
           const { findSharedMealPlan } = await import("@/lib/meal-plans/public-meal-plan.server");
-          const { DIET_EMOJI, dailyAverages } = await import("@/lib/meal-plans/plan-view");
+          const { dailyAverages } = await import("@/lib/meal-plans/plan-view");
+          const { mealPlanArt } = await import("@/lib/meal-plan-art");
           const plan = await findSharedMealPlan(String(params.slug ?? ""));
           png = plan
-            ? await mealPlanCard({ name: plan.name, weeks: plan.weeks, kcal: dailyAverages(plan).kcal, emoji: DIET_EMOJI[plan.primary_diet] ?? "🥗" })
+            ? await mealPlanCard({ name: plan.name, weeks: plan.weeks, kcal: dailyAverages(plan).kcal, ...mealPlanArt(plan) })
             : await genericCard();
         } catch (e) {
           console.error("[og/meal-plan] render failed", e);

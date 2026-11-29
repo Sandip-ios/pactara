@@ -1,9 +1,5 @@
-.md-emoji { --md-emoji-size:52px; display:flex; align-items:center; justify-content:center; flex-shrink:0; padding:0; line-height:1; overflow:visible; background:var(--new-meal-hero); }
+.md-emoji { --md-emoji-size:52px; display:flex; align-items:center; justify-content:center; flex-shrink:0; padding:0; line-height:1; overflow:visible; }
 .md-emoji-glyph { display:flex; align-items:center; justify-content:center; flex:none; width:var(--md-emoji-size); height:var(--md-emoji-size); padding:0; line-height:1; font-size:calc(var(--md-emoji-size) * .6); font-family:"Apple Color Emoji", "Noto Color Emoji", sans-serif; overflow:visible; }
-.md-emoji[data-tone="peach-rose"] { background:var(--new-meal-hero-peach-rose); }
-.md-emoji[data-tone="blue-mint"] { background:var(--new-meal-hero-blue-mint); }
-.md-emoji[data-tone="lilac-rose"] { background:var(--new-meal-hero-lilac-rose); }
-.md-emoji[data-tone="yellow-peach"] { background:var(--new-meal-hero-yellow-peach); }
 .md-hero { --md-emoji-size:104px; height:150px; width:100%; }
 .md-tile { width:52px; height:52px; border-radius:12px; }
 .md-plan-card { padding:0; display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:0; }

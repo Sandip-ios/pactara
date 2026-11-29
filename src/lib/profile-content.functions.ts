@@ -97,7 +97,7 @@ export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([req
     }));
   });
 
-export type ProfileMealPlanRow = { slug: string; name: string; weeks: number; primaryDiet: string; startedOn: string };
+export type ProfileMealPlanRow = { slug: string; name: string; weeks: number; primaryDiet: string; sortOrder: number; startedOn: string };
 
 /** Return only public plan summary plus the visible member's current schedule. Never expose eating ticks. */
 export const getProfileMealPlans = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(input)
@@ -113,6 +113,6 @@ export const getProfileMealPlans = createServerFn({ method: 'GET' }).middleware(
       if (seen.has(run.plan_slug)) return [];
       seen.add(run.plan_slug);
       const plan = getMealPlanContent(run.plan_slug);
-      return plan ? [{ slug: plan.slug, name: plan.name, weeks: plan.weeks, primaryDiet: plan.primary_diet, startedOn: run.started_on }] : [];
+      return plan ? [{ slug: plan.slug, name: plan.name, weeks: plan.weeks, primaryDiet: plan.primary_diet, sortOrder: plan.sort_order, startedOn: run.started_on }] : [];
     });
   });

@@ -12,7 +12,7 @@ describe("public meal plan", () => {
     const json = JSON.stringify(dto);
     for (const key of ["recipes", "ingredients", "steps", "swaps", "groceries", "entries", "details", "recipe_slug"]) expect(json).not.toContain(`"${key}"`);
     for (const r of plan.recipes.slice(0, 5)) for (const ing of r.ingredients) expect(json).not.toContain(ing);
-    expect(Object.keys(dto).sort()).toEqual(["avgKcal", "avgNetCarbs", "avgProtein", "goals", "meals", "name", "primaryDiet", "sharerFirstName", "slug", "snacks", "summary", "usesNetCarbs", "weeks"]);
+    expect(Object.keys(dto).sort()).toEqual(["avgKcal", "avgNetCarbs", "avgProtein", "goals", "meals", "name", "primaryDiet", "sharerFirstName", "slug", "snacks", "sortOrder", "summary", "usesNetCarbs", "weeks"]);
     expect(dto.meals.length).toBe(3);
     expect(dto.snacks.length).toBe(2);
   });

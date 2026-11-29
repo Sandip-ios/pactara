@@ -7,7 +7,8 @@ import { W } from "@/components/workout/WorkoutBits";
 import { Chip, Tile } from "@/components/redesign/NewMealPlan";
 import { NewStatBox } from "@/components/redesign/NewStatBox";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
-import { DIET_EMOJI, cap, fmtNum } from "@/lib/meal-plans/plan-view";
+import { cap, fmtNum } from "@/lib/meal-plans/plan-view";
+import { mealPlanArt } from "@/lib/meal-plan-art";
 import { getPublicMealPlan } from "@/lib/meal-plans/public-meal-plan.functions";
 import { mealPlanShareTitle } from "@/lib/meal-plans/public-meal-plan";
 import { SHARE_ORIGIN } from "@/lib/workout-share";
@@ -21,7 +22,6 @@ const PURPLE_TEXT = "#6D28D9";
 const PAGE = "#F5F2EC";
 const FONT = "Inter, system-ui, sans-serif";
 const SHADOW_CTA = "0 8px 20px rgba(109,40,217,.3)";
-const HERO = "linear-gradient(160deg, #DCFCE7 0%, #FEF3C7 100%)";
 const label = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? cap(v);
 
 export const Route = createFileRoute("/mp/$slug")({
@@ -148,6 +148,7 @@ function SharedMealPlanPage() {
     );
   }
 
+  const art = mealPlanArt(plan);
   const header = (
     <header className="relative z-10 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+10px)]">
       <Wordmark />
@@ -161,15 +162,15 @@ function SharedMealPlanPage() {
 
   // Until the session check settles: background and header only.
   if (auth !== "out") {
-    return <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: PAGE, fontFamily: FONT, color: INK }}><div style={{ background: HERO }} className="pb-4">{header}</div></div>;
+    return <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: PAGE, fontFamily: FONT, color: INK }}><div data-meal-tone={art.tone} className="pb-4">{header}</div></div>;
   }
 
   return (
     <div className="shared-link-page min-h-[100dvh] w-full" style={{ background: PAGE, color: INK, fontFamily: FONT }}>
-      <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden" style={{ background: HERO }}>
+      <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden" data-meal-tone={art.tone}>
         {header}
         <span className="absolute right-6 text-[72px] leading-none" style={{ top: "calc(env(safe-area-inset-top) + 60px)" }} aria-hidden>
-          {DIET_EMOJI[plan.primaryDiet] ?? "🥗"}
+          {art.emoji}
         </span>
         <div className="relative flex flex-col gap-1 px-5 pb-5 pt-16">
           {plan.sharerFirstName && (

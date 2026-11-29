@@ -1,4 +1,5 @@
 import { OG_H, OG_W, drawCover, drawWordmark, fillPurple, fitText, genericCard, decodeImage, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
+import { MEAL_PLAN_GRADIENT_COLORS, type MealPlanTone } from './meal-plan-art';
 
 /** Profile link card: avatar left, name and @username right, wordmark. No counts. */
 export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }): Promise<Uint8Array> {
@@ -99,8 +100,8 @@ function fitName(ctx: Parameters<typeof fitText>[0], name: string, maxW: number)
   return { size: 64, lines: [first.join(' ') || fitText(ctx, words[0]!, maxW), fitText(ctx, words.slice(i || 1).join(' '), maxW)].filter(Boolean) };
 }
 
-/** Meal plan link card: green to yellow, MEAL PLAN label, name, weeks and calories, diet emoji right. */
-export async function mealPlanCard(p: { name: string; weeks: number; kcal: number; emoji: string }): Promise<Uint8Array> {
+/** Meal plan link card: Discover tone and emoji, with unchanged layout. */
+export async function mealPlanCard(p: { name: string; weeks: number; kcal: number; emoji: string; tone: MealPlanTone }): Promise<Uint8Array> {
   await loadFonts();
   const { OG_EMOJI_PNG } = await import('./meal-plans/og-emoji.server');
   const { bmp, ctx } = newCard();
@@ -108,8 +109,9 @@ export async function mealPlanCard(p: { name: string; weeks: number; kcal: numbe
   const vx = Math.sin(a), vy = -Math.cos(a);
   const half = (Math.abs(OG_W * vx) + Math.abs(OG_H * vy)) / 2;
   const g = ctx.createLinearGradient(OG_W / 2 - vx * half, OG_H / 2 - vy * half, OG_W / 2 + vx * half, OG_H / 2 + vy * half);
-  g.addColorStop(0, '#DCFCE7');
-  g.addColorStop(1, '#FEF3C7');
+  const colors = MEAL_PLAN_GRADIENT_COLORS[p.tone];
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(1, colors[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, OG_W, OG_H);
 

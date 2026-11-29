@@ -15,7 +15,8 @@ import { ComposeAttachmentCard } from './post/ComposeAttachmentCard';
 import { useMealPlansFlag } from '@/hooks/use-meal-plans';
 import { getProfileMealPlans, type ProfileMealPlanRow } from '@/lib/profile-content.functions';
 import { profileMealPlanStatus, profileSections } from '@/lib/profile-plans';
-import { DIET_EMOJI, localToday } from '@/lib/meal-plans/plan-view';
+import { localToday } from '@/lib/meal-plans/plan-view';
+import { mealPlanArt } from '@/lib/meal-plan-art';
 import { mealPlanSubtitle } from '@/lib/meal-plans/week-view';
 import { shareLink } from '@/lib/share-link';
 
@@ -23,7 +24,8 @@ function ProfileMealPlans({ plans }: { plans: ProfileMealPlanRow[] }) {
  const [menu, setMenu] = useState<ProfileMealPlanRow | null>(null);
  return <section className="p51-section"><div className="p51-section-head"><h2>MEAL PLANS · {plans.length}</h2></div>{plans.map(plan => {
   const status = profileMealPlanStatus(plan.startedOn, localToday(), plan.weeks);
-  return <div key={plan.slug} className="p51-plan-card p51-meal-plan is-current"><Link to="/meal-plans/$slug" params={{slug:plan.slug}} className="cover" aria-hidden tabIndex={-1}>{DIET_EMOJI[plan.primaryDiet] ?? '🥗'}</Link><div className="body"><Link to="/meal-plans/$slug" params={{slug:plan.slug}} className="min-w-0"><strong>{plan.name}</strong><small>{mealPlanSubtitle(plan.weeks)}</small><span className="p51-plan-status is-current">● Current · Week {status.week} of {plan.weeks}</span><progress className="p51-plan-progress" value={status.week} max={plan.weeks} aria-label={`Week ${status.week} of ${plan.weeks}`} /></Link><Button variant="ghost" className="p51-dots" aria-label={`Options for ${plan.name}`} onClick={()=>setMenu(plan)}><MoreHorizontal size={20}/></Button></div></div>;
+  const art = mealPlanArt(plan);
+  return <div key={plan.slug} className="p51-plan-card p51-meal-plan is-current"><Link to="/meal-plans/$slug" params={{slug:plan.slug}} className="cover" data-meal-tone={art.tone} aria-hidden tabIndex={-1}>{art.emoji}</Link><div className="body"><Link to="/meal-plans/$slug" params={{slug:plan.slug}} className="min-w-0"><strong>{plan.name}</strong><small>{mealPlanSubtitle(plan.weeks)}</small><span className="p51-plan-status is-current">● Current · Week {status.week} of {plan.weeks}</span><progress className="p51-plan-progress" value={status.week} max={plan.weeks} aria-label={`Week ${status.week} of ${plan.weeks}`} /></Link><Button variant="ghost" className="p51-dots" aria-label={`Options for ${plan.name}`} onClick={()=>setMenu(plan)}><MoreHorizontal size={20}/></Button></div></div>;
  })}<NewSheet open={!!menu} onOpenChange={v=>{if(!v)setMenu(null);}} title={menu?.name ?? 'Meal plan'} hideTitle><NewSheetRow simple title="Share" leading={<NewSheetMenuIcon><Share/></NewSheetMenuIcon>} onClick={()=>{const plan=menu;setMenu(null);if(plan)void shareLink({title:plan.name,text:plan.name,url:`${window.location.origin}/mp/${plan.slug}`}).then(result=>{if(result==='copied')newToast('Link copied');else if(result==='failed')newToast('Could not share. Try again.');});}}/></NewSheet></section>;
 }
 
