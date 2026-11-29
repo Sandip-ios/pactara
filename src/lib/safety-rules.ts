@@ -21,6 +21,12 @@ export const reportSchema = z.object({
   .refine(v => v.groupId !== null || v.targetType === 'user', { message: 'Invalid report crew' });
 export type SafetyReport = z.infer<typeof reportSchema>;
 
+export function reportConfirmation(blockedName?: string): string {
+  return blockedName
+    ? `Report sent and ${blockedName} is blocked. We'll review it within 24 hours.`
+    : "Report sent. We'll review it within 24 hours.";
+}
+
 export function visibleTo<T>(rows: readonly T[], blocked: ReadonlySet<string>, author: (row: T) => string): T[] {
   return rows.filter(row => !blocked.has(author(row)));
 }
@@ -35,5 +41,5 @@ export function canInteract(actor: string, author: string, blocked: ReadonlySet<
 
 export function reportAge(createdAt: string, now = Date.now()) {
   const hours = Math.max(0, Math.floor((now - Date.parse(createdAt)) / 3_600_000));
-  return { hours, overdue: hours > 48 };
+  return { hours, overdue: now - Date.parse(createdAt) >= 24 * 3_600_000 };
 }

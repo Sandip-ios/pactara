@@ -112,6 +112,7 @@ import { Route as ApiPublicHooksAutoMissRouteImport } from './routes/api/public/
 import { Route as ApiPublicHooksDailyReminderRouteImport } from './routes/api/public/hooks/daily-reminder'
 import { Route as ApiPublicHooksEveningReminderRouteImport } from './routes/api/public/hooks/evening-reminder'
 import { Route as ApiPublicHooksMorningRitualReminderRouteImport } from './routes/api/public/hooks/morning-ritual-reminder'
+import { Route as ApiPublicHooksReportAlertRouteImport } from './routes/api/public/hooks/report-alert'
 import { Route as ApiPublicHooksRevenuecatRouteImport } from './routes/api/public/hooks/revenuecat'
 import { Route as ApiPublicHooksStreakRiskRouteImport } from './routes/api/public/hooks/streak-risk'
 import { Route as ApiPublicHooksTrialReminderRouteImport } from './routes/api/public/hooks/trial-reminder'
@@ -692,6 +693,12 @@ const ApiPublicHooksMorningRitualReminderRoute =
     path: '/api/public/hooks/morning-ritual-reminder',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksReportAlertRoute =
+  ApiPublicHooksReportAlertRouteImport.update({
+    id: '/api/public/hooks/report-alert',
+    path: '/api/public/hooks/report-alert',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRevenuecatRoute =
   ApiPublicHooksRevenuecatRouteImport.update({
     id: '/api/public/hooks/revenuecat',
@@ -862,6 +869,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
+  '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
@@ -976,6 +984,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
+  '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
@@ -1094,6 +1103,7 @@ export interface FileRoutesById {
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
+  '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
   '/api/public/hooks/revenuecat': typeof ApiPublicHooksRevenuecatRoute
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
@@ -1212,6 +1222,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
+    | '/api/public/hooks/report-alert'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
@@ -1326,6 +1337,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
+    | '/api/public/hooks/report-alert'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
@@ -1443,6 +1455,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
+    | '/api/public/hooks/report-alert'
     | '/api/public/hooks/revenuecat'
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
@@ -1483,6 +1496,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDailyReminderRoute: typeof ApiPublicHooksDailyReminderRoute
   ApiPublicHooksEveningReminderRoute: typeof ApiPublicHooksEveningReminderRoute
   ApiPublicHooksMorningRitualReminderRoute: typeof ApiPublicHooksMorningRitualReminderRoute
+  ApiPublicHooksReportAlertRoute: typeof ApiPublicHooksReportAlertRoute
   ApiPublicHooksRevenuecatRoute: typeof ApiPublicHooksRevenuecatRoute
   ApiPublicHooksStreakRiskRoute: typeof ApiPublicHooksStreakRiskRoute
   ApiPublicHooksTrialReminderRoute: typeof ApiPublicHooksTrialReminderRoute
@@ -2220,6 +2234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksMorningRitualReminderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/report-alert': {
+      id: '/api/public/hooks/report-alert'
+      path: '/api/public/hooks/report-alert'
+      fullPath: '/api/public/hooks/report-alert'
+      preLoaderRoute: typeof ApiPublicHooksReportAlertRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/revenuecat': {
       id: '/api/public/hooks/revenuecat'
       path: '/api/public/hooks/revenuecat'
@@ -2543,6 +2564,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksEveningReminderRoute: ApiPublicHooksEveningReminderRoute,
   ApiPublicHooksMorningRitualReminderRoute:
     ApiPublicHooksMorningRitualReminderRoute,
+  ApiPublicHooksReportAlertRoute: ApiPublicHooksReportAlertRoute,
   ApiPublicHooksRevenuecatRoute: ApiPublicHooksRevenuecatRoute,
   ApiPublicHooksStreakRiskRoute: ApiPublicHooksStreakRiskRoute,
   ApiPublicHooksTrialReminderRoute: ApiPublicHooksTrialReminderRoute,

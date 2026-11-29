@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -2131,6 +2126,44 @@ export type Database = {
         }
         Relationships: []
       }
+      report_alert_deliveries: {
+        Row: {
+          claimed_at: string | null
+          completed_at: string | null
+          email_status: string
+          push_status: string
+          report_id: string
+          request_id: number | null
+          token: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          completed_at?: string | null
+          email_status?: string
+          push_status?: string
+          report_id: string
+          request_id?: number | null
+          token?: string
+        }
+        Update: {
+          claimed_at?: string | null
+          completed_at?: string | null
+          email_status?: string
+          push_status?: string
+          report_id?: string
+          request_id?: number | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_alert_deliveries_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: true
+            referencedRelation: "content_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shared_plans: {
         Row: {
           code: string
@@ -3009,6 +3042,10 @@ export type Database = {
         Args: { _requests: number }
         Returns: boolean
       }
+      claim_report_alert: {
+        Args: { _id: string; _token: string }
+        Returns: boolean
+      }
       claim_social_post_tag_pushes: {
         Args: { _post_id: string }
         Returns: string[]
@@ -3577,3 +3614,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

@@ -64,7 +64,8 @@ export const sendContentReport = createServerFn({ method: 'POST' })
   .inputValidator(z.union([reportSchema, z.object({ reportedUserId: z.string().uuid(), targetType: z.literal("post"), targetId: z.string().uuid(), groupId: z.literal(""), reason: z.enum(["inappropriate_media", "harassment", "hate_or_threats", "spam_or_fake", "other"]), details: z.string().max(500), alsoBlock: z.boolean() })]))
   .handler(async ({ context, data }) => {
     if (data.targetType === "post" && data.targetId) {
-      const { data: isNew } = await context.supabase.rpc("is_new_version_user", { _user_id: context.userId });
+      const { data: isNew, error: versionError } = await context.supabase.rpc("caller_on_new_version");
+      if (versionError) throw new Error("Could not send report. Please try again.");
       const { data: social } = isNew ? await context.supabase.from("social_posts").select("id").eq("id", data.targetId).maybeSingle() : { data: null };
       const { data: sharedCheckIn } = isNew && !social ? await context.supabase.rpc("can_use_home_checkin", { _id: data.targetId }) : { data: false };
       if (isNew && (social || sharedCheckIn)) {

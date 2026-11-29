@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { getRedesignMemberProfile } from '@/lib/redesign-profile.functions';
 import { followUser, removeFollower, unfollowUser } from '@/lib/follows.functions';
 import { sendContentReport, setUserBlock } from '@/lib/safety.functions';
-import { reportReasons, type SafetyReport } from '@/lib/safety-rules';
+import { reportConfirmation, reportReasons, type SafetyReport } from '@/lib/safety-rules';
 import { blockConfirmBody, followedByLine, memberFirstName } from '@/lib/redesign-profile';
 import { memberInfoParts, profileState, type ProfileState } from '@/lib/profile-state';
 import { stabilizeSignedUrls } from '@/lib/stable-urls';
@@ -139,7 +139,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
   const sendReport = () => reason && run(async () => {
     await report({ data: { reportedUserId: profile.id, targetType: 'user', targetId: null, groupId: profile.sharedCrews[0]?.id ?? null, reason, details: details.trim(), alsoBlock } });
     if (alsoBlock) back();
-  }, "Thanks. We'll review it.");
+  }, reportConfirmation(alsoBlock ? first : undefined));
   const confirmBlock = async () => {
     if (busy) return;
     setBusy(true); setBlockError(null);
@@ -185,7 +185,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
     </>}
 
     <NewSheet open={sheet === 'menu'} onOpenChange={open => setSheet(open ? 'menu' : null)} title={`Options for ${first}`} hideTitle>
-      <NewSheetRow title={`Report ${first}`} subtitle="Tell us what's going on. We review every report." leading={<NewSheetMenuIcon><Flag /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={openReport} />
+      <NewSheetRow title={`Report ${first}`} subtitle="Tell us what's going on. We review every report within 24 hours." leading={<NewSheetMenuIcon><Flag /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={openReport} />
       {following && <NewSheetRow title="Unfollow" disabled={busy} leading={<NewSheetMenuIcon><UserMinus /></NewSheetMenuIcon>} onClick={() => run(() => unfollow({ data: { target: profile.id } }))} />}
       {profile.followsMe && <NewSheetRow title="Remove follower" subtitle={`${first} won't be told.`} disabled={busy} leading={<NewSheetMenuIcon><UserX /></NewSheetMenuIcon>} onClick={() => run(() => remove({ data: { follower: profile.id } }))} />}
       <NewSheetRow destructive title={`Block ${first}`} leading={<NewSheetMenuIcon><Ban className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={() => { setSheet(null); setBlockError(null); setTimeout(() => setBlockOpen(true), 350); }} />

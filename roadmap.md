@@ -1,3 +1,9 @@
+# Safety reports: alerts and 24-hour review
+- [x] Add insert-triggered per-report private alerts, independent channel failures and delivery logs; resolve push owner from REPORT_ALERT_USER_ID. Correct new-feed report wrapper to use authenticated caller_on_new_version rather than service-only is_new_version_user.
+- [ ] Push activation awaits owner adding REPORT_ALERT_USER_ID in Project Settings; email sending awaits a verified sender domain and built-in email setup. No provider or secret added, no real alerts sent.
+- [x] New-feed caption/first photo or explicit video poster previews sign from posts; classic previews use chat-photos. Founder removal handles both comment tables and follows existing hard-delete semantics, preserving report rows. Missing content/current membership actions hidden, invalid actions rejected. Person/classic post/classic comment/social post/social comment removals and dismiss tested. Crew Report currently links to Support, and social comments currently have no report control; left those existing entry points unchanged.
+- [x] Full suite: 1781 tests across 167 files passed, including database tests; automatic typecheck/build clean. Real signed-in report submission and founder queue/removal verified at 390x844/2x, zero browser errors; reviewed public/qa/report-confirmation.png, report-new-feed-preview.png, report-after-remove.png. Temporary members/reports/media and browser QA route removed; terms.tsx and db/seed.sql unchanged; no publication.
+
 # Approved privacy policy replacement
 - [ ] Hide every calorie and macro number from signed-in members under 18 across all meal surfaces through the shared nutrition-visibility rule; preserve signed-out catalog pages and no-birthday behavior.
 - [ ] Delete owned workouts and original shared-workout snapshots on account deletion; clear deleted-author links and copied names from other members' saved workout and meal copies; add database regressions.

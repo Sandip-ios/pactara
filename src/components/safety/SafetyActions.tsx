@@ -11,7 +11,7 @@ import { Drawer, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
 import { FeedAvatar } from '@/components/feed/FeedMedia';
 import { getMemberProfile } from '@/lib/member-profile.functions';
 import { getSafetyState, safetyQueryKey, sendContentReport, setHiddenPost, setUserBlock } from '@/lib/safety.functions';
-import { reportReasons, type SafetyReport } from '@/lib/safety-rules';
+import { reportConfirmation, reportReasons, type SafetyReport } from '@/lib/safety-rules';
 import './safety.css';
 
 export type SafetyTarget = {
@@ -64,7 +64,7 @@ export function SafetyActions({ target, initialOpen = false, onClose }: { target
     try {
       await reportFn({ data: { reportedUserId: target.userId, targetType: target.type, targetId: target.targetId, groupId: target.groupId, reason, details, alsoBlock } });
       setOpen(false);
-      toast.success(alsoBlock ? `Report sent. ${firstName} is blocked.` : 'Report sent. Thanks for telling us.');
+      toast.success(reportConfirmation(alsoBlock ? firstName : undefined));
       await refresh();
       onClose?.();
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not send report'); }
@@ -109,7 +109,7 @@ export function SafetyActions({ target, initialOpen = false, onClose }: { target
             <Button variant="ghost" className="safety-button safety-send" disabled={busy} onClick={() => void report()}>Send report</Button>
           </> : target.type === 'user' ? <>
             <DrawerTitle className="sr-only">{title}</DrawerTitle><DrawerDescription className="sr-only">Report or block {firstName}</DrawerDescription>
-            <Button variant="ghost" className="safety-button safety-option" onClick={() => setMode('report')}><span className="safety-option-icon"><Flag /></span><span className="safety-option-copy"><span className="safety-option-title">Report {firstName}</span><span className="safety-option-detail">Tell us about a post, comment or message. We review every report within 72 hours.</span></span></Button>
+            <Button variant="ghost" className="safety-button safety-option" onClick={() => setMode('report')}><span className="safety-option-icon"><Flag /></span><span className="safety-option-copy"><span className="safety-option-title">Report {firstName}</span><span className="safety-option-detail">Tell us what's going on. We review every report within 24 hours.</span></span></Button>
             <div className="safety-divider" />
             <Button variant="ghost" className="safety-button safety-option" onClick={chooseBlock}><span className="safety-option-icon safety-danger-icon"><Ban /></span><span className="safety-option-copy"><span className="safety-option-title safety-danger-text">Block {firstName}</span><span className="safety-option-detail">They can't see your posts, comment or message you, and you won't see theirs. They aren't told.</span></span></Button>
             <Button variant="ghost" className="safety-button safety-cancel-button" onClick={() => setOpen(false)}>Cancel</Button>

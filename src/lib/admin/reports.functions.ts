@@ -31,23 +31,39 @@ export const getContentReports = createServerFn({ method: 'POST' })
     const previews = await Promise.all(page.map(async report => {
       if (!report.target_id || report.target_type === 'user') return null;
       if (report.target_type === 'comment') {
-        const { data: comment } = await supabaseAdmin.from('post_comments').select('body, media_url').eq('id', report.target_id).maybeSingle();
-        return comment ? { text: comment.body, path: comment.media_url } : null;
+        const [{ data: comment }, { data: socialComment }] = await Promise.all([
+          supabaseAdmin.from('post_comments').select('body, media_url').eq('id', report.target_id).maybeSingle(),
+          supabaseAdmin.from('social_post_comments').select('body').eq('id', report.target_id).maybeSingle(),
+        ]);
+        return comment ? { text: comment.body, path: comment.media_url, bucket: 'chat-photos' } : socialComment ? { text: socialComment.body, path: null, bucket: 'posts' } : null;
       }
-      const [{ data: checkIn }, { data: thought }, { data: post }] = await Promise.all([
+      const [{ data: checkIn }, { data: thought }, { data: post }, { data: social }, { data: items }] = await Promise.all([
         supabaseAdmin.from('check_ins').select('note, photo_url').eq('id', report.target_id).maybeSingle(),
         supabaseAdmin.from('daily_thoughts').select('text, photo_url').eq('id', report.target_id).maybeSingle(),
         supabaseAdmin.from('daily_posts').select('morning_ritual_text').eq('id', report.target_id).maybeSingle(),
+        supabaseAdmin.from('social_posts').select('caption').eq('id', report.target_id).maybeSingle(),
+        supabaseAdmin.from('social_post_items').select('kind,path,poster_path').eq('post_id', report.target_id).order('position').limit(1),
       ]);
-      return checkIn ? { text: checkIn.note, path: checkIn.photo_url } : thought ? { text: thought.text, path: thought.photo_url } : post ? { text: post.morning_ritual_text, path: null } : null;
+      if (social) {
+        const item = items?.[0];
+        return { text: social.caption, path: item?.kind === 'video' ? item.poster_path : item?.path ?? null, bucket: 'posts' };
+      }
+      return checkIn ? { text: checkIn.note, path: checkIn.photo_url, bucket: 'chat-photos' } : thought ? { text: thought.text, path: thought.photo_url, bucket: 'chat-photos' } : post ? { text: post.morning_ritual_text, path: null, bucket: 'chat-photos' } : null;
     }));
-    const paths = previews.flatMap(p => p?.path ? [p.path] : []);
-    const [images, posters] = await Promise.all([signFeedMedia(supabaseAdmin, paths.filter(p => !isVideoPath(p))), signVideoPosters(supabaseAdmin, paths.filter(isVideoPath))]);
+    const paths = previews.flatMap(p => p?.path && p.bucket === 'chat-photos' ? [p.path] : []);
+    const socialPaths = previews.flatMap(p => p?.path && p.bucket === 'posts' ? [p.path] : []);
+    const [images, posters, socialImages] = await Promise.all([
+      signFeedMedia(supabaseAdmin, paths.filter(p => !isVideoPath(p))),
+      signVideoPosters(supabaseAdmin, paths.filter(isVideoPath)),
+      signFeedMedia(supabaseAdmin, socialPaths, 'posts'),
+    ]);
+    const { data: memberships } = ids.length ? await supabaseAdmin.from('group_members').select('group_id,user_id').in('user_id', ids) : { data: [] };
     return {
       reports: page.map((r, i) => {
         const preview = previews[i];
         const path = preview?.path;
-        return { ...r, reporter: people?.find(p => p.id === r.reporter_id)?.name ?? 'Deleted member', reportedMember: people?.find(p => p.id === r.reported_user_id)?.name ?? 'Deleted member', crewName: r.group_id ? groups?.find(g => g.id === r.group_id)?.name ?? 'Crew' : 'No shared crew', preview: preview ? { text: preview.text, image: path ? isVideoPath(path) ? posters.get(path) ?? null : path.startsWith('http') ? path : images.get(path) ?? null : null } : null };
+        const image = !path ? null : preview?.bucket === 'posts' ? socialImages.get(path) ?? null : isVideoPath(path) ? posters.get(path) ?? null : path.startsWith('http') ? path : images.get(path) ?? null;
+        return { ...r, canRemoveContent: r.target_type !== 'user' && !!preview, canRemoveMember: !!r.group_id && !!memberships?.some(m => m.group_id === r.group_id && m.user_id === r.reported_user_id), reporter: people?.find(p => p.id === r.reporter_id)?.name ?? 'Deleted member', reportedMember: people?.find(p => p.id === r.reported_user_id)?.name ?? 'Deleted member', crewName: r.group_id ? groups?.find(g => g.id === r.group_id)?.name ?? 'Crew' : 'No shared crew', preview: preview ? { text: preview.text, image } : null };
       }),
       nextBefore: (reports?.length ?? 0) > 50 ? page.at(-1)?.created_at ?? null : null,
     };

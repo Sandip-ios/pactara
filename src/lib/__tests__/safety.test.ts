@@ -73,9 +73,9 @@ describe('bilateral member safety', () => {
     expect(reportSchema.safeParse({ ...report, reason: 'made_up' }).success).toBe(false);
     expect(reportSchema.safeParse({ ...report, targetId: null }).success).toBe(false);
   });
-  it('flags open reports older than 48 hours', () => {
+  it('flags reports at the 24-hour review deadline', () => {
     const created = '2026-11-23T03:00:00Z';
-    expect(reportAge(created, Date.parse('2026-11-25T03:00:00Z'))).toEqual({ hours: 48, overdue: false });
-    expect(reportAge(created, Date.parse('2026-11-25T04:00:00Z'))).toEqual({ hours: 49, overdue: true });
+    expect(reportAge(created, Date.parse('2026-11-24T02:59:59Z'))).toEqual({ hours: 23, overdue: false });
+    expect(reportAge(created, Date.parse('2026-11-24T03:00:00Z'))).toEqual({ hours: 24, overdue: true });
   });
 });
