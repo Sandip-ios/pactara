@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distinctPlanStarters, profilePlanPriority, profilePlanStatus } from '../profile-plans';
+import { distinctPlanStarters, profilePlanPriority, profilePlanStatus, parseProfileTab, profileMealPlanStatus, profileSections } from '../profile-plans';
 
 const run = { status: 'active', current_week: 3, paused_at: null, completed_at: null };
 describe('profile plan status', () => {
@@ -20,5 +20,27 @@ describe('profile plan status', () => {
   });
   it('counts distinct people per plan across repeat runs', () => {
     expect([...distinctPlanStarters([{ plan_id: 'a', user_id: 'one' }, { plan_id: 'a', user_id: 'one' }, { plan_id: 'a', user_id: 'two' }, { plan_id: 'b', user_id: 'one' }])]).toEqual([['a', 2], ['b', 1]]);
+  });
+});
+
+describe('combined profile tabs', () => {
+  it('maps old Plans links to Workouts', () => {
+    expect(parseProfileTab('plans')).toBe('workouts');
+    expect(['posts', 'workouts', 'meals'].map(parseProfileTab)).toEqual(['posts', 'workouts', 'meals']);
+    expect(parseProfileTab('unknown')).toBeNull();
+  });
+  it('maps the current meal plan to the same repeating local week as its page', () => {
+    expect(profileMealPlanStatus('2026-11-23', '2026-11-29', 4)).toEqual({ state: 'current', week: 1 });
+    expect(profileMealPlanStatus('2026-11-23', '2026-11-30', 4)).toEqual({ state: 'current', week: 2 });
+    expect(profileMealPlanStatus('2026-11-23', '2026-12-21', 4)).toEqual({ state: 'current', week: 1 });
+    expect(profileMealPlanStatus('2026-11-30', '2026-11-29', 4).week).toBe(1);
+  });
+  it('waits for both sections and hides zero-item sections', () => {
+    expect(profileSections([1], undefined)).toEqual({ ready: false, plans: false, items: false, empty: false });
+    expect(profileSections(undefined, [1])).toEqual({ ready: false, plans: false, items: false, empty: false });
+    expect(profileSections([], [])).toEqual({ ready: true, plans: false, items: false, empty: true });
+    expect(profileSections([1], [])).toEqual({ ready: true, plans: true, items: false, empty: false });
+    expect(profileSections([], [1])).toEqual({ ready: true, plans: false, items: true, empty: false });
+    expect(profileSections([1], [1])).toEqual({ ready: true, plans: true, items: true, empty: false });
   });
 });

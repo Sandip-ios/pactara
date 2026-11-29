@@ -33,3 +33,5 @@ export function mealDaySubtext(
   ].join(" + ");
   return `${counts || "0 meals"} · ${fmtNum(dayTotals(plan, week, day).kcal)} cal`;
 }
+/** Shared overview/profile subtitle; the catalog has five daily slots. */
+export const mealPlanSubtitle = (weeks: number) => `${weeks} weeks · 3 meals and 2 snacks a day`;

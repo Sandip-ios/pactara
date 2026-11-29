@@ -21,7 +21,7 @@ import { NewSheet, NewSheetButton, NewSheetCheckbox, NewSheetChevron, NewSheetMe
 import { NewConfirm } from './NewConfirm';
 import { getMemberSocialPosts } from '@/lib/posts.functions';
 import { profileGridTiles } from '@/lib/saved-posts';
-import { LockCard, P51InfoParts, MealsTab, MemberWorkoutsTab, P51Avatar, P51Back, P51Header, P51More, P51PostsGrid, P51Stats, P51Tabs, PlansTab, ProfileSkeleton, shareLink, type ProfileTab } from './NewProfileParts';
+import { LockCard, P51InfoParts, MealsTab, ProfileWorkoutsTab, P51Avatar, P51Back, P51Header, P51More, P51PostsGrid, P51Stats, P51Tabs, ProfileSkeleton, shareLink, type ProfileTab } from './NewProfileParts';
 
 export const memberProfileOptions = (target: string) => queryOptions({
   queryKey: ['new-member-profile', target],
@@ -127,7 +127,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
   const info = memberInfoParts({ crewNames: profile.sharedCrews.map(c => c.name), streak: profile.streak ?? null, followsYou: state.followsYou, followedBy: followed });
   const following = profile.relationship === 'following';
   const canSeeLists = !profile.isPrivate || following;
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['new-member-profile'] }), qc.invalidateQueries({ queryKey: ['new-own-profile'] }), qc.invalidateQueries({ queryKey: ['profile-workouts'] }), qc.invalidateQueries({ queryKey: ['profile-plans'] }), qc.invalidateQueries({ queryKey: ['member-social-posts'] })]);
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['new-member-profile'] }), qc.invalidateQueries({ queryKey: ['new-own-profile'] }), qc.invalidateQueries({ queryKey: ['profile-workouts'] }), qc.invalidateQueries({ queryKey: ['profile-plans'] }), qc.invalidateQueries({ queryKey: ['profile-meal-plans'] }), qc.invalidateQueries({ queryKey: ['profile-meals'] }), qc.invalidateQueries({ queryKey: ['member-social-posts'] })]);
   const run = async (action: () => Promise<unknown>, done?: string) => {
     if (busy) return;
     setBusy(true);
@@ -180,8 +180,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
     {state.content === 'locked' ? <><LockCard first={first} crew={state.crewLink ? crew : null} /></> : <>
       <P51Tabs tab={tab} onTab={onTab} />
       {tab === 'posts' && <MemberPosts target={profile.id} name={first} />}
-      {tab === 'workouts' && <MemberWorkoutsTab target={profile.id} />}
-      {tab === 'plans' && <PlansTab target={profile.id} />}
+      {tab === 'workouts' && <ProfileWorkoutsTab target={profile.id} />}
       {tab === 'meals' && <MealsTab own={false} target={profile.id} />}
     </>}
 

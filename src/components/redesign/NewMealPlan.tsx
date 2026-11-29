@@ -16,7 +16,7 @@ import { NewConfirm } from "./NewConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
-import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate } from "@/lib/meal-plans/week-view";
+import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate, mealPlanSubtitle } from "@/lib/meal-plans/week-view";
 import {
   DIET_EMOJI, allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
@@ -238,7 +238,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
         </div>
         <div className="relative">
           <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.5px]">{plan.name}</h1>
-          <div className="text-[15px] font-semibold" style={{ color: G700 }}>{`${plan.weeks} weeks · 3 meals and 2 snacks a day`}</div>
+          <div className="text-[15px] font-semibold" style={{ color: G700 }}>{mealPlanSubtitle(plan.weeks)}</div>
         </div>
       </div>
 

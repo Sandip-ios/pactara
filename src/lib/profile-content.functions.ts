@@ -61,7 +61,7 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
         id: r.id, code: r.code, name: r.name, exercises: r.items.length, minutes: estimateMinutes(sets),
         fromName: r.sourceUser ? names.get(r.sourceUser) || null : null,
         saves: r.code ? saves.get(r.code) ?? 0 : 0,
-        muscle: muscles.length === 1 || muscles.length === 2 ? label(muscles[0]!) : 'Full body',
+        muscle: muscles.length === 1 || muscles.length === 2 ? label(muscles[0] ?? "") : 'Full body',
         myCopyId: r.code ? myCopy.get(r.code) ?? null : null,
       };
     });
@@ -69,7 +69,7 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
 
 export type ProfilePlanRow = { slug: string; name: string; coverUrl: string | null; weeks: number; daysPerWeek: number; started: number } & ProfilePlanStatus;
 
-/** Profile Plans tab: plans this member has started (newest run per plan). */
+/** Profile Workouts plan section: plans this member has started (newest run per plan). */
 export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(input)
   .handler(async ({ context, data }): Promise<ProfilePlanRow[]> => {
     const { userId } = context;
@@ -95,4 +95,24 @@ export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([req
       slug: r.plans.slug, name: r.plans.name, coverUrl: r.plans.cover_url, weeks: r.plans.weeks, daysPerWeek: r.plans.days_per_week,
       started: counts.get(r.plan_id) ?? 0, ...profilePlanStatus(r),
     }));
+  });
+
+export type ProfileMealPlanRow = { slug: string; name: string; weeks: number; primaryDiet: string; startedOn: string };
+
+/** Return only public plan summary plus the visible member's current schedule. Never expose eating ticks. */
+export const getProfileMealPlans = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(input)
+  .handler(async ({ context, data }): Promise<ProfileMealPlanRow[]> => {
+    const target = data.target ?? context.userId;
+    if (!(await canSeeContent(context, target))) return [];
+    const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+    const { data: runs, error } = await admin.from('member_meal_plans').select('plan_slug, started_on, updated_at').eq('user_id', target).order('updated_at', { ascending: false });
+    if (error) throw new Error('Could not load meal plans');
+    const { getMealPlanContent } = await import('./meal-plans/content.server');
+    const seen = new Set<string>();
+    return (runs ?? []).flatMap(run => {
+      if (seen.has(run.plan_slug)) return [];
+      seen.add(run.plan_slug);
+      const plan = getMealPlanContent(run.plan_slug);
+      return plan ? [{ slug: plan.slug, name: plan.name, weeks: plan.weeks, primaryDiet: plan.primary_diet, startedOn: run.started_on }] : [];
+    });
   });

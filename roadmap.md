@@ -1,3 +1,7 @@
+# Profile tabs: plans inside Workouts and Meals
+- [x] Combine own/member tabs and current meal-plan summaries without data writes.
+- [x] Full suite: 1594 passed, 114 database tests skipped to honor no writes; automatic typecheck/build clean. Reviewed public/qa/pt3-workouts.png, pt3-meals.png, pt3-empty.png at 390x844/2x with Inter loaded. Browser-only own/member combined tabs, legacy Plans link, empty sections, delayed dual-query loading and flag-off verified. No database/seed writes; existing launch-screen hydration warning remains outside scope.
+
 # New-version trial offer + 2-day trial reminder
 - [x] New-version intro offer, eligibility skip, trial fields from the RevenueCat webhook, reminder hook with once-per-trial claim. 1641 tests passed; WebKit 2x checks at 390x844 and 375x667; hook tested with temporary trial rows (deleted).
 - [ ] Schedule the hourly trial-reminder job after the draft is accepted (draft backend can't create scheduled web calls).

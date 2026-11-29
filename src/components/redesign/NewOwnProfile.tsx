@@ -14,7 +14,7 @@ import { profileGridTiles } from '@/lib/saved-posts';
 import { ownNewProfileOptions } from './profile-query';
 import { NewSheet, NewSheetChevron, NewSheetRow } from './NewSheet';
 import { NewAvatarFallback } from './NewAvatarFallback';
-import { FlatDumbbell, MealsTab, OwnWorkoutsTab, P51InfoParts, P51Avatar, P51Header, P51PostsGrid, P51Stats, P51Tabs, PlansTab, shareLink, type ProfileTab } from './NewProfileParts';
+import { FlatDumbbell, MealsTab, ProfileWorkoutsTab, P51InfoParts, P51Avatar, P51Header, P51PostsGrid, P51Stats, P51Tabs, shareLink, type ProfileTab } from './NewProfileParts';
 
 export function NewProfileAvatar({ url, size }: { url: string | null; size: 84 | 96 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -52,8 +52,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
     <CompleteProfile bio={profile.bio} following={profile.following} posts={posts?.length ?? null} hasPhoto={!!profile.avatarUrl} />
     <P51Tabs tab={tab} onTab={onTab} />
     {tab === 'posts' && <P51PostsGrid tiles={posts ? profileGridTiles(posts, 'Your post') : undefined} emptyBody="Your workouts, meals and photos show up here." />}
-    {tab === 'workouts' && <OwnWorkoutsTab />}
-    {tab === 'plans' && <PlansTab target={null} />}
+    {tab === 'workouts' && <ProfileWorkoutsTab />}
     {tab === 'meals' && <MealsTab own />}
     <NewSheet open={menu} onOpenChange={setMenu} title="Profile" hideTitle description="Your profile menu">
       <NewSheetRow simple className="border-b-0" title="Saved" leading={<Bookmark />} trailing={<NewSheetChevron />} onClick={() => go('/saved')} />

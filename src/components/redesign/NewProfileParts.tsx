@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Check, ChevronLeft, Dumbbell, Flame, LayoutGrid, Lock, MoreHorizontal, Pause, Pencil, Plus, Share, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getProfilePlans, getProfileWorkouts } from '@/lib/profile-content.functions';
+import { getProfilePlans, getProfileWorkouts, type ProfilePlanRow } from '@/lib/profile-content.functions';
 import { deleteSavedWorkout } from '@/lib/lifts.functions';
 import { saveSharedWorkout } from '@/lib/workout-share.functions';
 import { groupByMuscle, peopleStarted, statLabel, workoutMeta, type InfoPart, type ProfileWorkoutRow } from '@/lib/profile-state';
@@ -16,13 +16,11 @@ import { NewConfirm } from './NewConfirm';
 import { NewAvatarFallback } from './NewAvatarFallback';
 import { newToastApi as toast } from './new-toast';
 
-export type ProfileTab = 'posts' | 'workouts' | 'plans' | 'meals';
+import { parseProfileTab, profileSections, type ProfileTab } from '@/lib/profile-plans';
+export { parseProfileTab, type ProfileTab };
 export const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
-  { key: 'posts', label: 'Posts' }, { key: 'workouts', label: 'Workouts' }, { key: 'plans', label: 'Plans' }, { key: 'meals', label: 'Meals' },
+  { key: 'posts', label: 'Posts' }, { key: 'workouts', label: 'Workouts' }, { key: 'meals', label: 'Meals' },
 ];
-export function parseProfileTab(v: unknown): ProfileTab | null {
-  return v === 'workouts' || v === 'plans' || v === 'meals' || v === 'posts' ? v : null;
-}
 
 export function P51Header({ title, left, right }: { title: ReactNode; left: ReactNode; right: ReactNode }) {
   return <header className="p51-header"><div className="p51-header-row">
@@ -53,7 +51,7 @@ export function P51Stats({ userId, posts, followers, following, listsOpen }: { u
 
 export function P51Tabs({ tab, onTab, muted = false }: { tab: ProfileTab; onTab?: (t: ProfileTab) => void; muted?: boolean }) {
   return <div role="tablist" aria-label="Profile" className={`p51-tabs${muted ? ' is-muted' : ''}`}>
-    {PROFILE_TABS.map(t => <button key={t.key} type="button" role="tab" disabled={!onTab} aria-selected={!muted && tab === t.key} className="p51-tab" onClick={() => onTab?.(t.key)}>{t.label}</button>)}
+    {PROFILE_TABS.map(t => <Button variant="ghost" key={t.key} type="button" role="tab" disabled={!onTab} aria-selected={!muted && tab === t.key} className="p51-tab" onClick={() => onTab?.(t.key)}>{t.label}</Button>)}
   </div>;
 }
 
@@ -92,16 +90,13 @@ export async function shareLink(path: string, title: string) {
 
 const workoutsKey = (target: string | null) => ['profile-workouts', target ?? 'me'];
 
-export function OwnWorkoutsTab() {
+function OwnWorkoutsTab({ data }: { data: ProfileWorkoutRow[] }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: workoutsKey(null), queryFn: () => getProfileWorkouts({ data: { target: null } }), staleTime: 30_000 });
   const remove = useServerFn(deleteSavedWorkout);
   const [menu, setMenu] = useState<ProfileWorkoutRow | null>(null);
   const [confirm, setConfirm] = useState<ProfileWorkoutRow | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!data) return <div className="h-40" aria-label="Loading workouts" />;
-  if (!data.length) return <P51Empty icon="workouts" title="No workouts yet" body="Build one, or add one from a post or a profile. They show up here for people who visit you." action={<Button variant="ghost" asChild className="p51-btn primary"><Link to="/workouts/new"><Plus size={18} />Build a workout</Link></Button>} />;
   const doRemove = async () => {
     if (!confirm || busy) return;
     setBusy(true);
@@ -110,7 +105,7 @@ export function OwnWorkoutsTab() {
     finally { setBusy(false); }
   };
   return <section className="p51-section">
-    <div className="p51-section-head"><h2>YOUR WORKOUTS · {data.length}</h2><Link to="/workouts/new" className="p51-new"><Plus size={16} />New</Link></div>
+    <div className="p51-section-head"><h2>WORKOUTS · {data.length}</h2><Link to="/workouts/new" className="p51-new"><Plus size={16} />New</Link></div>
     <div className="p51-list">{data.map(w => <div key={w.id} className="p51-row">
       <span className="p51-tile"><FlatDumbbell size={22} /></span>
       <Link to="/workouts/$workoutId" params={{ workoutId: w.id }} className="min-w-0"><strong>{w.name}</strong><small>{workoutMeta(w, true)}</small></Link>
@@ -124,15 +119,12 @@ export function OwnWorkoutsTab() {
   </section>;
 }
 
-export function MemberWorkoutsTab({ target }: { target: string }) {
+function MemberWorkoutsTab({ target, data }: { target: string; data: ProfileWorkoutRow[] }) {
   const qc = useQueryClient();
   const key = workoutsKey(target);
-  const { data } = useQuery({ queryKey: key, queryFn: () => getProfileWorkouts({ data: { target } }), staleTime: 30_000 });
   const save = useServerFn(saveSharedWorkout);
   const remove = useServerFn(deleteSavedWorkout);
   const [busy, setBusy] = useState<string | null>(null);
-  if (!data) return <div className="h-40" aria-label="Loading workouts" />;
-  if (!data.length) return <P51Empty icon="workouts" title="No workouts yet" />;
   const setCopy = (code: string, myCopyId: string | null) => qc.setQueryData<ProfileWorkoutRow[]>(key, rows => rows?.map(r => r.code === code ? { ...r, myCopyId } : r));
   const add = async (w: ProfileWorkoutRow) => {
     if (!w.code) return;
@@ -158,7 +150,7 @@ export function MemberWorkoutsTab({ target }: { target: string }) {
     } catch { toast.error('Something went wrong. Try again.'); }
     finally { setBusy(null); }
   };
-  return <section className="p51-section">{groupByMuscle(data).map(g => <div key={g.muscle} className="p51-group">
+  return <section className="p51-section"><div className="p51-section-head"><h2>WORKOUTS · {data.length}</h2></div>{groupByMuscle(data).map(g => <div key={g.muscle} className="p51-group">
     <div className="p51-section-head"><h2>{g.muscle.toUpperCase()} · {g.items.length}</h2></div>
     <div className="p51-list">{g.items.map(w => <div key={w.id} className="p51-row">
       <span className="p51-tile"><FlatDumbbell size={22} /></span>
@@ -168,15 +160,10 @@ export function MemberWorkoutsTab({ target }: { target: string }) {
   </div>)}</section>;
 }
 
-export function PlansTab({ target }: { target: string | null }) {
-  const { data } = useQuery({ queryKey: ['profile-plans', target ?? 'me'], queryFn: () => getProfilePlans({ data: { target } }), staleTime: 30_000 });
+function PlansTab({ data }: { data: ProfilePlanRow[] }) {
   const [menu, setMenu] = useState<{ slug: string; name: string } | null>(null);
-  if (!data) return <div className="h-40" aria-label="Loading plans" />;
-  if (!data.length) return target
-    ? <P51Empty title="No plans yet" />
-    : <P51Empty title="No plans yet" body="Start a plan and it shows up here for people who visit you." action={<Button variant="ghost" asChild className="p51-btn primary"><Link to="/groups" search={{ tab: 'plans' }}>Browse plans</Link></Button>} />;
   return <section className="p51-section">
-    <div className="p51-section-head"><h2>{target ? 'PLANS' : 'YOUR PLANS'} · {data.length}</h2></div>
+    <div className="p51-section-head"><h2>WORKOUT PLANS · {data.length}</h2></div>
     {data.map(p => <div key={p.slug} className={`p51-plan-card is-${p.state}`}>
       <Link to="/plans/$slug" params={{ slug: p.slug }} className="cover" aria-hidden tabIndex={-1}>{p.coverUrl ? <img src={p.coverUrl} alt="" loading="lazy" /> : <FlatDumbbell size={32} />}</Link>
       <div className="body">
@@ -196,6 +183,16 @@ export function PlansTab({ target }: { target: string | null }) {
       <NewSheetRow simple title="Share" leading={<NewSheetMenuIcon><Share /></NewSheetMenuIcon>} onClick={() => { const m = menu; setMenu(null); if (m) void shareLink(`/p/${m.slug}`, m.name); }} />
     </NewSheet>
   </section>;
+}
+
+export function ProfileWorkoutsTab({ target = null }: { target?: string | null }) {
+  const workouts = useQuery({ queryKey: workoutsKey(target), queryFn: () => getProfileWorkouts({ data: { target } }), staleTime: 30_000 });
+  const plans = useQuery({ queryKey: ['profile-plans', target ?? 'me'], queryFn: () => getProfilePlans({ data: { target } }), staleTime: 30_000 });
+  const sections = profileSections(plans.data, workouts.data);
+  if (workouts.isError || plans.isError) return <P51Empty title="Couldn't load workouts" action={<Button variant="ghost" onClick={() => { void workouts.refetch(); void plans.refetch(); }}>Try again</Button>} />;
+  if (!sections.ready) return <div className="h-40" aria-label="Loading workouts" aria-busy />;
+  if (sections.empty) return <P51Empty icon="workouts" title="No workouts yet" {...(!target ? { body: 'Build one, or add one from a post or a profile. They show up here for people who visit you.', action: <><Button variant="ghost" asChild className="p51-btn primary"><Link to="/workouts/new"><Plus size={18} />Build a workout</Link></Button><Button variant="ghost" asChild className="p51-btn light"><Link to="/groups" search={{ tab: 'plans' }}>Browse plans</Link></Button></> } : {})} />;
+  return <div className="p51-combined-tab">{sections.plans && <PlansTab data={plans.data ?? []} />}{sections.items && (target ? <MemberWorkoutsTab target={target} data={workouts.data ?? []} /> : <OwnWorkoutsTab data={workouts.data ?? []} />)}</div>;
 }
 
 export function MealsTab({ own, target }: { own: boolean; target?: string }) {
