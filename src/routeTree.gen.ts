@@ -49,6 +49,7 @@ import { Route as AdminRetentionRouteImport } from './routes/admin/retention'
 import { Route as AdminRevenueRouteImport } from './routes/admin/revenue'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as JoinGroupIdRouteImport } from './routes/join.$groupId'
+import { Route as MpSlugRouteImport } from './routes/mp.$slug'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
@@ -120,6 +121,7 @@ import { Route as ApiPublicInviteDeferRouteImport } from './routes/api/public/in
 import { Route as ApiPublicReferralInstallRouteImport } from './routes/api/public/referral/install'
 import { Route as ApiPublicReferralLinkRouteImport } from './routes/api/public/referral/link'
 import { Route as ApiPublicOgInviteGroupIdRouteImport } from './routes/api/public/og/invite/$groupId'
+import { Route as ApiPublicOgMealPlanSlugRouteImport } from './routes/api/public/og/meal-plan/$slug'
 import { Route as ApiPublicOgProfileHandleRouteImport } from './routes/api/public/og/profile/$handle'
 import { Route as ApiPublicOgWorkoutCodeRouteImport } from './routes/api/public/og/workout/$code'
 
@@ -326,6 +328,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
 const JoinGroupIdRoute = JoinGroupIdRouteImport.update({
   id: '/join/$groupId',
   path: '/join/$groupId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MpSlugRoute = MpSlugRouteImport.update({
+  id: '/mp/$slug',
+  path: '/mp/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PSlugRoute = PSlugRouteImport.update({
@@ -735,6 +742,11 @@ const ApiPublicOgInviteGroupIdRoute =
     path: '/api/public/og/invite/$groupId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOgMealPlanSlugRoute = ApiPublicOgMealPlanSlugRouteImport.update({
+  id: '/api/public/og/meal-plan/$slug',
+  path: '/api/public/og/meal-plan/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgProfileHandleRoute =
   ApiPublicOgProfileHandleRouteImport.update({
     id: '/api/public/og/profile/$handle',
@@ -786,6 +798,7 @@ export interface FileRoutesByFullPath {
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -858,6 +871,7 @@ export interface FileRoutesByFullPath {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -898,6 +912,7 @@ export interface FileRoutesByTo {
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -970,6 +985,7 @@ export interface FileRoutesByTo {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1014,6 +1030,7 @@ export interface FileRoutesById {
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -1086,6 +1103,7 @@ export interface FileRoutesById {
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
+  '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1130,6 +1148,7 @@ export interface FileRouteTypes {
     | '/admin/revenue'
     | '/admin/settings'
     | '/join/$groupId'
+    | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
     | '/u/$handle'
@@ -1202,6 +1221,7 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   fileRoutesByTo: FileRoutesByTo
@@ -1242,6 +1262,7 @@ export interface FileRouteTypes {
     | '/admin/revenue'
     | '/admin/settings'
     | '/join/$groupId'
+    | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
     | '/u/$handle'
@@ -1314,6 +1335,7 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   id:
@@ -1357,6 +1379,7 @@ export interface FileRouteTypes {
     | '/admin/revenue'
     | '/admin/settings'
     | '/join/$groupId'
+    | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
     | '/u/$handle'
@@ -1429,6 +1452,7 @@ export interface FileRouteTypes {
     | '/api/public/referral/install'
     | '/api/public/referral/link'
     | '/api/public/og/invite/$groupId'
+    | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   fileRoutesById: FileRoutesById
@@ -1449,6 +1473,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   JoinGroupIdRoute: typeof JoinGroupIdRoute
+  MpSlugRoute: typeof MpSlugRoute
   PSlugRoute: typeof PSlugRoute
   RSlugRoute: typeof RSlugRoute
   UHandleRoute: typeof UHandleRoute
@@ -1467,6 +1492,7 @@ export interface RootRouteChildren {
   ApiPublicReferralInstallRoute: typeof ApiPublicReferralInstallRoute
   ApiPublicReferralLinkRoute: typeof ApiPublicReferralLinkRoute
   ApiPublicOgInviteGroupIdRoute: typeof ApiPublicOgInviteGroupIdRoute
+  ApiPublicOgMealPlanSlugRoute: typeof ApiPublicOgMealPlanSlugRoute
   ApiPublicOgProfileHandleRoute: typeof ApiPublicOgProfileHandleRoute
   ApiPublicOgWorkoutCodeRoute: typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1751,6 +1777,13 @@ declare module '@tanstack/react-router' {
       path: '/join/$groupId'
       fullPath: '/join/$groupId'
       preLoaderRoute: typeof JoinGroupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mp/$slug': {
+      id: '/mp/$slug'
+      path: '/mp/$slug'
+      fullPath: '/mp/$slug'
+      preLoaderRoute: typeof MpSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$slug': {
@@ -2250,6 +2283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgInviteGroupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/meal-plan/$slug': {
+      id: '/api/public/og/meal-plan/$slug'
+      path: '/api/public/og/meal-plan/$slug'
+      fullPath: '/api/public/og/meal-plan/$slug'
+      preLoaderRoute: typeof ApiPublicOgMealPlanSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/profile/$handle': {
       id: '/api/public/og/profile/$handle'
       path: '/api/public/og/profile/$handle'
@@ -2492,6 +2532,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   JoinGroupIdRoute: JoinGroupIdRoute,
+  MpSlugRoute: MpSlugRoute,
   PSlugRoute: PSlugRoute,
   RSlugRoute: RSlugRoute,
   UHandleRoute: UHandleRoute,
@@ -2511,6 +2552,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicReferralInstallRoute: ApiPublicReferralInstallRoute,
   ApiPublicReferralLinkRoute: ApiPublicReferralLinkRoute,
   ApiPublicOgInviteGroupIdRoute: ApiPublicOgInviteGroupIdRoute,
+  ApiPublicOgMealPlanSlugRoute: ApiPublicOgMealPlanSlugRoute,
   ApiPublicOgProfileHandleRoute: ApiPublicOgProfileHandleRoute,
   ApiPublicOgWorkoutCodeRoute: ApiPublicOgWorkoutCodeRoute,
 }

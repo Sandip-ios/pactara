@@ -12,7 +12,7 @@ type Ctx = ReturnType<PImage.Bitmap["getContext"]>;
 const FONT_URL = (w: number) => `https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-${w}-normal.ttf`;
 const fontLoads = new Map<number, Promise<void>>();
 
-function loadFont(weight: 500 | 800 | 900): Promise<void> {
+function loadFont(weight: 500 | 600 | 800 | 900): Promise<void> {
   let p = fontLoads.get(weight);
   if (!p) {
     p = (async () => {
@@ -29,7 +29,7 @@ function loadFont(weight: 500 | 800 | 900): Promise<void> {
 }
 
 export async function loadFonts() {
-  await Promise.all([loadFont(500), loadFont(800), loadFont(900)]);
+  await Promise.all([loadFont(500), loadFont(600), loadFont(800), loadFont(900)]);
 }
 
 /** Fetch a JPEG or PNG and decode it; null on any failure. */
@@ -38,7 +38,15 @@ export async function loadImage(url: string | null | undefined): Promise<PImage.
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
+    return decodeImage(new Uint8Array(await res.arrayBuffer()));
+  } catch {
+    return null;
+  }
+}
+
+/** Decode JPEG or PNG bytes (alpha kept); null when the bytes are neither. */
+export function decodeImage(buf: Uint8Array): PImage.Bitmap | null {
+  try {
     let w: number, h: number, data: Uint8Array;
     if (buf[0] === 0xff && buf[1] === 0xd8) {
       const img = jpeg.decode(buf, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 64 });
@@ -55,7 +63,7 @@ export async function loadImage(url: string | null | undefined): Promise<PImage.
   }
 }
 
-export function setFont(ctx: Ctx, weight: 500 | 800 | 900, size: number) {
+export function setFont(ctx: Ctx, weight: 500 | 600 | 800 | 900, size: number) {
   ctx.font = `${size}px Inter${weight}`;
 }
 

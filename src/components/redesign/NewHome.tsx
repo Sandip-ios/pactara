@@ -13,6 +13,7 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { useClaimSharedWorkout } from "@/components/workout/useClaimSharedWorkout";
 import { useOpenSharedPlan } from "@/components/plans/useOpenSharedPlan";
+import { useOpenSharedMealPlan } from "@/components/plans/useOpenSharedMealPlan";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { useActiveWorkout } from "@/lib/active-workout";
 import { dayForWeek, dayMinutes } from "@/lib/workout-plans";
@@ -36,6 +37,7 @@ export function NewHome() {
   useStatusBarScrollToTop();
   useClaimSharedWorkout();
   useOpenSharedPlan();
+  useOpenSharedMealPlan();
   const crewsQuery = useQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 30_000 });
   const { data: notifications } = useQuery(newActivityUnreadOptions);
   const mine = useMyPlans();

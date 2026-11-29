@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { notFound, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Play, ShoppingBag, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Play, Share, ShoppingBag, Sparkles } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAppVersion } from "@/hooks/use-app-version";
+import { showTopMessage } from "@/components/workout/savedToast";
+import { shareLink } from "@/lib/share-link";
+import { SHARE_ORIGIN } from "@/lib/workout-share";
+import { mealPlanShareTitle, mealPlanShareUrl } from "@/lib/meal-plans/public-meal-plan";
 import { NewStatBox } from "@/components/redesign/NewStatBox";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
@@ -98,7 +104,7 @@ function Circle({ label, children, onClick, stone }: { label: string; children: 
   return <button type="button" aria-label={label} onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full" style={style}>{children}</button>;
 }
 
-function Chip({ children, tone }: { children: React.ReactNode; tone?: "purple" }) {
+export function Chip({ children, tone }: { children: React.ReactNode; tone?: "purple" }) {
   return <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={tone ? { background: "#EDE9FE", color: PURPLE_TEXT } : { background: "#F0EDE8", color: G700 }}>{children}</span>;
 }
 
@@ -106,7 +112,7 @@ function Label({ children }: { children: React.ReactNode }) {
   return <span className="mx-1 mt-3 text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{children}</span>;
 }
 
-function Tile({ name, size = 44 }: { name: string; size?: number }) {
+export function Tile({ name, size = 44 }: { name: string; size?: number }) {
   const t = mealEmoji(name);
   return <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: size, height: size, background: t.tint, fontSize: size * 0.5 }} aria-hidden>{t.emoji}</span>;
 }
@@ -190,6 +196,23 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const halal = plan.free_from.includes("Halal") || plan.free_from.includes("Kosher");
   const startFn = useServerFn(startMyMealPlan);
   const qc = useQueryClient();
+  const version = useAppVersion();
+  const [sharing, setSharing] = useState(false);
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const me = data.session?.user.id;
+      if (!me) return;
+      const title = mealPlanShareTitle(plan.name);
+      const outcome = await shareLink({ title, text: title, url: mealPlanShareUrl(SHARE_ORIGIN, ctx.slug, me) });
+      if (outcome === "copied") showTopMessage("Link copied", version, { success: true });
+      else if (outcome === "failed") showTopMessage("Couldn't share. Try again.", version);
+    } finally {
+      setSharing(false);
+    }
+  };
   const start = useMutation({
     mutationFn: () => startFn({ data: { slug: ctx.slug, startedOn: mondayOf(ctx.today) } }),
     onSuccess: (res) => {
@@ -203,6 +226,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
         <span className="absolute right-6 top-[96px] text-[88px] leading-none" aria-hidden>{DIET_EMOJI[plan.primary_diet] ?? "🥗"}</span>
         <div className="absolute left-4 right-4 flex justify-between" style={{ top: TOP }}>
           <Circle label="Back" onClick={ctx.exit}><ChevronLeft size={24} /></Circle>
+          <Circle label="Share" onClick={() => void share()}><Share size={20} /></Circle>
         </div>
         <div className="relative">
           <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.5px]">{plan.name}</h1>

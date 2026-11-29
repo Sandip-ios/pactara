@@ -1,4 +1,4 @@
-import { OG_H, OG_W, drawCover, drawWordmark, fillPurple, fitText, genericCard, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
+import { OG_H, OG_W, decodeImage, drawCover, drawWordmark, fillPurple, fitText, genericCard, loadFonts, loadImage, newCard, setFont, toPng } from './og-card.server';
 
 /** Profile link card: avatar left, name and @username right, wordmark. No counts. */
 export async function profileCard(p: { name: string; username: string | null; avatarUrl: string | null }): Promise<Uint8Array> {
@@ -74,3 +74,65 @@ export async function workoutCard(w: { name: string; lines: string[]; imageUrl: 
 }
 
 export { genericCard };
+
+/** Name lines for the meal plan card: largest size (100 down to 64) that fits in 2 lines, then truncate. */
+function fitName(ctx: Parameters<typeof fitText>[0], name: string, maxW: number): { size: number; lines: string[] } {
+  const words = name.trim().split(/\s+/);
+  for (let size = 100; size >= 64; size -= 4) {
+    setFont(ctx, 800, size);
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(next).width <= maxW || !cur) cur = next;
+      else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    if (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= maxW)) return { size, lines };
+  }
+  setFont(ctx, 800, 64);
+  const first: string[] = [];
+  let i = 0;
+  while (i < words.length && ctx.measureText([...first, words[i]].join(' ')).width <= maxW) first.push(words[i++]!);
+  return { size: 64, lines: [first.join(' ') || fitText(ctx, words[0]!, maxW), fitText(ctx, words.slice(i || 1).join(' '), maxW)].filter(Boolean) };
+}
+
+/** Meal plan link card: green to yellow, MEAL PLAN label, name, weeks and calories, diet emoji right. */
+export async function mealPlanCard(p: { name: string; weeks: number; kcal: number; emoji: string }): Promise<Uint8Array> {
+  await loadFonts();
+  const { OG_EMOJI_PNG } = await import('./meal-plans/og-emoji.server');
+  const { bmp, ctx } = newCard();
+  const a = (160 * Math.PI) / 180;
+  const vx = Math.sin(a), vy = -Math.cos(a);
+  const half = (Math.abs(OG_W * vx) + Math.abs(OG_H * vy)) / 2;
+  const g = ctx.createLinearGradient(OG_W / 2 - vx * half, OG_H / 2 - vy * half, OG_W / 2 + vx * half, OG_H / 2 + vy * half);
+  g.addColorStop(0, '#DCFCE7');
+  g.addColorStop(1, '#FEF3C7');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, OG_W, OG_H);
+
+  const size = 330, ex = OG_W - 64 - size, ey = (OG_H - size) / 2;
+  const b64 = OG_EMOJI_PNG[p.emoji] ?? OG_EMOJI_PNG['🥗'];
+  const img = b64 ? decodeImage(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) : null;
+  if (img) ctx.drawImage(img, ex, ey, size, size);
+
+  const x = 64, maxW = ex - x - 40;
+  setFont(ctx, 800, 40);
+  ctx.fillStyle = '#7C3AED';
+  let cx = x;
+  for (const ch of 'MEAL PLAN') { ctx.fillText(ch, cx, 140); cx += ctx.measureText(ch).width + 3; }
+  const { size: fs, lines } = fitName(ctx, p.name, maxW);
+  setFont(ctx, 800, fs);
+  ctx.fillStyle = '#1C1917';
+  let y = 140 + 20 + fs;
+  lines.forEach((l, i) => { ctx.fillText(l, x, y); if (i < lines.length - 1) y += fs * 1.05; });
+  setFont(ctx, 600, 50);
+  ctx.fillStyle = '#44403C';
+  ctx.fillText(fitText(ctx, `${p.weeks} weeks · ${p.kcal.toLocaleString('en-US')} cal a day`, maxW), x, y + 80);
+
+  setFont(ctx, 900, 56);
+  const pw = ctx.measureText('P').width;
+  ctx.fillStyle = '#7C3AED'; ctx.fillText('P', x, OG_H - 52);
+  ctx.fillStyle = '#1C1917'; ctx.fillText('actara', x + pw, OG_H - 52);
+  return toPng(bmp);
+}

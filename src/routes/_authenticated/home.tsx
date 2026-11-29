@@ -37,6 +37,7 @@ import { useServerFn as usePartnerServerFn } from "@tanstack/react-start";
 import { useQuery as usePartnerQuery } from "@tanstack/react-query";
 import { useClaimSharedWorkout } from "@/components/workout/useClaimSharedWorkout";
 import { useOpenSharedPlan } from "@/components/plans/useOpenSharedPlan";
+import { useOpenSharedMealPlan } from "@/components/plans/useOpenSharedMealPlan";
 import { WhatsNewSheet, useWhatsNewOnHome } from "@/components/whats-new/WhatsNewSheet";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewHome } from "@/components/redesign/NewHome";
@@ -97,6 +98,7 @@ function ClassicHomePage() {
   useStatusBarScrollToTop();
   useClaimSharedWorkout();
   useOpenSharedPlan();
+  useOpenSharedMealPlan();
   const navigate = useNavigate();
   const router = useRouter();
   // Deep link from a notification: /home?group=<id>&post=<id>[&comments=1]
