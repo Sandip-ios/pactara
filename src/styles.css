@@ -843,13 +843,12 @@ body [class*="min-h-[100dvh]"] {
 .p51-combined-tab .p51-section-head h2 { font-size: 13px; color: var(--profile-section-ink); }
 .p51-combined-tab .p51-new { font-size: 15px; }
 .p51-combined-tab > .p51-section:last-child { padding-bottom: 12px; }
-.p51-combined-tab .p6-meal-list { padding-top: 22px; }
-.p51-combined-tab .p6-meal-list-head { margin: 0 4px 10px; }
-.p51-combined-tab .p6-meal-list-head h2 { font-size: 13px; font-weight: 800; color: var(--profile-section-ink); }
-.p51-meal-plan { border-radius: 18px; margin-bottom: 12px; }
+.p51-meal-plan { border-radius: 18px; }
 .p51-plan-card.p51-meal-plan .cover { height: 110px; justify-content: flex-end; padding-right: 28px; font-size: 56px; background: var(--profile-meal-hero); }
 .p51-plan-card.p51-meal-plan .body { gap: 10px; padding: 12px 14px 14px; }
 .p51-plan-card.p51-meal-plan strong { font-size: 18px; }
 .p51-plan-card.p51-meal-plan small { margin-top: 3px; }
 
 .p51-tabs .p51-tab { border-radius: 0; box-shadow: none; background: transparent; }
+
+.p51-combined-tab button.p51-new { height: 32px; padding: 0 4px; gap: 2px; background: transparent; }
