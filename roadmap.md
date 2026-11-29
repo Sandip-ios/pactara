@@ -1,7 +1,7 @@
 # Approved privacy policy replacement
 - [ ] Verify deleted-author behavior for workout copies saved by other members; clear surviving source-user links in a new migration if needed.
 - [ ] Verify teen calorie/macro hiding, private-profile follower approval, and "Also post to my followers" behavior.
-- [ ] Replace privacy page content with the exact approved text and update the date; blocked until the policy body is supplied.
+- [ ] Replace privacy page content with the supplied approved text and update the date after verification; run full tests, capture both requested views, confirm example data is unchanged, and commit.
 
 # Privacy policy update: five data-protection fixes
 - [x] Delete account-owned storage objects, hidden posts and old crew join requests without blocking account deletion; retain and document audit/report fields.
