@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -104,6 +99,24 @@ export type Database = {
           report_date?: string
           units?: number
           updates?: number
+        }
+        Relationships: []
+      }
+      blocked_terms: {
+        Row: {
+          category: string
+          created_at: string
+          term: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          term: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          term?: string
         }
         Relationships: []
       }
@@ -3210,6 +3223,7 @@ export type Database = {
         Returns: undefined
       }
       follow_user: { Args: { target: string }; Returns: Json }
+      get_blocked_terms: { Args: never; Returns: string[] }
       get_follow_profile_stats: { Args: { target: string }; Returns: Json }
       get_home_checkin_social: { Args: { _id: string }; Returns: Json }
       get_my_app_prefs: {
@@ -3476,11 +3490,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      text_has_blocked_words: { Args: { _t: string }; Returns: boolean }
       toggle_post_attachment: {
         Args: { _kind: string; _on: boolean; _post_id: string }
         Returns: string
       }
       unfollow_user: { Args: { target: string }; Returns: undefined }
+      word_filter_normalize: { Args: { _t: string }; Returns: string }
+      word_filter_term_pattern: { Args: { _term: string }; Returns: string }
       workout_cover_hash: { Args: { _workout_id: string }; Returns: number }
       workout_cover_key: {
         Args: { _equipment: string; _exercises: Json; _workout_id: string }
@@ -3632,3 +3649,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

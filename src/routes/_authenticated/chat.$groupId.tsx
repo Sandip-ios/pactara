@@ -18,6 +18,8 @@ import { relationForGroup } from "@/lib/group-display";
 import { MemberProfileLink } from "@/components/profile/MemberProfileLink";
 import { CrewAvatar } from "@/components/redesign/CrewAvatars";
 import { useAppVersion } from '@/hooks/use-app-version';
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from '@/components/redesign/BlockedWordsNote';
+import { BLOCKED_WORDS_MESSAGE } from '@/lib/word-filter';
 import { NewAvatarFallback } from '@/components/redesign/NewAvatarFallback';
 
 const PURPLE = "#7C3AED";
@@ -53,6 +55,8 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
+  const words = useBlockedWords();
+  const editText = (v: string) => { setText(v); words.clear(); };
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -132,7 +136,7 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
       queryClient.invalidateQueries({ queryKey: ["group-chat", groupId] });
       inputRef.current?.focus();
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => { if (!words.catchServer(e)) setError(e.message); },
   });
 
   const react = useMutation({
@@ -334,6 +338,7 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
     const body = text.trim();
     if (send.isPending || uploading) return;
     if (!body && !pendingFile) return;
+    if (words.blocked || words.precheck(body)) return;
 
     let imageUrl: string | undefined;
     if (pendingFile && currentUserId) {
@@ -666,17 +671,21 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
         {error && (
           <div className="mb-2 text-[12px] text-red-500">{error}</div>
         )}
+        {words.blocked && (embedded
+          ? <BlockedWordsNote show className="mb-2 px-1" />
+          : <div role="alert" className="mb-2 text-[12px] text-red-500">{BLOCKED_WORDS_MESSAGE}</div>)}
         {embedded ? (
           <div className="flex items-center gap-2">
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
             <button type="button" aria-label="Add photo" onClick={() => fileInputRef.current?.click()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ background: "#EDEAE6", color: "#1C1917" }}>
               <Camera size={20} />
             </button>
-            <div className="flex h-11 min-w-0 flex-1 items-center rounded-full pl-4 pr-1.5" style={{ background: "#EDEAE6" }}>
+            <div className="flex h-11 min-w-0 flex-1 items-center rounded-full pl-4 pr-1.5" style={{ background: "#EDEAE6", ...blockedOutline(words.blocked) }}>
               <input
                 ref={inputRef}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                aria-invalid={words.blocked || undefined}
+                onChange={(e) => editText(e.target.value)}
                 placeholder={`Message ${crewName ?? displayName}`}
                 className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#A8A29E]"
                 style={{ color: "#1C1917" }}
@@ -707,7 +716,8 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
           <input
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            aria-invalid={words.blocked || undefined}
+            onChange={(e) => editText(e.target.value)}
             placeholder="Message your crew..."
             className="min-w-0 flex-1 bg-transparent px-3 text-[16px] outline-none placeholder:text-muted-foreground"
           />

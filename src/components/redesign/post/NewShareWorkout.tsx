@@ -13,6 +13,7 @@ import { newToast } from "../new-toast";
 import { CrewAvatar } from "../CrewAvatars";
 import { WhoSeesIt, useAudience, useComposeContext } from "./ComposeParts";
 import { INK, MUTED, PostTopBar, TextAction } from "./PostBits";
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from "../BlockedWordsNote";
 
 /** Share workout: optional media, caption, the attached workout card and who sees it. */
 export function NewShareWorkout({ workoutId, sessionId }: { workoutId: string | null; sessionId: string | null }) {
@@ -41,8 +42,10 @@ export function NewShareWorkout({ workoutId, sessionId }: { workoutId: string | 
     input.current?.click();
   };
   const cancel = () => { resetDraft(); if (router.history.canGoBack()) router.history.back(); else void navigate({ to: "/workouts" }); };
+  const words = useBlockedWords();
   const share = async () => {
-    if (!valid || busy) return;
+    if (!valid || busy || words.blocked) return;
+    if (words.precheck(draft.caption)) return;
     setBusy(true);
     setErr(null);
     try {
@@ -52,7 +55,7 @@ export function NewShareWorkout({ workoutId, sessionId }: { workoutId: string | 
       resetDraft();
     } catch (e) {
       console.error("[post] share workout failed", e);
-      setErr("Couldn't post. Try again.");
+      if (!words.catchServer(e)) setErr("Couldn't post. Try again.");
       setBusy(false);
     }
   };
@@ -79,9 +82,10 @@ export function NewShareWorkout({ workoutId, sessionId }: { workoutId: string | 
               </button>
             )}
           </div>
-          <textarea value={draft.caption} onChange={(e) => setDraft({ caption: e.target.value })} maxLength={2200} rows={4} placeholder="Say something about it (optional)" aria-label="Caption"
+          <textarea value={draft.caption} onChange={(e) => { setDraft({ caption: e.target.value }); words.clear(); }} maxLength={2200} rows={4} placeholder="Say something about it (optional)" aria-label="Caption" aria-invalid={words.blocked || undefined} style={blockedOutline(words.blocked)}
             className="min-w-0 flex-1 resize-none bg-transparent p-0 text-[15px] leading-[1.45] text-[var(--new-ink-deep)] outline-none placeholder:text-[var(--new-chevron)]" />
         </div>
+        <BlockedWordsNote show={words.blocked} className="pb-3" />
       </section>
       <section className="mx-4 mt-3 rounded-[20px] bg-[var(--new-white)] px-4">
         <div className="py-3.5">

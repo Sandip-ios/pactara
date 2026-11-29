@@ -8,6 +8,7 @@ import { NewConfirm } from "../NewConfirm";
 import { newToast } from "../new-toast";
 import { WhoSeesIt, useComposeContext, SheetActions } from "./ComposeParts";
 import { WorkoutAttachment } from "./WorkoutAttachment";
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from "../BlockedWordsNote";
 import { audienceLabel, defaultAudience, type PostAudience } from "@/lib/post-audience";
 import type { PostWorkoutChoice, SocialPostView } from "@/lib/social-post-types";
 
@@ -59,13 +60,15 @@ export function OwnPostMenu({ post, open, onOpenChange, onDeleted }: { post: Soc
     setWorkout(editChoice(post));
     setEditing(true);
   };
+  const words = useBlockedWords();
   const saveContent = async () => {
+    if (words.blocked || words.precheck(caption)) return;
     setBusy(true);
     try {
       await contentFn({ data: { id: post.id, caption, workout } });
       await refreshLists();
       setEditing(false);
-    } catch { newToast("Couldn't save. Try again."); } finally { setBusy(false); }
+    } catch (e) { if (!words.catchServer(e)) newToast("Couldn't save. Try again."); } finally { setBusy(false); }
   };
   const saveAudience = async () => {
     setBusy(true);
@@ -93,9 +96,10 @@ export function OwnPostMenu({ post, open, onOpenChange, onDeleted }: { post: Soc
         <NewSheetRow simple destructive className="h-14! py-0!" title="Delete" leading={<span className="text-[var(--new-destructive)]"><NewSheetMenuIcon size={22}><Trash2 /></NewSheetMenuIcon></span>} onClick={() => { setMenu(false); setConfirm(true); }} />
       </NewSheet>
       <NewSheet open={editing} onOpenChange={setEditing} title="Edit caption and workout" compose>
-        <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={4} aria-label="Caption" className="w-full resize-none rounded-[14px] bg-[var(--new-control)] p-3 text-[16px] outline-none" />
+        <textarea value={caption} onChange={(e) => { setCaption(e.target.value); words.clear(); }} maxLength={2200} rows={4} aria-label="Caption" aria-invalid={words.blocked || undefined} style={blockedOutline(words.blocked)} className="w-full resize-none rounded-[14px] bg-[var(--new-control)] p-3 text-[16px] outline-none" />
+        <BlockedWordsNote show={words.blocked} className="mt-2" />
         {ctx.data ? <WorkoutAttachment ctx={ctx.data} suggestions={[]} workout={workout} onChange={setWorkout} inset={false} /> : <div className="mt-3 h-14 animate-pulse rounded-[14px] bg-[var(--new-control)]" />}
-        <NewSheetButton disabled={busy || !ctx.data} onClick={() => void saveContent()}>Save</NewSheetButton>
+        <NewSheetButton disabled={busy || !ctx.data || words.blocked} onClick={() => void saveContent()}>Save</NewSheetButton>
       </NewSheet>
       <NewSheet open={audienceOpen} onOpenChange={setAudienceOpen} title="Who sees it" hideTitle compose>
         <SheetActions title="Who sees it" cancel={() => setAudienceOpen(false)} disabled={busy || !ctx.data} done={() => void saveAudience()} />

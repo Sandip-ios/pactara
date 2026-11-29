@@ -9,6 +9,7 @@ import { reportConfirmation, reportReasons, type SafetyReport } from "@/lib/safe
 import { blockConfirmBody, memberFirstName } from "@/lib/redesign-profile";
 import { NewSheet, NewSheetButton, NewSheetCheckbox, NewSheetChevron, NewSheetMenuIcon, NewSheetRow } from "../NewSheet";
 import { NewConfirm } from "../NewConfirm";
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from "../BlockedWordsNote";
 import { INK, MUTED, PURPLE } from "./PostBits";
 
 type Comment = Awaited<ReturnType<typeof getSocialPostComments>>[number];
@@ -22,6 +23,7 @@ export function PostCommentsSheet({ postId, open, onOpenChange, canComment }: { 
   const reportFn = useServerFn(reportSocialPostComment);
   const blockFn = useServerFn(setUserBlock);
   const [text, setText] = useState("");
+  const words = useBlockedWords();
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState<Comment | null>(null);
   const [sheet, setSheetState] = useState<"menu" | "report" | null>(null);
@@ -40,9 +42,11 @@ export function PostCommentsSheet({ postId, open, onOpenChange, canComment }: { 
   const first = target ? memberFirstName(target.name, null) : "";
   const refresh = async () => { await qc.invalidateQueries({ queryKey: key }); for (const k of [["social-post", postId], ["crew-social-posts"], ["home-social-posts"], ["my-social-posts"], ["member-social-posts"], ["group-feed"]]) void qc.invalidateQueries({ queryKey: k }); };
   const send = async () => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || words.blocked) return;
+    if (words.precheck(text)) return;
     setBusy(true);
     try { await addFn({ data: { id: postId, body: text } }); setText(""); await refresh(); }
+    catch (e) { if (!words.catchServer(e)) toast.error("Could not post. Try again."); }
     finally { setBusy(false); }
   };
   const openMenu = (c: Comment) => {
@@ -86,10 +90,13 @@ export function PostCommentsSheet({ postId, open, onOpenChange, canComment }: { 
           </ul>
         )}
         {canComment && (
+          <>
           <div className="mt-3 flex items-center gap-2">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment" className="h-11 min-w-0 flex-1 rounded-full bg-[var(--new-control)] px-4 text-[16px] outline-none" />
-            <button type="button" disabled={!text.trim() || busy} onClick={() => void send()} className="h-11 px-2 text-[15px] font-bold disabled:opacity-50" style={{ color: PURPLE }}>Post</button>
+            <input value={text} onChange={(e) => { setText(e.target.value); words.clear(); }} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment" aria-invalid={words.blocked || undefined} className="h-11 min-w-0 flex-1 rounded-full bg-[var(--new-control)] px-4 text-[16px] outline-none" style={blockedOutline(words.blocked)} />
+            <button type="button" disabled={!text.trim() || busy || words.blocked} onClick={() => void send()} className="h-11 px-2 text-[15px] font-bold disabled:opacity-50" style={{ color: PURPLE }}>Post</button>
           </div>
+          <BlockedWordsNote show={words.blocked} className="mt-2 px-1" />
+          </>
         )}
       </div>
     </NewSheet>

@@ -16,6 +16,9 @@ import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { CrewAvatar } from "./CrewAvatars";
 import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
 import { NewConfirm } from "./NewConfirm";
+import { BlockedWordsNote } from "./BlockedWordsNote";
+import { useWordFilter } from "@/lib/use-word-filter";
+import { blockedColumn, isBlockedWordsError } from "@/lib/word-filter";
 
 export const crewManagementOptions = (groupId: string) => queryOptions({ queryKey: ["crew-management", groupId], queryFn: async () => stabilizeSignedUrls(await getCrewManagement({ data: { groupId } })) });
 
@@ -41,6 +44,10 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
   useEffect(() => { setName(data.name); setAbout(data.about ?? ""); }, [data.name, data.about]);
   const member = data.members.find((m) => m.id === memberId);
   const isOwner = data.owner_id === data.viewerId;
+  const hasBlocked = useWordFilter();
+  const [blocked, setBlocked] = useState<{ name?: boolean; about?: boolean }>({});
+  const anyBlocked = Boolean(blocked.name || blocked.about);
+  const flagBlocked = (e: unknown) => { if (!isBlockedWordsError(e)) return false; const col = blockedColumn(e); setBlocked(col === "about" ? { about: true } : col === "name" ? { name: true } : { name: hasBlocked(name) || !hasBlocked(about), about: hasBlocked(about) }); return true; };
   const changed = name.trim() !== data.name || about.trim() !== (data.about ?? "");
   const refresh = () => queryClient.invalidateQueries();
   const toggleDiscover = async (next: boolean) => {
@@ -51,7 +58,7 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
       setDiscoverable(next);
       await refresh();
     }
-    catch (e) { setError(e instanceof Error ? e.message : "Couldn't update this. Try again."); }
+    catch (e) { if (!flagBlocked(e)) setError(e instanceof Error ? e.message : "Couldn't update this. Try again."); }
     finally { setBusy(false); }
   };
   const memberAction = async (action: "transfer" | "remove") => {    if (!member) return;
@@ -69,9 +76,11 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
       {!isOwner ? <p role="alert" className="m-4 text-[16px]">Only the person who runs this crew can edit its settings.</p> : <>
         <section className="mx-4 my-3 rounded-[20px] bg-[var(--new-white)] p-4">
           <label htmlFor="crew-name" className="block text-[12px] font-extrabold tracking-[.6px] text-[var(--new-muted)]">NAME</label>
-          <input id="crew-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="mt-2 h-14 w-full rounded-[14px] border border-[var(--new-handle)] bg-[var(--new-white)] px-3 text-[17px] outline-none focus:border-[var(--new-purple)]" />
+          <input id="crew-name" value={name} maxLength={80} aria-invalid={blocked.name || undefined} onChange={(e) => { setName(e.target.value); setBlocked((b) => ({ ...b, name: false })); }} className={`${blocked.name ? "new-field-blocked " : ""}mt-2 h-14 w-full rounded-[14px] border border-[var(--new-handle)] bg-[var(--new-white)] px-3 text-[17px] outline-none focus:border-[var(--new-purple)]`} />
+          <BlockedWordsNote show={Boolean(blocked.name)} className="mt-1.5" />
           <label htmlFor="crew-about" className="mt-4 block text-[12px] font-extrabold tracking-[.6px] text-[var(--new-muted)]">WHAT IT'S ABOUT</label>
-          <textarea id="crew-about" placeholder="What's this crew about?" value={about} maxLength={120} onChange={(e) => setAbout(e.target.value)} rows={3} className="mt-2 min-h-14 w-full resize-none rounded-[14px] border border-[var(--new-handle)] bg-[var(--new-white)] px-3 py-3 text-[17px] outline-none placeholder:text-[var(--new-chevron)] focus:border-[var(--new-purple)]" />
+          <textarea id="crew-about" placeholder="What's this crew about?" value={about} maxLength={120} aria-invalid={blocked.about || undefined} onChange={(e) => { setAbout(e.target.value); setBlocked((b) => ({ ...b, about: false })); }} rows={3} className={`${blocked.about ? "new-field-blocked " : ""}mt-2 min-h-14 w-full resize-none rounded-[14px] border border-[var(--new-handle)] bg-[var(--new-white)] px-3 py-3 text-[17px] outline-none placeholder:text-[var(--new-chevron)] focus:border-[var(--new-purple)]`} />
+          <BlockedWordsNote show={Boolean(blocked.about)} className="mt-1.5" />
         </section>
         <section className="mx-4 mt-3 flex items-center gap-3 rounded-[20px] bg-[var(--new-white)] p-4">
           <div className="min-w-0 flex-1">
@@ -94,10 +103,12 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
       </>}
     </div>
     {isOwner && <footer className="absolute inset-x-0 bottom-0 bg-[var(--new-bg)] px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
-      <Button variant="ghost" disabled={!changed || busy || !name.trim()} className="h-[52px] w-full rounded-[26px] bg-[var(--new-purple)] text-[17px] font-bold text-[var(--new-white)] disabled:opacity-50 hover:bg-[var(--new-purple)] hover:text-[var(--new-white)]" onClick={async () => {
+      <Button variant="ghost" disabled={!changed || busy || !name.trim() || anyBlocked} className="h-[52px] w-full rounded-[26px] bg-[var(--new-purple)] text-[17px] font-bold text-[var(--new-white)] disabled:opacity-50 hover:bg-[var(--new-purple)] hover:text-[var(--new-white)]" onClick={async () => {
+        const pre = { name: hasBlocked(name), about: hasBlocked(about) };
+        if (pre.name || pre.about) { setBlocked(pre); return; }
         setBusy(true); setError(null);
         try { await save({ data: { groupId, name: name.trim(), about: about.trim() || null } }); await refresh(); }
-        catch (e) { setError(e instanceof Error ? e.message : "Couldn't save. Try again."); }
+        catch (e) { if (!flagBlocked(e)) setError(e instanceof Error ? e.message : "Couldn't save. Try again."); }
         finally { setBusy(false); }
       }}>Save</Button>
     </footer>}

@@ -1,3 +1,4 @@
+import { BLOCKED_WORDS_MESSAGE, isBlockedWordsError } from "./word-filter";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signAvatarThumbs } from "@/lib/media-urls";
@@ -30,6 +31,7 @@ export const saveCrewSettings = createServerFn({ method: "POST" })
     if (!group) throw new Error("This crew is no longer available");
     requireCrewOwner(group.owner_id, context.userId);
     const { data: updated, error } = await context.supabase.from("groups").update({ name: data.name, about: data.about || null, ...(data.discoverable === undefined ? {} : { discoverable: data.discoverable }) }).eq("id", data.groupId).eq("owner_id", context.userId).select("id").maybeSingle();
+    if (error && isBlockedWordsError(error)) throw new Error(`${BLOCKED_WORDS_MESSAGE} ${error.hint ?? ''}`.trim());
     if (error || !updated) throw new Error("Could not save crew settings");
     return { ok: true };
   });

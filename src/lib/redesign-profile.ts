@@ -1,3 +1,4 @@
+import { BLOCKED_WORDS_MESSAGE, isBlockedWordsError } from './word-filter';
 import { z } from 'zod';
 import { redesignWeekCell } from './redesign-crew-view';
 import type { HomeCrewMember } from './home-crew.functions';
@@ -27,6 +28,7 @@ export async function saveNewProfileFields(db: { from: (table: 'profiles') => an
   const result = await db.from('profiles').update({ name: data.name, username: data.username, bio: data.bio || null }).eq('id', userId);
   if (result.error) {
     if (result.error.code === '23505') throw new Error('That username is taken');
+    if (isBlockedWordsError(result.error)) throw new Error(`${BLOCKED_WORDS_MESSAGE} ${result.error.hint ?? ''}`.trim());
     throw new Error('Could not save profile');
   }
 }

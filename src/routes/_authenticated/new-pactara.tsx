@@ -18,6 +18,8 @@ import {
 } from "@/routes/signup";
 import { createGroupForUser } from "@/lib/groups.functions";
 import { setMemberGoal } from "@/lib/member-goal.functions";
+import { useWordFilter } from "@/lib/use-word-filter";
+import { BLOCKED_WORDS_MESSAGE, writeErrorMessage } from "@/lib/word-filter";
 
 export const Route = createFileRoute("/_authenticated/new-pactara")({
   head: () => ({ meta: [{ title: 'Create a crew · Pactara' }, { name: 'description', content: 'Create a Pactara crew and choose its weekly goal.' }, { property: 'og:title', content: 'Create a crew · Pactara' }, { property: 'og:description', content: 'Create a Pactara crew and choose its weekly goal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -126,7 +128,9 @@ function NewPactaraFlow() {
     navigate({ to: "/home" });
   };
 
+  const hasBlocked = useWordFilter();
   const next = () => {
+    if ((step === "group" && hasBlocked(groupName)) || (step === "goal" && hasBlocked(personalGoal))) { setFinishError(BLOCKED_WORDS_MESSAGE); return; }
     if (step === "group") ensureGroupName();
     if (step === "invite") {
       openNewCrewOnHome();
@@ -179,7 +183,7 @@ function NewPactaraFlow() {
       setStepIdx(STEPS.indexOf("invite"));
       setFinishing(false);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Something went wrong";
+      const msg = writeErrorMessage(e, e instanceof Error ? e.message : "Something went wrong");
       setFinishError(msg);
       setFinishing(false);
     }
@@ -266,7 +270,7 @@ function NewPactaraFlow() {
         {step === "group" && (
           <GroupStep
             groupName={groupName}
-            setGroupName={setGroupName}
+            setGroupName={(v: string) => { setGroupName(v); setFinishError(null); }}
             firstName={firstName}
             goalLabel={goalLabel}
             goalEmoji={goalEmoji}
@@ -293,7 +297,7 @@ function NewPactaraFlow() {
         )}
         {step === "notify" && <NotifyStep onAllow={next} />}
         {step === "goal" && (
-          <PersonalGoalStep goal={personalGoal} setGoal={setPersonalGoal} />
+          <PersonalGoalStep goal={personalGoal} setGoal={(v: string) => { setPersonalGoal(v); setFinishError(null); }} />
         )}
       </div>
 

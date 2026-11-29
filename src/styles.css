@@ -254,6 +254,7 @@
 .new-profile-username-input > span { color: var(--new-chevron); font-size: 18px; line-height: 1; }
 .new-profile-fields .new-profile-username-input input, .new-profile-fields .new-profile-username-input input:focus { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; font-size: 18px; }
 .new-profile-fields textarea { display: block; min-height: 96px; margin-top: 8px; padding: 12px 16px; font-size: 16px; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; }
+.new-field-blocked, .new-profile-fields .new-field-blocked:focus, .new-profile-fields .new-field-blocked:focus-within { border: 1.5px solid var(--new-destructive) !important; }
 .new-profile-field-error { margin-top: 6px; font-size: 13px; color: var(--new-confirm-destructive); }
 .new-profile-bio-hint { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--new-muted); }
 .new-profile-bio-hint > span:last-child { flex-shrink: 0; }

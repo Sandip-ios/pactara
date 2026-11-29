@@ -4,6 +4,7 @@ import { useVersionToast } from "@/components/redesign/new-toast";
 import { Heart, ImagePlus, Loader2, Send } from "lucide-react";
 import { stabilizeSignedUrls } from "@/lib/stable-urls";
 import { supabase } from "@/integrations/supabase/client";
+import { writeErrorMessage } from "@/lib/word-filter";
 import { addPostComment, getPostComments, toggleCommentLike, type FeedItem } from "@/lib/daily-posts.functions";
 import { getMyGroupStatus } from "@/lib/groups.functions";
 import { getUnreadCommentCounts, markPostCommentsRead } from "@/lib/comment-reads.functions";
@@ -55,7 +56,7 @@ export function usePostQuickComment(postId: string) {
       queryClient.invalidateQueries({ queryKey: ["post-comments", postId] });
       queryClient.invalidateQueries({ queryKey: ["group-feed"] });
     },
-    onError: (e: Error) => toast.error(e.message || "Couldn't send that"),
+    onError: (e: Error) => toast.error(writeErrorMessage(e, e.message || "Couldn't send that")),
   });
 }
 
@@ -620,7 +621,7 @@ function CommentThread({
         </div>
       </form>
       {(add.isError || uploadError) && (
-        <div className="px-4 pb-2 text-[12px] text-red-600">{uploadError ?? (add.error as Error)?.message}</div>
+        <div className="px-4 pb-2 text-[12px] text-red-600">{uploadError ?? writeErrorMessage(add.error, (add.error as Error)?.message)}</div>
       )}
       {lightbox && <MediaLightbox src={lightbox.src} kind={lightbox.kind} onClose={() => setLightbox(null)} />}
       <GifPickerSheet

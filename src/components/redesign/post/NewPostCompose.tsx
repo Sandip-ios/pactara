@@ -9,6 +9,7 @@ import { audienceIsValid } from "@/lib/post-audience";
 import { composerIsDirty, formatClock, trimmedLength, videoLengthError } from "@/lib/post-composer";
 import { pickedItems, resetDraft, setDraft, usePostDraft } from "@/lib/post-draft";
 import { submitPost } from "@/lib/post-submit";
+import { BlockedWordsNote, blockedOutline, useBlockedWords } from "../BlockedWordsNote";
 import type { PostWorkoutChoice } from "@/lib/social-post-types";
 import { WorkoutAttachment } from "./WorkoutAttachment";
 import { NewConfirm } from "../NewConfirm";
@@ -58,8 +59,10 @@ export function NewPostCompose() {
   const valid = !lengthErr && !!ctx.data && audienceIsValid(audience, ctx.data.under18);
 
   const back = () => (dirty ? setDiscard(true) : navigate({ to: "/post/edit" }));
+  const words = useBlockedWords();
   const share = async () => {
-    if (!valid || busy) return;
+    if (!valid || busy || words.blocked) return;
+    if (words.precheck(draft.caption)) return;
     setBusy(true);
     setErr(null);
     try {
@@ -69,14 +72,14 @@ export function NewPostCompose() {
       resetDraft();
     } catch (e) {
       console.error("[post] share failed", e);
-      setErr("Couldn't post. Try again.");
+      if (!words.catchServer(e)) setErr("Couldn't post. Try again.");
       setBusy(false);
     }
   };
 
   return (
     <div className="redesign-step3 new-post-compose-page fixed inset-0 overflow-y-auto bg-[var(--new-bg)] pb-[calc(32px+env(safe-area-inset-bottom))]" style={{ color: INK }} data-scroll-root>
-      <PostTopBar compose title="New post" left={<TextAction tone="muted" className="w-full min-w-0 justify-start px-0 font-semibold" onClick={back}>Back</TextAction>} right={<TextAction tone="purple" className="w-full min-w-0 justify-end px-0" disabled={!valid || busy} onClick={() => void share()}>Share</TextAction>} />
+      <PostTopBar compose title="New post" left={<TextAction tone="muted" className="w-full min-w-0 justify-start px-0 font-semibold" onClick={back}>Back</TextAction>} right={<TextAction tone="purple" className="w-full min-w-0 justify-end px-0" disabled={!valid || busy || words.blocked} onClick={() => void share()}>Share</TextAction>} />
       <section className="bg-[var(--new-white)] px-4 pt-3.5">
         <div className="flex gap-2 overflow-hidden">
           {picked.map(({ media, edit }) => (
@@ -89,13 +92,16 @@ export function NewPostCompose() {
         <textarea
           ref={captionRef}
           value={draft.caption}
-          onChange={(e) => setDraft({ caption: e.target.value })}
+          onChange={(e) => { setDraft({ caption: e.target.value }); words.clear(); }}
           maxLength={2200}
           rows={1}
+          aria-invalid={words.blocked || undefined}
+          style={blockedOutline(words.blocked)}
           placeholder="Write a caption..."
           aria-label="Caption"
           className="block w-full resize-none overflow-hidden bg-transparent pb-3.5 pt-2.5 text-[15px] leading-[1.45] text-[var(--new-ink-deep)] outline-none placeholder:text-[var(--new-chevron)]"
         />
+        <BlockedWordsNote show={words.blocked} className="-mt-1.5 pb-3" />
       </section>
       <WorkoutAttachment ctx={ctx.data} suggestions={moves} workout={workout} onChange={setWorkout} />
       <ComposeMealAttachment />

@@ -981,6 +981,27 @@
       "when": 1795986580934,
       "tag": "0139_crew_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1795990990493,
+      "tag": "0140_offensive_word_filter",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795991011537,
+      "tag": "0141_word_filter_punctuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1795991323857,
+      "tag": "0142_word_filter_friendly_message",
+      "breakpoints": true
     }
   ]
 }
