@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LogType } from "@/lib/lift-rules";
-import { firstNameOf, isShareCode, uniqueWorkoutName, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { firstNameOf, isShareCode, sharedWorkoutOwnerVisible, uniqueWorkoutName, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
 
 /**
  * Reads a share link by its code. Links are only readable through the
@@ -36,8 +36,12 @@ export async function loadSharedWorkout(
     supabaseAdmin.from("profiles").select("name, avatar_url, avatar_color, is_private, birthday").eq("id", row.owner_id).maybeSingle(),
   ]);
   const byId = new Map((exRows ?? []).map((e) => [e.id as string, e]));
+  const ownerIdentityVisible = sharedWorkoutOwnerVisible({
+    is_private: (owner?.is_private as boolean | null | undefined) ?? null,
+    birthday: (owner?.birthday as string | null | undefined) ?? null,
+  });
   let avatarUrl: string | null = null;
-  const path = (owner?.avatar_url as string | null | undefined) ?? null;
+  const path = ownerIdentityVisible ? ((owner?.avatar_url as string | null | undefined) ?? null) : null;
   if (path) {
     if (path.startsWith("http")) avatarUrl = path;
     else {
@@ -54,9 +58,7 @@ export async function loadSharedWorkout(
       .eq("following_id", row.owner_id)
       .eq("status", "accepted")
       .maybeSingle();
-    const bday = (owner?.birthday as string | null | undefined) ?? null;
-    const teen = !!bday && new Date(bday).getTime() > Date.now() - 18 * 365.25 * 86_400_000;
-    ownerInfo = { fullName: (owner?.name as string | null | undefined) ?? null, isPrivate: owner?.is_private !== false || teen, iFollow: !!f };
+    ownerInfo = { fullName: (owner?.name as string | null | undefined) ?? null, isPrivate: !ownerIdentityVisible, iFollow: !!f };
   }
   return {
     ...(ownerInfo ? { owner: ownerInfo } : {}),
@@ -66,7 +68,8 @@ export async function loadSharedWorkout(
     workout: {
       code: row.code as string,
       name: row.name as string,
-      ownerFirstName: firstNameOf(owner?.name as string | undefined),
+      ownerFirstName: ownerIdentityVisible ? firstNameOf(owner?.name as string | undefined) : null,
+      ownerIdentityVisible,
       ownerAvatarUrl: avatarUrl,
       ownerAvatarColor: (owner?.avatar_color as string | undefined) ?? "#7C3AED",
       exercises: items

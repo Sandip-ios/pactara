@@ -88,6 +88,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
           app_version: "new",
           new_version_enabled: true,
           is_private: false,
+          birthday: "1990-01-01",
         });
         const s = await req<{ access_token: string }>(
           "/auth/v1/token?grant_type=password",

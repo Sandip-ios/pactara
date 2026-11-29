@@ -14,6 +14,7 @@ import {
   shareTitle,
   shareUrl,
   sharedMeta,
+  sharedWorkoutOwnerVisible,
   snapshotKey,
   snapshotOf,
   targetLine,
@@ -110,11 +111,26 @@ describe("share links", () => {
     expect(targetLine(items[2]!)).toBe("2 sets · 30 sec");
     expect(sharedMeta(items)).toBe("4 exercises · 10 sets · about 25 min");
     expect(shareDescription("Ana", items)).toBe("Ana shared a workout: 4 exercises · about 25 min");
+    expect(shareDescription(null, items)).toBe("A workout shared on Pactara: 4 exercises · about 25 min");
+    expect(shareDescription(null, items)).not.toContain("Ana");
   });
   it("only /w/<code> links count as public at launch", () => {
     expect(isPublicLinkPath("/w/Ab3dEf7h")).toBe(true);
     expect(isPublicLinkPath("/home?post=1")).toBe(false);
     expect(isPublicLinkPath("/w/nope")).toBe(false);
+  });
+});
+
+describe("public workout owner identity", () => {
+  const today = new Date(2026, 10, 29);
+  it("shows public adults only", () => {
+    expect(sharedWorkoutOwnerVisible({ is_private: false, birthday: "1990-05-01" }, today)).toBe(true);
+    expect(sharedWorkoutOwnerVisible({ is_private: true, birthday: "1990-05-01" }, today)).toBe(false);
+  });
+  it("hides under-18 owners and accounts without a birthday", () => {
+    expect(sharedWorkoutOwnerVisible({ is_private: false, birthday: "2008-11-30" }, today)).toBe(false);
+    expect(sharedWorkoutOwnerVisible({ is_private: false, birthday: "2008-11-29" }, today)).toBe(true);
+    expect(sharedWorkoutOwnerVisible({ is_private: false, birthday: null }, today)).toBe(false);
   });
 });
 

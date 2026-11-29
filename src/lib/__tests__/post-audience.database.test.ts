@@ -41,7 +41,7 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     const {author}=pair();
     await admin(`/rest/v1/social_posts?user_id=eq.${author.id}`,'DELETE');
     await admin(`/rest/v1/follows?following_id=eq.${author.id}`,'DELETE');
-    await admin(`/rest/v1/profiles?id=eq.${author.id}`,'PATCH',{birthday:null,is_private:false,app_version:'new',new_version_enabled:true});
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`,'PATCH',{birthday:'1990-01-01',is_private:false,app_version:'new',new_version_enabled:true});
   });
   afterAll(async () => {
     for (const g of crews) await admin(`/rest/v1/groups?id=eq.${g}`,'DELETE');

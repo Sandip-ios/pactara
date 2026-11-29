@@ -29,10 +29,13 @@ describe("who is shown", () => {
     expect(profileState(row({ app_version: "classic", username: null }), today)).toBe("unavailable");
     expect(profileState(row({ new_version_enabled: false }), today)).toBe("unavailable");
   });
-  it("private returns identity only: no bio, plan or posts", () => {
+  it("private returns only the handle and internal follow target: no name, photo, bio, plan or posts", () => {
     const p = buildPublicProfile(row({ is_private: true }), extra, today);
-    expect(p.state).toBe("private");
-    expect(Object.keys(p).sort()).toEqual(["avatarUrl", "firstName", "id", "name", "state", "username"]);
+    expect(p).toEqual({ state: "private", id: row().id, username: "josetogbe" });
+  });
+  it("no birthday is unavailable even when the row says public", () => {
+    expect(profileState(row({ birthday: null }), today)).toBe("unavailable");
+    expect(buildPublicProfile(row({ birthday: null }), extra, today)).toEqual({ state: "unavailable" });
   });
   it("public carries bio, plan and at most 12 posts", () => {
     const posts = Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, imageUrl: "u" }));
@@ -60,10 +63,14 @@ describe("head tags", () => {
     expect(head.meta).toContainEqual({ property: "og:image", content: "https://pactara.lovable.app/api/public/og/profile/josetogbe" });
     expect(JSON.stringify(head)).not.toContain("noindex");
   });
-  it("private: same card plus noindex, generic description", () => {
+  it("private: generic title, description and preview card with noindex", () => {
     const head = publicProfileHead("busi", buildPublicProfile(row({ is_private: true, name: "Busi Ndlovu", username: "busi" }), extra, today));
-    expect(head.meta).toContainEqual({ name: "description", content: "Follow Busi on Pactara." });
+    expect(head.meta).toContainEqual({ title: "Pactara" });
+    expect(head.meta).toContainEqual({ property: "og:title", content: "Pactara" });
+    expect(head.meta).toContainEqual({ name: "description", content: "Work out with your people on Pactara." });
     expect(head.meta).toContainEqual({ name: "robots", content: "noindex" });
+    expect(head.meta).toContainEqual({ property: "og:image", content: "https://pactara.lovable.app/api/public/og/profile/busi" });
+    expect(head.meta.filter(m => !["og:url"].includes(m.property ?? "")).every(m => !Object.values(m).some(v => v.includes("Busi") || v.includes("@busi")))).toBe(true);
   });
 });
 

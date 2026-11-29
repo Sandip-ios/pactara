@@ -1,3 +1,11 @@
+# Privacy policy update: five data-protection fixes
+- [x] Delete account-owned storage objects, hidden posts and old crew join requests without blocking account deletion; retain and document audit/report fields.
+- [x] Make signed-out private-adult profiles and follows pages generic, with generic preview cards and noindex.
+- [x] Enforce the 13+ birthday rule in the database and require a birthday before public visibility.
+- [x] Restrict legacy workout quiz answers to the owner.
+- [x] Add noindex to shared workout links and hide private/under-18 owner identity.
+- [x] Full suite: 1764 tests across 163 files passed, including database tests; typecheck and preview build clean. Reviewed pv-1-private-profile.png, pv-2-private-og.png and pv-3-workout-private-owner.png at 390x844 @2x. Temporary private member, custom exercise and share link deleted; draft has zero auth users/profiles/storage objects. privacy.tsx and db/seed.sql unchanged; no publication.
+
 # Check-in meal row matches Post
 - [x] Share the empty and attached meal row between Post and Check-in without changing other compose UI.
 - [x] Captured and reviewed ci-1-empty.png, ci-2-added.png and ci-3-post.png at 390x844/2x using browser-only fixtures; no database or seed writes. Check-in Add/Remove verified; attached cards have identical text, #FFEDE0 fill and 14px radius.

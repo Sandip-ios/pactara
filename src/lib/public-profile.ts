@@ -27,7 +27,7 @@ export type ProfileState = 'unavailable' | 'private' | 'public';
  * chose web visibility and can't be followed) are never shown.
  */
 export function profileState(row: ProfileRow | null, today: Date = new Date()): ProfileState {
-  if (!row) return 'unavailable';
+  if (!row || !row.birthday) return 'unavailable';
   if (isUnder18(row.birthday, today)) return 'unavailable';
   // Same rule as follow_user (is_new_version_user): only they can be followed.
   if (row.app_version !== 'new' || row.new_version_enabled !== true) return 'unavailable';
@@ -38,7 +38,7 @@ export type PublicPlan = { name: string; coverUrl: string | null; week: number; 
 export type PublicPost = { id: string; imageUrl: string };
 export type PublicProfile =
   | { state: 'unavailable' }
-  | { state: 'private'; id: string; name: string; firstName: string; username: string | null; avatarUrl: string | null }
+  | { state: 'private'; id: string; username: string | null }
   | { state: 'public'; id: string; name: string; firstName: string; username: string | null; avatarUrl: string | null; bio: string | null; plan: PublicPlan | null; posts: PublicPost[] };
 
 export const PUBLIC_POST_CAP = 12;
@@ -47,9 +47,9 @@ export const PUBLIC_POST_CAP = 12;
 export function buildPublicProfile(row: ProfileRow | null, extra: { avatarUrl: string | null; plan: PublicPlan | null; posts: PublicPost[] }, today: Date = new Date()): PublicProfile {
   const state = profileState(row, today);
   if (state === 'unavailable' || !row) return { state: 'unavailable' };
+  if (state === 'private') return { state, id: row.id, username: row.username };
   const name = (row.name ?? '').trim() || row.username || 'Member';
   const base = { id: row.id, name, firstName: memberFirstName(name, row.username), username: row.username, avatarUrl: extra.avatarUrl };
-  if (state === 'private') return { state, ...base };
   return { state, ...base, bio: row.bio?.trim() || null, plan: extra.plan, posts: extra.posts.slice(0, PUBLIC_POST_CAP) };
 }
 
@@ -64,9 +64,24 @@ export function publicProfileHead(handle: string, p: PublicProfile | undefined):
     return { meta: [{ title: 'Pactara' }, { name: 'description', content: 'Work out with your people on Pactara.' }, { property: 'og:title', content: 'Pactara' }, { property: 'og:description', content: 'Work out with your people on Pactara.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'robots', content: 'noindex' }], links: [] };
   }
   const url = profileUrl(handle);
-  const title = p.username ? `${p.name} (@${p.username}) on Pactara` : `${p.name} on Pactara`;
-  const description = (p.state === 'public' && p.bio) || `Follow ${p.firstName} on Pactara.`;
   const image = `${SHARE_ORIGIN}/api/public/og/profile/${encodeURIComponent(handle)}`;
+  if (p.state === 'private') {
+    const description = 'Work out with your people on Pactara.';
+    return {
+      meta: [
+        { title: 'Pactara' }, { name: 'description', content: description },
+        { property: 'og:title', content: 'Pactara' }, { property: 'og:description', content: description },
+        { property: 'og:type', content: 'website' }, { property: 'og:url', content: url },
+        { property: 'og:image', content: image }, { property: 'og:image:width', content: '1200' }, { property: 'og:image:height', content: '630' },
+        { name: 'twitter:card', content: 'summary_large_image' }, { name: 'twitter:title', content: 'Pactara' },
+        { name: 'twitter:description', content: description }, { name: 'twitter:image', content: image },
+        { name: 'robots', content: 'noindex' },
+      ],
+      links: [{ rel: 'canonical', href: url }],
+    };
+  }
+  const title = p.username ? `${p.name} (@${p.username}) on Pactara` : `${p.name} on Pactara`;
+  const description = p.bio || `Follow ${p.firstName} on Pactara.`;
   const meta: Meta[] = [
     { title }, { name: 'description', content: description },
     { property: 'og:title', content: title }, { property: 'og:description', content: description },
@@ -74,7 +89,6 @@ export function publicProfileHead(handle: string, p: PublicProfile | undefined):
     { property: 'og:image', content: image }, { property: 'og:image:width', content: '1200' }, { property: 'og:image:height', content: '630' },
     { name: 'twitter:card', content: 'summary_large_image' }, { name: 'twitter:title', content: title }, { name: 'twitter:description', content: description }, { name: 'twitter:image', content: image },
   ];
-  if (p.state === 'private') meta.push({ name: 'robots', content: 'noindex' });
   return { meta, links: [{ rel: 'canonical', href: url }] };
 }
 

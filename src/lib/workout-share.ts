@@ -7,6 +7,7 @@ import { DEFAULT_REPS_HI, DEFAULT_REPS_LO, fmtDurationShort, plural, type LogTyp
 import { clampSets, draftMeta, estimateMinutes } from "@/lib/workout-builder";
 import { missedDayLabel } from "@/lib/streak-rules";
 import { feedDayKey } from "@/lib/feed-view";
+import { isUnder18 } from "@/lib/redesign-profile";
 
 export const SHARE_ORIGIN = "https://pactara.lovable.app";
 export const SHARE_CODE_LENGTH = 8;
@@ -33,7 +34,8 @@ export type SnapshotItem = {
 export type PublicSharedWorkout = {
   code: string;
   name: string;
-  ownerFirstName: string;
+  ownerFirstName: string | null;
+  ownerIdentityVisible: boolean;
   ownerAvatarUrl: string | null;
   ownerAvatarColor: string;
   exercises: (SnapshotItem & {
@@ -62,6 +64,14 @@ export const shareTitle = (name: string) => `${name} · Pactara`;
 export const shareText = (name: string) => `Try my ${name} on Pactara`;
 
 export const firstNameOf = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] || "Someone";
+
+/** Only a public adult with a confirmed birthday may be identified on a public workout link. */
+export function sharedWorkoutOwnerVisible(
+  owner: { is_private: boolean | null; birthday: string | null },
+  today: Date = new Date(),
+): boolean {
+  return owner.is_private === false && !!owner.birthday && !isUnder18(owner.birthday, today);
+}
 
 /**
  * The name the copy gets: the workout's own title (or "Workout"), with
@@ -141,10 +151,11 @@ export function targetLine(i: Pick<SnapshotItem, "sets" | "repsTarget" | "second
 /** "4 exercises · 10 sets · about 40 min" */
 export const sharedMeta = (items: readonly Pick<SnapshotItem, "sets">[]) => draftMeta([...items]);
 
-/** Link preview text: "Ana shared a workout: 4 exercises · about 40 min". */
-export function shareDescription(firstName: string, items: readonly Pick<SnapshotItem, "sets">[]): string {
+/** Link preview text. Private, under-18 and birthday-less owners stay unidentified. */
+export function shareDescription(firstName: string | null, items: readonly Pick<SnapshotItem, "sets">[]): string {
   const sets = items.reduce((a, i) => a + i.sets, 0);
-  return `${firstName} shared a workout: ${plural(items.length, "exercise")} · about ${estimateMinutes(sets)} min`;
+  const details = `${plural(items.length, "exercise")} · about ${estimateMinutes(sets)} min`;
+  return firstName ? `${firstName} shared a workout: ${details}` : `A workout shared on Pactara: ${details}`;
 }
 
 /** The feed sheet's "Ana · Yesterday": the post's day from the viewer's today. */

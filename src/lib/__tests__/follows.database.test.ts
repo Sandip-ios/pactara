@@ -58,8 +58,8 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     await admin(`/rest/v1/user_blocks?blocker_id=${ids}`, 'DELETE');
     await admin(`/rest/v1/follows?follower_id=${ids}`, 'DELETE');
     await admin(`/rest/v1/follow_notifications?actor_id=${ids}`, 'DELETE');
-    await patchProfile(pub.id, { birthday: null, is_private: false, app_version: 'new', new_version_enabled: true });
-    await patchProfile(priv.id, { birthday: null, is_private: true, app_version: 'new', new_version_enabled: true });
+    await patchProfile(pub.id, { birthday: '1990-01-01', is_private: false, app_version: 'new', new_version_enabled: true });
+    await patchProfile(priv.id, { birthday: '1990-01-01', is_private: true, app_version: 'new', new_version_enabled: true });
   });
   afterAll(async () => {
     // Run cleanup even if account creation or a test fails part-way through.
@@ -77,10 +77,10 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
     }
     if (errors.length) throw new Error(errors.join('; '));
   });
-  it('creates both new accounts public by default before any explicit privacy choice', async () => {
+  it('creates accounts private until they supply a birthday', async () => {
     for (const id of createdIds) {
-      // Creation defaults were captured before beforeEach makes an explicit choice.
-      expect(creationPrivacy.get(id)).toBe(false);
+      // Creation defaults were captured before beforeEach supplies an adult birthday.
+      expect(creationPrivacy.get(id)).toBe(true);
     }
   });
   it('preserves existing private and public choices when other profile fields change', async () => {

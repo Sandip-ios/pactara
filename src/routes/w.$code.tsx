@@ -33,6 +33,7 @@ export const Route = createFileRoute("/w/$code")({
         { name: "twitter:card", content: loaderData ? "summary_large_image" : "summary" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
+        { name: "robots", content: "noindex" },
         ...(loaderData
           ? [
               { property: "og:image", content: `${SHARE_ORIGIN}/api/public/og/workout/${params.code}` },
@@ -169,8 +170,8 @@ function SharedWorkoutPage() {
       ) : (
         <>
           <div className="flex flex-col gap-4 px-4 pb-[190px] pt-3">
-            <div className="flex items-center gap-2.5">
-              <FeedAvatar url={workout.ownerAvatarUrl} color={workout.ownerAvatarColor} name={workout.ownerFirstName} size={36} />
+            {workout.ownerIdentityVisible && <div className="flex items-center gap-2.5">
+              <FeedAvatar url={workout.ownerAvatarUrl} color={workout.ownerAvatarColor} name={workout.ownerFirstName ?? "Someone"} size={36} />
               <span className="text-[14px]" style={{ color: W.stone }}>
                 {isOwner ? (
                   <span className="font-bold" style={{ color: W.ink }}>
@@ -185,7 +186,7 @@ function SharedWorkoutPage() {
                   </>
                 )}
               </span>
-            </div>
+            </div>}
             <div className="flex flex-col gap-1.5">
               <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.6px]">{workout.name}</h1>
               <span className="flex items-center gap-1.5 text-[14px]" style={{ color: W.stone }}>

@@ -21,7 +21,7 @@ describe.skipIf(!process.env["SUPABASE_SERVICE_ROLE_KEY"])("library comment acce
         const session = await request<{ access_token: string }>("/auth/v1/token?grant_type=password", key, "POST", { email, password });
         const account = accounts[i];
         if (account) account.token = session.access_token;
-        await request(`/rest/v1/profiles?id=eq.${user.id}`, key, "PATCH", { app_version: "new", new_version_enabled: true, is_private: false, birthday: null });
+        await request(`/rest/v1/profiles?id=eq.${user.id}`, key, "PATCH", { app_version: "new", new_version_enabled: true, is_private: false, birthday: "1990-01-01" });
       }
       const [author, viewer, blocked] = accounts;
       if (!author || !viewer || !blocked) throw new Error("Missing test accounts");

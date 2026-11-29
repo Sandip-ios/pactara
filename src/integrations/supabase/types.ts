@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -3208,6 +3203,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_my_plan_quiz: { Args: never; Returns: Json }
       get_my_post_audience: { Args: never; Returns: Json }
       get_new_home_checkins: { Args: { _ids: string[] }; Returns: Json }
       get_new_home_refs: {
@@ -3368,6 +3364,7 @@ export type Database = {
         Returns: boolean
       }
       safety_visible: { Args: { _author: string }; Returns: boolean }
+      save_my_plan_quiz: { Args: { answers: Json }; Returns: undefined }
       search_discover_people: { Args: { query_text: string }; Returns: Json }
       set_profile_privacy: { Args: { private: boolean }; Returns: undefined }
       set_social_post_audience: {
@@ -3575,3 +3572,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

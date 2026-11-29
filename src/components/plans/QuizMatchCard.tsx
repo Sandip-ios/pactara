@@ -38,8 +38,9 @@ function readLocal(userId: string): SavedQuiz | null {
 async function loadSavedQuiz(userId: string): Promise<SavedQuiz | null> {
   let profile: SavedQuiz | null = null;
   try {
-    const { data } = await supabase.from("profiles").select("plan_quiz").eq("id", userId).maybeSingle();
-    profile = parseSavedQuiz(data?.plan_quiz ?? null);
+    const { data, error } = await supabase.rpc("get_my_plan_quiz");
+    if (error) throw error;
+    profile = parseSavedQuiz(data);
   } catch {
     /* the local copy still answers */
   }
@@ -68,7 +69,8 @@ export function useSaveQuizResult() {
       /* ignore */
     }
     try {
-      await supabase.from("profiles").update({ plan_quiz: row }).eq("id", userId);
+      const { error } = await supabase.rpc("save_my_plan_quiz", { answers: row });
+      if (error) throw error;
     } catch {
       /* the local copy covers this device */
     }

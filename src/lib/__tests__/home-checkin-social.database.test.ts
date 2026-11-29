@@ -61,7 +61,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
       const email = randomUUID() + "@example.com";
       const password = randomUUID();
       const user = await admin<{ id: string }>("/auth/v1/admin/users", "POST", { email, password, email_confirm: true, user_metadata: { name } });
-      await admin("/rest/v1/profiles?id=eq." + user.id, "PATCH", { name, app_version: "new", new_version_enabled: true, is_private: false });
+      await admin("/rest/v1/profiles?id=eq." + user.id, "PATCH", { name, app_version: "new", new_version_enabled: true, is_private: false, birthday: "1990-01-01" });
       const session = await req<{ access_token: string }>("/auth/v1/token?grant_type=password", key(), "POST", { email, password });
       const account = { id: user.id, token: session.access_token, name };
       users.push(account);

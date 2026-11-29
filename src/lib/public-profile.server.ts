@@ -31,8 +31,8 @@ export async function loadPublicProfile(handle: string, avatarSize = 192, avatar
   const row = await findProfileRow(handle);
   const state = profileState(row);
   if (state === 'unavailable' || !row) return { state: 'unavailable' };
+  if (state === 'private') return buildPublicProfile(row, { avatarUrl: null, plan: null, posts: [] });
   const avatarUrl = await signAvatar(row.avatar_url, avatarSize, avatarFormat);
-  if (state === 'private') return buildPublicProfile(row, { avatarUrl, plan: null, posts: [] });
   const [plan, posts] = await Promise.all([activePlan(row.id), publicPosts(row.id)]);
   return buildPublicProfile(row, { avatarUrl, plan, posts });
 }

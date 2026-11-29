@@ -204,6 +204,13 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       source: "in_app",
       deleted_at: new Date().toISOString(),
     });
+    try {
+      const { deleteAccountArtifacts } = await import("@/lib/account-deletion.server");
+      await deleteAccountArtifacts(supabaseAdmin, userId);
+    } catch (cleanupError) {
+      // The helper isolates API failures; this also guards unexpected ones.
+      console.error("[account-delete] artifact cleanup failed", cleanupError);
+    }
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (error) throw new Error(error.message);
     return { ok: true };
