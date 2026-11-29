@@ -361,5 +361,6 @@
 - [x] Full suite: 1563 tests across 143 files passed; typecheck and preview build clean. Not published.
 
 ## Phase 7 screen 2: Pick your username
+- [x] Review fixes verified in WebKit: title one line at 390 (36px) and 375 (34px), both 800/−0.8px/1.05; progress bars both x=58 to 366 at 390; keyboard input/status/Or try/chips visible above pinned Continue (bottom 496 with viewport 508), content scrollable. All five un-* captures refreshed/reviewed at 2×. Full suite 1571 passed; both temporary members and profiles removed. Unpublished.
 - [x] Add persisted step selection, checked name-based prefill/suggestions, debounced input and unique-race handling; align intro progress and keyboard-safe Continue.
 - [x] WebKit iPhone 14 at 390×844/2×: four requested public/qa/un-* captures reviewed; available/taken, keyboard viewport 508px (Continue bottom 496px), Back, persisted resume, save/readback and existing-username skip verified. Both temporary draft members and their profiles removed. Full suite 1571 tests across 144 files passed; typecheck and preview build clean. Unpublished.

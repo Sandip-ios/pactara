@@ -19,6 +19,30 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
   const [viewport, setViewport] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
   const generation = useRef(0);
   const initialized = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const revealInput = () => {
+    const content = contentRef.current;
+    const fields = fieldsRef.current;
+    const input = inputRef.current;
+    if (!content || !fields || !input) return;
+    const bounds = content.getBoundingClientRect();
+    const fieldBounds = fields.getBoundingClientRect();
+    const inputBounds = input.getBoundingClientRect();
+    // Reveal the whole input/status/suggestions group when it fits. Otherwise
+    // reveal the input first; the remaining fields stay reachable by scrolling.
+    if (fieldBounds.height + 24 <= content.clientHeight) {
+      content.scrollTop += Math.max(0, fieldBounds.bottom - bounds.bottom + 24);
+    } else {
+      content.scrollTop += inputBounds.top - bounds.top - 12;
+    }
+  };
+  useEffect(() => {
+    if (!viewport?.keyboard || document.activeElement !== inputRef.current) return;
+    const frame = requestAnimationFrame(revealInput);
+    return () => cancelAnimationFrame(frame);
+  }, [viewport?.height, viewport?.keyboard, viewport?.top]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -66,16 +90,18 @@ export function PickUsernameScreen({ steps, onBack, onComplete }: { steps: First
   const invalid = state === 'taken' || state === 'invalid';
   return <div className="redesign-step3 new-pick-username" style={viewport ? { height: viewport.height, top: viewport.top, bottom: 'auto' } : undefined}>
     <FirstOpenProgress steps={steps} step="username" onBack={onBack} />
-    <div className="new-username-content">
+    <div className="new-username-content" ref={contentRef}>
       <h1>Pick your username</h1>
       <p>New in Pactara: people can find and tag you. We made this from your name. Change it now or any time.</p>
-      <div className={`new-username-input${invalid ? ' invalid' : ''}`}><span>@</span><input aria-label="Username" aria-invalid={invalid} aria-describedby="username-status" value={value} onChange={e => change(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={!initialized.current || busy} />{state === 'available' && <Check aria-label="Available" />}</div>
+      <div className="new-username-fields" ref={fieldsRef}>
+      <div className={`new-username-input${invalid ? ' invalid' : ''}`}><span>@</span><input ref={inputRef} onFocus={() => { requestAnimationFrame(revealInput); }} aria-label="Username" aria-invalid={invalid} aria-describedby="username-status" value={value} onChange={e => change(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={!initialized.current || busy} />{state === 'available' && <Check aria-label="Available" />}</div>
       <div id="username-status" aria-live="polite" className={`new-username-status${invalid || error ? ' error' : ''}`}>
         {(invalid || error) && <CircleX />}
         {error || (state === 'available' ? "It's available." : state === 'taken' ? 'That username is taken. Try one of these:' : state === 'invalid' ? 'Use 3 to 30 letters, numbers, dots or underscores.' : '')}
       </div>
       {state !== 'taken' && suggestions.length > 0 && <div className="new-username-or">Or try</div>}
       <div className={`new-username-chips${state === 'taken' ? ' taken' : ''}`}>{suggestions.map(name => <Button key={name} variant="outline" className="new-username-chip" disabled={busy} onClick={() => change(name)}>{name}</Button>)}</div>
+      </div>
     </div>
     <div className={`new-username-footer${viewport?.keyboard ? ' keyboard' : ''}`}><Button className="new-username-continue" onClick={save} disabled={state !== 'available' || busy}>Continue<ArrowRight /></Button></div>
   </div>;
