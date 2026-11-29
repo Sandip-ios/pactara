@@ -42,11 +42,13 @@ export function canInteract(actor: string, author: string, blocked: ReadonlySet<
 /**
  * Founder dashboard title for a report. Crew reports name the crew in the preview
  * and meta line, so the title says "a crew" instead of repeating the owner's name.
- * A reporter with no name reads "A member" so the title never starts with "reported".
+ * A reporter or reported member with no name reads "A member" so the title never
+ * starts or ends with a blank.
  */
-export function reportTitle(targetType: string, reporterName: string | null | undefined, reportedName: string): string {
-  const reporter = reporterName && reporterName.trim() ? reporterName.trim() : 'A member';
-  return targetType === 'crew' ? `${reporter} reported a crew` : `${reporter} reported ${reportedName}`;
+export function reportTitle(targetType: string, reporterName: string | null | undefined, reportedName: string | null | undefined): string {
+  const named = (value: string | null | undefined) => (value && value.trim() ? value.trim() : 'A member');
+  const reporter = named(reporterName);
+  return targetType === 'crew' ? `${reporter} reported a crew` : `${reporter} reported ${named(reportedName)}`;
 }
 
 export function reportAge(createdAt: string, now = Date.now()) {

@@ -88,6 +88,14 @@ describe('bilateral member safety', () => {
       expect(reportTitle('user', name, 'Maya Owner')).toBe('A member reported Maya Owner');
     }
   });
+  it('reads "A member" when the reported member has no name, so no title ends blank', () => {
+    for (const name of ['', '   ', null, undefined]) {
+      expect(reportTitle('post', 'José', name)).toBe('José reported A member');
+      expect(reportTitle('comment', 'José', name)).toBe('José reported A member');
+      expect(reportTitle('user', 'José', name)).toBe('José reported A member');
+      expect(reportTitle('crew', 'José', name)).toBe('José reported a crew');
+    }
+  });
   it('flags reports at the 24-hour review deadline', () => {
     const created = '2026-11-23T03:00:00Z';
     expect(reportAge(created, Date.parse('2026-11-24T02:59:59Z'))).toEqual({ hours: 23, overdue: false });
