@@ -64,3 +64,62 @@ input.new-signup-field:focus, .new-signup-password:focus-within { border: 1.5px 
 /* The signup steps sit at z-index 90, so the photo sheet and its scrim go above them (same as the birthday sheet). */
 .new-signup-photo-sheet { z-index: 100; }
 body:has(.new-signup-photo-sheet) [data-vaul-overlay] { z-index: 99; }
+
+/* Method */
+.new-signup-methods { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+.new-signup-method { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 18px; border-radius: 18px; border: 1px solid #DDDDDD; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04); color: inherit; font: inherit; cursor: pointer; }
+.new-signup-method:active { background: #FAF8FF; }
+.new-signup-method-icon { width: 48px; height: 48px; border-radius: 12px; background: #EDE4FF; color: #7C3AED; display: flex; align-items: center; justify-content: center; }
+.new-signup-method-icon.ink { background: #F4F2EF; color: #141218; }
+.new-signup-method-text { min-width: 0; }
+.new-signup-method-text strong { display: block; font-size: 17px; font-weight: 700; color: #222222; }
+.new-signup-method-text small { display: block; margin-top: 3px; font-size: 14px; color: #717171; line-height: 1.4; }
+.new-signup-method-arrow { color: #7C3AED; flex-shrink: 0; }
+
+/* Name your crew */
+.new-signup-field.new-signup-crew-name { margin-top: 28px; }
+.new-signup-optional { font-weight: 500; color: #A8A29E; letter-spacing: 0; }
+textarea.new-signup-field.new-signup-textarea { height: 96px; padding: 14px 16px; font-size: 16px; resize: none; font-family: inherit; line-height: 1.4; }
+textarea.new-signup-field:focus { border: 1.5px solid #7C3AED; }
+.new-signup-note { margin-top: 20px; display: flex; gap: 10px; align-items: flex-start; padding: 14px; border-radius: 14px; background: #F7F5F2; font-size: 13px; color: #57534E; line-height: 1.45; }
+.new-signup-note svg { flex-shrink: 0; margin-top: 1px; }
+
+/* Pact length */
+.new-signup-pacts { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.new-signup-pact { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 6px; border-radius: 16px; border: 1px solid #ECECEC; background: #FFFFFF; color: #141218; font: inherit; cursor: pointer; }
+.new-signup-pact strong { font-size: 18px; font-weight: 800; }
+.new-signup-pact small { font-size: 13px; color: #6B6660; }
+.new-signup-pact em { font-style: normal; margin-top: 4px; font-size: 11px; font-weight: 700; }
+.new-signup-pact.selected { background: #EDE4FF; border: 2px solid #7C3AED; color: #7C3AED; padding: 15px 5px; }
+.new-signup-pact.selected small { color: #7C3AED; }
+.new-signup-pact-custom { margin-top: 12px; width: 100%; height: 54px; border-radius: 16px; border: 2px dashed #D6D3D1; background: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; color: #57534E; cursor: pointer; }
+
+/* Members say */
+.new-signup-reviews { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.new-signup-review { padding: 16px; border-radius: 16px; background: #F1EEF7; }
+.new-signup-review-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6B6660; flex-wrap: wrap; }
+.new-signup-stars { display: inline-flex; gap: 2px; }
+.new-signup-review p { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: #141218; }
+
+/* Invite */
+.new-signup-invite-pills { margin-top: 24px; display: flex; gap: 10px; }
+.new-signup-invite-pills .new-signup-pill { height: 44px; border-radius: 22px; padding: 0 18px; background: #EDE4FF; color: #7C3AED; font-size: 15px; font-weight: 700; gap: 8px; }
+.new-signup-invite-pills .new-signup-pill:hover { background: #E4D8FF; }
+.new-signup-section { margin-top: 28px; }
+.new-signup-contacts { margin: 8px 0 0; padding: 0; list-style: none; }
+.new-signup-contacts li { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #F0EDE9; }
+.new-signup-contact-avatar { width: 40px; height: 40px; border-radius: 50%; background: #EDE4FF; color: #7C3AED; font-weight: 800; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.new-signup-contact-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.new-signup-contact-name { min-width: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-signup-contact-name small { display: block; font-size: 13px; font-weight: 500; color: #6B6660; overflow: hidden; text-overflow: ellipsis; }
+.new-signup-invite-pill { height: 34px; border-radius: 17px; padding: 0 14px; background: #7C3AED; color: #FFFFFF; font-size: 14px; font-weight: 700; gap: 4px; }
+.new-signup-invite-pill.done, .new-signup-invite-pill:disabled { background: #EDE4FF; color: #7C3AED; opacity: 1; }
+
+/* Notifications */
+.new-signup-notify .new-username-content h1 { font-size: 34px; }
+.new-signup-notify-card { margin-top: 24px; padding: 18px 14px; border-radius: 26px; background: linear-gradient(160deg, #C4B5FD, #7C3AED); display: flex; flex-direction: column; gap: 10px; }
+.new-signup-notify-row { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 18px; background: rgba(255,255,255,.92); font-size: 14px; color: #141218; line-height: 1.35; }
+.new-signup-notify-tile { width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; background: #7C3AED; color: #FFFFFF; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.new-signup-notify-row > div { min-width: 0; }
+.new-signup-notify-meta { font-size: 12px; color: #6B6660; }
+.new-signup-notify-meta strong { color: #141218; }

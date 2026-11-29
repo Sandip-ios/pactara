@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
 import { useServerFn } from '@tanstack/react-start';
 import { supabase } from '@/integrations/supabase/client';
 import { useAvatarPicker } from '@/components/profile/use-avatar-picker';
@@ -8,13 +9,16 @@ import { clearSignupResume, getSignupResume, saveSignupResume } from '@/lib/sign
 import { birthdayISO, type BirthdayParts } from '@/lib/birthday';
 import { savePickedUsername } from '@/lib/first-open';
 import { chooseProfilePrivacy } from '@/lib/follows.functions';
-import { joinGroupById, setMyName } from '@/lib/groups.functions';
+import { createGroupForUser, joinGroupById, renameGroup, setMyName, updateGroupCommitment } from '@/lib/groups.functions';
 import { saveMyTimezone } from '@/lib/daily-posts.functions';
-import { checkSignupUsername, finishNewSignupSetup } from '@/lib/new-signup.functions';
-import { ageBand, NEW_SIGNUP_RESUME_STEP, nextSignupStep, previousSignupStep, signupErrorKind, signupProgress, type AgeBand, type NewSignupStep } from '@/lib/new-signup';
+import { checkSignupUsername, finishNewSignupSetup, saveSignupCrewDetails } from '@/lib/new-signup.functions';
+import { inviteLinkFor } from '@/components/groups/GroupOverflowMenu';
+import { usePushPermission } from '@/lib/use-push-permission';
+import { ageBand, nextSignupStep, previousSignupStep, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
 import { PickUsernameScreen } from '../PickUsernameScreen';
 import { PickBirthdayScreen } from '../PickBirthdayScreen';
 import { PickPrivacyScreen } from '../PickPrivacyScreen';
+import { CrewNameScreen, InviteFriendsScreen, MembersSayScreen, MethodScreen, NotifyScreen, PactScreen, type SignupMethod } from './NewCrewSignupScreens';
 import { AccountScreen, NameScreen, PhotoScreen, TeenPrivateScreen, TooYoungScreen, WelcomeScreen, type AccountState } from './NewSignupScreens';
 import '../first-open.css';
 import './new-signup.css';
@@ -22,6 +26,14 @@ import './new-signup.css';
 type Draft = { step: NewSignupStep; name: string; username: string | null; birthday: BirthdayParts | null; isPrivate: boolean };
 const DRAFT_KEY = 'new-signup-draft';
 const EMPTY: Draft = { step: 'welcome', name: '', username: null, birthday: null, isPrivate: true };
+/** Start a crew progress, kept per device after the account exists so a reopened app resumes with the same crew. */
+type CrewDraft = { id: string; created: boolean; name: string; about: string; goal: string; pact: PactChoice; custom: string; invited: { id: string; name: string }[] };
+const CREW_KEY = 'new-signup-crew';
+const newCrew = (): CrewDraft => ({ id: crypto.randomUUID(), created: false, name: '', about: '', goal: '', pact: 30, custom: '', invited: [] });
+function readCrew(): CrewDraft | null {
+  try { const raw = localStorage.getItem(CREW_KEY); return raw ? { ...newCrew(), ...(JSON.parse(raw) as Partial<CrewDraft>) } : null; } catch { return null; }
+}
+const clearCrew = () => { try { localStorage.removeItem(CREW_KEY); } catch { /* storage unavailable */ } };
 const PRE_ACCOUNT: NewSignupStep[] = ['welcome', 'name', 'username', 'birthday', 'too-young', 'privacy', 'teen', 'account'];
 function readDraft(): Draft {
   try { const raw = sessionStorage.getItem(DRAFT_KEY); if (raw) return { ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) }; } catch { /* storage unavailable */ }
@@ -51,14 +63,29 @@ export function NewSignupFlow() {
   const saveTz = useServerFn(saveMyTimezone);
   const avatar = useAvatarPicker(true);
   const cameraInput = useRef<HTMLInputElement>(null);
-  const [invitedGroupId] = useState<string | null>(() => (typeof window === 'undefined' ? null : getPendingInvite()));
+  const createCrew = useServerFn(createGroupForUser);
+  const renameCrew = useServerFn(renameGroup);
+  const updatePact = useServerFn(updateGroupCommitment);
+  const saveCrewDetails = useServerFn(saveSignupCrewDetails);
+  const push = usePushPermission();
+  const [invitedGroupId, setInvitedGroupId] = useState<string | null>(() => (typeof window === 'undefined' ? null : getPendingInvite()));
+  const [crew, setCrewState] = useState<CrewDraft | null>(null);
+  const setCrew = (next: CrewDraft) => { setCrewState(next); try { localStorage.setItem(CREW_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ } };
+  const path: SignupPath = invitedGroupId ? 'invited' : 'crew';
 
   useEffect(() => {
-    // Closing the app after the account exists resumes on the photo step.
-    if (getSignupResume()?.step === NEW_SIGNUP_RESUME_STEP) {
+    // Closing the app after the account exists resumes on the saved step.
+    const resume = getSignupResume();
+    const savedCrew = readCrew();
+    const step = resumeSignupStep(resume?.step, !!savedCrew?.created);
+    if (resume && step) {
       void supabase.auth.getSession().then(({ data }) => {
-        if (data.session) { setAccountExists(true); setDraft(d => ({ ...d, step: 'photo' })); }
-        else clearSignupResume();
+        if (data.session) {
+          setAccountExists(true);
+          if (resume.groupId) setInvitedGroupId(resume.groupId);
+          if (savedCrew) setCrewState(savedCrew);
+          setDraft(d => ({ ...d, name: resume.firstName ?? d.name, step }));
+        } else { clearSignupResume(); clearCrew(); }
         setReady(true);
       });
       return;
@@ -68,15 +95,19 @@ export function NewSignupFlow() {
     setReady(true);
   }, []);
   useEffect(() => {
-    if (!ready || accountExists) return;
+    if (!ready) return;
+    if (accountExists) {
+      if (resumeSignupStep(resumeStepKey(draft.step), true)) saveSignupResume({ step: resumeStepKey(draft.step), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}) });
+      return;
+    }
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
-  }, [draft, ready, accountExists]);
+  }, [draft, ready, accountExists, invitedGroupId]);
 
   if (!ready) return <div className="redesign-step3 new-first-open-shell" />;
   const band: AgeBand | null = draft.birthday ? ageBand(draft.birthday, new Date()) : null;
   const go = (step: NewSignupStep) => setDraft(d => ({ ...d, step }));
-  const back = () => go(previousSignupStep(draft.step, band));
-  const progress = (step: NewSignupStep) => ({ ...signupProgress(step, band), label: 'Signup progress' });
+  const back = () => go(previousSignupStep(draft.step, band, path));
+  const progress = (step: NewSignupStep) => ({ ...signupProgress(step, band, path), label: 'Signup progress' });
   const check = async (candidate: string) => (await checkName({ data: { candidate } })).available;
 
   const createAccount = async (email: string, password: string) => {
@@ -102,7 +133,7 @@ export function NewSignupFlow() {
     // The account exists from here on: save what was picked before it existed.
     setAccountExists(true);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
-    saveSignupResume({ step: NEW_SIGNUP_RESUME_STEP, firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}) });
+    saveSignupResume({ step: resumeStepKey('photo'), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}) });
     let taken = false;
     try {
       await waitForToken();
@@ -128,13 +159,61 @@ export function NewSignupFlow() {
     go(taken ? 'username' : 'photo');
   };
 
-  const finish = async () => {
+  /** Leaves the signup for good: Home (optionally on a crew) or Find a crew. */
+  const leave = async (to: '/home' | '/crews', groupId?: string) => {
+    setBusy(true);
+    clearSignupResume();
+    clearCrew();
+    try {
+      localStorage.setItem('show-intro-paywall', '1');
+      if (groupId) localStorage.setItem('active-group-id', groupId);
+    } catch { /* storage unavailable */ }
+    await navigate({ to, replace: true });
+  };
+  const finishPhoto = async () => {
     setBusy(true);
     try { await avatar.savePending(); } catch { /* photo stays optional */ }
-    clearSignupResume();
-    try { localStorage.setItem('show-intro-paywall', '1'); } catch { /* storage unavailable */ }
-    await navigate({ to: '/home', replace: true });
+    setBusy(false);
+    // Invitees already joined their crew; everyone else picks how to stay accountable.
+    if (path === 'invited') await leave('/home');
+    else go('method');
   };
+  const pickMethod = (m: SignupMethod) => {
+    if (m === 'crew') { if (!crew) setCrew(newCrew()); go('crew-name'); }
+    else void leave(m === 'join' ? '/crews' : '/home');
+  };
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try { await work(); } catch (err) { console.error('Crew setup failed', err); toast.error(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.'); }
+    finally { setBusy(false); }
+  };
+  const submitCrewName = (d: { name: string; about: string; goal: string }) => void run(async () => {
+    const current = crew ?? newCrew();
+    if (current.created) {
+      if (d.name !== current.name) await renameCrew({ data: { groupId: current.id, name: d.name } });
+      await saveCrewDetails({ data: { groupId: current.id, about: d.about, goal: d.goal } });
+    }
+    setCrew({ ...current, ...d });
+    go('pact');
+  });
+  const submitPact = (pact: PactChoice, custom: string, days: number) => void run(async () => {
+    const current = crew ?? newCrew();
+    if (current.created) {
+      await updatePact({ data: { groupId: current.id, durationDays: days, frequency: 'daily', daysPerWeek: 7 } });
+    } else {
+      // The crew id is fixed for this signup, so a retry after a lost reply cannot make a second crew.
+      try { await createCrew({ data: { id: current.id, name: current.name, emoji: '🔥', durationDays: days, frequency: 'daily', daysPerWeek: 7, kind: 'group' } }); }
+      catch (err) { if (!(err instanceof Error && /duplicate key/i.test(err.message))) throw err; }
+      if (current.about || current.goal) await saveCrewDetails({ data: { groupId: current.id, about: current.about, goal: current.goal } }).catch(e => console.error('Crew details save failed', e));
+    }
+    setCrew({ ...current, created: true, pact, custom });
+    go('members');
+  });
+  const turnOnNotifications = () => void run(async () => {
+    await push.request().catch(() => undefined);
+    if (crew) await leave('/home', crew.id);
+  });
 
   const noop = async () => undefined;
   const shell = (screen: React.ReactNode) => <div className="redesign-step3 new-first-open-shell">{screen}</div>;
@@ -161,9 +240,15 @@ export function NewSignupFlow() {
       void navigate({ to: '/login' });
     }} />);
     case 'photo': return shell(<>
-      <PhotoScreen progress={progress('photo')} preview={avatar.preview} uploading={avatar.uploading} busy={busy} onPickLibrary={avatar.pick} onPickCamera={() => cameraInput.current?.click()} onSkip={() => void finish()} onDone={() => void finish()} />
+      <PhotoScreen progress={progress('photo')} preview={avatar.preview} uploading={avatar.uploading} busy={busy} onPickLibrary={avatar.pick} onPickCamera={() => cameraInput.current?.click()} onSkip={() => void finishPhoto()} onDone={() => void finishPhoto()} />
       <input ref={avatar.input} type="file" accept="image/*" hidden onChange={avatar.onChange} />
       <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={avatar.onChange} />
     </>);
+    case 'method': return shell(<MethodScreen progress={progress('method')} busy={busy} onPick={pickMethod} />);
+    case 'crew-name': return shell(<CrewNameScreen progress={progress('crew-name')} busy={busy} initial={{ name: crew?.name ?? '', about: crew?.about ?? '', goal: crew?.goal ?? '' }} onBack={back} onSubmit={submitCrewName} />);
+    case 'pact': return shell(<PactScreen progress={progress('pact')} busy={busy} initial={crew?.pact ?? 30} initialCustom={crew?.custom ?? ''} onBack={back} onSubmit={submitPact} />);
+    case 'members': return shell(<MembersSayScreen progress={progress('members')} onBack={back} onContinue={() => go('invite')} />);
+    case 'invite': return crew ? shell(<InviteFriendsScreen progress={progress('invite')} crewName={crew.name} link={inviteLinkFor(crew.id)} invited={crew.invited.map(i => i.id)} onInvited={c => setCrew({ ...crew, invited: [...crew.invited.filter(i => i.id !== c.id), { id: c.id, name: c.name }] })} onBack={back} onContinue={() => go('notify')} />) : null;
+    case 'notify': return crew ? shell(<NotifyScreen progress={progress('notify')} crewName={crew.name} invitedNames={crew.invited.map(i => i.name)} busy={busy} onBack={back} onAllow={turnOnNotifications} onSkip={() => void leave('/home', crew.id)} />) : null;
   }
 }

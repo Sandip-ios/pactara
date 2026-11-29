@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, Check, House, Link as LinkIcon, Lock, Search, Share, Star, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import type { ProgressOverride } from '../FirstOpenProgress';
+import { ContinueButton, SignupStep } from './NewSignupScreens';
+import { EARLY_MEMBER_REVIEWS } from '@/lib/early-member-reviews';
+import { inviteContinueLabel, pactDays, sampleCheckInName, type PactChoice } from '@/lib/new-signup';
+import { loadContacts, sendInvite, type DeviceContact } from '@/lib/contacts';
+import { shareLink } from '@/lib/share-link';
+
+const METHODS = [
+  { key: 'crew', Icon: Users, title: 'Start a crew with my people', text: 'Make a private crew and invite friends. They join right away.' },
+  { key: 'join', Icon: Search, title: 'Join a crew', text: "Find a crew that's already going and ask to join." },
+  { key: 'solo', Icon: House, title: 'Not now, just me', text: 'Follow people and start a plan. Add a crew whenever you\'re ready.' },
+] as const;
+export type SignupMethod = (typeof METHODS)[number]['key'];
+
+export function MethodScreen({ progress, busy, onPick }: { progress: ProgressOverride; busy: boolean; onPick: (m: SignupMethod) => void }) {
+  return <SignupStep progress={progress} footer={null}>
+    <h1 className="new-signup-wrap">How do you want to stay accountable?</h1>
+    <p>Pick one. You can change this any time.</p>
+    <div className="new-signup-methods">{METHODS.map(({ key, Icon, title, text }) =>
+      <button key={key} type="button" className="new-signup-method" disabled={busy} onClick={() => onPick(key)}>
+        <span className={`new-signup-method-icon${key === 'solo' ? ' ink' : ''}`}><Icon size={24} aria-hidden="true" /></span>
+        <span className="new-signup-method-text"><strong>{title}</strong><small>{text}</small></span>
+        <ArrowRight size={20} className="new-signup-method-arrow" aria-hidden="true" />
+      </button>)}
+    </div>
+  </SignupStep>;
+}
+
+export type CrewDetails = { name: string; about: string; goal: string };
+export function CrewNameScreen({ progress, initial, busy, onBack, onSubmit }: { progress: ProgressOverride; initial: CrewDetails; busy: boolean; onBack: () => void; onSubmit: (d: CrewDetails) => void }) {
+  const [d, setD] = useState(initial);
+  const ok = d.name.trim().length > 0 && !busy;
+  return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton disabled={!ok} busy={busy} onClick={() => ok && onSubmit({ name: d.name.trim(), about: d.about.trim(), goal: d.goal.trim() })} />}>
+    <h1 className="new-signup-wrap">Name your crew</h1>
+    <p>Everyone in it sets their own goal. You can add yours here or later.</p>
+    <input aria-label="Crew name" className="new-signup-field new-signup-crew-name" placeholder="Crew name" maxLength={80} value={d.name} onChange={e => setD({ ...d, name: e.target.value })} />
+    <label className="new-signup-label" htmlFor="signup-crew-about">WHAT'S IT ABOUT? <span className="new-signup-optional">Optional</span></label>
+    <textarea id="signup-crew-about" className="new-signup-field new-signup-textarea" placeholder="Shows on your crew card in Find a crew" maxLength={120} value={d.about} onChange={e => setD({ ...d, about: e.target.value })} />
+    <label className="new-signup-label" htmlFor="signup-crew-goal">YOUR GOAL IN THIS CREW <span className="new-signup-optional">Optional</span></label>
+    <input id="signup-crew-goal" className="new-signup-field" placeholder='Like "Bench 185 by spring"' maxLength={80} value={d.goal} onChange={e => setD({ ...d, goal: e.target.value })} />
+    <div className="new-signup-note"><Lock size={16} aria-hidden="true" /><span>Private crew. Anyone can find it, only members see inside. You run it, so you approve people who ask to join. Friends you invite join right away.</span></div>
+  </SignupStep>;
+}
+
+const PACTS = [{ val: 30, sub: '1 month' }, { val: 60, sub: '2 months' }, { val: 90, sub: '3 months' }] as const;
+export function PactScreen({ progress, initial, initialCustom, busy, onBack, onSubmit }: { progress: ProgressOverride; initial: PactChoice; initialCustom: string; busy: boolean; onBack: () => void; onSubmit: (choice: PactChoice, custom: string, days: number) => void }) {
+  const [choice, setChoice] = useState<PactChoice>(initial);
+  const [custom, setCustom] = useState(initialCustom);
+  const days = pactDays(choice, custom);
+  return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton disabled={days === null || busy} busy={busy} onClick={() => days !== null && onSubmit(choice, custom, days)} />}>
+    <h1 className="new-signup-wrap">How long is your pact?</h1>
+    <p>We recommend 30 days to build a lasting habit.</p>
+    <div className="new-signup-pacts" role="radiogroup" aria-label="Pact length">{PACTS.map(p =>
+      <button key={p.val} type="button" role="radio" aria-checked={choice === p.val} className={`new-signup-pact${choice === p.val ? ' selected' : ''}`} onClick={() => setChoice(p.val)}>
+        <strong>{p.val} days</strong><small>{p.sub}</small>{p.val === 30 && <em>Recommended</em>}
+      </button>)}
+    </div>
+    {choice === 'custom'
+      ? <><label className="new-signup-label" htmlFor="signup-pact-days">NUMBER OF DAYS</label>
+        <input id="signup-pact-days" className="new-signup-field" inputMode="numeric" placeholder="e.g. 45" maxLength={3} value={custom} autoFocus onChange={e => setCustom(e.target.value.replace(/\D/g, ''))} />
+        {custom && days === null && <div className="new-signup-short">Pick 1 to 365 days.</div>}</>
+      : <button type="button" className="new-signup-pact-custom" onClick={() => setChoice('custom')}>Custom duration</button>}
+  </SignupStep>;
+}
+
+export function MembersSayScreen({ progress, onBack, onContinue }: { progress: ProgressOverride; onBack: () => void; onContinue: () => void }) {
+  return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton onClick={onContinue} />}>
+    <h1 className="new-signup-wrap">What early members are saying</h1>
+    <div className="new-signup-reviews">{EARLY_MEMBER_REVIEWS.map(r =>
+      <div key={r.name} className="new-signup-review">
+        <div className="new-signup-review-head">
+          <span className="new-signup-stars" aria-label={`${r.stars} out of 5 stars`}>{[0, 1, 2, 3, 4].map(i => <Star key={i} size={16} fill={i < r.stars ? '#E9B949' : 'none'} stroke={i < r.stars ? '#E9B949' : '#D6D0C4'} aria-hidden="true" />)}</span>
+          <span>{r.name}, {r.date}</span>
+        </div>
+        <p>{r.text}</p>
+      </div>)}
+    </div>
+  </SignupStep>;
+}
+
+const INVITE_TEXT = 'Accept your invite to my Pactara crew!';
+export function InviteFriendsScreen({ progress, crewName, link, invited, onInvited, onBack, onContinue }: { progress: ProgressOverride; crewName: string; link: string; invited: string[]; onInvited: (contact: DeviceContact) => void; onBack: () => void; onContinue: () => void }) {
+  const [contacts, setContacts] = useState<DeviceContact[] | null>(null);
+  useEffect(() => {
+    // Only a real device address book is shown; on the web or without permission the section stays out.
+    let live = true;
+    void loadContacts().then(r => { if (live && r.status === 'ok') setContacts(r.contacts.filter(c => c.phone || c.email)); });
+    return () => { live = false; };
+  }, []);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast.success('Invite link copied'); } catch { toast.error('Could not copy invite link'); }
+  };
+  const share = async () => {
+    const out = await shareLink({ title: `Join ${crewName} on Pactara`, text: INVITE_TEXT, url: link });
+    if (out === 'copied') toast.success('Invite link copied');
+    if (out === 'failed') toast.error('Could not share the invite link');
+  };
+  const invite = async (c: DeviceContact) => {
+    const res = await sendInvite(c, `${INVITE_TEXT} ${link}`);
+    if (res.ok) onInvited(c); else toast.error(res.reason);
+  };
+  const count = invited.length;
+  return <SignupStep progress={progress} onBack={onBack} footer={<>
+    <ContinueButton onClick={onContinue}>{inviteContinueLabel(count)}</ContinueButton>
+    <Button variant="ghost" className="new-signup-text-button" onClick={onContinue}>Skip for now</Button>
+  </>}>
+    <h1 className="new-signup-wrap">Invite friends to {crewName}</h1>
+    <p>Anyone you invite joins right away. No approval needed.</p>
+    <div className="new-signup-invite-pills">
+      <Button className="new-signup-pill" onClick={() => void copy()}><LinkIcon size={18} aria-hidden="true" />Copy link</Button>
+      <Button className="new-signup-pill" onClick={() => void share()}><Share size={18} aria-hidden="true" />Share</Button>
+    </div>
+    {contacts && contacts.length > 0 && <>
+      <div className="new-signup-label new-signup-section">FROM YOUR CONTACTS</div>
+      <ul className="new-signup-contacts">{contacts.map(c => {
+        const done = invited.includes(c.id);
+        return <li key={c.id}>
+          <span className="new-signup-contact-avatar" aria-hidden="true">{c.photo ? <img src={c.photo} alt="" /> : c.name.slice(0, 1).toUpperCase()}</span>
+          <span className="new-signup-contact-name">{c.name}<small>{c.phone ?? c.email}</small></span>
+          <Button className={`new-signup-invite-pill${done ? ' done' : ''}`} disabled={done} onClick={() => void invite(c)}>{done ? <><Check size={14} aria-hidden="true" />Invited</> : 'Invite'}</Button>
+        </li>;
+      })}</ul>
+    </>}
+  </SignupStep>;
+}
+
+export function NotifyScreen({ progress, crewName, invitedNames, busy, onBack, onAllow, onSkip }: { progress: ProgressOverride; crewName: string; invitedNames: string[]; busy: boolean; onBack: () => void; onAllow: () => void; onSkip: () => void }) {
+  const first = sampleCheckInName(invitedNames);
+  const rows = [
+    { time: 'now', text: `${first} just checked in. 1 of 3 in today.` },
+    { time: '2m ago', text: 'Sam cheered your check-in 🔥' },
+    { time: '9:00 PM', text: "2 of 3 are in. Don't break the streak." },
+  ];
+  return <SignupStep progress={progress} onBack={busy ? undefined : onBack} className="new-signup-notify" footer={<>
+    <ContinueButton busy={busy} disabled={busy} onClick={onAllow}>Turn on notifications</ContinueButton>
+    <Button variant="ghost" className="new-signup-text-button" disabled={busy} onClick={onSkip}>Not now</Button>
+  </>}>
+    <h1 className="new-signup-wrap">Know the moment your crew checks in</h1>
+    <p>Real accountability happens in real time. Don't miss a beat.</p>
+    <div className="new-signup-notify-card" aria-label="Sample notifications">{rows.map(r =>
+      <div key={r.time} className="new-signup-notify-row">
+        <span className="new-signup-notify-tile" aria-hidden="true">P</span>
+        <div><div className="new-signup-notify-meta"><strong>{crewName}</strong> · {r.time}</div><div>{r.text}</div></div>
+      </div>)}
+    </div>
+    <div className="new-signup-teen-note">You can change this in Settings any time.</div>
+  </SignupStep>;
+}

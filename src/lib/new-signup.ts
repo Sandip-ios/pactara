@@ -1,35 +1,66 @@
 // New signup (Phase 7, part 1A): pure step, age and validation rules.
 import { birthdayAge, type BirthdayParts } from './birthday';
 
-export type NewSignupStep = 'welcome' | 'name' | 'username' | 'birthday' | 'too-young' | 'privacy' | 'teen' | 'account' | 'photo';
+export type NewSignupStep = 'welcome' | 'name' | 'username' | 'birthday' | 'too-young' | 'privacy' | 'teen' | 'account' | 'photo'
+  | 'method' | 'crew-name' | 'pact' | 'members' | 'invite' | 'notify';
+/** 'invited' ends at Photo (the invite's crew is joined); 'crew' continues to Method and Start a crew. */
+export type SignupPath = 'invited' | 'crew';
+export const CREW_STEPS: NewSignupStep[] = ['method', 'crew-name', 'pact', 'members', 'invite', 'notify'];
 export type AgeBand = 'under13' | 'teen' | 'adult';
 export const NEW_SIGNUP_FLAG = 'new_signup_enabled';
-export const NEW_SIGNUP_RESUME_STEP = 'new-photo';
 
 export function ageBand(value: BirthdayParts, today: Date): AgeBand {
   const age = birthdayAge(value, today);
   return age < 13 ? 'under13' : age < 18 ? 'teen' : 'adult';
 }
 /** The progress-bar steps for this person's path (Welcome and Too young are not counted). */
-export function signupSteps(band: AgeBand | null): NewSignupStep[] {
-  return ['name', 'username', 'birthday', band === 'teen' ? 'teen' : 'privacy', 'account', 'photo'];
+export function signupSteps(band: AgeBand | null, path: SignupPath = 'invited'): NewSignupStep[] {
+  const base: NewSignupStep[] = ['name', 'username', 'birthday', band === 'teen' ? 'teen' : 'privacy', 'account', 'photo'];
+  return path === 'crew' ? [...base, ...CREW_STEPS] : base;
 }
-export function signupProgress(step: NewSignupStep, band: AgeBand | null) {
-  const steps = signupSteps(band);
+export function signupProgress(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited') {
+  const steps = signupSteps(band, path);
   const index = steps.indexOf(step);
   return { index: index + 1, total: steps.length };
 }
-export function nextSignupStep(step: NewSignupStep, band: AgeBand | null): NewSignupStep {
+export function nextSignupStep(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited'): NewSignupStep {
   if (step === 'welcome') return 'name';
   if (step === 'birthday') return band === 'under13' ? 'too-young' : band === 'teen' ? 'teen' : 'privacy';
-  const steps = signupSteps(band);
-  return steps[steps.indexOf(step) + 1] ?? 'photo';
+  const steps = signupSteps(band, path);
+  return steps[steps.indexOf(step) + 1] ?? step;
 }
-export function previousSignupStep(step: NewSignupStep, band: AgeBand | null): NewSignupStep {
+export function previousSignupStep(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited'): NewSignupStep {
   if (step === 'name') return 'welcome';
   if (step === 'too-young') return 'birthday';
-  const steps = signupSteps(band);
+  const steps = signupSteps(band, path);
   return steps[steps.indexOf(step) - 1] ?? 'welcome';
+}
+/** Steps after the account exists that a reopened app can resume on (Photo has no back step). */
+export const RESUMABLE_STEPS: NewSignupStep[] = ['photo', ...CREW_STEPS];
+/** True for a resume saved by the new signup (any step after the account exists). */
+export const isNewSignupResume = (key: string | undefined) => resumeSignupStep(key, true) !== null;
+export const resumeStepKey = (step: NewSignupStep) => `new-${step}`;
+/** Maps a saved resume key to a step; crew steps after Name need the created crew, otherwise Method. */
+export function resumeSignupStep(key: string | undefined, hasCrew: boolean): NewSignupStep | null {
+  if (!key?.startsWith('new-')) return null;
+  const step = key.slice(4) as NewSignupStep;
+  if (!RESUMABLE_STEPS.includes(step)) return null;
+  if (['members', 'invite', 'notify'].includes(step) && !hasCrew) return 'method';
+  return step;
+}
+export type PactChoice = 30 | 60 | 90 | 'custom';
+/** Pact length in days, or null while a custom value is not a whole number from 1 to 365. */
+export function pactDays(choice: PactChoice, custom: string): number | null {
+  if (choice !== 'custom') return choice;
+  if (!/^\d{1,3}$/.test(custom.trim())) return null;
+  const n = Number(custom.trim());
+  return n >= 1 && n <= 365 ? n : null;
+}
+export const inviteContinueLabel = (count: number) => (count > 0 ? `Continue (${count} invited)` : 'Continue');
+/** First name of the first person invited, for the sample notification; Kemi when nobody was invited. */
+export function sampleCheckInName(invitedNames: string[]) {
+  const first = invitedNames.map(n => n.trim().split(/\s+/)[0] ?? '').find(Boolean);
+  return first || 'Kemi';
 }
 export const validSignupEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 export const validSignupPassword = (password: string) => password.length >= 8;

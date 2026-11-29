@@ -32,3 +32,21 @@ export const finishNewSignupSetup = createServerFn({ method: 'POST' }).middlewar
     if (error) throw new Error('Could not finish setting up your account.');
     return { ok: true };
   });
+
+/** Saves the optional "What's it about" and owner goal for a crew made in the new signup (owner only). */
+export const saveSignupCrewDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ groupId: z.string().uuid(), about: z.string().max(120), goal: z.string().max(80) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: group } = await supabaseAdmin.from('groups').select('owner_id').eq('id', data.groupId).maybeSingle();
+    if (!group || group.owner_id !== context.userId) throw new Error('Only the crew owner can do this.');
+    const about = data.about.trim() || null;
+    const goal = data.goal.trim() || null;
+    const { error: aErr } = await supabaseAdmin.from('groups').update({ about } as never).eq('id', data.groupId);
+    if (aErr) throw new Error('Could not save your crew details.');
+    const { error: gErr } = await supabaseAdmin.from('group_members')
+      .update({ personal_goal: goal, personal_goal_set_at: goal ? new Date().toISOString() : null })
+      .eq('group_id', data.groupId).eq('user_id', context.userId);
+    if (gErr) throw new Error('Could not save your goal.');
+    return { ok: true };
+  });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageBand, canCreateAccount, nextSignupStep, previousSignupStep, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
+import { ageBand, canCreateAccount, inviteContinueLabel, isNewSignupResume, nextSignupStep, pactDays, previousSignupStep, resumeSignupStep, sampleCheckInName, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
 
 const today = new Date(2026, 10, 29);
 describe('new signup age bands', () => {
@@ -51,5 +51,48 @@ describe('email and password', () => {
     expect(signupErrorKind({ name: 'AuthRetryableFetchError', message: 'Failed to fetch' })).toBe('offline');
     expect(signupErrorKind(new Error('x'), false)).toBe('offline');
     expect(signupErrorKind(new Error('boom'))).toBe('other');
+  });
+});
+describe('part 1B: crew path', () => {
+  it('counts the Start a crew steps for people who were not invited', () => {
+    expect(signupSteps('adult', 'crew')).toEqual(['name', 'username', 'birthday', 'privacy', 'account', 'photo', 'method', 'crew-name', 'pact', 'members', 'invite', 'notify']);
+    expect(signupProgress('method', 'adult', 'crew')).toEqual({ index: 7, total: 12 });
+    expect(signupProgress('notify', 'teen', 'crew')).toEqual({ index: 12, total: 12 });
+    expect(signupSteps('teen', 'crew')[3]).toBe('teen');
+  });
+  it('keeps invitees ending at Photo', () => {
+    expect(signupProgress('photo', 'adult', 'invited')).toEqual({ index: 6, total: 6 });
+  });
+  it('moves through the crew steps in order', () => {
+    expect(nextSignupStep('photo', 'adult', 'crew')).toBe('method');
+    expect(nextSignupStep('pact', 'adult', 'crew')).toBe('members');
+    expect(previousSignupStep('crew-name', 'adult', 'crew')).toBe('method');
+    expect(previousSignupStep('notify', 'adult', 'crew')).toBe('invite');
+  });
+  it('resumes on the saved step, or Method when the crew is missing', () => {
+    expect(resumeSignupStep('new-photo', false)).toBe('photo');
+    expect(resumeSignupStep('new-pact', false)).toBe('pact');
+    expect(resumeSignupStep('new-invite', true)).toBe('invite');
+    expect(resumeSignupStep('new-invite', false)).toBe('method');
+    expect(resumeSignupStep('new-account', true)).toBeNull();
+    expect(resumeSignupStep('invite', true)).toBeNull();
+    expect(isNewSignupResume('new-notify')).toBe(true);
+    expect(isNewSignupResume('password')).toBe(false);
+  });
+  it('resolves the pact length', () => {
+    expect(pactDays(30, '')).toBe(30);
+    expect(pactDays(90, '5')).toBe(90);
+    expect(pactDays('custom', '45')).toBe(45);
+    expect(pactDays('custom', '365')).toBe(365);
+    expect(pactDays('custom', '0')).toBeNull();
+    expect(pactDays('custom', '366')).toBeNull();
+    expect(pactDays('custom', '')).toBeNull();
+    expect(pactDays('custom', '4.5')).toBeNull();
+  });
+  it('words the invite button and sample notification', () => {
+    expect(inviteContinueLabel(0)).toBe('Continue');
+    expect(inviteContinueLabel(2)).toBe('Continue (2 invited)');
+    expect(sampleCheckInName([])).toBe('Kemi');
+    expect(sampleCheckInName(['Ama Owusu', 'Ben'])).toBe('Ama');
   });
 });

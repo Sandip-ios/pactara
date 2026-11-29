@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { getPendingInvite, clearPendingInvite } from "@/lib/pending-invite";
 import { clearSignupResume, getSignupResume, saveSignupResume } from "@/lib/signup-resume";
-import { NEW_SIGNUP_RESUME_STEP } from "@/lib/new-signup";
+import { isNewSignupResume } from "@/lib/new-signup";
+import { EARLY_MEMBER_REVIEWS } from "@/lib/early-member-reviews";
 import { getNewSignupEnabled } from "@/lib/new-signup.functions";
 import { NewSignupFlow } from "@/components/redesign/signup/NewSignupFlow";
 
@@ -140,7 +141,7 @@ export const Route = createFileRoute("/signup")({
 function SignupRoute() {
   const { enabled } = Route.useLoaderData();
   const [newResume, setNewResume] = useState(false);
-  useEffect(() => { if (getSignupResume()?.step === NEW_SIGNUP_RESUME_STEP) setNewResume(true); }, []);
+  useEffect(() => { if (isNewSignupResume(getSignupResume()?.step)) setNewResume(true); }, []);
   return enabled || newResume ? <NewSignupFlow /> : <SignupFlow />;
 }
 
@@ -211,7 +212,7 @@ function SignupFlow() {
   // Someone who closed the app part-way through (after their account existed)
   // comes back to the same screen rather than restarting or landing on Home.
   // A resume saved by the new signup belongs to NewSignupFlow, never to this flow.
-  const [resume] = useState(() => { const saved = getSignupResume(); return saved && saved.step !== NEW_SIGNUP_RESUME_STEP ? saved : null; });
+  const [resume] = useState(() => { const saved = getSignupResume(); return saved && !isNewSignupResume(saved.step) ? saved : null; });
   // Reserved up-front so invite links point at the group's join screen even
   // though the group row is only created when signup finishes.
   const [pendingGroupId] = useState(
@@ -962,26 +963,7 @@ export function GoalStep({
 
 /* ------------ Step: Social Proof (interstitial) ------------ */
 export function CompanyStep({ onContinue, onBack, progress }: { onContinue: () => void; onBack: () => void; progress: number }) {
-  const reviews = [
-    {
-      name: "Marcus",
-      date: "June 28, 2026",
-      stars: 5,
-      text: "Been trying to stay consistent with workouts for years. Something about my group seeing when I miss a day just… works. Two weeks in and I haven't skipped once.",
-    },
-    {
-      name: "Priya",
-      date: "July 1, 2026",
-      stars: 4,
-      text: "Really solid app. Wish there were a few more filter options for the check-in videos, but the group accountability piece is exactly what I needed.",
-    },
-    {
-      name: "DJ",
-      date: "July 4, 2026",
-      stars: 5,
-      text: "My roommate and I started a group as a joke and now we're both 3 weeks into actually working out consistently for the first time ever. Didn't expect that.",
-    },
-  ];
+  const reviews = EARLY_MEMBER_REVIEWS;
 
   const Stars = ({ count = 5 }: { count?: number }) => (
     <div className="flex items-center gap-1">
