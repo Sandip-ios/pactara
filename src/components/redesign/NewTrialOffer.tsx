@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bell, Check, LockKeyholeOpen, Star, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
+import { isNative } from "@/lib/native";
 import { usePaywallPurchase, type PaywallPlan } from "@/lib/use-paywall-purchase";
 import {
   FALLBACK_PRICES,
   offerFinePrint,
+  decideOffer,
   offerTimeline,
-  trialDaysFromIntro,
   yearlySavingsPercent,
 } from "@/lib/trial-offer";
 import "./NewTrialOffer.css";
@@ -17,7 +18,7 @@ type Props = { onDismiss: () => void };
 export function NewTrialOffer({ onDismiss }: Props) {
   useHideBottomTabs();
   const [plan, setPlan] = useState<PaywallPlan>("yearly");
-  const { offerings, purchasing, error, subscribe, restore } = usePaywallPurchase(onDismiss);
+  const { offerings, loadingOfferings, purchasing, error, subscribe, restore } = usePaywallPurchase(onDismiss);
 
   const monthly = offerings?.monthly?.product ?? offerings?.monthlyProduct ?? null;
   const yearly = offerings?.annual?.product ?? offerings?.annualProduct ?? null;
@@ -28,9 +29,32 @@ export function NewTrialOffer({ onDismiss }: Props) {
     (typeof yearly?.price === "number" && yearly.price > 0 ? `$${(yearly.price / 12).toFixed(2)}` : FALLBACK_PRICES.yearlyPerMonth);
   const savings = offerings ? yearlySavingsPercent(monthly?.price, yearly?.price) : 49;
 
-  const selected = plan === "yearly" ? yearly : monthly;
-  const trialDays = trialDaysFromIntro(selected?.introPrice ?? null);
+  const native = isNative();
+  const decision = useMemo(
+    () => decideOffer({ native, yearlyIntro: yearly?.introPrice ?? null, monthlyIntro: monthly?.introPrice ?? null }),
+    [native, yearly, monthly],
+  );
+  const ready = !native || !loadingOfferings;
+
+  useEffect(() => {
+    if (!ready) return;
+    if (native) {
+      console.info("[trial-offer] intro offers read", {
+        yearly: { product: yearly?.identifier ?? null, intro: yearly?.introPrice ?? null },
+        monthly: { product: monthly?.identifier ?? null, intro: monthly?.introPrice ?? null },
+      });
+    }
+    // No free intro offer on iOS (or it couldn't be read): never promise a free week.
+    if (!decision.show) onDismiss();
+    else if (!decision.plans.includes(plan)) setPlan(decision.plans[0]);
+  }, [ready, decision]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const trialDays = decision.show ? decision.trialDays[plan] ?? decision.trialDays[decision.plans[0]] ?? 7 : 7;
   const timeline = useMemo(() => offerTimeline(new Date(), trialDays), [trialDays]);
+  const showPicker = decision.show && decision.plans.length > 1;
+  const onlyPlan = decision.show && decision.plans.length === 1 ? decision.plans[0] : null;
+
+  if (!ready || !decision.show) return <div className="nto-root" aria-hidden="true" />;
 
   return (
     <div className="nto-root" role="dialog" aria-modal="true" aria-label="How your free week works">
@@ -96,9 +120,10 @@ export function NewTrialOffer({ onDismiss }: Props) {
             </div>
           </div>
 
-          <div className="nto-plans" role="radiogroup" aria-label="Plan">
-            <button type="button" role="radio" aria-checked={plan === "yearly"} className="nto-plan" onClick={() => setPlan("yearly")}>
-              <span className="nto-radio" />
+          <div className="nto-plans" role={showPicker ? "radiogroup" : undefined} aria-label="Plan">
+            {(showPicker || onlyPlan === "yearly") && (
+            <button type="button" role={showPicker ? "radio" : undefined} aria-checked={plan === "yearly"} className="nto-plan" onClick={() => setPlan("yearly")}>
+              {showPicker && <span className="nto-radio" />}
               <span style={{ flex: 1 }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 16, fontWeight: 700 }}>Yearly</span>
@@ -111,8 +136,10 @@ export function NewTrialOffer({ onDismiss }: Props) {
                 <span style={{ fontSize: 13, color: "#6B6660" }}>/mo</span>
               </span>
             </button>
-            <button type="button" role="radio" aria-checked={plan === "monthly"} className="nto-plan" onClick={() => setPlan("monthly")}>
-              <span className="nto-radio" />
+            )}
+            {(showPicker || onlyPlan === "monthly") && (
+            <button type="button" role={showPicker ? "radio" : undefined} aria-checked={plan === "monthly"} className="nto-plan" onClick={() => setPlan("monthly")}>
+              {showPicker && <span className="nto-radio" />}
               <span style={{ flex: 1 }}>
                 <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>Monthly</span>
                 <span style={{ display: "block", fontSize: 13, color: "#6B6660", marginTop: 2 }}>Billed monthly</span>
@@ -122,6 +149,7 @@ export function NewTrialOffer({ onDismiss }: Props) {
                 <span style={{ fontSize: 13, color: "#6B6660" }}>/mo</span>
               </span>
             </button>
+            )}
           </div>
         </div>
       </div>

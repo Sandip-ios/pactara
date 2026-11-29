@@ -1,20 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { offerFinePrint, offerTimeline, trialDaysFromIntro, yearlySavingsPercent } from "../trial-offer";
+import { decideOffer, freeTrialDays, offerFinePrint, offerTimeline, yearlySavingsPercent } from "../trial-offer";
 import { isTrialReminderDue, trialReminderCopy, type TrialRow } from "../trial-reminder";
 import { trialFieldsForEvent } from "../revenuecat-trial-fields";
 
 describe("trial length", () => {
   it("reads a free 1-week intro offer as 7 days", () => {
-    expect(trialDaysFromIntro({ price: 0, periodUnit: "WEEK", periodNumberOfUnits: 1, cycles: 1 })).toBe(7);
+    expect(freeTrialDays({ price: 0, periodUnit: "WEEK", periodNumberOfUnits: 1, cycles: 1 })).toBe(7);
   });
   it("reads a 3-day intro offer", () => {
-    expect(trialDaysFromIntro({ price: 0, periodUnit: "DAY", periodNumberOfUnits: 3, cycles: 1 })).toBe(3);
+    expect(freeTrialDays({ price: 0, periodUnit: "DAY", periodNumberOfUnits: 3, cycles: 1 })).toBe(3);
   });
-  it("falls back to 7 days with no intro offer", () => {
-    expect(trialDaysFromIntro(null)).toBe(7);
+  it("no intro offer means no free trial (no 7-day fallback)", () => {
+    expect(freeTrialDays(null)).toBeNull();
   });
   it("a paid intro price is not a free trial", () => {
-    expect(trialDaysFromIntro({ price: 0.99, periodUnit: "MONTH", periodNumberOfUnits: 1, cycles: 1 })).toBe(7);
+    expect(freeTrialDays({ price: 0.99, periodUnit: "MONTH", periodNumberOfUnits: 1, cycles: 1 })).toBeNull();
+  });
+});
+
+describe("offer decision", () => {
+  const week = { price: 0, periodUnit: "WEEK", periodNumberOfUnits: 1, cycles: 1 };
+  it("a product without a free intro offer never produces free-week copy on iOS", () => {
+    expect(decideOffer({ native: true, yearlyIntro: null, monthlyIntro: null })).toEqual({ show: false });
+    expect(decideOffer({ native: true, yearlyIntro: { ...week, price: 1.99 }, monthlyIntro: undefined })).toEqual({ show: false });
+  });
+  it("only the plan with a free trial is offered", () => {
+    expect(decideOffer({ native: true, yearlyIntro: week, monthlyIntro: null })).toEqual({ show: true, plans: ["yearly"], trialDays: { yearly: 7 } });
+    expect(decideOffer({ native: true, yearlyIntro: null, monthlyIntro: week })).toEqual({ show: true, plans: ["monthly"], trialDays: { monthly: 7 } });
+  });
+  it("both plans when both have a free trial", () => {
+    expect(decideOffer({ native: true, yearlyIntro: week, monthlyIntro: week })).toMatchObject({ plans: ["yearly", "monthly"] });
+  });
+  it("web shows both plans with QA text", () => {
+    expect(decideOffer({ native: false, yearlyIntro: null, monthlyIntro: null })).toMatchObject({ show: true, plans: ["yearly", "monthly"] });
   });
 });
 

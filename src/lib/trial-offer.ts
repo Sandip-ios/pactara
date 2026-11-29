@@ -1,6 +1,7 @@
 // Pure rules for the new-version "How your free week works" offer.
 
-export const FALLBACK_TRIAL_DAYS = 7;
+/** Web only (no store): QA text assumes a 7-day trial. Never used on iOS. */
+export const WEB_QA_TRIAL_DAYS = 7;
 export const REMINDER_DAYS_BEFORE_END = 2;
 export const FALLBACK_PRICES = { monthly: "$12.99", yearly: "$79.99", yearlyPerMonth: "$6.67" } as const;
 
@@ -13,14 +14,41 @@ export type IntroOffer = {
 
 const UNIT_DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
 
-/** Free-trial length in days from a store product's intro offer; 7 when there is none. */
-export function trialDaysFromIntro(intro: IntroOffer): number {
-  if (!intro || intro.price !== 0) return FALLBACK_TRIAL_DAYS;
+/** Free-trial length in days from a store product's intro offer; null when there is no free intro offer. */
+export function freeTrialDays(intro: IntroOffer): number | null {
+  if (!intro || intro.price !== 0) return null;
   const unit = UNIT_DAYS[String(intro.periodUnit).toUpperCase()];
   const units = Number(intro.periodNumberOfUnits);
   const cycles = Number(intro.cycles) > 0 ? Number(intro.cycles) : 1;
-  if (!unit || !Number.isFinite(units) || units <= 0) return FALLBACK_TRIAL_DAYS;
+  if (!unit || !Number.isFinite(units) || units <= 0) return null;
   return unit * units * cycles;
+}
+
+export type OfferPlan = "yearly" | "monthly";
+export type OfferDecision =
+  | { show: false }
+  | { show: true; plans: OfferPlan[]; trialDays: Partial<Record<OfferPlan, number>> };
+
+/**
+ * Whether the "free week" offer may show, and with which plans.
+ * iOS: only plans whose product has a free intro offer; none → skip.
+ * Web (no store): both plans with QA text.
+ */
+export function decideOffer(input: {
+  native: boolean;
+  yearlyIntro: IntroOffer;
+  monthlyIntro: IntroOffer;
+}): OfferDecision {
+  if (!input.native) {
+    return { show: true, plans: ["yearly", "monthly"], trialDays: { yearly: WEB_QA_TRIAL_DAYS, monthly: WEB_QA_TRIAL_DAYS } };
+  }
+  const trialDays: Partial<Record<OfferPlan, number>> = {};
+  const y = freeTrialDays(input.yearlyIntro);
+  const m = freeTrialDays(input.monthlyIntro);
+  if (y) trialDays.yearly = y;
+  if (m) trialDays.monthly = m;
+  const plans = (["yearly", "monthly"] as const).filter((p) => trialDays[p]);
+  return plans.length ? { show: true, plans: [...plans], trialDays } : { show: false };
 }
 
 function addLocalDays(date: Date, days: number): Date {
