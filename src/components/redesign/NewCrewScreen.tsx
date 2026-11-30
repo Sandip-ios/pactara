@@ -36,6 +36,7 @@ import { JOIN_GOAL_MAX } from "@/lib/crew-join";
 import { Button } from "@/components/ui/button";
 import { newToastApi as toast } from "./new-toast";
 import { ACTIVITY_UNAVAILABLE } from "@/lib/activity-deeplink";
+import { useCrewChatViewport } from "./use-crew-chat-viewport";
 
 const BG = "#F5F2EE";
 const INK = "#1C1917";
@@ -135,6 +136,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   }, [groupId]);
 
   const group = data?.groups.find((item) => item.id === groupId);
+  const chatViewport = useCrewChatViewport(tab === "chat" && !!group, scrollRef);
   const relation = relationForGroup(groupId, partnerState);
   const displayName = relation?.name ?? group?.name ?? "Crew";
   const me = group?.members.find((member) => member.isYou);
@@ -166,8 +168,8 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
 
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
-      <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed inset-0 w-full overflow-y-auto overscroll-none ${tab === "chat" ? "" : "pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif" }}>
-        <header className="bg-white pt-new-top">
+      <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: chatViewport.top } : {}) }}>
+        <header className="shrink-0 bg-white pt-new-top">
           <div className="flex items-center justify-between px-4">
             <button type="button" aria-label="Back" onClick={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}>
               <ChevronLeft size={22} />
@@ -275,7 +277,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
           </main>
         )}
 
-        {tab === "chat" && <main><GroupChatView groupId={group.id} embedded crewName={displayName} /></main>}
+        {tab === "chat" && <main className="flex min-h-0 flex-1 overflow-hidden"><GroupChatView groupId={group.id} embedded crewName={displayName} keyboardOpen={chatViewport?.keyboardOpen ?? false} /></main>}
       </div>
 
       <NewSheet open={streakOpen} onOpenChange={setStreakOpen} title="Crew streak" description="Today's crew streak details">

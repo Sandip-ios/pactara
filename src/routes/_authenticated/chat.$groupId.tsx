@@ -47,7 +47,7 @@ function GroupChatPage() {
 }
 
 /** Existing crew chat, optionally embedded in the redesign's Chat tab. */
-export function GroupChatView({ groupId, embedded = false, crewName }: { groupId: string; embedded?: boolean; crewName?: string }) {
+export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpen = false }: { groupId: string; embedded?: boolean; crewName?: string; keyboardOpen?: boolean }) {
   const version = useAppVersion();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -79,6 +79,7 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
   }, [embedded]);
 
   useEffect(() => {
+    if (embedded) return;
     const vv = window.visualViewport;
     if (!vv) return;
     let raf = 0;
@@ -106,7 +107,7 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
       html.style.overflow = prevOverflow;
       document.body.style.overflow = prevBodyOverflow;
     };
-  }, []);
+  }, [embedded]);
 
   // Keep the active group in sync with the chat being viewed.
   useEffect(() => {
@@ -370,12 +371,12 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
 
   return (
     <div
-      className={embedded ? "flex flex-col" : "fixed inset-x-0 top-0 flex flex-col bg-white"}
-      style={{
+      className={embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "fixed inset-x-0 top-0 flex flex-col bg-white"}
+      style={embedded ? { fontFamily: "Inter, system-ui, sans-serif" } : {
         fontFamily: "Inter, system-ui, sans-serif",
         height: viewportHeight
-          ? `${embedded ? Math.max(320, viewportHeight - 228) : viewportHeight}px`
-          : embedded ? "calc(100dvh - 228px)" : "100dvh",
+          ? `${viewportHeight}px`
+          : "100dvh",
         transform: `translateY(${viewportTop}px)`,
         // Ease the resize so the chat glides with the keyboard instead of
         // snapping frame-by-frame.
@@ -657,7 +658,7 @@ export function GroupChatView({ groupId, embedded = false, crewName }: { groupId
         onSubmit={handleSubmit}
         className={embedded ? "shrink-0 border-t" : "shrink-0 bg-white border-t border-neutral-100 px-3 py-3"}
         style={embedded
-          ? { background: BG, borderColor: "#E7E3DE", padding: "10px 12px", paddingBottom: "calc(10px + env(safe-area-inset-bottom))" }
+          ? { background: BG, borderColor: "#E7E3DE", padding: "10px 12px", paddingBottom: keyboardOpen ? "10px" : "calc(10px + env(safe-area-inset-bottom))" }
           : { paddingBottom: "20px" }}
       >
         {pendingPreview && (

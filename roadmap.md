@@ -1,3 +1,7 @@
+# Crew Chat keyboard header fix
+- [x] New Chat-only visible viewport column and embedded flex layout; preserve standalone chat and Today/Posts scrolling. Add viewport geometry tests.
+- [x] Signed-in 390x844 closed/open keyboard captures saved only to public/qa/chat-kb; header at visual viewport top, latest message pinned, composer at visible bottom, Today/Posts scrolling preserved. Full suite: 1881 pass, 14 unrelated word-filter database failures (also reproduced in isolation); three viewport tests pass and preview validation clean. Temporary member/crew/messages/subscription removed; no seed or migration changes, no publication.
+
 # Approved Terms and confirmation capture
 - [x] Replace Terms exactly, preserve LegalPage, update Terms/Privacy titles only.
 - [x] Recaptured confirmation on actual NewHome/SocialPostCard through report controls with browser-only fixtures; captured and viewed Terms top and sections 5/6 at 390x844/2x. Approved text exact, 17 headings, 12 bullets, bold refund sentence and all 3 mailto links verified. Full suite: 1781 passed across 167 files including database checks. Temporary harness removed; zero accounts/profiles/reports remain. No publication.
