@@ -34,7 +34,7 @@ export function EndMealPlanConfirm({ open, onOpenChange, slug, name, week, weeks
     try {
       await end({ data: { slug } });
       qc.setQueryData<MealPlanPage | null>(["meal-plan-page", slug], (p) => (p ? { ...p, startedOn: null, startedAt: null } : p));
-      void qc.invalidateQueries({ queryKey: ["meal-plan-page", slug] });
+      void qc.invalidateQueries({ queryKey: ["meal-plan-page"] });
       for (const queryKey of CURRENT_MEAL_PLAN_KEYS) void qc.invalidateQueries({ queryKey });
       onOpenChange(false);
       newToastApi.success(`You ended ${name}`);
