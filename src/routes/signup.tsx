@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { getPendingInvite, clearPendingInvite } from "@/lib/pending-invite";
 import { clearSignupResume, getSignupResume, saveSignupResume } from "@/lib/signup-resume";
-import { isNewSignupResume, MIN_INVITED_FRIENDS, canContinueInviteStep } from "@/lib/new-signup";
+import { isNewSignupResume, canContinueInviteStep, inviteStepSubtitle } from "@/lib/new-signup";
 import { getNewSignupEnabled } from "@/lib/new-signup.functions";
 import { NewSignupFlow } from "@/components/redesign/signup/NewSignupFlow";
 
@@ -1505,7 +1505,7 @@ export function InviteStep({
         Build your crew
       </h1>
       <p className="mt-3 text-[16px]" style={{ color: TEXT_MUTED }}>
-        {friends.length} of {MAX_FRIENDS} added · add at least {MIN_INVITED_FRIENDS} — accountability works better with witnesses.
+        {inviteStepSubtitle(friends.length, MAX_FRIENDS)}
       </p>
       {contactError && (
         <p className="mt-3 text-[13px] leading-snug" style={{ color: AMBER_DEEP }}>

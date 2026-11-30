@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageBand, canContinueInviteStep, canCreateAccount, inviteContinueLabel, isNewSignupResume, MIN_INVITED_FRIENDS, nextSignupStep, pactDays, previousSignupStep, resumeSignupStep, sampleCheckInName, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
+import { ageBand, canContinueInviteStep, canCreateAccount, inviteContinueLabel, inviteStepSubtitle, isNewSignupResume, MIN_INVITED_FRIENDS, nextSignupStep, pactDays, previousSignupStep, resumeSignupStep, sampleCheckInName, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
 
 const today = new Date(2026, 10, 29);
 describe('new signup age bands', () => {
@@ -102,5 +102,14 @@ describe('"Build your crew" invite minimum', () => {
     expect(canContinueInviteStep(0)).toBe(false);
     expect(canContinueInviteStep(1)).toBe(true);
     expect(canContinueInviteStep(8)).toBe(true);
+  });
+  it('words the subtitle without an em dash', () => {
+    expect(inviteStepSubtitle(1, 8)).toBe(
+      '1 of 8 added · Add at least 1. Accountability works better with witnesses.',
+    );
+    expect(inviteStepSubtitle(0, 8)).toBe(
+      '0 of 8 added · Add at least 1. Accountability works better with witnesses.',
+    );
+    expect(inviteStepSubtitle(1, 8)).not.toContain('—');
   });
 });
