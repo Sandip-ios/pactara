@@ -1037,6 +1037,13 @@
       "when": 1795998339823,
       "tag": "0147_profile_checkins_tab",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1795998947311,
+      "tag": "0148_profile_checkins_include_ended_crews",
+      "breakpoints": true
     }
   ]
 }
