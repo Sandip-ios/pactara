@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { newToastApi as toast } from "./new-toast";
 import { ACTIVITY_UNAVAILABLE } from "@/lib/activity-deeplink";
 import { useCrewChatViewport } from "./use-crew-chat-viewport";
+import { ChatKeyboardDebug } from "./ChatKeyboardDebug"; // TODO: temporary, remove
 
 const BG = "#F5F2EE";
 const INK = "#1C1917";
@@ -278,6 +279,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
         )}
 
         {tab === "chat" && <main className="flex min-h-0 flex-1 overflow-hidden"><GroupChatView groupId={group.id} embedded crewName={displayName} keyboardOpen={chatViewport?.keyboardOpen ?? false} /></main>}
+        {tab === "chat" && group && <ChatKeyboardDebug keyboardOpen={chatViewport?.keyboardOpen ?? false} />}
       </div>
 
       <NewSheet open={streakOpen} onOpenChange={setStreakOpen} title="Crew streak" description="Today's crew streak details">
