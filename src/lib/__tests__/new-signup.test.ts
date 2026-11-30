@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageBand, canCreateAccount, inviteContinueLabel, isNewSignupResume, nextSignupStep, pactDays, previousSignupStep, resumeSignupStep, sampleCheckInName, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
+import { ageBand, canContinueInviteStep, canCreateAccount, inviteContinueLabel, isNewSignupResume, MIN_INVITED_FRIENDS, nextSignupStep, pactDays, previousSignupStep, resumeSignupStep, sampleCheckInName, showPasswordError, signupErrorKind, signupProgress, signupSteps, validSignupEmail } from '../new-signup';
 
 const today = new Date(2026, 10, 29);
 describe('new signup age bands', () => {
@@ -94,5 +94,13 @@ describe('part 1B: crew path', () => {
     expect(inviteContinueLabel(2)).toBe('Continue (2 invited)');
     expect(sampleCheckInName([])).toBe('Kemi');
     expect(sampleCheckInName(['Ama Owusu', 'Ben'])).toBe('Ama');
+  });
+});
+describe('"Build your crew" invite minimum', () => {
+  it('unlocks Continue after one invited person', () => {
+    expect(MIN_INVITED_FRIENDS).toBe(1);
+    expect(canContinueInviteStep(0)).toBe(false);
+    expect(canContinueInviteStep(1)).toBe(true);
+    expect(canContinueInviteStep(8)).toBe(true);
   });
 });

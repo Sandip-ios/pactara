@@ -56,6 +56,9 @@ export function pactDays(choice: PactChoice, custom: string): number | null {
   const n = Number(custom.trim());
   return n >= 1 && n <= 365 ? n : null;
 }
+/** "Build your crew": how many people must be invited before Continue unlocks. */
+export const MIN_INVITED_FRIENDS = 1;
+export const canContinueInviteStep = (count: number) => count >= MIN_INVITED_FRIENDS;
 export const inviteContinueLabel = (count: number) => (count > 0 ? `Continue (${count} invited)` : 'Continue');
 /** First name of the first person invited, for the sample notification; Kemi when nobody was invited. */
 export function sampleCheckInName(invitedNames: string[]) {

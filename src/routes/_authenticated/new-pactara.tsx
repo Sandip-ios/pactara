@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { crewRuleLabel } from "@/lib/streak-rules";
 import { useEffect, useMemo, useState } from "react";
 import { isNative } from "@/lib/native";
+import { canContinueInviteStep } from "@/lib/new-signup";
 import { ChevronLeft } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -199,7 +200,7 @@ function NewPactaraFlow() {
       case "goal":
         return personalGoal.trim().length > 0;
       case "invite":
-        return invitedFriends.length >= 2;
+        return canContinueInviteStep(invitedFriends.length);
       default:
         return true;
     }
