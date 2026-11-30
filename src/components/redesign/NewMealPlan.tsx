@@ -3,7 +3,7 @@ import { mealBackTarget } from "@/lib/meal-plan-back";
 import { notFound, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Play, Share, ShoppingBag, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, Play, Share, ShoppingBag, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { showTopMessage } from "@/components/workout/savedToast";
@@ -15,6 +15,8 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
 import { mealPlanArt } from "@/lib/meal-plan-art";
 import { NewConfirm } from "./NewConfirm";
+import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
+import { EndMealPlanConfirm, EndMealPlanRow } from "./EndMealPlanConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
@@ -208,6 +210,9 @@ function Overview({ ctx }: { ctx: Ctx }) {
   const version = useAppVersion();
   const [sharing, setSharing] = useState(false);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+  const myWeek = ctx.startedOn ? planToday(ctx.startedOn, ctx.today, plan.weeks).week : 0;
   const other = ctx.otherActive;
   const otherWeek = other ? planToday(other.startedOn, ctx.today, other.weeks).week : 0;
   const onStartTap = () => {
@@ -243,7 +248,9 @@ function Overview({ ctx }: { ctx: Ctx }) {
         <span className="absolute right-6 top-[96px] text-[88px] leading-none" aria-hidden>{art.emoji}</span>
         <div className="absolute left-4 right-4 flex justify-between" style={{ top: TOP }}>
           <Circle label="Back" onClick={ctx.exit}><ChevronLeft size={24} /></Circle>
-          <Circle label="Share" onClick={() => void share()}><Share size={20} /></Circle>
+          {ctx.startedOn
+            ? <Circle label="Meal plan options" onClick={() => setMenuOpen(true)}><MoreHorizontal size={22} /></Circle>
+            : <Circle label="Share" onClick={() => void share()}><Share size={20} /></Circle>}
         </div>
         <div className="relative">
           <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.5px]">{plan.name}</h1>
@@ -300,6 +307,13 @@ function Overview({ ctx }: { ctx: Ctx }) {
         error={start.isError ? "Couldn't start the plan. Try again." : null}
         onConfirm={() => start.mutate()}
       />
+      <NewSheet open={menuOpen} onOpenChange={setMenuOpen} title={plan.name} hideTitle>
+        <div data-plan-menu>
+          <NewSheetRow simple className={MENU_ROW} leading={<Share />} title="Share plan" trailing={<NewSheetChevron />} onClick={() => { setMenuOpen(false); void share(); }} />
+          <EndMealPlanRow className={MENU_ROW} onClick={() => { setMenuOpen(false); setEndOpen(true); }} />
+        </div>
+      </NewSheet>
+      <EndMealPlanConfirm open={endOpen} onOpenChange={setEndOpen} slug={ctx.slug} name={plan.name} week={myWeek} weeks={plan.weeks} />
     </Shell>
   );
 }
@@ -619,3 +633,6 @@ function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
   );
 }
 
+
+/** Same menu row styling as the workout plan options sheet. */
+const MENU_ROW = "!h-14 border-b-0 py-0";

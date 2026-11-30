@@ -51,6 +51,14 @@ export async function startMealPlan(context: Context, slug: string, startedOn: s
   return { startedOn, startedAt };
 }
 
+/** Ends the caller's current meal plan only when it is this slug; eaten ticks stay as history. */
+export async function endMealPlan(context: Context, slug: string): Promise<{ ok: true }> {
+  const { error } = await context.supabase.from("member_meal_plans")
+    .delete().eq("user_id", context.userId).eq("plan_slug", slug);
+  if (error) throw new Error("Could not end the plan");
+  return { ok: true };
+}
+
 export async function loadEaten(context: Context, slug: string, from: string, to: string): Promise<{ eaten_on: string; slot: MealSlot }[]> {
   const { data, error } = await context.supabase.from("meal_plan_eaten").select("eaten_on, slot")
     .eq("user_id", context.userId).eq("plan_slug", slug).gte("eaten_on", from).lte("eaten_on", to);
