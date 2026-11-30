@@ -10,6 +10,10 @@ boards are in `PactaraWidget/design/`), `App.entitlements` (now includes the
 App Group), the local plugin `native-plugins/pactara-widget`, and
 `native-shell/error.html`.
 
+The widget (and the lock screen countdown) turns to "streak at risk" at the
+member's daily reminder time or 6 PM, whichever is later, in their time zone:
+a 9 AM reminder switches at 6 PM, an 8 PM reminder at 8 PM.
+
 On José's Mac (open Terminal in the project folder):
 
 1. **Get the code and sync.** Run `npm install`, then `npx cap sync ios`,

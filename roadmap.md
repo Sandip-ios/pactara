@@ -7,7 +7,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Widget extension source (small, medium, lock circular/rectangular; Edit Widget crew picker; Ate it and Nudge App Intents; offline "Updated <time>"), `@pactara/widget` bridge plugin, running-workout snapshot, reloads on saves/background, one-time add-widget sheet on new Home.
 - [x] Approved boards saved and rendered: native-assets/ios/PactaraWidget/design/widgets.{py,html}.
 - [ ] José: build 1.5 (6) in Xcode per the README and test on a real iPhone (Swift can't be compiled here).
-- [ ] Owner decision: the default daily reminder is 9 AM, so members who never changed it see "streak at risk" from 9 AM.
+- [x] Widget "streak at risk" switches at max(member's reminder, 6 PM) local, never before 6 PM (9 AM default → 6 PM, 8 PM → 8 PM).
 
 # Crew Chat keyboard header fix
 - [x] New Chat-only visible viewport column and embedded flex layout; preserve standalone chat and Today/Posts scrolling. Add viewport geometry tests.

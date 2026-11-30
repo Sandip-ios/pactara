@@ -7,6 +7,7 @@ import {
   leftShort,
   nextMidnight,
   reminderMinutes,
+  atRiskMinutes,
   widgetPayload,
   widgetView,
   type WidgetCrew,
@@ -167,6 +168,23 @@ describe("payload timing", () => {
     const evening = widgetPayload(inputs({ plan, now: new Date("2026-11-30T23:30:00Z") }));
     expect(evening.view.state).toBe("at_risk");
     expect(evening.atRiskView).toBeNull();
+  });
+
+  it("a 9 AM reminder switches at 6 PM; before that the daytime state shows", () => {
+    const noon = widgetPayload(inputs({ plan, reminderTime: "09:00", now: new Date("2026-11-30T17:00:00Z") }));
+    expect(noon.view.state).toBe("today");
+    expect(noon.atRiskView?.state).toBe("at_risk");
+    expect(noon.reminderAt).toBe("2026-11-30T23:00:00.000Z");
+    expect(widgetPayload(inputs({ plan, reminderTime: "09:00", now: new Date("2026-11-30T23:00:00Z") })).view.state).toBe("at_risk");
+  });
+
+  it("an 8 PM reminder switches at 8 PM", () => {
+    const seven = widgetPayload(inputs({ plan, reminderTime: "20:00", now: new Date("2026-12-01T00:30:00Z") }));
+    expect(seven.view.state).toBe("today");
+    expect(seven.reminderAt).toBe("2026-12-01T01:00:00.000Z");
+    expect(widgetPayload(inputs({ plan, reminderTime: "20:00", now: new Date("2026-12-01T01:00:00Z") })).view.state).toBe("at_risk");
+    expect(atRiskMinutes("20:00")).toBe(20 * 60);
+    expect(atRiskMinutes("09:00")).toBe(18 * 60);
   });
 
   it("reminder time falls back to 6 PM", () => {

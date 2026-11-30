@@ -6,7 +6,7 @@
  * Priority (roadmap "Native build 1.5"): membership lapsed, then a running
  * workout, then the crew-ended message, then checked in (waiting / all in /
  * day complete), then workout done but not checked in, then rest day, then
- * the evening "streak at risk" (past the reminder time), then plan paused or
+ * the evening "streak at risk" (past max(reminder, 6 PM)), then plan paused or
  * finished, then what's next today.
  */
 
@@ -192,6 +192,11 @@ export function reminderMinutes(time: string | null | undefined): number {
   const h = Number(m[1]);
   const min = Number(m[2]);
   return h < 24 && min < 60 ? h * 60 + min : 18 * 60;
+}
+
+/** When the widget turns "streak at risk": the reminder time, never before 6 PM. */
+export function atRiskMinutes(time: string | null | undefined): number {
+  return Math.max(reminderMinutes(time), 18 * 60);
 }
 
 /** Wall-clock minutes since local midnight in a time zone. */
@@ -665,7 +670,7 @@ export type WidgetPayload = {
   crews: { id: string; name: string }[];
   groupId: string | null;
   view: WidgetView;
-  /** Switch to this at reminderAt when nothing else changes (null = no switch today). */
+  /** reminderAt is the at-risk switch: max(reminder, 6 PM) local. Switch to this at reminderAt when nothing else changes (null = no switch today). */
   atRiskView: WidgetView | null;
   /** Used when the phone says a workout is running and the view is not already that. */
   runningView: WidgetView | null;
@@ -674,7 +679,7 @@ export type WidgetPayload = {
 
 /** Everything GET /api/public/widget/today returns. */
 export function widgetPayload(i: WidgetInputs): WidgetPayload {
-  const reminderMin = reminderMinutes(i.reminderTime);
+  const reminderMin = atRiskMinutes(i.reminderTime);
   const nowMin = localMinutes(i.timezone, i.now);
   const pastReminder = nowMin >= reminderMin;
   const view = widgetView(i, { atRisk: pastReminder });

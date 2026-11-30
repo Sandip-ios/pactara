@@ -24,7 +24,7 @@ struct PactaraEntry: TimelineEntry {
 
 /// Timeline: a fetch about every 30 minutes, an entry every 5 minutes so the
 /// countdown stays right, the switch to "streak at risk" at the member's
-/// reminder time, and a fresh fetch just after midnight.
+/// reminder time or 6 PM, whichever is later, and a fresh fetch just after midnight.
 struct PactaraProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> PactaraEntry { .loading() }
 
