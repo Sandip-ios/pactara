@@ -626,13 +626,39 @@ async function computeUnreadTotal(supabase: SupabaseClient, userId: string): Pro
 export const getActivityUnreadCount = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth]).handler(async ({ context }) => ({ total: await computeUnreadTotal(context.supabase, context.userId) }));
 
+/** Last silent badge push per user (per server instance), for the 60s guard. */
+const lastBadgePushAt = new Map<string, number>();
+
 async function writeBadge(userId: string, count: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: prevRow } = await supabaseAdmin
+    .from("user_badge_counts" as never)
+    .select("count")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const previous = (prevRow as { count: number } | null)?.count ?? null;
   await supabaseAdmin
     .from("user_badge_counts" as never)
     .upsert({ user_id: userId, count, updated_at: new Date().toISOString() } as never, {
       onConflict: "user_id",
     });
+  // The native badge plugin may be missing, so correct the icon with a silent push.
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON) return;
+  try {
+    const { shouldSendBadgePush } = await import("./badge-push-rule");
+    const { data: rows } = await supabaseAdmin
+      .from("fcm_tokens" as never)
+      .select("token")
+      .eq("user_id", userId);
+    const tokens = ((rows ?? []) as Array<{ token: string }>).map((r) => r.token);
+    const now = Date.now();
+    if (!shouldSendBadgePush({ previous, next: count, tokenCount: tokens.length, lastSentAt: lastBadgePushAt.get(userId) ?? null, now })) return;
+    lastBadgePushAt.set(userId, now);
+    const { sendBadgeUpdate } = await import("./fcm.server");
+    await sendBadgeUpdate(tokens, count);
+  } catch (err) {
+    console.error("Silent badge push failed", err);
+  }
 }
 
 /** Recompute the app-icon badge from actual unread items (authoritative). */
