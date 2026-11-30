@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { buildFcmMessage, isInvalidFcmToken } from "../fcm.server";
+import { buildBadgeUpdateMessage, buildFcmMessage, isInvalidFcmToken } from "../fcm.server";
+
+describe("buildBadgeUpdateMessage", () => {
+  it.each([0, 1])("sends badge %i as an alert-type push with no visible notification", (badge) => {
+    const { message } = buildBadgeUpdateMessage("test-token", badge);
+    expect(message.token).toBe("test-token");
+    expect(message.apns.headers).toEqual({ "apns-push-type": "alert", "apns-priority": "10" });
+    expect(message.apns.payload).toEqual({ aps: { badge } });
+    expect(message.apns.payload.aps).not.toHaveProperty("alert");
+    expect(message.apns.payload.aps).not.toHaveProperty("sound");
+    expect(message.apns.payload.aps).not.toHaveProperty("content-available");
+    expect(message).not.toHaveProperty("notification");
+    expect(message).not.toHaveProperty("android");
+  });
+});
 
 describe("isInvalidFcmToken", () => {
   it("removes unregistered and missing tokens", () => {

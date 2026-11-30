@@ -204,10 +204,20 @@ export async function sendFcm(
   return { sent, expired };
 }
 
-/**
- * Silent push used to update the iOS app-icon badge (usually to clear it).
- * Carries no alert, so nothing is shown to the user.
- */
+/** Badge-only alert push: updates the icon without a banner or sound. */
+export function buildBadgeUpdateMessage(token: string, badge: number) {
+  return {
+    message: {
+      token,
+      apns: {
+        headers: { "apns-push-type": "alert", "apns-priority": "10" },
+        payload: { aps: { badge } },
+      },
+    },
+  };
+}
+
+/** Best-effort push used to update the iOS app-icon badge (usually to clear it). */
 export async function sendBadgeUpdate(tokens: string[], badge: number): Promise<void> {
   if (tokens.length === 0) return;
   const sa = loadServiceAccount();
@@ -217,22 +227,15 @@ export async function sendBadgeUpdate(tokens: string[], badge: number): Promise<
   await Promise.all(
     tokens.map(async (token) => {
       try {
-        await fetch(endpoint, {
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            message: {
-              token,
-              apns: {
-                headers: { "apns-push-type": "background", "apns-priority": "5" },
-                payload: { aps: { badge, "content-available": 1 } },
-              },
-            },
-          }),
+          body: JSON.stringify(buildBadgeUpdateMessage(token, badge)),
         });
+        console.info("[fcm] badge update", { token: token.slice(0, 8), status: res.status });
       } catch {
         // badge updates are best-effort
       }
