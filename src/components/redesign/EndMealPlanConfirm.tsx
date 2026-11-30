@@ -5,14 +5,15 @@ import { CircleX } from "lucide-react";
 import { endMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
 import { NewConfirm } from "./NewConfirm";
-import { NewSheetRow } from "./NewSheet";
+import { NewSheetMenuIcon, NewSheetRow } from "./NewSheet";
 import { newToastApi } from "./new-toast";
 
 /** Every query that reads the member's current meal plan. */
 const CURRENT_MEAL_PLAN_KEYS = [["profile-meal-plans"], ["today-meal"], ["meal-plan-eaten"], ["get-started"], ["meal-discover"], ["meal-plans"]];
 
 /** Destructive "End plan" row for meal plan option sheets (divider above, like the workout plan menu). */
-export function EndMealPlanRow({ onClick, className }: { onClick: () => void; className?: string }) {
+export function EndMealPlanRow({ onClick, className, menuIcon = false }: { onClick: () => void; className?: string; menuIcon?: boolean }) {
+  if (menuIcon) return <NewSheetRow simple destructive title="End plan" leading={<NewSheetMenuIcon><CircleX className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={onClick} />;
   return <>
     <div className="h-px" style={{ background: "#F0EDE9" }} />
     <NewSheetRow simple destructive className={className} leading={<CircleX className="text-[var(--new-destructive)]" />} title="End plan" onClick={onClick} />
