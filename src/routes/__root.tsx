@@ -195,6 +195,11 @@ function LaunchController() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Tells the boot watchdog in SplashScreen's inline script that the app mounted.
+  useEffect(() => {
+    (window as unknown as { __pactaraMounted?: boolean }).__pactaraMounted = true;
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const RELOAD_KEY = "__chunk_reload_at";

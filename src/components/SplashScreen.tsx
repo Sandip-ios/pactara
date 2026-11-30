@@ -36,7 +36,10 @@ export const LAUNCH_CAP_MS = 2500;
 export const LAUNCH_SAFETY_MS = 8000;
 export const LAUNCH_FADE_MS = 200;
 
-const SCRIPT = `(function(){
+export const BOOT_WATCHDOG_MS = 8000;
+
+export const SCRIPT = `(function(){
+try{setTimeout(function(){if(window.__pactaraMounted===true)return;if(navigator.onLine===false)return;try{var k='__pactara_boot_reload_at';var last=Number(sessionStorage.getItem(k)||0);var now=Date.now();if(last&&now-last<60000)return;sessionStorage.setItem(k,String(now));}catch(e){return;}location.reload();},Math.max(0,8000-performance.now()));}catch(e){}
 var el=document.getElementById('launch-screen');
 var cap=window.Capacitor;
 function hideNative(){try{if(cap&&cap.nativePromise){cap.nativePromise('SplashScreen','hide',{fadeOutDuration:0}).catch(function(){});}}catch(e){}}
