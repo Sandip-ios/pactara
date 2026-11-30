@@ -59,9 +59,9 @@ export function pactDays(choice: PactChoice, custom: string): number | null {
 /** "Build your crew": how many people must be invited before Continue unlocks. */
 export const MIN_INVITED_FRIENDS = 1;
 export const canContinueInviteStep = (count: number) => count >= MIN_INVITED_FRIENDS;
-/** "Build your crew" subtitle: how many added, the minimum, and why it matters. */
+/** "Build your crew" subtitle shown under the heading. */
 export const inviteStepSubtitle = (count: number, max: number) =>
-  `${count} of ${max} added · Add at least ${MIN_INVITED_FRIENDS}. Accountability works better with witnesses.`;
+  `${count} of ${max} added. Add at least one friend to keep you on track.`;
 export const inviteContinueLabel = (count: number) => (count > 0 ? `Continue (${count} invited)` : 'Continue');
 /** First name of the first person invited, for the sample notification; Kemi when nobody was invited. */
 export function sampleCheckInName(invitedNames: string[]) {

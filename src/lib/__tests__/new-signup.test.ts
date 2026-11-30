@@ -105,10 +105,10 @@ describe('"Build your crew" invite minimum', () => {
   });
   it('words the subtitle without an em dash', () => {
     expect(inviteStepSubtitle(1, 8)).toBe(
-      '1 of 8 added · Add at least 1. Accountability works better with witnesses.',
+      '1 of 8 added. Add at least one friend to keep you on track.',
     );
     expect(inviteStepSubtitle(0, 8)).toBe(
-      '0 of 8 added · Add at least 1. Accountability works better with witnesses.',
+      '0 of 8 added. Add at least one friend to keep you on track.',
     );
     expect(inviteStepSubtitle(1, 8)).not.toContain('—');
   });
