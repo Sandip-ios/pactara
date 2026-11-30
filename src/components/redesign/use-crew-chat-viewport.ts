@@ -4,6 +4,11 @@ export function crewChatViewport(height: number, offsetTop: number, layoutHeight
   return { height, top: offsetTop, keyboardOpen: layoutHeight - height > 150 };
 }
 
+/** True when iOS has scrolled the page (or visual viewport) away from the top. */
+export function pageScrolledAway(offsetTop: number, scrollY: number, scrollTop: number) {
+  return offsetTop > 0 || scrollY > 0 || scrollTop > 0;
+}
+
 /** Chat owns the visible viewport; only its message list may scroll. */
 export function useCrewChatViewport(active: boolean, ref: RefObject<HTMLDivElement | null>) {
   const [viewport, setViewport] = useState<ReturnType<typeof crewChatViewport> | null>(null);
@@ -11,14 +16,16 @@ export function useCrewChatViewport(active: boolean, ref: RefObject<HTMLDivEleme
     if (!active) return;
     const vv = window.visualViewport;
     const root = ref.current;
-    let raf = 0;
     const resetScroll = () => { if (root) root.scrollTop = 0; };
+    // Synchronous: undo any iOS page scroll in the same frame, then measure.
     const update = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        setViewport(crewChatViewport(vv?.height ?? window.innerHeight, vv?.offsetTop ?? 0, window.innerHeight));
-        resetScroll();
-      });
+      const se = document.scrollingElement;
+      if (pageScrolledAway(vv?.offsetTop ?? 0, window.scrollY, se?.scrollTop ?? 0)) {
+        window.scrollTo(0, 0);
+        if (se) se.scrollTop = 0;
+      }
+      setViewport(crewChatViewport(vv?.height ?? window.innerHeight, vv?.offsetTop ?? 0, window.innerHeight));
+      resetScroll();
     };
     const html = document.documentElement;
     const previousHtml = html.style.overflow;
@@ -31,7 +38,6 @@ export function useCrewChatViewport(active: boolean, ref: RefObject<HTMLDivEleme
     vv?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
     return () => {
-      cancelAnimationFrame(raf);
       root?.removeEventListener("scroll", resetScroll);
       vv?.removeEventListener("resize", update);
       vv?.removeEventListener("scroll", update);

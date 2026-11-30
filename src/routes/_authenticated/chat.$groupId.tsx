@@ -53,6 +53,19 @@ export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpe
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Embedded chat: open the keyboard without iOS scrolling the page (it fights
+  // the pinned crew screen). Only the first touch on an unfocused input.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!embedded || !input) return;
+    const onTouch = (e: TouchEvent) => {
+      if (document.activeElement === input) return;
+      e.preventDefault();
+      input.focus({ preventScroll: true });
+    };
+    input.addEventListener("touchstart", onTouch, { passive: false });
+    return () => input.removeEventListener("touchstart", onTouch);
+  }, [embedded]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");

@@ -37,7 +37,6 @@ import { Button } from "@/components/ui/button";
 import { newToastApi as toast } from "./new-toast";
 import { ACTIVITY_UNAVAILABLE } from "@/lib/activity-deeplink";
 import { useCrewChatViewport } from "./use-crew-chat-viewport";
-import { ChatKeyboardDebug } from "./ChatKeyboardDebug"; // TODO: temporary, remove
 
 const BG = "#F5F2EE";
 const INK = "#1C1917";
@@ -169,7 +168,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
 
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
-      <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: chatViewport.top } : {}) }}>
+      <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: 0, transform: chatViewport.top ? `translateY(${chatViewport.top}px)` : undefined, transition: "height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)" } : {}) }}>
         <header className="shrink-0 bg-white pt-new-top">
           <div className="flex items-center justify-between px-4">
             <button type="button" aria-label="Back" onClick={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}>
@@ -279,7 +278,6 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
         )}
 
         {tab === "chat" && <main className="flex min-h-0 flex-1 overflow-hidden"><GroupChatView groupId={group.id} embedded crewName={displayName} keyboardOpen={chatViewport?.keyboardOpen ?? false} /></main>}
-        {tab === "chat" && group && <ChatKeyboardDebug keyboardOpen={chatViewport?.keyboardOpen ?? false} />}
       </div>
 
       <NewSheet open={streakOpen} onOpenChange={setStreakOpen} title="Crew streak" description="Today's crew streak details">
