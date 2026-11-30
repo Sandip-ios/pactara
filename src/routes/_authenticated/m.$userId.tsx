@@ -19,5 +19,5 @@ function MemberProfilePage() {
   const { tab } = Route.useSearch();
   const navigate = Route.useNavigate();
   const version = useAppVersion();
-  return version === 'new' ? <NewMemberProfile key={userId} target={userId} tab={tab ?? 'posts'} onTab={t => void navigate({ search: t === 'posts' ? {} : { tab: t }, replace: true })} /> : <ProfileView userId={userId} />;
+  return version === 'new' ? <NewMemberProfile key={userId} target={userId} tab={tab ?? 'checkins'} onTab={t => void navigate({ search: t === 'checkins' ? {} : { tab: t }, replace: true })} /> : <ProfileView userId={userId} />;
 }

@@ -19,7 +19,7 @@ import { newToastApi as toast } from './new-toast';
 import { parseProfileTab, profileSections, type ProfileTab } from '@/lib/profile-plans';
 export { parseProfileTab, type ProfileTab };
 export const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
-  { key: 'posts', label: 'Posts' }, { key: 'workouts', label: 'Workouts' }, { key: 'meals', label: 'Meals' },
+  { key: 'checkins', label: 'Check-ins' }, { key: 'posts', label: 'Posts' }, { key: 'workouts', label: 'Workouts' }, { key: 'meals', label: 'Meals' },
 ];
 
 export function P51Header({ title, left, right }: { title: ReactNode; left: ReactNode; right: ReactNode }) {
@@ -212,7 +212,7 @@ export function ProfileSkeleton() {
       <div className="flex flex-col gap-2"><span className="p51-bone" style={{ width: 120, height: 14 }} /><span className="p51-bone" style={{ width: 220, height: 12 }} /></div>
       <div className="p51-buttons"><span className="p51-bone flex-1" style={{ height: 44 }} /><span className="p51-bone flex-1" style={{ height: 44 }} /></div>
     </section>
-    <P51Tabs tab="posts" muted />
+    <P51Tabs tab="checkins" muted />
     <div className="grid grid-cols-3 gap-[2px] pt-[2px]">{Array.from({ length: 6 }, (_, i) => <span key={i} className="aspect-[3/4] bg-[var(--new-header-border)]" />)}</div>
   </div>;
 }

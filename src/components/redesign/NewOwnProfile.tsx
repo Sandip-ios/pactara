@@ -14,6 +14,7 @@ import { profileGridTiles } from '@/lib/saved-posts';
 import { ownNewProfileOptions } from './profile-query';
 import { NewSheet, NewSheetChevron, NewSheetRow } from './NewSheet';
 import { NewAvatarFallback } from './NewAvatarFallback';
+import { ProfileCheckInsTab } from './ProfileCheckInsTab';
 import { FlatDumbbell, MealsTab, ProfileWorkoutsTab, P51InfoParts, P51Avatar, P51Header, P51PostsGrid, P51Stats, P51Tabs, shareLink, type ProfileTab } from './NewProfileParts';
 
 export function NewProfileAvatar({ url, size }: { url: string | null; size: 84 | 96 }) {
@@ -51,6 +52,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
     </section>
     <CompleteProfile bio={profile.bio} following={profile.following} posts={posts?.length ?? null} hasPhoto={!!profile.avatarUrl} />
     <P51Tabs tab={tab} onTab={onTab} />
+    {tab === 'checkins' && <ProfileCheckInsTab />}
     {tab === 'posts' && <P51PostsGrid tiles={posts ? profileGridTiles(posts, 'Your post') : undefined} emptyBody="Your workouts, meals and photos show up here." />}
     {tab === 'workouts' && <ProfileWorkoutsTab />}
     {tab === 'meals' && <MealsTab own />}

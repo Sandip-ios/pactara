@@ -16,5 +16,5 @@ function ProfilePage() {
   const version = useAppVersion();
   const { tab } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return version === 'new' ? <NewOwnProfile tab={tab ?? 'posts'} onTab={t => void navigate({ search: t === 'posts' ? {} : { tab: t }, replace: true })} /> : <ProfileView />;
+  return version === 'new' ? <NewOwnProfile tab={tab ?? 'checkins'} onTab={t => void navigate({ search: t === 'checkins' ? {} : { tab: t }, replace: true })} /> : <ProfileView />;
 }

@@ -26,7 +26,7 @@ describe('profile plan status', () => {
 describe('combined profile tabs', () => {
   it('maps old Plans links to Workouts', () => {
     expect(parseProfileTab('plans')).toBe('workouts');
-    expect(['posts', 'workouts', 'meals'].map(parseProfileTab)).toEqual(['posts', 'workouts', 'meals']);
+    expect(['checkins', 'posts', 'workouts', 'meals'].map(parseProfileTab)).toEqual(['checkins', 'posts', 'workouts', 'meals']);
     expect(parseProfileTab('unknown')).toBeNull();
   });
   it('maps the current meal plan to the same repeating local week as its page', () => {

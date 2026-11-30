@@ -26,10 +26,10 @@ export function profilePlanPriority(state: ProfilePlanStatus['state']): number {
   return state === 'current' || state === 'paused' ? 0 : 1;
 }
 /** Legacy profile plan links now open the combined Workouts tab. */
-export type ProfileTab = 'posts' | 'workouts' | 'meals';
+export type ProfileTab = 'checkins' | 'posts' | 'workouts' | 'meals';
 export function parseProfileTab(value: unknown): ProfileTab | null {
   if (value === 'plans') return 'workouts';
-  return value === 'posts' || value === 'workouts' || value === 'meals' ? value : null;
+  return value === 'checkins' || value === 'posts' || value === 'workouts' || value === 'meals' ? value : null;
 }
 
 /** Meal-plan storage retains only the current run, replacing it on a new start. */
