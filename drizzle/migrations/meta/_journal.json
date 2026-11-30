@@ -1044,6 +1044,13 @@
       "when": 1795998947311,
       "tag": "0148_profile_checkins_include_ended_crews",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796080278474,
+      "tag": "0149_create_widget_tokens",
+      "breakpoints": true
     }
   ]
 }

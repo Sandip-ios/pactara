@@ -1,3 +1,103 @@
+# Native build 1.5 (6): app badge, "Can't connect" screen, iPhone widgets
+
+One App Store build with three things. TestFlight already has 1.5 (5), so
+this one is **1.5 build 6**. Publish the web app first, then build.
+
+Files: `PactaraWidget/` (the widget extension: `PactaraWidget.swift`,
+`Provider.swift`, `Views.swift`, `Models.swift`, `Intents.swift`,
+`WidgetStore.swift`, `Info.plist`, `PactaraWidget.entitlements`; the approved
+boards are in `PactaraWidget/design/`), `App.entitlements` (now includes the
+App Group), the local plugin `native-plugins/pactara-widget`, and
+`native-shell/error.html`.
+
+On José's Mac (open Terminal in the project folder):
+
+1. **Get the code and sync.** Run `npm install`, then `npx cap sync ios`,
+   then `npx cap open ios`. Sync must report **14 plugins**, including
+   `@capawesome/capacitor-badge` and `@pactara/widget`. If it reports 12,
+   `includePlugins` in `capacitor.config.ts` is missing those two: add them
+   and sync again. Keep `native-plugins/pactara-widget` in the downloaded
+   source, like `pactara-photo-library`.
+2. **Version.** Select the blue **App** project → **App** target →
+   **General**. Set **Version** to `1.5` and **Build** to `6`.
+3. **App Group on the app.** **App** target → **Signing & Capabilities** →
+   **+ Capability** → **App Groups**. Click **+** and add
+   `group.app.pactara` (tick it). Keep every existing capability. If signing
+   is manual, add the App Group to the `app.pactara` App ID in the Apple
+   Developer site and regenerate the profile. The App Group is also listed in
+   `App.entitlements` here; if Xcode's own `App.entitlements` has no
+   `com.apple.security.application-groups`, copy that key from ours.
+4. **Add the widget extension.** Menu **File → New → Target…** → pick
+   **Widget Extension** → **Next**.
+   - Product Name: `PactaraWidget`
+   - Team: the same team as the App target
+   - Untick **Include Live Activity** and **Include Configuration App Intent**
+   - Embed in Application: **App**
+   - Click **Finish**, then **Don't Activate** when Xcode asks about the
+     scheme.
+5. **Widget target settings.** Select the **PactaraWidget** target:
+   - **General → Minimum Deployments: iOS 17.0** (the widget only; leave the
+     App target on iOS 15). Set **Version** `1.5` and **Build** `6` here too.
+   - **Signing & Capabilities**: tick **Automatically manage signing**, same
+     team (its App ID becomes `app.pactara.PactaraWidget`), then **+
+     Capability → App Groups** and tick `group.app.pactara`.
+6. **Use our files.** In the left sidebar, open the new `PactaraWidget`
+   folder Xcode made. Delete every `.swift` file Xcode put there (Move to
+   Trash). Drag all six `.swift` files from `native-assets/ios/PactaraWidget/`
+   into that folder; in the dialog tick **Copy items if needed** and only the
+   **PactaraWidget** target. Replace the contents of Xcode's
+   `PactaraWidget/Info.plist` and `PactaraWidget.entitlements` with ours
+   (open ours, select all, copy, paste). Do not add the `design` folder.
+7. **Build.** Pick the **App** scheme and your iPhone, **Product → Build**.
+   If Xcode says it cannot find `AppIntents` or `WidgetKit`, check step 5's
+   iOS 17.0 setting.
+8. **Test on a real iPhone (iOS 17 or later).**
+   - Run the app, sign in on the new version, check in once. After the posted
+     screen, Home offers "Keep your streak on your home screen" once: tap
+     **Show me how** and follow the three steps.
+   - Add the small and medium widgets to the Home Screen and the circular and
+     rectangular ones to the Lock Screen. They should match the boards in
+     `PactaraWidget/design/widgets.html` (open it in Safari, add
+     `?board=1` … `?board=8`).
+   - Long-press the widget → **Edit Widget** → **Crew**: pick another crew
+     (only useful if you're in more than one).
+   - Tap **Check in**: the app opens on the check-in for that crew. Tap
+     **Start**: the plan workout's page opens. Start a workout, leave the app:
+     the widget shows IN PROGRESS with a running timer and **Resume**.
+   - With a meal plan, tap **Ate it**: the widget updates without opening
+     the app. When you're in and a crewmate isn't, tap **Nudge them**: they
+     get the usual nudge push (still once per person per day).
+   - Turn on Airplane Mode and wait: the widget keeps the last day with
+     "Updated <time>". Sign out in the app: the widget shows "Sign in to see
+     your day".
+   - Badge: get a notification, check the red number on the app icon; open
+     the app and read it: the badge clears.
+   - Can't connect: turn on Airplane Mode, swipe the app away, open it. You
+     see the Pactara wordmark, "Can't connect" and **Try again**; it retries
+     once by itself. Turn Airplane Mode off and tap **Try again**.
+9. **If something doesn't work:**
+   - Widget says "Sign in to see your day" while signed in: the App Group is
+     missing or different on one of the two targets (steps 3 and 5). Both must
+     tick exactly `group.app.pactara`. Delete the app, run again, open it
+     once signed in (that's when it stores the widget key).
+   - Widget never leaves the grey placeholder: the phone can't reach
+     `https://pactara.lovable.app/api/public/widget/today`, or the web app
+     isn't published yet with this build's changes. Publish, then remove and
+     re-add the widget.
+   - Widget not in the widget gallery: the PactaraWidget target isn't
+     embedded in App (step 4), or the phone is on iOS 16 or earlier.
+   - The add-widget sheet never shows: it only shows in this build (older
+     builds have no widget bridge), on the new version, once per account.
+   - Sync reports 12 plugins: see step 1.
+   - Still the white screen offline instead of "Can't connect": check
+     `npx cap sync ios` copied `native-shell/error.html` (it lives next to
+     `index.html` in `ios/App/App/public`) and that `capacitor.config.json`
+     there has `"errorPath": "error.html"`.
+
+Before submitting: in App Store Connect, the new build needs no new privacy
+answers (the widget reads the same data the app shows and stores a revocable
+key on the phone).
+
 # Apple Health workout sync (needs a native rebuild)
 
 Health sync is iPhone only. The app reads workouts, not steps, heart rate,
@@ -13,7 +113,7 @@ On José's Mac:
    Run `npm install`, then `npx cap sync ios`, then `npx cap open ios`.
    The project already includes `@capgo/capacitor-health` 8.13.0, compatible
    with Capacitor 8. Keep the existing Capacitor configuration.
-   `npx cap sync ios` must report 12 plugins (11 before the Recents bridge), including
+   `npx cap sync ios` must report 14 plugins from build 1.5 (6) on (12 before it), including
    `@capgo/capacitor-health`. If it reports 9, or the Health plugin is missing,
    then `includePlugins` in `capacitor.config.ts` does not list it: add
    `"@capgo/capacitor-health"` to that array and run `npx cap sync ios` again.
@@ -266,7 +366,7 @@ In Xcode (open `ios/App/App.xcworkspace`):
 
 New posts use the local `@pactara/photo-library` Capacitor plugin for Recents and a separate photo/video camera. `@capawesome/capacitor-file-picker` alone cannot list the camera roll.
 
-1. Run `npm install`, then `npx cap sync ios`. It must report 12 plugins, including
+1. Run `npm install`, then `npx cap sync ios`. It must report 14 plugins from build 1.5 (6) on, including
    `@pactara/photo-library`, `@capawesome/capacitor-file-picker` and `@capgo/capacitor-health`.
    Keep `native-plugins/pactara-photo-library` in the downloaded source. The local package
    ships its Swift Package and podspec; Capacitor sync registers `PactaraPhotoLibrary`.

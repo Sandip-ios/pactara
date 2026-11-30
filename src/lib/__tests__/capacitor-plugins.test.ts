@@ -29,12 +29,7 @@ const NOT_NATIVE_PLUGINS = new Set([
 ]);
 
 // Plugins deliberately left out of `includePlugins`, with the reason.
-const EXCLUDED = new Map<string, string>([
-  [
-    "@capawesome/capacitor-badge",
-    "Imported by src/lib/badge-client.ts but never listed in includePlugins; the owner has not decided whether to add it, because that would make `npx cap sync ios` report 11 plugins.",
-  ],
-]);
+const EXCLUDED = new Map<string, string>([]);
 
 function includePluginsFrom(source: string): Set<string> {
   const start = source.indexOf("includePlugins: [");
@@ -71,7 +66,12 @@ describe("Capacitor includePlugins", () => {
     expect(listed.has("@capgo/capacitor-health")).toBe(true);
   });
 
+  it("includes the app badge and widget bridge plugins", () => {
+    expect(listed.has("@capawesome/capacitor-badge")).toBe(true);
+    expect(listed.has("@pactara/widget")).toBe(true);
+  });
+
   it("matches the plugin count the iPhone README promises", () => {
-    expect(listed.size).toBe(12);
+    expect(listed.size).toBe(14);
   });
 });

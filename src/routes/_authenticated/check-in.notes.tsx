@@ -28,6 +28,8 @@ import { HealthPostedStats } from '@/components/health/HealthUI';
 import { HealthPrompt } from '@/components/health/HealthPrompt';
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewCheckInPosted } from "@/components/redesign/NewCheckInPosted";
+import { reloadWidgets } from "@/lib/widget-bridge";
+import { markWidgetPromptDue } from "@/lib/widget-prompt";
 import { postedCrew } from "@/lib/new-posted";
 import { clearNewCheckIn, readNewCheckIn, writeNewCheckIn } from "@/lib/redesign-checkin";
 import { NewCheckInCompose, type ComposeCrewChip } from "@/components/redesign/NewCheckInCompose";
@@ -304,6 +306,9 @@ function NotesPage() {
     queryClient.invalidateQueries({ queryKey: ["home-crew"] });
     if (version === "new") {
       queryClient.invalidateQueries({ queryKey: ["groups-today"] });
+      // iPhone widget: redraw now, and offer the add-widget sheet once on Home.
+      reloadWidgets();
+      markWidgetPromptDue();
     }
     // Finishing the last day of a plan lands on the "Plan complete" celebration.
     if (plan?.completed) {

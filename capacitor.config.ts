@@ -20,8 +20,10 @@ const config: CapacitorConfig = {
     "@revenuecat/purchases-capacitor",
     "@capacitor-community/in-app-review",
     "@capgo/capacitor-health",
+    "@capawesome/capacitor-badge",
     "@capawesome/capacitor-file-picker",
     "@pactara/photo-library",
+    "@pactara/widget",
   ],
   // This app is a TanStack Start (SSR + server functions) app, so `vite build`
   // intentionally produces a server bundle (dist/server) plus client assets
@@ -35,6 +37,11 @@ const config: CapacitorConfig = {
     url: "https://pactara.lovable.app",
     allowNavigation: ["pactara.lovable.app"],
     cleartext: false,
+    // Shown by the native shell when the first load of server.url fails
+    // (offline, DNS, server down): retries once by itself, then offers
+    // "Try again". The web boot watchdog (SplashScreen.tsx) still covers a
+    // page that loads but stalls.
+    errorPath: "error.html",
   },
   ios: {
     // "never" lets the webview span the full screen (status bar + home

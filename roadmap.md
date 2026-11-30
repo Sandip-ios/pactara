@@ -1,16 +1,13 @@
-# Native build 1.5 (planned, not started)
-These need a new App Store build; they can't ship as a web update.
+# Native build 1.5 (6): badge, Can't connect screen, iPhone widgets
+Web side and native files done in this draft; the App Store build is José's Xcode work (native-assets/ios/README.md, first section).
 
-- [ ] **App badge add-on.** Add `@capawesome/capacitor-badge` to `includePlugins` in capacitor.config.ts (and update the capacitor-plugins test and the plugin count), so `setAppBadge` in src/lib/badge-client.ts can set and clear the icon badge on the device. Keep the server badge-only push (sendBadgeUpdate, alert type) as a backup.
-- [ ] **"Can't connect" retry screen.** In the native shell, if the first load of https://pactara.lovable.app stalls or fails, retry automatically and then show a "Can't connect, tap to retry" screen instead of a blank white screen. The web-side boot watchdog (8s reload, SplashScreen.tsx) stays.
-- [ ] **iPhone widgets (WidgetKit).** Small, medium and lock screen widgets (circular + rectangular). Designs approved by José on 2026-11-30 (8 mockup boards covering every state). Data comes from a small authenticated endpoint the widget reads; refresh on a timeline plus a reload when the app or a push changes state.
-  - **Priority of what to show:** (1) problem states: signed out, first load (placeholder), offline (show last data + "Updated <time>"), membership lapsed; (2) workout running: timer + Resume; (3) not checked in and past the member's daily reminder time (fallback 6 PM if no reminder set): "streak at risk" countdown to midnight, dark/orange style; (4) not checked in, daytime: what's next: today's plan workout if they have a workout plan, otherwise next meal if they have a meal plan, otherwise "any workout counts"; (5) checked in: if crew not all in, "waiting on <names>" with a Nudge button; if all in, celebration; (6) rest day, plan paused, plan finished, crew pact ended: own message with a next step.
-  - **Plans:** both plans (workout row + meal row; crew shrinks to faces + "1/3" in the top corner), workout only (workout + crew strip), meal only (meal + crew strip), neither (crew-only, or brand-new: "Take the quiz" + Check in). Solo members (no crew) get plans full size.
-  - **Crew:** no crew, you in / others not (Nudge), others in / you not, all in, multiple crews (pick the crew in Edit Widget). Partner crews behave like a crew of two, showing the partner's name. Show real avatars with a check on who's in.
-  - **Streak:** new member ("Day 1, start your streak"), streak just ended ("Your best was N days"), normal, at risk.
-  - **Interactive buttons (App Intents, iOS 17+):** Start / Resume workout and Check in open the app to the right screen; "Ate it" logs the current plan meal and Nudge sends a nudge without opening the app.
-  - **Lock screen:** circular ring shows crew check-ins if in a crew, else meals eaten, else streak; rectangular shows today's workout / next meal, switching to the countdown at night, "Done today" after check-in, and rest day.
-  - **In-app prompt:** after a check-in, a one-time sheet "Keep your streak on your home screen" with the 3 add-widget steps (Show me how / Not now).
+- [x] App badge add-on: `@capawesome/capacitor-badge` in includePlugins (14 plugins with the widget bridge); server badge push kept as backup.
+- [x] "Can't connect" screen: `server.errorPath` → native-shell/error.html (one automatic retry, then Try again); web boot watchdog unchanged.
+- [x] Widget data: revocable `widget_tokens` (hash only), GET /api/public/widget/today, POST meal-eaten / nudge / revoke; pure state rules + tests; token issue on sign-in, revoke on sign-out, deleted with the account.
+- [x] Widget extension source (small, medium, lock circular/rectangular; Edit Widget crew picker; Ate it and Nudge App Intents; offline "Updated <time>"), `@pactara/widget` bridge plugin, running-workout snapshot, reloads on saves/background, one-time add-widget sheet on new Home.
+- [x] Approved boards saved and rendered: native-assets/ios/PactaraWidget/design/widgets.{py,html}.
+- [ ] José: build 1.5 (6) in Xcode per the README and test on a real iPhone (Swift can't be compiled here).
+- [ ] Owner decision: the default daily reminder is 9 AM, so members who never changed it see "streak at risk" from 9 AM.
 
 # Crew Chat keyboard header fix
 - [x] New Chat-only visible viewport column and embedded flex layout; preserve standalone chat and Today/Posts scrolling. Add viewport geometry tests.

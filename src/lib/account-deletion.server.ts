@@ -72,9 +72,9 @@ export async function deleteAccountArtifacts(
     logger.error(`[account-delete] could not list storage buckets: ${errorMessage(cleanupError)}`);
   }
 
-  // hidden_posts has no auth-user cascade. crew_join_requests currently has
+  // hidden_posts and widget_tokens have no auth-user cascade. crew_join_requests currently has
   // one, but deleting explicitly also covers old rows and older environments.
-  for (const [table, column] of [["hidden_posts", "user_id"], ["crew_join_requests", "requester_id"]] as const) {
+  for (const [table, column] of [["hidden_posts", "user_id"], ["crew_join_requests", "requester_id"], ["widget_tokens", "user_id"]] as const) {
     try {
       const { error } = await admin.from(table).delete().eq(column, userId);
       if (error) throw error;

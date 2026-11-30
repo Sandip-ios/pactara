@@ -29,6 +29,7 @@ import { HomeSocialFeed } from "./HomeSocialFeed";
 import { NewTodayCard } from "./NewTodayCard";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
+import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
 
 export function NewHome() {
   const navigate = useNavigate();
@@ -159,6 +160,7 @@ export function NewHome() {
       )}
       {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
+      <WidgetPromptSheet />
     </div>
   );
 }

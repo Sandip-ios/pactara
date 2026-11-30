@@ -24,6 +24,7 @@
         "@dnd-kit/utilities": "^3.2.2",
         "@hookform/resolvers": "^5.2.2",
         "@pactara/photo-library": "file:./native-plugins/pactara-photo-library",
+        "@pactara/widget": "file:./native-plugins/pactara-widget",
         "@posthog/react": "^1.10.3",
         "@radix-ui/react-accordion": "^1.2.12",
         "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -471,6 +472,8 @@
     "@oxc-project/types": ["@oxc-project/types@0.134.0", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@oxc-project/types/-/types-0.134.0.tgz", {}, "sha512-T0xuRRKrQFmocH8y+jGfpmSkGcheaJExY9lEihmR1Gm2aH+75B8CzgU2rABRQSzzDxLjZ15Sc0bRVLj5lVeNXQ=="],
 
     "@pactara/photo-library": ["@pactara/photo-library@file:native-plugins/pactara-photo-library", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }],
+
+    "@pactara/widget": ["@pactara/widget@file:native-plugins/pactara-widget", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }],
 
     "@pkgr/core": ["@pkgr/core@0.2.9", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@pkgr/core/-/core-0.2.9.tgz", {}, "sha512-QNqXyfVS2wm9hweSYD2O7F0G06uurj9kZ96TRQE5Y9hU7+tgdZwIkbAKc5Ocy1HxEY2kuDQa6cQ1WRs/O5LFKA=="],
 

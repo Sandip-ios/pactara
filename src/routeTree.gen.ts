@@ -121,6 +121,10 @@ import { Route as ApiPublicInviteClaimRouteImport } from './routes/api/public/in
 import { Route as ApiPublicInviteDeferRouteImport } from './routes/api/public/invite/defer'
 import { Route as ApiPublicReferralInstallRouteImport } from './routes/api/public/referral/install'
 import { Route as ApiPublicReferralLinkRouteImport } from './routes/api/public/referral/link'
+import { Route as ApiPublicWidgetMealEatenRouteImport } from './routes/api/public/widget/meal-eaten'
+import { Route as ApiPublicWidgetNudgeRouteImport } from './routes/api/public/widget/nudge'
+import { Route as ApiPublicWidgetRevokeRouteImport } from './routes/api/public/widget/revoke'
+import { Route as ApiPublicWidgetTodayRouteImport } from './routes/api/public/widget/today'
 import { Route as ApiPublicOgInviteGroupIdRouteImport } from './routes/api/public/og/invite/$groupId'
 import { Route as ApiPublicOgMealPlanSlugRouteImport } from './routes/api/public/og/meal-plan/$slug'
 import { Route as ApiPublicOgProfileHandleRouteImport } from './routes/api/public/og/profile/$handle'
@@ -743,6 +747,27 @@ const ApiPublicReferralLinkRoute = ApiPublicReferralLinkRouteImport.update({
   path: '/api/public/referral/link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWidgetMealEatenRoute =
+  ApiPublicWidgetMealEatenRouteImport.update({
+    id: '/api/public/widget/meal-eaten',
+    path: '/api/public/widget/meal-eaten',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWidgetNudgeRoute = ApiPublicWidgetNudgeRouteImport.update({
+  id: '/api/public/widget/nudge',
+  path: '/api/public/widget/nudge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWidgetRevokeRoute = ApiPublicWidgetRevokeRouteImport.update({
+  id: '/api/public/widget/revoke',
+  path: '/api/public/widget/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWidgetTodayRoute = ApiPublicWidgetTodayRouteImport.update({
+  id: '/api/public/widget/today',
+  path: '/api/public/widget/today',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgInviteGroupIdRoute =
   ApiPublicOgInviteGroupIdRouteImport.update({
     id: '/api/public/og/invite/$groupId',
@@ -878,6 +903,10 @@ export interface FileRoutesByFullPath {
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
+  '/api/public/widget/meal-eaten': typeof ApiPublicWidgetMealEatenRoute
+  '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
+  '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
+  '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -993,6 +1022,10 @@ export interface FileRoutesByTo {
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
+  '/api/public/widget/meal-eaten': typeof ApiPublicWidgetMealEatenRoute
+  '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
+  '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
+  '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -1112,6 +1145,10 @@ export interface FileRoutesById {
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
   '/api/public/referral/link': typeof ApiPublicReferralLinkRoute
+  '/api/public/widget/meal-eaten': typeof ApiPublicWidgetMealEatenRoute
+  '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
+  '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
+  '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -1231,6 +1268,10 @@ export interface FileRouteTypes {
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
     | '/api/public/referral/link'
+    | '/api/public/widget/meal-eaten'
+    | '/api/public/widget/nudge'
+    | '/api/public/widget/revoke'
+    | '/api/public/widget/today'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -1346,6 +1387,10 @@ export interface FileRouteTypes {
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
     | '/api/public/referral/link'
+    | '/api/public/widget/meal-eaten'
+    | '/api/public/widget/nudge'
+    | '/api/public/widget/revoke'
+    | '/api/public/widget/today'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -1464,6 +1509,10 @@ export interface FileRouteTypes {
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
     | '/api/public/referral/link'
+    | '/api/public/widget/meal-eaten'
+    | '/api/public/widget/nudge'
+    | '/api/public/widget/revoke'
+    | '/api/public/widget/today'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -1505,6 +1554,10 @@ export interface RootRouteChildren {
   ApiPublicInviteDeferRoute: typeof ApiPublicInviteDeferRoute
   ApiPublicReferralInstallRoute: typeof ApiPublicReferralInstallRoute
   ApiPublicReferralLinkRoute: typeof ApiPublicReferralLinkRoute
+  ApiPublicWidgetMealEatenRoute: typeof ApiPublicWidgetMealEatenRoute
+  ApiPublicWidgetNudgeRoute: typeof ApiPublicWidgetNudgeRoute
+  ApiPublicWidgetRevokeRoute: typeof ApiPublicWidgetRevokeRoute
+  ApiPublicWidgetTodayRoute: typeof ApiPublicWidgetTodayRoute
   ApiPublicOgInviteGroupIdRoute: typeof ApiPublicOgInviteGroupIdRoute
   ApiPublicOgMealPlanSlugRoute: typeof ApiPublicOgMealPlanSlugRoute
   ApiPublicOgProfileHandleRoute: typeof ApiPublicOgProfileHandleRoute
@@ -2297,6 +2350,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicReferralLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/widget/meal-eaten': {
+      id: '/api/public/widget/meal-eaten'
+      path: '/api/public/widget/meal-eaten'
+      fullPath: '/api/public/widget/meal-eaten'
+      preLoaderRoute: typeof ApiPublicWidgetMealEatenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/widget/nudge': {
+      id: '/api/public/widget/nudge'
+      path: '/api/public/widget/nudge'
+      fullPath: '/api/public/widget/nudge'
+      preLoaderRoute: typeof ApiPublicWidgetNudgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/widget/revoke': {
+      id: '/api/public/widget/revoke'
+      path: '/api/public/widget/revoke'
+      fullPath: '/api/public/widget/revoke'
+      preLoaderRoute: typeof ApiPublicWidgetRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/widget/today': {
+      id: '/api/public/widget/today'
+      path: '/api/public/widget/today'
+      fullPath: '/api/public/widget/today'
+      preLoaderRoute: typeof ApiPublicWidgetTodayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/invite/$groupId': {
       id: '/api/public/og/invite/$groupId'
       path: '/api/public/og/invite/$groupId'
@@ -2573,6 +2654,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicInviteDeferRoute: ApiPublicInviteDeferRoute,
   ApiPublicReferralInstallRoute: ApiPublicReferralInstallRoute,
   ApiPublicReferralLinkRoute: ApiPublicReferralLinkRoute,
+  ApiPublicWidgetMealEatenRoute: ApiPublicWidgetMealEatenRoute,
+  ApiPublicWidgetNudgeRoute: ApiPublicWidgetNudgeRoute,
+  ApiPublicWidgetRevokeRoute: ApiPublicWidgetRevokeRoute,
+  ApiPublicWidgetTodayRoute: ApiPublicWidgetTodayRoute,
   ApiPublicOgInviteGroupIdRoute: ApiPublicOgInviteGroupIdRoute,
   ApiPublicOgMealPlanSlugRoute: ApiPublicOgMealPlanSlugRoute,
   ApiPublicOgProfileHandleRoute: ApiPublicOgProfileHandleRoute,

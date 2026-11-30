@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { useNavigate } from "@tanstack/react-router";
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, useQueryClient } from "@tanstack/react-query";
 import { isNative, nativePlatform } from "@/lib/native";
 import { syncAppBadge } from "@/lib/badge-client";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,8 @@ import { trackInvite } from "@/lib/invite-analytics";
 import { openAppLink, setAppLinkNavigator } from "@/lib/launch-links";
 import { launchScreenUp } from "@/lib/launch-screen";
 import { usePassiveAppVersion } from "@/hooks/use-app-version";
+import { clearWidgetToken, ensureWidgetToken, reloadWidgets, widgetBridgeAvailable } from "@/lib/widget-bridge";
+import { issueWidgetToken } from "@/lib/widget.functions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +39,19 @@ export function NativeBootstrap() {
   const [showNotificationSettingsPrompt, setShowNotificationSettingsPrompt] = useState(false);
   // The new version shows its own Home banner and Settings screen instead.
   const isNewVersion = usePassiveAppVersion() === "new";
+  const queryClient = useQueryClient();
+
+  // iPhone widget: new-version members get a widget token once signed in, and
+  // any successful save (check-in, meal tick, plan or crew change) redraws it.
+  useEffect(() => {
+    if (!isNewVersion || !widgetBridgeAvailable()) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) void ensureWidgetToken(() => issueWidgetToken());
+    });
+    return queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && event.mutation.state.status === "success") reloadWidgets();
+    });
+  }, [isNewVersion, queryClient]);
 
   useEffect(() => {
     if (!isNative()) return;
@@ -131,6 +146,8 @@ export function NativeBootstrap() {
             // Native suspension does not reliably emit browser visibility events.
             // Drive Query's focus lifecycle so stale signed photos refresh on return.
             focusManager.setFocused(isActive);
+            // Leaving the app: the widget should show what just changed.
+            if (!isActive) reloadWidgets();
             if (isActive) {
               void registerForPush();
               void syncAppBadge();
@@ -261,6 +278,8 @@ export function NativeBootstrap() {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
         window.setTimeout(() => void registerForPush(), 0);
         window.setTimeout(() => void linkReferralInstall(), 0);
+        // Classic members are refused by the server, so this only sets up the new version.
+        if (event === "SIGNED_IN") window.setTimeout(() => void ensureWidgetToken(() => issueWidgetToken()), 0);
         window.setTimeout(() => {
           supabase.auth.getUser().then(({ data }) => {
             if (data.user?.id) void logInRevenueCat(data.user.id);
@@ -269,6 +288,7 @@ export function NativeBootstrap() {
       }
       if (event === "SIGNED_OUT") {
         window.setTimeout(() => void logOutRevenueCat(), 0);
+        window.setTimeout(() => void clearWidgetToken(), 0);
       }
     });
 

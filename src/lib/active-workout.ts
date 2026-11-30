@@ -102,6 +102,8 @@ function write(v: ActiveWorkout | null) {
     /* private mode */
   }
   for (const l of listeners) l();
+  // The iPhone widget shows the running workout (no-op without the widget bridge).
+  if (typeof window !== "undefined") void import("./widget-bridge").then((m) => m.syncRunningWorkout(v)).catch(() => undefined);
 }
 
 export const getActiveWorkout = read;
