@@ -6,13 +6,14 @@ import type { LibraryExercise } from "@/lib/exercise-library";
 const INK = "#1C1917";
 
 /** Looping start/finish demo shared by the exercise page and the Discover sheet. */
-export function ExerciseDemo({ ex, className, children }: { ex: LibraryExercise; className: string; children?: ReactNode }) {
+export function ExerciseDemo({ ex, className, children, fit = "cover" }: { ex: LibraryExercise; className: string; children?: ReactNode; /** "contain" shows the whole drawing on the image background. */ fit?: "cover" | "contain" }) {
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
   const d = useDemoCycle(ex.imageStart, ex.imagePeak, ex.imageBg ?? "#D8F1FD");
   return (
     <div className={`relative overflow-hidden ${className}`} style={{ background: ex.imageStart ? d.bg : "#D8F1FD" }}>
-      {ex.imageStart && <img ref={d.startRef} src={ex.imageStart} alt={`${ex.name}, start position`} onLoad={d.sample} className="absolute inset-0 h-full w-full object-cover object-center" />}
+      {ex.imageStart && <img ref={d.startRef} src={ex.imageStart} alt={`${ex.name}, start position`} onLoad={d.sample} className={`absolute inset-0 h-full w-full ${fitClass} object-center`} />}
       {d.hasTwo && (
-        <img src={ex.imagePeak!} alt={`${ex.name}, finish position`} className="absolute inset-0 h-full w-full object-cover object-center" style={{ opacity: d.showTop ? 1 : 0, transition: d.fade }} />
+        <img src={ex.imagePeak!} alt={`${ex.name}, finish position`} className={`absolute inset-0 h-full w-full ${fitClass} object-center`} style={{ opacity: d.showTop ? 1 : 0, transition: d.fade }} />
       )}
       {children}
       {d.hasTwo && (

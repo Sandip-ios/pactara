@@ -102,7 +102,7 @@ export function ExerciseSheet({ ex, library, onClose, onOpen }: { ex: LibraryExe
   const muscle = focus ? GROUP_LABEL[focus.group].toUpperCase() : "";
   return (
     <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={ex.name} hideTitle large>
-      <ExerciseDemo ex={ex} className="h-[240px] rounded-[16px]" />
+      <ExerciseDemo ex={ex} fit="contain" className="h-[240px] rounded-[16px]" />
       <h2 className="mt-4 text-[22px] font-extrabold text-[var(--new-ink)]">{ex.name}</h2>
       <p className="mt-1 text-[14px] text-[var(--new-muted)]">{[EQUIPMENT_NAME[ex.equipment] ?? cap(ex.equipment), cap(ex.difficulty)].filter(Boolean).join(" · ")}</p>
       {focus && (
