@@ -1,8 +1,8 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, Pause, Play, X } from "lucide-react";
-import { useDemoCycle } from "@/lib/use-demo-cycle";
+import { ChevronLeft, X } from "lucide-react";
+import { ExerciseDemo } from "./ExerciseDemo";
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { exerciseKicker } from "@/components/workout/WorkoutBits";
 import { usePlans } from "@/components/plans/PlanBits";
@@ -98,32 +98,10 @@ function BackButton({ onClick }: { onClick: () => void }) {
 }
 
 function Demo({ ex, onBack }: { ex: LibraryExercise; onBack: () => void }) {
-  const d = useDemoCycle(ex.imageStart, ex.imagePeak, ex.imageBg ?? "#D8F1FD");
   return (
-    <div className="relative h-[300px] overflow-hidden" style={{ background: ex.imageStart ? d.bg : "#D8F1FD" }}>
-      {ex.imageStart && <img ref={d.startRef} src={ex.imageStart} alt={`${ex.name}, start position`} onLoad={d.sample} className="absolute inset-0 h-full w-full object-cover object-center" />}
-      {d.hasTwo && (
-        <img src={ex.imagePeak!} alt={`${ex.name}, finish position`} className="absolute inset-0 h-full w-full object-cover object-center" style={{ opacity: d.showTop ? 1 : 0, transition: d.fade }} />
-      )}
+    <ExerciseDemo ex={ex} className="h-[300px]">
       <BackButton onClick={onBack} />
-      {d.hasTwo && (
-        <div className="absolute bottom-[14px] left-4 right-4 flex items-center justify-between">
-          <div className="flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,.85)" }} aria-hidden>
-            {(["Start", "Finish"] as const).map((l) => {
-              const on = (l === "Finish") === d.showTop;
-              return (
-                <span key={l} className="flex h-8 items-center rounded-[16px] px-[14px] text-[13px] font-bold" style={{ background: on ? INK : "transparent", color: on ? "#FFFFFF" : "#57534E", transition: d.reduced ? "none" : "background 200ms, color 200ms" }}>
-                  {l}
-                </span>
-              );
-            })}
-          </div>
-          <button type="button" onClick={() => d.setPaused((p) => !p)} aria-label={d.playing ? "Pause demo" : "Play demo"} className="flex h-11 w-11 items-center justify-center rounded-full bg-white" style={{ color: INK, boxShadow: "0 1px 3px rgba(20,18,24,.12)" }}>
-            {d.playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-          </button>
-        </div>
-      )}
-    </div>
+    </ExerciseDemo>
   );
 }
 

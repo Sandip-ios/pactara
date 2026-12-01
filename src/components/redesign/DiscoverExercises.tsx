@@ -12,6 +12,7 @@ import { angleOf, anglesOf, GROUP_LABEL } from "@/lib/muscle-angles";
 import { angleCard, angleCardGroup, EQUIPMENT_NAME, exerciseMuscleText, roundOut, type Understood } from "@/lib/exercise-search";
 import { NewSheet, NewSheetButton, NewSheetChevron, NewSheetIcon, NewSheetRow } from "./NewSheet";
 import { newToast } from "./new-toast";
+import { ExerciseDemo } from "./ExerciseDemo";
 
 const PAGE = 20;
 const cap = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
@@ -101,14 +102,7 @@ export function ExerciseSheet({ ex, library, onClose, onOpen }: { ex: LibraryExe
   const muscle = focus ? GROUP_LABEL[focus.group].toUpperCase() : "";
   return (
     <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={ex.name} hideTitle large>
-      <div className={`p5-ex-images ${ex.imagePeak ? "" : "single"}`}>
-        {[ex.imageStart, ex.imagePeak].filter(Boolean).map((src, i) => (
-          <figure key={i} style={{ background: ex.imageBg ?? "#D3EFFA" }}>
-            <img src={src!} alt={`${ex.name} ${i ? "finish" : "start"}`} />
-            {ex.imagePeak && <figcaption>{i ? "Finish" : "Start"}</figcaption>}
-          </figure>
-        ))}
-      </div>
+      <ExerciseDemo ex={ex} className="h-[240px] rounded-[16px]" />
       <h2 className="mt-4 text-[22px] font-extrabold text-[var(--new-ink)]">{ex.name}</h2>
       <p className="mt-1 text-[14px] text-[var(--new-muted)]">{[EQUIPMENT_NAME[ex.equipment] ?? cap(ex.equipment), cap(ex.difficulty)].filter(Boolean).join(" · ")}</p>
       {focus && (
