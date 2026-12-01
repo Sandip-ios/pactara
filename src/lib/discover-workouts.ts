@@ -120,6 +120,8 @@ export type ExerciseFacts = {
   equipment: string;
   imageStart: string | null;
   imageBg: string | null;
+  /** The one angle it trains (muscle-angles.ts); search coverage only. */
+  focus?: string | null;
 };
 
 export type DiscoverCard = {
@@ -142,6 +144,8 @@ export type DiscoverCard = {
   createdAt: string;
   myCopyId: string | null;
   myCopyEdited: boolean;
+  /** Per exercise: angle + primary muscles, for search muscle matching and coverage. */
+  tags?: { focus: string | null; primary: string[] }[];
 };
 
 const EQUIP_LABEL: Record<EquipmentKey, string> = {
@@ -226,6 +230,7 @@ export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): Di
     createdAt: row.created_at,
     myCopyId: row.my_copy_id,
     myCopyEdited: copyEdited(row.name, row.exercises, row.my_copy_name, row.my_copy_exercises),
+    tags: facts.map((f) => ({ focus: f.focus ?? null, primary: f.primary })),
   };
 }
 

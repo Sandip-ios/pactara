@@ -1072,6 +1072,13 @@
       "when": 1796124325300,
       "tag": "0152_home_refs_shared_crews",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796127045077,
+      "tag": "0153_exercise_focus_angles",
+      "breakpoints": true
     }
   ]
 }

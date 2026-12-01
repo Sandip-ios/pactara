@@ -2,7 +2,7 @@ import { DiscoverMealSearch } from "./DiscoverMeals";
 import { DiscoverMealPlanSearch, useMealDiscover } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { searchMealPlans } from "@/lib/meal-discover";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
@@ -23,6 +23,10 @@ import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { NewSheet, NewSheetRow } from "./NewSheet";
+import { DiscoverExerciseResults } from "./DiscoverExercises";
+import { useExerciseLibrary } from "@/lib/exercise-library";
+import { searchExercises, understandQuery } from "@/lib/exercise-search";
+import type { SearchWorkout } from "@/lib/search-workouts";
 import { newToast } from "./new-toast";
 export function DiscoverSearch({
   query,
@@ -82,7 +86,15 @@ export function DiscoverSearch({
     plans: plans.filter((p) => result.data?.planIds.includes(p.id)),
     suggestion: result.data?.suggestion ?? null,
   };
-  const groups = searchGroups(values, expanded);
+  const groupOrder = ["workouts", "people", "plans"];
+  const groups = searchGroups(values, expanded).sort((a, b) => groupOrder.indexOf(a.key) - groupOrder.indexOf(b.key));
+  const library = useExerciseLibrary();
+  const understood = useMemo(() => understandQuery(debounced), [debounced]);
+  const exerciseResults = useMemo(
+    () => (debounced ? searchExercises(library.data ?? [], debounced, understood) : []),
+    [library.data, debounced, understood],
+  );
+  const searchWorkouts = (result.data?.workouts ?? []) as SearchWorkout[];
   const mealResults = mealsOn ? searchMealPlans(mealPlans.data?.plans ?? [], debounced, mealPlans.data?.teen ?? true) : [];
   if (!query.trim())
     return recent.length ? (
@@ -134,7 +146,7 @@ export function DiscoverSearch({
         Search for a workout, a plan, an exercise, or someone's name.
       </p>
     );
-  if (query.trim() !== debounced || result.isPending || (mealsOn && mealPlans.isPending))
+  if (query.trim() !== debounced || result.isPending || library.isPending || (mealsOn && mealPlans.isPending))
     return (
       <DiscoverListSkeleton n={6} search />
     );
@@ -144,7 +156,7 @@ export function DiscoverSearch({
         <DiscoverError kind="results" retry={() => void result.refetch()} />
       </div>
     );
-  if (!groups.length && !mealResults.length)
+  if (!groups.length && !mealResults.length && !exerciseResults.length)
     return (
       <>
       <div className="p5-empty">
@@ -169,6 +181,7 @@ export function DiscoverSearch({
     );
   return (
     <section className="p5-white">
+      <DiscoverExerciseResults results={exerciseResults} library={library.data ?? []} understood={understood} onOpened={save} />
       {groups.map((group) => (
         <div key={group.key}>
           <div className="p5-group-heading">
@@ -200,7 +213,7 @@ export function DiscoverSearch({
                 />
               ))
             : group.key === "workouts"
-              ? values.workouts.slice(0, 3).map((c) => (
+              ? searchWorkouts.slice(0, 3).map((c) => (
                   <div key={c.code} className="p5-result">
                     <Button
                       variant="ghost"
@@ -217,9 +230,18 @@ export function DiscoverSearch({
                       <span className="min-w-0 flex-1">
                         <strong className="line-clamp-2">{c.name}</strong>
                         <small>
+                          {c.muscleLine && <span className="p5-muscle">{c.muscleLine} · </span>}
                           {c.exercises} {c.exercises === 1 ? "exercise" : "exercises"} · {c.minutes}{" "}
                           min · by {c.author}
                         </small>
+                        {c.coverage && (
+                          <span className={`p5-pill ${c.coverage.tone}`}>
+                            <span className="dots" aria-hidden>
+                              {c.coverage.dots.map((on, i) => <i key={i} className={on ? "on" : ""} />)}
+                            </span>
+                            {c.coverage.text}
+                          </span>
+                        )}
                       </span>
                       <ChevronRight />
                     </Button>

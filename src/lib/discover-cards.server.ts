@@ -13,7 +13,7 @@ export async function loadDiscoverCards(supabase: SupabaseClient) {
   for (let i = 0; i < ids.length; i += 300) {
     const { data: ex, error: exError } = await supabase
       .from("exercises")
-      .select("id,name,primary_muscles,equipment,image_start,image_bg")
+      .select("id,name,primary_muscles,equipment,image_start,image_bg,focus")
       .in("id", ids.slice(i, i + 300));
     if (exError) throw new Error(exError.message);
     for (const e of ex ?? [])
@@ -23,6 +23,7 @@ export async function loadDiscoverCards(supabase: SupabaseClient) {
         equipment: e.equipment,
         imageStart: e.image_start,
         imageBg: e.image_bg,
+        focus: e.focus,
       });
   }
   return feed.map((r) =>

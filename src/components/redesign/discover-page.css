@@ -297,3 +297,44 @@
 .p5-active-card .p5-title {
   font-size: 15px;
 }
+
+/* Discover search: exercises, angle card, exercise sheet */
+.p5-muscle { color: var(--new-purple); font-weight: 600; }
+.p5-add {
+  width: 44px; height: 44px; flex-shrink: 0; padding: 0; border-radius: 50%;
+  background: var(--new-soft) !important; color: var(--new-purple) !important;
+}
+.p5-angle-card { margin: 4px 16px 8px; padding: 14px 14px 4px; border-radius: 18px; background: #F5F0FF; }
+.p5-angle-card h3 { font-size: 17px; font-weight: 800; color: var(--new-ink); }
+.p5-angle-sub { margin-top: 2px; font-size: 13px; color: var(--new-muted); }
+.p5-angle-block { margin-top: 12px; }
+.p5-angle-label { font-size: 13px; color: var(--new-ink); }
+.p5-angle-label strong { font-weight: 800; color: var(--new-purple-text); }
+.p5-angle-label span { color: var(--new-disabled-text); }
+.p5-angle-row { padding: 6px 0; background: transparent; }
+.p5-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.p5-pill.green { background: var(--new-green-soft); color: var(--new-green); }
+.p5-pill.amber { background: #FEF3C7; color: #92400E; }
+.p5-pill i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+.p5-pill i.on { background: currentColor; }
+.p5-pill .dots { display: inline-flex; gap: 3px; }
+.p5-ex-images { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.p5-ex-images.single { grid-template-columns: 1fr; }
+.p5-ex-images figure { position: relative; margin: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; }
+.p5-ex-images.single figure { aspect-ratio: 16 / 10; }
+.p5-ex-images img { width: 100%; height: 100%; object-fit: contain; }
+.p5-ex-images figcaption { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 999px; background: rgb(255 255 255 / 0.85); font-size: 12px; font-weight: 700; color: var(--new-ink); }
+.p5-ex-kicker { margin-top: 20px; margin-bottom: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: var(--new-disabled-text); }
+.p5-seg { display: grid; gap: 6px; }
+.p5-seg > div { min-width: 0; padding: 8px 6px; border-radius: 12px; background: var(--new-control, #F5F2EE); text-align: center; }
+.p5-seg strong { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 13px; font-weight: 700; color: var(--new-ink); }
+.p5-seg span { display: block; margin-top: 2px; font-size: 11px; line-height: 1.3; color: var(--new-disabled-text); }
+.p5-seg > .on { background: var(--new-purple); }
+.p5-seg > .on strong, .p5-seg > .on span { color: var(--new-white); }
+.p5-round { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.p5-round em { display: block; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; color: var(--new-purple); }
+.p5-round strong { font-size: 15px; font-weight: 700; }
+.p5-steps { display: grid; gap: 10px; }
+.p5-steps li { display: flex; gap: 10px; font-size: 14px; line-height: 1.45; color: var(--new-ink); }
+.p5-steps li span { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--new-soft); color: var(--new-purple-text); font-size: 12px; font-weight: 800; }
+.p5-ex-sticky { position: sticky; bottom: calc(-40px - env(safe-area-inset-bottom)); margin: 20px -20px calc(-40px - env(safe-area-inset-bottom)); padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--new-white); border-top: 1px solid var(--new-divider); }
