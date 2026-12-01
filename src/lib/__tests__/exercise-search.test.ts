@@ -81,6 +81,41 @@ const lib = [
 ];
 
 describe("search layout", () => {
+  it("muscle searches and sections require matching parts, not primary muscles or names", () => {
+    const excluded = [
+      ex("running", "Running", [], "bodyweight", ["quads"]),
+      ex("walking", "Walking", [], "bodyweight", ["quads"]),
+      ex("wall-sit", "Wall Sit", [], "bodyweight", ["quads"]),
+      ex("inchworm", "Inchworm", [], "bodyweight", ["hamstrings"]),
+      ex("heel-flicks", "Heel Flicks", [], "bodyweight", ["hamstrings"]),
+      ex("head-to-knee", "Head-to-Knee Pose", [], "bodyweight", ["hamstrings"]),
+      ex("name-match", "Quads Stretch", [], "bodyweight", ["quads"]),
+      { ...ex("wrong-cardio", "Legs Cardio", ["quads_rectus"]), category: "cardio" },
+      { ...ex("wrong-stretch", "Hamstrings Stretch", ["hamstrings_hinge"]), category: "stretching" },
+    ];
+    const tagged = ex("extension", "Leg Extension", ["quads_rectus"]);
+    for (const query of ["legs", "quads", "rectus femoris"]) {
+      expect(searchExercises([...excluded, tagged], query).map((e) => e.id)).toEqual(["extension"]);
+      const layout = searchLayout([...excluded, tagged], u(query));
+      if (layout.kind !== "tabs") throw new Error("Expected tagged section");
+      expect(layout.tabs.flatMap((t) => t.exercises.map((e) => e.id))).toEqual(["extension"]);
+    }
+    expect(searchExercises(excluded, "walking").map((e) => e.id)).toEqual(["walking"]);
+  });
+  it("single-part exercises lead every section and tab while preserving each group's order", () => {
+    const rows = [
+      ex("db", "Dumbbell Bicep Curl", ["biceps_long", "biceps_short"]),
+      ex("spider", "Spider Curl", ["biceps_short"]),
+      ex("preacher", "Preacher Curl", ["biceps_short"], "barbell"),
+      ex("barbell", "Barbell Curl", ["biceps_long", "biceps_short"], "barbell"),
+    ];
+    for (const query of ["biceps", "short head", "arms"]) {
+      const layout = searchLayout(searchExercises(rows, query), u(query));
+      if (layout.kind !== "tabs") throw new Error("Expected tabs");
+      const section = layout.tabs.find((t) => t.key === (query === "arms" ? "biceps" : "biceps_short"));
+      expect(section?.exercises.map((e) => e.id)).toEqual(["spider", "preacher", "db", "barbell"]);
+    }
+  });
   it("one muscle gives All + one tab per part with exercises", () => {
     const l = searchLayout(searchExercises(lib, "biceps"), u("biceps"));
     expect(l.kind).toBe("tabs");

@@ -26,7 +26,7 @@ export function PickRow({ e, n, also, onOpen, onToggle }: { e: LibraryExercise; 
   return (
     <div className={`p7-row${n ? " on" : ""}`}>
       <Button variant="ghost" className="p7-row-main" onClick={onOpen}>
-        <ExerciseThumb name={e.name} primary={e.primary} image={e.imageStart} size={46} radius={12} />
+        <ExerciseThumb key={e.imageStart ?? e.imagePeak} name={e.name} primary={e.primary} image={e.imageStart ?? e.imagePeak} loading="eager" size={46} radius={12} />
         <span className="min-w-0 flex-1">
           <strong className="line-clamp-2">{e.name}</strong>
           <small>
@@ -253,10 +253,8 @@ function NameWorkoutSheet({ picks, layout, onClose, onSaved }: { picks: LibraryE
   const save = useServerFn(saveBuiltWorkout);
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const ids = picks.map((p) => p.id);
-  const cov = layout ? coverageLine(layout.tabs, ids, layout.noun, layout.possessive) : null;
   const n = picks.length;
-  const kicker = [`${n} ${n === 1 ? "EXERCISE" : "EXERCISES"}`, cov ? (cov.done ? `HITS ALL ${cov.total} ${layout!.noun.toUpperCase()}` : `${cov.covered} OF ${cov.total} ${layout!.noun.toUpperCase()}`) : null].filter(Boolean).join(" · ");
+  const kicker = `${n} ${n === 1 ? "EXERCISE" : "EXERCISES"}`;
   const ok = name.trim().length > 0 && !busy;
   const submit = async () => {
     if (!ok) return;
@@ -285,7 +283,7 @@ function NameWorkoutSheet({ picks, layout, onClose, onSaved }: { picks: LibraryE
           const labels = layout ? tabLabelsOf(layout.tabs, e.id) : [];
           return (
             <div key={e.id} className="p7-name-row">
-              <ExerciseThumb name={e.name} primary={e.primary} image={e.imageStart} size={40} radius={10} />
+              <ExerciseThumb key={e.imageStart ?? e.imagePeak} name={e.name} primary={e.primary} image={e.imageStart ?? e.imagePeak} loading="eager" size={40} radius={10} />
               <span className="min-w-0 flex-1">
                 <strong className="block truncate">{e.name}</strong>
                 <small className="block truncate">{labels.length ? labels.join(" + ") : equipmentName(e.equipment)}</small>

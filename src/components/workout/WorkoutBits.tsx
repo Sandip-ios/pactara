@@ -52,6 +52,7 @@ export function ExerciseThumb({
   size = 48,
   radius = 14,
   zoom = 1.4,
+  loading = "lazy",
 }: {
   name: string;
   primary: readonly string[];
@@ -59,6 +60,7 @@ export function ExerciseThumb({
   size?: number;
   radius?: number;
   zoom?: number;
+  loading?: "lazy" | "eager";
 }) {
   const t = tintFor(primary);
   const [failed, setFailed] = useState(false);
@@ -73,7 +75,7 @@ export function ExerciseThumb({
         <img
           src={image}
           alt=""
-          loading="lazy"
+          loading={loading}
           decoding="async"
           className="h-full w-full object-cover"
           style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}

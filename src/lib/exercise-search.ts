@@ -233,6 +233,12 @@ const nameHas = (name: string, words: readonly string[]) => {
   return words.length > 0 && words.every((w) => n.includes(w));
 };
 
+/** Search muscle membership is parts-only, never the legacy primary fallback. */
+const searchMuscles = (e: SearchExercise) => e.parts.map(partOf).flatMap((p) => p ? [p.muscle] : []);
+const eligibleForParts = (e: SearchExercise) => !["cardio", "stretching"].includes(e.category ?? "");
+const singlePartFirst = <T extends SearchExercise>(rows: T[]): T[] =>
+  [...rows.filter((e) => e.parts.length === 1), ...rows.filter((e) => e.parts.length !== 1)];
+
 /** Exercises for the search: name matches first, then by muscle/part, staples first. */
 export function searchExercises<T extends SearchExercise>(lib: readonly T[], text: string, u: Understood = understandQuery(text)): T[] {
   const eqOk = (e: T) => !u.equipment || u.equipment.includes(e.equipment as ExEquipment);
@@ -242,13 +248,14 @@ export function searchExercises<T extends SearchExercise>(lib: readonly T[], tex
   const muscleHit = (e: T) => {
     if (u.part) return e.parts.includes(u.part.key);
     if (!u.groups.length) return false;
-    const ms = musclesOfExercise(e);
+    const ms = searchMuscles(e);
     return u.groups.some((g) => ms.includes(g));
   };
   const byName: T[] = [];
   const byMuscle: T[] = [];
   for (const e of lib) {
     if (!eqOk(e)) continue;
+    if (u.groups.length && (!eligibleForParts(e) || !muscleHit(e))) continue;
     if (nameWords.length && nameHas(e.name, nameWords)) byName.push(e);
     else if (muscleHit(e) && (!u.words.length || nameHas(e.name, u.words))) byMuscle.push(e);
     else if (!nameWords.length && u.equipment && !u.groups.length && !u.words.length) byMuscle.push(e);
@@ -280,12 +287,12 @@ export type SearchLayout<T> =
 /** One muscle → tabs per part; a broad query (legs, arms) → tabs per muscle; anything with name words → plain sections. */
 export function searchLayout<T extends SearchExercise>(results: readonly T[], u: Understood): SearchLayout<T> {
   if (u.words.length || !u.groups.length) return { kind: "plain" };
-  const sorted = [...results].sort(byStaple);
+  const sorted = results.filter(eligibleForParts).sort(byStaple);
   if (u.groups.length === 1 || u.part) {
     const m = u.part?.muscle ?? u.groups[0]!;
     const info = MUSCLE_INFO[m];
     const tabs = partsOf(m)
-      .map((x) => ({ key: x.key, label: x.label, tag: x.tag, about: x.about, note: x.note ?? null, exercises: sorted.filter((e) => e.parts.includes(x.key)) }))
+      .map((x) => ({ key: x.key, label: x.label, tag: x.tag, about: x.about, note: x.note ?? null, exercises: singlePartFirst(sorted.filter((e) => e.parts.includes(x.key))) }))
       .filter((t) => t.exercises.length > 0);
     if (!tabs.length) return { kind: "plain" };
     const intro = tabs.length === 1
@@ -296,7 +303,7 @@ export function searchLayout<T extends SearchExercise>(results: readonly T[], u:
   }
   const b = u.broad ? BROAD[u.broad] : null;
   const tabs = u.groups
-    .map((m) => ({ key: m, label: MUSCLE_INFO[m].label, tag: partsOf(m).map((x) => x.label.toLowerCase()).slice(0, 2).join(" · "), about: "", note: null, exercises: sorted.filter((e) => musclesOfExercise(e).includes(m)) }))
+    .map((m) => ({ key: m, label: MUSCLE_INFO[m].label, tag: partsOf(m).map((x) => x.label.toLowerCase()).slice(0, 2).join(" · "), about: "", note: null, exercises: singlePartFirst(sorted.filter((e) => searchMuscles(e).includes(m))) }))
     .filter((t) => t.exercises.length > 0)
     .map((t) => ({ ...t, about: `${t.exercises.length} ${t.exercises.length === 1 ? "exercise" : "exercises"} for your ${t.label.toLowerCase()}.` }));
   if (!tabs.length) return { kind: "plain" };

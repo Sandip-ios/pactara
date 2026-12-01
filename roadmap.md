@@ -1,3 +1,8 @@
+# Muscle parts search corrections
+- [x] Require matching parts and exclude cardio/stretching; catalog-only migration clears neck/yoga and named invalid tags, with no example/test rows.
+- [x] Preserve ranking within single-part/multi-part groups; search thumbnails load eagerly with peak-image/initials fallback; name sheet shows exercise count only.
+- [x] 58 focused tests pass; signed-in 390px Legs filtering, Short head order/count and loaded Zottman image verified with no page errors; 05/11/14 JPEG quality-80 base64 copies recaptured and viewed. Temporary exercises/account removed; db/seed.sql restored byte-exact; preview build OK; no publication.
+
 # Discover exercise sheet touch scrolling
 - [x] Isolate exercise/chooser scrolling from drawer dragging and pin the exercise action outside content. Signed-in iPhone 13 touch emulation at 390x844 and 390x664 reached all seven steps above the footer and the 25th saved workout; both handle swipes closed their sheet with no page errors. Temporary member/exercises/workouts removed, original example-data file restored. Physical iPhone verification remains for the owner.
 - [x] Full suite run: 2004 passed, 15 unrelated draft-data failures (14 word-filter checks with no configured blocked terms and one missing lower-trap exercise catalog check); preview validation clean. No publishing.
