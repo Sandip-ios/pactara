@@ -8,6 +8,7 @@ import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { WorkoutBar } from "@/components/workout/WorkoutBar";
 import { TimezoneSync } from "@/components/TimezoneSync";
 import { TrialEndedPaywall } from "@/components/TrialEndedPaywall";
+import { NewTrialEndedPaywall } from "@/components/redesign/NewTrialEndedPaywall";
 import { NewTrialOffer } from "@/components/redesign/NewTrialOffer";
 import { getTrialEligibility } from "@/lib/revenuecat";
 import { areBottomTabsHidden, subscribeBottomTabsHidden } from "@/hooks/use-hide-bottom-tabs";
@@ -249,7 +250,11 @@ function AuthLayout() {
         />
       )}
       {trialState && !trialState.loading && trialState.expired && (
-        <TrialEndedPaywall firstName={trialState.firstName} daysActive={trialState.daysActive} />
+        appVersion === "new" ? (
+          <NewTrialEndedPaywall firstName={trialState.firstName} />
+        ) : (
+          <TrialEndedPaywall firstName={trialState.firstName} daysActive={trialState.daysActive} />
+        )
       )}
     </>
   );
