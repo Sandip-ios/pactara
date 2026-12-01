@@ -381,6 +381,8 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
         .eq("user_id", userId)
         .maybeSingle();
       if (done?.logged_at && done.summary) {
+        const { saveCompletedLoggedSession } = await import("./lifts.server");
+        await saveCompletedLoggedSession(sb, userId, done.id, {});
         return { sessionId: done.id, summary: done.summary as unknown as WorkoutSummary, prSets: {}, localDate: localDateIn(timezone, new Date(done.logged_at)) };
       }
     }
@@ -447,31 +449,10 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
       ended_at: now.toISOString(),
       duration_seconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
     };
-    if (sessionId) {
-      const { data: cur } = await supabase.from("workout_sessions").select("status").eq("id", sessionId).maybeSingle();
-      await supabase
-        .from("workout_sessions")
-        .update({ ...patch, ...(cur?.status === "active" ? { status: "ended_without_completion" } : {}) })
-        .eq("id", sessionId);
-    } else {
-      const groupId = await resolveGroup(sb, userId, data.groupId ?? null);
-      if (groupId) {
-        const { data: row } = await supabase
-          .from("workout_sessions")
-          .insert({
-            user_id: userId,
-            group_id: groupId,
-            local_date: today,
-            status: "ended_without_completion",
-            started_at: data.startedAt,
-            start_notification_sent: true,
-            ...patch,
-          })
-          .select("id")
-          .maybeSingle();
-        sessionId = (row?.id as string | undefined) ?? null;
-      }
-    }
+    const { saveCompletedLoggedSession } = await import("./lifts.server");
+    const groupId = sessionId ? null : await resolveGroup(sb, userId, data.groupId ?? null);
+    sessionId = await saveCompletedLoggedSession(sb, userId, sessionId, patch,
+      groupId ? { group_id: groupId, local_date: today, started_at: data.startedAt } : undefined);
 
     const rows = exercises.flatMap((e, position) =>
       e.sets.map((s, i) => ({

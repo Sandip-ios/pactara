@@ -30,3 +30,25 @@ export async function linkWorkoutToCheckIns(
   }
   return true;
 }
+
+/** Finish means completed even without proof; linking a post alone sets proof_completed. */
+export async function saveCompletedLoggedSession(
+  supabase: SupabaseClient,
+  userId: string,
+  sessionId: string | null,
+  patch: Record<string, unknown>,
+  newSession?: { group_id: string; local_date: string; started_at: string },
+): Promise<string | null> {
+  if (sessionId) {
+    const { error } = await supabase.from("workout_sessions")
+      .update({ ...patch, status: "completed" }).eq("id", sessionId).eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return sessionId;
+  }
+  if (!newSession) return null;
+  const { data, error } = await supabase.from("workout_sessions")
+    .insert({ ...newSession, ...patch, user_id: userId, status: "completed", start_notification_sent: true })
+    .select("id").maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.id ?? null;
+}

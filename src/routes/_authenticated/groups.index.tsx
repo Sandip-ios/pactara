@@ -2,6 +2,9 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
+import { PlanCompleteDialog } from "@/components/plans/PlanCompleteDialog";
+import { usePlans } from "@/components/plans/PlanBits";
+import { suggestNextPlan } from "@/lib/workout-plans";
 import { PlansDiscover } from "@/components/plans/PlansDiscover";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { NewDiscover } from "@/components/redesign/NewDiscover";
@@ -77,7 +80,18 @@ function DiscoverPage() {
 
 function NewDiscoverPage() {
   useStatusBarScrollToTop();
-  return <NewDiscover />;
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const { data: plans } = usePlans();
+  const completed = plans?.find(plan => plan.slug === search.complete) ?? null;
+  const nextSlug = completed ? suggestNextPlan(completed.slug) : null;
+  const next = plans?.find(plan => plan.slug === nextSlug) ?? null;
+  return <>
+    <NewDiscover />
+    <PlanCompleteDialog completed={completed} next={next}
+      onCloseComplete={() => void navigate({ from: "/groups/", to: "/groups", search: prev => ({ ...prev, complete: undefined }), replace: true })}
+      openPlan={slug => void navigate({ to: "/plans/$slug", params: { slug } })} />
+  </>;
 }
 
 function ClassicDiscoverPage() {

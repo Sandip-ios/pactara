@@ -14,6 +14,9 @@ import { MY_WORKOUTS_KEY, useExerciseMap, useMyWorkouts } from "@/lib/exercise-l
 import { useAppVersion } from "@/hooks/use-app-version";
 import { doneSaveRow } from "@/lib/workout-update";
 import { clearFinishedWorkout, getFinishedWorkout, setWorkoutCheckIn, type FinishedWorkout } from "@/lib/active-workout";
+import { completePlanDayFromWorkout } from "@/lib/plan-progress.functions";
+import type { PlanDayResult } from "@/lib/workout-plans";
+import { reloadWidgets } from "@/lib/widget-bridge";
 import { setPlanCheckIn } from "@/lib/plan-checkin";
 import { doneKicker, fmtNum, prFeedLabel, repsLabel, suggestWorkoutName, summaryLine } from "@/lib/lift-rules";
 
@@ -47,6 +50,23 @@ function Done({ fw }: { fw: FinishedWorkout }) {
   const qc = useQueryClient();
   const saveFn = useServerFn(saveWorkoutTemplate);
   const previewFn = useServerFn(getPostPreviewDay);
+  const completeFn = useServerFn(completePlanDayFromWorkout);
+  const completion = useRef<Promise<PlanDayResult | null> | null>(null);
+  useEffect(() => {
+    if (!fw.plan || !fw.sessionId || completion.current) return;
+    completion.current = completeFn({ data: { ...fw.plan, sessionId: fw.sessionId } })
+      .then((result) => {
+        for (const key of ["my-plans", "plan-run", "new-home-plan-status", "workouts-overview", "crew-plans", "crew-on-plan", "new-plan-info"]) {
+          void qc.invalidateQueries({ queryKey: [key] });
+        }
+        reloadWidgets();
+        return result;
+      })
+      .catch((error) => {
+        console.warn("[plans] finish completion failed; check-in can retry", error);
+        return null;
+      });
+  }, [fw, completeFn, qc]);
   // Already in My workouts: offer to update it. Plan days and unsaved sessions: offer to save.
   const isNew = !fw.workoutId;
   const version = useAppVersion();
@@ -105,11 +125,16 @@ function Done({ fw }: { fw: FinishedWorkout }) {
     }
     clearFinishedWorkout();
     if (!checkIn) {
-      navigate({ to: "/home", replace: true });
+      const result = await completion.current;
+      if (result?.completed) {
+        navigate({ to: "/groups", search: { tab: "plans", complete: result.slug }, replace: true });
+      } else {
+        navigate({ to: "/home", replace: true });
+      }
       return;
     }
     if (fw.sessionId) setWorkoutCheckIn({ sessionId: fw.sessionId, title, line: summaryLine(s) });
-    // A plan workout finishes the plan day, and arms its check-in.
+    // Keep the finished day attached; posting does not count it a second time.
     if (fw.plan) setPlanCheckIn(fw.plan, true);
     if (fw.groupId) {
       try {

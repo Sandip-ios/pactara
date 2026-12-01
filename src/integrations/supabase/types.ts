@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_deletions: {
@@ -1721,6 +1716,7 @@ export type Database = {
           completed_at: string
           day_number: number
           id: string
+          session_id: string | null
           user_plan_id: string
           week: number
         }
@@ -1729,6 +1725,7 @@ export type Database = {
           completed_at?: string
           day_number: number
           id?: string
+          session_id?: string | null
           user_plan_id: string
           week: number
         }
@@ -1737,6 +1734,7 @@ export type Database = {
           completed_at?: string
           day_number?: number
           id?: string
+          session_id?: string | null
           user_plan_id?: string
           week?: number
         }
@@ -1746,6 +1744,13 @@ export type Database = {
             columns: ["check_in_id"]
             isOneToOne: true
             referencedRelation: "check_ins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plan_workout_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "workout_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -3146,6 +3151,16 @@ export type Database = {
         Args: { _goal?: string; _group_id: string }
         Returns: boolean
       }
+      complete_plan_day: {
+        Args: {
+          _check_in_ids?: string[]
+          _day: number
+          _session_id?: string
+          _user_plan_id: string
+          _week: number
+        }
+        Returns: Json
+      }
       create_library_meal_post: {
         Args: {
           _audience: string
@@ -3727,3 +3742,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

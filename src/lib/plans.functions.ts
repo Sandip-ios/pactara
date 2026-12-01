@@ -81,7 +81,7 @@ export type MyActivePlan = {
   weeks: number;
   daysPerWeek: number;
   startedAt: string;
-  /** Plan days checked in on this run. */
+  /** Unique completed plan days on this run, with or without a check-in. */
   workoutsDone: number;
 };
 

@@ -1051,6 +1051,20 @@
       "when": 1796080278474,
       "tag": "0149_create_widget_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796092566177,
+      "tag": "0150_atomic_plan_day_workout_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796093217697,
+      "tag": "0151_require_plan_completion_evidence",
+      "breakpoints": true
     }
   ]
 }

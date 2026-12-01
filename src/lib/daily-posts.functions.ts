@@ -405,7 +405,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       }
     }
 
-    // A plan day counts exactly like any other check-in; it also moves the plan on.
+    // Attach the plan day without advancing twice; retry completion if finish failed.
     let plan: import("./workout-plans").PlanDayResult | null = null;
     if (data.planDay) {
       try {

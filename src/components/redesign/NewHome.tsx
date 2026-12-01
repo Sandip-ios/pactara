@@ -66,21 +66,25 @@ export function NewHome() {
   });
 
   const active = mine.data?.active ?? null;
-  const activePlan = active ? (catalog.data ?? []).find((item) => item.id === active.planId) ?? null : null;
-  const activeDay = activePlan && active ? dayForWeek(activePlan, active.nextDay, active.currentWeek) : null;
+  const finished = planStatus.data?.completedDay;
+  const completedRun = !active && finished ? mine.data?.completed.find(run => run.id === finished.userPlanId) : null;
+  const activePlan = (catalog.data ?? []).find(item => active ? item.id === active.planId : item.slug === completedRun?.slug) ?? null;
+  const live = active && activeWorkout?.plan?.userPlanId === active.id;
+  const position = finished && !live && (!active || finished.userPlanId === active.id)
+    ? finished : active ? { week: active.currentWeek, day: active.nextDay } : null;
+  const activeDay = activePlan && position ? dayForWeek(activePlan, position.day, position.week) : null;
   let plan: TodayPlanInput | null = null;
-  if (active && activePlan && activeDay) {
-    const live = activeWorkout?.plan?.userPlanId === active.id;
+  if (activePlan && activeDay && position) {
     plan = {
       slug: activePlan.slug,
       name: activePlan.name,
-      week: active.currentWeek,
-      day: active.nextDay,
+      week: position.week,
+      day: position.day,
       title: activeDay.title,
       minutes: dayMinutes(activeDay, activePlan),
       coverUrl: activePlan.coverUrl,
       status: live ? "in_progress" : planStatus.data?.checkedInToday ? "checked_in" : planStatus.data?.doneNotCheckedIn ? "done" : "not_started",
-      elapsedMinutes: live ? Math.max(0, Math.floor((Date.now() - activeWorkout.startedAt) / 60000)) : 0,
+      elapsedMinutes: live && activeWorkout ? Math.max(0, Math.floor((Date.now() - activeWorkout.startedAt) / 60000)) : 0,
     };
   }
 

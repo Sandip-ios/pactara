@@ -1,3 +1,9 @@
+# Plan workouts count on Workout done
+- [x] Share atomic, owner-scoped plan-day completion between workout finish and optional check-in; require finished-session or check-in evidence, one count per run/week/day.
+- [x] Store finished logged sessions as completed; retain discard behavior and optional proof linking. The existing interrupted set-save transaction risk remains outside this rule change.
+- [x] Refresh plan/Home/widget completion; Home/widget select the actual finished day, and both Discover versions reuse the existing final-plan celebration.
+- [x] Automatic typecheck/build clean; 19 focused checks pass. Full suite: 1948 passed, 14 preexisting word-filter failures (this draft has no configured blocked terms), left unchanged. Signed-in 390px finish/Not now/history/progress/Home/widget/final-dialog flow verified. Temporary member, subscription, crew, exercise, plan, sessions, sets, completion and widget-token rows removed; db/seed.sql unchanged, schema-only migrations contain no example/test rows, no publication.
+
 # Native build 1.5 (6): badge, Can't connect screen, iPhone widgets
 Web side and native files done in this draft; the App Store build is José's Xcode work (native-assets/ios/README.md, first section).
 
@@ -329,7 +335,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [ ] Step 1b: extra same-day check-ins rules
 
 ## Phase 5.1b: many check-ins a day, first counts
-- [x] Server: counted per crew, skip push/badges for later check-ins; plan advances once per local day per plan
+- [x] Server: counted per crew, skip push/badges for later check-ins; plan advances once per run/week/day on finish, with optional check-in attachment
 - [x] Distinct-day profile totals; friendly Health reuse message
 - [x] DB: is_counted_check_in + index; delete trigger re-points day post
 - [x] Feed isCounted field (no UI); tests; DB QA

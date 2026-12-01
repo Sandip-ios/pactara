@@ -229,7 +229,7 @@ export function suggestNextPlan(slug: string): string | null {
   return NEXT_PLAN[slug] ?? null;
 }
 
-/** What posting a plan-day check-in did to the plan. */
+/** Completion result, shared by workout finish and optional plan-day check-in. */
 export type PlanDayResult = {
   slug: string;
   planName: string;

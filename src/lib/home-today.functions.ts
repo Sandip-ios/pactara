@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { localDateFor } from "@/lib/daily-posts.functions";
+import { latestPlanCompletion } from "@/lib/plan-completion-view";
 import { localDayBounds } from "@/lib/local-day-bounds";
 
 export type NewHomePlanStatus = {
   doneNotCheckedIn: boolean;
   checkedInToday: boolean;
+  completedDay: { userPlanId: string; week: number; day: number } | null;
 };
 
 /** Today's plan completion, kept separate from the crew feed so either can retry alone. */
@@ -32,16 +34,17 @@ export const getNewHomePlanStatus = createServerFn({ method: "GET" })
     const { data: logs, error: logsError } = runIds.length
       ? await supabase
           .from("plan_workout_logs")
-          .select("id, user_plan_id")
+          .select("user_plan_id, week, day_number, completed_at, check_in_id")
           .in("user_plan_id", runIds)
           .gte("completed_at", start)
           .lt("completed_at", end)
-          .limit(1)
       : { data: [], error: null };
     if (logsError) throw new Error("Could not load today's plan");
-    const checkedInToday = (logs ?? []).length > 0;
     const active = rows.find((row) => row.status === "active");
-    if (!active || checkedInToday) return { doneNotCheckedIn: false, checkedInToday };
+    const completedDay = latestPlanCompletion(logs ?? [], active?.id);
+    const checkedInToday = completedDay?.checkedIn ?? false;
+    if (completedDay) return { doneNotCheckedIn: !checkedInToday, checkedInToday, completedDay };
+    if (!active) return { doneNotCheckedIn: false, checkedInToday, completedDay: null };
 
     const { data: sessions, error: sessionsError } = await supabase
       .from("workout_sessions")
@@ -59,7 +62,7 @@ export const getNewHomePlanStatus = createServerFn({ method: "GET" })
         && summary.plan.week === active.current_week
         && summary.plan.day === active.next_day;
     });
-    return { doneNotCheckedIn, checkedInToday };
+    return { doneNotCheckedIn, checkedInToday, completedDay: null };
   });
 
 /** A conscious check-in removes today's own rest/freeze cover before the camera opens. */

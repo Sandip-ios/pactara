@@ -1,3 +1,4 @@
+import { latestPlanCompletion } from "./plan-completion-view";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { localDayBounds } from "@/lib/local-day-bounds";
@@ -176,9 +177,16 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   const run = runs.find((r) => r.status === "active" && r.plans);
   let plan: WidgetInputs["plan"] = null;
   if (run?.plans) {
-    const { data: days } = await admin.from("plan_days").select("day_number, week_number, title, minutes, moves").eq("plan_id", run.plan_id);
+    const [{ data: days }, { data: logs, error: logsError }] = await Promise.all([
+      admin.from("plan_days").select("day_number, week_number, title, minutes, moves").eq("plan_id", run.plan_id),
+      admin.from("plan_workout_logs").select("user_plan_id, week, day_number, completed_at, check_in_id").eq("user_plan_id", run.id).gte("completed_at", start).lt("completed_at", end),
+    ]);
+    if (logsError) throw new Error("Could not load plan completion");
+    const finished = latestPlanCompletion(logs ?? [], run.id);
+    const position = finished && !runningRes.data?.length ? finished : { week: run.current_week, day: run.next_day };
     const pick = (d: number, w: number) => (days ?? []).find((x) => x.day_number === d && x.week_number === w) ?? (days ?? []).find((x) => x.day_number === d && x.week_number === null);
-    const day = pick(run.next_day, run.current_week);
+    const day = pick(position.day, position.week);
+    const nextDay = pick(run.next_day, run.current_week);
     if (day) {
       const training = trainingDaysOrDefault(run.training_days, run.plans.days_per_week);
       const notStarted = !!run.starts_on && today < run.starts_on;
@@ -186,14 +194,14 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       plan = {
         slug: run.plans.slug,
         name: run.plans.name,
-        week: run.current_week,
-        day: run.next_day,
+        week: position.week,
+        day: position.day,
         title: day.title as string,
         minutes,
         moveCount: Array.isArray(day.moves) ? (day.moves as unknown[]).length : 0,
         paused: !!run.paused_at,
         restToday: notStarted || !training.includes(weekdayIndex(today)),
-        tomorrow: { title: day.title as string, minutes },
+        tomorrow: { title: (nextDay?.title ?? day.title) as string, minutes: (nextDay?.minutes as string | null) ?? run.plans.minutes },
       };
     }
   }
