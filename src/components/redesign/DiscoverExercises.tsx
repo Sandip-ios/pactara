@@ -101,7 +101,11 @@ export function ExerciseSheet({ ex, library, onClose, onOpen }: { ex: LibraryExe
   const others = roundOut(library, ex);
   const muscle = focus ? GROUP_LABEL[focus.group].toUpperCase() : "";
   return (
-    <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={ex.name} hideTitle large>
+    <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={ex.name} hideTitle large scrollBody footer={
+      <div className="-mx-5 border-t border-[var(--new-divider)] bg-[var(--new-white)] px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+        <NewSheetButton className="mt-0" onClick={() => setAdding(ex)}>Add to a workout</NewSheetButton>
+      </div>
+    }>
       <ExerciseDemo ex={ex} fit="contain" className="h-[240px] rounded-[16px]" />
       <h2 className="mt-4 text-[22px] font-extrabold text-[var(--new-ink)]">{ex.name}</h2>
       <p className="mt-1 text-[14px] text-[var(--new-muted)]">{[EQUIPMENT_NAME[ex.equipment] ?? cap(ex.equipment), cap(ex.difficulty)].filter(Boolean).join(" · ")}</p>
@@ -147,9 +151,6 @@ export function ExerciseSheet({ ex, library, onClose, onOpen }: { ex: LibraryExe
           )}
         </>
       )}
-      <div className="p5-ex-sticky">
-        <NewSheetButton className="mt-0" onClick={() => setAdding(ex)}>Add to a workout</NewSheetButton>
-      </div>
       {adding && <AddToWorkoutSheet ex={adding} onClose={() => setAdding(null)} />}
     </NewSheet>
   );
@@ -165,7 +166,7 @@ export function AddToWorkoutSheet({ ex, onClose }: { ex: LibraryExercise; onClos
   const qc = useQueryClient();
   const item = { exerciseId: ex.id, sets: defaultSets(ex.equipment) };
   return (
-    <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={saved ? "Add to a saved workout" : "Add to a workout"} subtitle={ex.name}>
+    <NewSheet open onOpenChange={(v) => { if (!v) onClose(); }} title={saved ? "Add to a saved workout" : "Add to a workout"} subtitle={ex.name} scrollBody>
       {!saved ? (
         <>
           <NewSheetRow leading={<NewSheetIcon tone="primary"><Plus /></NewSheetIcon>} title="Start a new workout with this" subtitle="Opens the logger with this exercise" trailing={<NewSheetChevron />} disabled={busy}

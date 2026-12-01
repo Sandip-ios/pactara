@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { CrewAvatarOverlap, type RedesignCrewAvatarMember } from "./CrewAvatars";
 
 /** All redesign sheets share this surface; classic DrawerContent stays untouched. */
-export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true }: {
+export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true, scrollBody = false, footer }: {
   /** Feed detail sheets: 16px sides, 30px bottom. */
   compact?: boolean;
   /** Compose canvas: 16px sides, 30px bottom and a 12px handle gap. */
@@ -16,15 +16,22 @@ export function NewSheet({ open, onOpenChange, title, subtitle, description, hid
   subtitle?: string; description?: string; children: ReactNode;
   contentClassName?: string; contentStyle?: ComponentProps<typeof DrawerPrimitive.Content>['style']; childrenClassName?: string;
   repositionInputs?: boolean;
+  /** Discover exercise sheets only: keep touch scrolling separate from handle dragging. */
+  scrollBody?: boolean;
+  footer?: ReactNode;
 }) {
-  return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={repositionInputs}>
+  const heading = <>
+    <DrawerTitle className={hideTitle ? "sr-only" : (large ? "m-0 text-[22px]" : "m-0 text-[20px]") + " font-extrabold text-[var(--new-ink)] tracking-normal"}>{title}</DrawerTitle>
+    <DrawerDescription className={subtitle ? "mt-1 text-[14px] text-[var(--new-muted)]" : "sr-only"}>{subtitle ?? description ?? title}</DrawerDescription>
+  </>;
+  return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={repositionInputs} handleOnly={scrollBody}>
     <DrawerPortal>
       <DrawerOverlay className="new-sheet bg-[var(--new-sheet-overlay)]" />
-      <DrawerPrimitive.Content style={contentStyle} className={cn(`new-sheet fixed inset-x-0 bottom-0 z-[70] flex max-h-[calc(100dvh-60px)] flex-col overflow-y-auto rounded-t-[24px] border-0 bg-[var(--new-white)] pt-[10px] ${compact || compose ? "px-4 pb-[calc(30px+env(safe-area-inset-bottom))]" : "px-5 pb-[calc(40px+env(safe-area-inset-bottom))]"} text-[var(--new-ink)] outline-none`, contentClassName)}>
-        <div className={`mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[var(--new-handle)] ${compose ? "mb-3" : "mb-[14px]"}`} aria-hidden />
-        <DrawerTitle className={hideTitle ? "sr-only" : (large ? "m-0 text-[22px]" : "m-0 text-[20px]") + " font-extrabold text-[var(--new-ink)] tracking-normal"}>{title}</DrawerTitle>
-        <DrawerDescription className={subtitle ? "mt-1 text-[14px] text-[var(--new-muted)]" : "sr-only"}>{subtitle ?? description ?? title}</DrawerDescription>
-        <div className={cn(!hideTitle && "mt-[10px]", childrenClassName)}>{children}</div>
+      <DrawerPrimitive.Content style={contentStyle} className={cn(`new-sheet fixed inset-x-0 bottom-0 z-[70] flex max-h-[calc(100dvh-60px)] flex-col overflow-y-auto rounded-t-[24px] border-0 bg-[var(--new-white)] pt-[10px] ${compact || compose ? "px-4 pb-[calc(30px+env(safe-area-inset-bottom))]" : "px-5 pb-[calc(40px+env(safe-area-inset-bottom))]"} text-[var(--new-ink)] outline-none`, scrollBody && "h-[calc(100dvh-60px)] overflow-hidden pb-0 touch-pan-y!", contentClassName)}>
+        {scrollBody ? <div className="shrink-0 pb-[14px]"><DrawerPrimitive.Handle data-exercise-sheet-handle preventCycle className="h-[5px]! w-9! touch-none! rounded-[3px]! bg-[var(--new-handle)]! opacity-100!" /></div> : <div className={`mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[var(--new-handle)] ${compose ? "mb-3" : "mb-[14px]"}`} aria-hidden />}
+        {scrollBody ? <div data-vaul-no-drag className="shrink-0">{heading}</div> : heading}
+        <div data-vaul-no-drag={scrollBody ? "" : undefined} className={cn(!hideTitle && "mt-[10px]", scrollBody && "min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y pb-[calc(24px+env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]", childrenClassName)}>{children}</div>
+        {footer && <div data-vaul-no-drag className="shrink-0">{footer}</div>}
       </DrawerPrimitive.Content>
     </DrawerPortal>
   </Drawer>;

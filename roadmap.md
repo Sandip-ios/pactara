@@ -1,3 +1,7 @@
+# Discover exercise sheet touch scrolling
+- [x] Isolate exercise/chooser scrolling from drawer dragging and pin the exercise action outside content. Signed-in iPhone 13 touch emulation at 390x844 and 390x664 reached all seven steps above the footer and the 25th saved workout; both handle swipes closed their sheet with no page errors. Temporary member/exercises/workouts removed, original example-data file restored. Physical iPhone verification remains for the owner.
+- [x] Full suite run: 2004 passed, 15 unrelated draft-data failures (14 word-filter checks with no configured blocked terms and one missing lower-trap exercise catalog check); preview validation clean. No publishing.
+
 # Plan workouts count on Workout done
 - [x] Share atomic, owner-scoped plan-day completion between workout finish and optional check-in; require finished-session or check-in evidence, one count per run/week/day.
 - [x] Store finished logged sessions as completed; retain discard behavior and optional proof linking. The existing interrupted set-save transaction risk remains outside this rule change.
