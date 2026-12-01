@@ -99,7 +99,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
 
 function Demo({ ex, onBack }: { ex: LibraryExercise; onBack: () => void }) {
   return (
-    <ExerciseDemo ex={ex} fit="contain" figurePad={{ top: 92, bottom: 58 }} className="h-[300px]">
+    <ExerciseDemo ex={ex} fit="contain" figurePad={{ top: 64, bottom: 54 }} className="h-[380px]">
       <BackButton onClick={onBack} />
     </ExerciseDemo>
   );
