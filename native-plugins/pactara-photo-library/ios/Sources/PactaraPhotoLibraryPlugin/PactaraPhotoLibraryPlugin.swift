@@ -17,7 +17,7 @@ public class PactaraPhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePick
     ]
     private var cameraCall: CAPPluginCall?
 
-    @objc func requestPermissions(_ call: CAPPluginCall) {
+    @objc override public func requestPermissions(_ call: CAPPluginCall) {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
             call.resolve(["photos": status == .authorized ? "granted" : status == .limited ? "limited" : "denied"])
         }
@@ -44,13 +44,14 @@ public class PactaraPhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePick
                 PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 300, height: 300), contentMode: .aspectFill, options: request) { image, _ in
                     if let data = image?.jpegData(compressionQuality: 0.75) { thumbnail = "data:image/jpeg;base64," + data.base64EncodedString() }
                 }
-                rows.append([
+                var row: JSObject = [
                     "id": asset.localIdentifier,
                     "thumbnail": thumbnail,
                     "kind": asset.mediaType == .video ? "video" : "photo",
-                    "createdAt": ISO8601DateFormatter().string(from: asset.creationDate ?? .distantPast),
-                    "duration": asset.mediaType == .video ? asset.duration as Any : NSNull() as Any
-                ])
+                    "createdAt": ISO8601DateFormatter().string(from: asset.creationDate ?? .distantPast)
+                ]
+                if asset.mediaType == .video { row["duration"] = asset.duration } else { row["duration"] = NSNull() }
+                rows.append(row)
             }
             call.resolve(["assets": rows])
         }

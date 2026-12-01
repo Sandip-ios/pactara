@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { PactaraWidget } from "@pactara/widget";
 import { isNative, nativePlatform } from "./native";
 import type { ActiveWorkout } from "./active-workout";
 import { runningSnapshot } from "./widget-running";
@@ -17,16 +18,14 @@ export function widgetBridgeAvailable(): boolean {
   }
 }
 
-async function plugin() {
-  if (!widgetBridgeAvailable()) return null;
-  const { PactaraWidget } = await import("@pactara/widget");
-  return PactaraWidget;
+function plugin() {
+  return widgetBridgeAvailable() ? PactaraWidget : null;
 }
 
 /** True only in builds that ship the widget (and on iOS 17+, where it runs). */
 export async function widgetSupported(): Promise<boolean> {
   try {
-    const p = await plugin();
+    const p = plugin();
     return p ? (await p.isSupported()).supported : false;
   } catch {
     return false;
@@ -40,7 +39,8 @@ export function reloadWidgets(): void {
   if (reloadTimer) clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
     reloadTimer = null;
-    void plugin().then((p) => p?.reloadAll()).catch(() => undefined);
+    const p = plugin();
+    if (p) void p.reloadAll().catch(() => undefined);
   }, 400);
 }
 
@@ -51,7 +51,7 @@ function apiBase(): string {
 
 /** Signed in on the new version: make sure the App Group holds a widget token. */
 export async function ensureWidgetToken(issue: () => Promise<{ token: string }>): Promise<void> {
-  const p = await plugin();
+  const p = plugin();
   if (!p) return;
   try {
     const { token } = await p.getToken();
@@ -68,7 +68,7 @@ export async function ensureWidgetToken(issue: () => Promise<{ token: string }>)
 
 /** Signed out (or account deleted): revoke the token on the server, then wipe it from the phone. */
 export async function clearWidgetToken(): Promise<void> {
-  const p = await plugin();
+  const p = plugin();
   if (!p) return;
   try {
     const { token } = await p.getToken();
@@ -89,5 +89,7 @@ export function syncRunningWorkout(w: ActiveWorkout | null): void {
   const key = JSON.stringify(snap);
   if (key === lastRunning) return;
   lastRunning = key;
-  void plugin().then((p) => (snap ? p?.setRunningWorkout(snap) : p?.clearRunningWorkout())).catch(() => undefined);
+  const p = plugin();
+  if (!p) return;
+  void (snap ? p.setRunningWorkout(snap) : p.clearRunningWorkout()).catch(() => undefined);
 }
