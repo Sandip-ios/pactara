@@ -551,10 +551,6 @@ function NotesPage() {
     discarding.current = true;
     await clearCheckInDraft();
     clearCheckInPhoto();
-    clearNewCheckIn();
-    clearWorkoutCheckIn();
-    clearPlanCheckIn();
-    clearHealthWorkout();
     blocker.reset?.();
     await navigate({ to: "/check-in/camera", replace: true });
   };
