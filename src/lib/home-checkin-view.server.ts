@@ -128,6 +128,7 @@ export async function loadHomeCheckIns(
         item,
         checkIn,
         crewName: ref.crew_name,
+        crews: ref.crews ?? [],
         canInteract: !!c.postId,
         includeUnscoped: c.firstCheckInId === c.id,
       },

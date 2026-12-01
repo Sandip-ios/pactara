@@ -10,7 +10,10 @@ export type HomeRef = {
   created_at: string;
   group_id: string | null;
   crew_name: string | null;
+  /** Viewer's own crews this check-in was posted to, biggest first. */
+  crews?: HomeSharedCrew[];
 };
+export type HomeSharedCrew = { group_id: string; name: string; members: number; kind: string };
 export type HomeEntry =
   | { kind: "post"; key: string; post: SocialPostView }
   | {
@@ -19,6 +22,7 @@ export type HomeEntry =
       item: FeedItem;
       checkIn: CheckInNode;
       crewName: string | null;
+      crews: HomeSharedCrew[];
       canInteract: boolean;
       /** Legacy unscoped reactions/comments belong to this check-in only when it is the day's first. */
       includeUnscoped: boolean;

@@ -5,12 +5,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FollowPill } from "./FollowPill";
 import { useEffect, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { NewSheet } from "./NewSheet";
+import type { HomeSharedCrew } from "@/lib/home-feed";
 import type { FeedItem } from "@/lib/daily-posts.functions";
 import type { CheckInNode } from "@/lib/feed-days";
 import { activityMeta } from "@/lib/feed-view";
 import { healthDistanceUnit, healthWorkoutName } from "@/lib/health-workouts";
-import { attachedCard, cheeredByLine, checkInCardMeta, checkInSubline, checkInTag, showCheckedInPill, showPrChip } from "@/lib/redesign-feed-view";
+import { attachedCard, cheeredByLine, checkInCardMeta, checkInSubline, checkInTag, multiCrewLabel, showCheckedInPill, showPrChip } from "@/lib/redesign-feed-view";
 import { clock, OwnPostMenu, useCheers } from "@/components/TimelineCard";
 import { useCommentsSheet } from "@/components/feed/CommentsSheet";
 import { FeedImage, FeedVideo, isVideoUrl } from "@/components/feed/FeedMedia";
@@ -40,6 +43,7 @@ export function RedesignCheckInCard({
   autoOpenComments,
   targetCommentId,
   homeCrewName,
+  homeCrews = [],
   showFollow = false,
   homeFeed = false,
   homeIncludeUnscoped = false,
@@ -50,6 +54,7 @@ export function RedesignCheckInCard({
   autoOpenComments?: boolean;
   targetCommentId?: string | null;
   homeCrewName?: string | null;
+  homeCrews?: HomeSharedCrew[];
   showFollow?: boolean;
   homeFeed?: boolean;
   homeIncludeUnscoped?: boolean;
@@ -84,6 +89,10 @@ export function RedesignCheckInCard({
   const hasWorkout = !!card && card.kind !== "health";
   const meal = useQuery({ queryKey: ["meal-attachment", "checkin", rawId], queryFn: () => getMealAttachment({ data: { id: rawId, kind: "checkin" } }), staleTime: 60_000 });
   const meta = checkInSubline({ crew: homeFeed ? homeCrewName ?? workout.data?.crewName ?? null : null, time: clock(checkIn.at), localDate: item.localDate, viewerToday, tag, hasCard: !!card || !!meal.data, crewPage: !homeFeed });
+  const multi = homeFeed && homeCrews.length >= 2;
+  const leadCrew = homeCrewName ?? homeCrews[0]?.name ?? "";
+  const metaRest = multi && meta.startsWith(leadCrew) ? meta.slice(leadCrew.length) : "";
+  const [crewsOpen, setCrewsOpen] = useState(false);
   const cheered = !!cheers.myEmoji;
   const cheerLine = cheeredByLine(cheers.reactors);
   const firstName = (item.name || "").split(" ")[0] || "Member";
@@ -103,7 +112,17 @@ export function RedesignCheckInCard({
         </MemberProfileLink>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-bold leading-tight">{item.isMe ? "You" : item.name}</div>
-          <div className="truncate text-[12px]" style={{ color: MUTED }}>{meta}</div>
+          {multi ? (
+            <div className="flex min-w-0 items-center text-[12px]" style={{ color: MUTED }}>
+              <button type="button" onClick={() => setCrewsOpen(true)} aria-label={`Posted to ${homeCrews.length} crews, show list`} className="-my-[14px] flex min-h-[44px] min-w-0 items-center gap-0.5 py-[14px] text-left">
+                <span className="truncate font-semibold" style={{ color: INK }}>{multiCrewLabel(leadCrew, homeCrews.length)}</span>
+                <ChevronDown size={14} color="#8A847E" className="shrink-0" aria-hidden />
+              </button>
+              <span className="shrink-0 whitespace-pre">{metaRest}</span>
+            </div>
+          ) : (
+            <div className="truncate text-[12px]" style={{ color: MUTED }}>{meta}</div>
+          )}
         </div>
         {showFollow && !item.isMe && <FollowPill userId={item.userId} />}
         {!homeFeed && showCheckedInPill("check_in") && (
@@ -167,6 +186,30 @@ export function RedesignCheckInCard({
         <RedesignHealthSheet open={sheetOpen} onOpenChange={setSheetOpen} health={checkIn.health} unit={unit} author={author} isMine={item.isMe} />
       )}
       {lightbox && <MediaLightbox src={lightbox.src} kind={lightbox.kind} onClose={() => setLightbox(null)} />}
+    {multi && <PostedToCrewsSheet open={crewsOpen} onOpenChange={setCrewsOpen} crews={homeCrews} />}
     </article>
+  );
+}
+
+function PostedToCrewsSheet({ open, onOpenChange, crews }: { open: boolean; onOpenChange: (o: boolean) => void; crews: HomeSharedCrew[] }) {
+  const navigate = useNavigate();
+  return (
+    <NewSheet open={open} onOpenChange={onOpenChange} title={`Posted to ${crews.length} crews`} subtitle="One check-in, counted in each crew. Tap a crew to open it.">
+      <ul className="m-0 list-none p-0">
+        {crews.map((c) => (
+          <li key={c.group_id} className="border-b border-[#EFEAE4] last:border-b-0">
+            <button type="button" className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left" onClick={() => { onOpenChange(false); void navigate({ to: "/crews/$groupId", params: { groupId: c.group_id } }); }}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EDE4FF] text-[16px] font-extrabold text-[#7C3AED]" aria-hidden>{(c.name.trim()[0] ?? "?").toUpperCase()}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold" style={{ color: INK }}>{c.name}</span>
+                <span className="block text-[13px]" style={{ color: MUTED }}>{c.kind === "partner" ? "Partner" : `${c.members} ${c.members === 1 ? "member" : "members"}`}</span>
+              </span>
+              <ChevronRight size={18} color="#8A847E" className="shrink-0" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => onOpenChange(false)} className="mt-4 h-12 w-full rounded-full bg-[#F1EEEA] text-[16px] font-bold" style={{ color: INK }}>Done</button>
+    </NewSheet>
   );
 }

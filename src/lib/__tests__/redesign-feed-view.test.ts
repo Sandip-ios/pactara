@@ -30,3 +30,15 @@ describe("redesign posts wording", () => {
     expect(postMetaLine("6:12 am", null)).toBe("6:12 am");
   });
 });
+
+import { multiCrewLabel } from "@/lib/redesign-feed-view";
+describe("multiCrewLabel", () => {
+  it("names the lead crew plus the others", () => {
+    expect(multiCrewLabel("A", 2)).toBe("A + 1 crew");
+    expect(multiCrewLabel("A", 5)).toBe("A + 4 crews");
+  });
+  it("leaves a single crew unchanged", () => {
+    expect(multiCrewLabel("A", 1)).toBe("A");
+    expect(multiCrewLabel("A", 0)).toBe("A");
+  });
+});

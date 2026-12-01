@@ -55,6 +55,13 @@ export function checkInCardMeta(input: { time: string; localDate: string; viewer
 }
 
 /** Attachment names stay in the card; crew-page headers use time without repeating the crew. */
+/** Meta-line crew label: the lead crew, plus "+ N crew(s)" when posted to several of the viewer's crews. */
+export function multiCrewLabel(lead: string, total: number): string {
+  if (total < 2) return lead;
+  const n = total - 1;
+  return `${lead} + ${n} ${n === 1 ? "crew" : "crews"}`;
+}
+
 export function checkInSubline(input: { crew: string | null; time: string; localDate: string; viewerToday: string; tag: string | null; hasCard: boolean; crewPage?: boolean }): string {
   if (input.crewPage) return input.hasCard || !input.tag ? input.time : `${input.time} · ${input.tag}`;
   if (input.hasCard) return [input.crew, input.time].filter(Boolean).join(" · ");

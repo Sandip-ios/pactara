@@ -189,6 +189,7 @@ export function HomeSocialFeed({ tab = "for-you" }: { tab?: HomeTab }) {
             checkIn={entry.checkIn}
             viewerToday={viewerToday}
             homeCrewName={entry.crewName}
+            homeCrews={entry.crews}
             showFollow={tab === "for-you"}
             homeFeed
             homeIncludeUnscoped={entry.includeUnscoped}
