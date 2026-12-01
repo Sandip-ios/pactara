@@ -6,6 +6,8 @@
 import { estimateMinutes } from "@/lib/workout-builder";
 import { equipmentFromExercises } from "@/lib/new-workout-builder";
 import { itemsFromSnapshot, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { understandQuery } from "./exercise-search";
+import { rankSearchWorkouts } from "./search-workouts";
 
 export const DISCOVER_PAGE_SIZE = 20;
 
@@ -57,7 +59,7 @@ export type DiscoverQuery = {
   muscle: MuscleKey;
   equipment: EquipmentKey | null;
   time: TimeKey | null;
-  sort: SortKey;
+  sort: SortKey | null;
   q: string;
 };
 
@@ -67,6 +69,15 @@ export const parseMuscle = (v: unknown): MuscleKey => pick(v, MUSCLE_CHIPS) ?? "
 export const parseEquipment = (v: unknown): EquipmentKey | null => pick(v, EQUIPMENT_OPTIONS);
 export const parseTime = (v: unknown): TimeKey | null => pick(v, TIME_OPTIONS);
 export const parseSort = (v: unknown): SortKey => pick(v, SORT_OPTIONS) ?? "saved";
+
+/** An explicit All chip is retained so automatic selection never overrides a tap. */
+export function queryMuscle(text: string, selected?: unknown): MuscleKey {
+  const explicit = pick(selected, MUSCLE_CHIPS);
+  if (explicit) return explicit;
+  const u = understandQuery(text);
+  const chips = musclesOf(u.groups);
+  return chips.length === 1 ? (chips[0] ?? "all") : "all";
+}
 
 /** Viewer-side copy of the database rule (discover_author_visible). Pactara is always listed. */
 export type AuthorFacts = {
@@ -248,9 +259,18 @@ const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
 
+/** Same name candidates and muscle/angle ranking for Search and See all. */
+export function searchWorkoutCards(cards: readonly DiscoverCard[], text: string) {
+  const words = norm(text).split(/\s+/).filter(Boolean);
+  const names = sortCards(cards.filter((c) => c.exercises > 0 && words.every(
+    (w) => norm(c.name).includes(w) || c.exerciseNames.some((n) => norm(n).includes(w)),
+  )), "saved");
+  return rankSearchWorkouts(cards, names, understandQuery(text));
+}
+
 export function filterCards(cards: readonly DiscoverCard[], q: DiscoverQuery): DiscoverCard[] {
-  const words = norm(q.q).split(/\s+/).filter(Boolean);
-  const out = cards.filter(
+  const candidates = q.q.trim() ? searchWorkoutCards(cards, q.q) : cards;
+  const out = candidates.filter(
     (c) =>
       c.exercises > 0 &&
       (q.muscle === "all" || c.muscles.includes(q.muscle)) &&
@@ -258,13 +278,9 @@ export function filterCards(cards: readonly DiscoverCard[], q: DiscoverQuery): D
         (q.equipment === "kettlebell"
           ? c.equipmentNames?.some((n) => norm(n).includes("kettlebell"))
           : c.equipment === q.equipment)) &&
-      (!q.time || timeFits(c.minutes, q.time)) &&
-      (!words.length ||
-        words.every(
-          (w) => norm(c.name).includes(w) || c.exerciseNames.some((n) => norm(n).includes(w)),
-        )),
+      (!q.time || timeFits(c.minutes, q.time)),
   );
-  return sortCards(out, q.sort);
+  return q.sort ? sortCards(out, q.sort) : q.q.trim() ? out : sortCards(out, "saved");
 }
 
 export function sortCards(cards: readonly DiscoverCard[], sort: SortKey): DiscoverCard[] {

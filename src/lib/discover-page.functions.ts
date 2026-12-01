@@ -2,10 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { didYouMean, searchMatches, type SearchPerson } from "./discover-page";
 import { goalLabel, type PlanGoal } from "./workout-plans";
-import { filterCards } from "./discover-workouts";
+import { searchWorkoutCards } from "./discover-workouts";
 import { signAvatarThumbs } from "./media-urls";
-import { SEARCH_VOCABULARY, understandQuery } from "./exercise-search";
-import { rankSearchWorkouts } from "./search-workouts";
+import { SEARCH_VOCABULARY } from "./exercise-search";
 export const getDiscoverPlanStarts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -43,11 +42,7 @@ export const searchDiscover = createServerFn({ method: "GET" })
         ...p,
         avatar: p.avatar?.startsWith("https://") ? p.avatar : (avatars.get(p.avatar ?? "") ?? null),
       })),
-      workouts: rankSearchWorkouts(
-        cards,
-        filterCards(cards, { q: data.q, muscle: "all", equipment: null, time: null, sort: "saved" }),
-        understandQuery(data.q),
-      ),
+      workouts: searchWorkoutCards(cards, data.q),
       planIds: plans
         .filter((p) =>
           searchMatches(data.q, [

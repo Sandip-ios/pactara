@@ -21,6 +21,7 @@ import {
   parseMuscle,
   parseSort,
   parseTime,
+  queryMuscle,
   type DiscoverCard,
   type DiscoverQuery,
 } from "@/lib/discover-workouts";
@@ -30,13 +31,14 @@ type ListSearch = { muscle?: string; equipment?: string; time?: string; sort?: s
 export const Route = createFileRoute("/_authenticated/discover/workouts")({
   validateSearch: (s: Record<string, unknown>): ListSearch => {
     const out: ListSearch = {};
-    const m = parseMuscle(s.muscle);
-    if (m !== "all") out.muscle = m;
+    const text = typeof s.q === "string" ? s.q.slice(0, 80) : "";
+    const m = queryMuscle(text, s.muscle);
+    if (m !== "all" || s.muscle === "all") out.muscle = m;
     const e = parseEquipment(s.equipment);
     if (e) out.equipment = e;
     const t = parseTime(s.time);
     if (t) out.time = t;
-    if (parseSort(s.sort) !== "saved") out.sort = "newest";
+    if (s.sort === "saved" || s.sort === "newest") out.sort = s.sort;
     if (typeof s.q === "string" && s.q) out.q = s.q.slice(0, 80);
     return out;
   },
@@ -76,12 +78,17 @@ function NewWorkoutsList() {
     muscle: parseMuscle(search.muscle),
     equipment: parseEquipment(search.equipment),
     time: parseTime(search.time),
-    sort: parseSort(search.sort),
+    sort: search.sort ? parseSort(search.sort) : null,
     q: search.q ?? "",
   };
   const [text, setText] = useState(q.q);
   const [opened, setOpened] = useState<DiscoverCard | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Write inferred selection into the URL once; explicit chip taps survive validation.
+  useEffect(() => {
+    if (search.muscle && !new URLSearchParams(window.location.search).has("muscle"))
+      void navigate({ search: (prev) => ({ ...prev, muscle: search.muscle }), replace: true });
+  }, [search.muscle, navigate]);
   // Arrived by typing on Discover: keep typing here.
   useEffect(() => {
     if (search.q) inputRef.current?.focus();
@@ -152,20 +159,20 @@ function NewWorkoutsList() {
           value={q.muscle}
           onChange={(m) =>
             void navigate({
-              search: (prev) => ({ ...prev, muscle: m === "all" ? undefined : m }),
+              search: (prev) => ({ ...prev, muscle: m }),
               replace: true,
             })
           }
         />
         <FilterPills
-          value={{ equipment: q.equipment, time: q.time, sort: q.sort }}
-          onChange={(f) =>
+          value={{ equipment: q.equipment, time: q.time, sort: q.sort ?? "saved" }}
+          onChange={(f, changed) =>
             void navigate({
               search: (prev) => ({
                 ...prev,
                 equipment: f.equipment ?? undefined,
                 time: f.time ?? undefined,
-                sort: f.sort === "saved" ? undefined : f.sort,
+                sort: changed === "sort" ? f.sort : prev.sort,
               }),
               replace: true,
             })

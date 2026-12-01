@@ -49,7 +49,7 @@ export function useDiscoverWorkouts(q: DiscoverQuery, withTop: boolean) {
           muscle: q.muscle,
           ...(q.equipment ? { equipment: q.equipment } : {}),
           ...(q.time ? { time: q.time } : {}),
-          sort: q.sort,
+          ...(q.sort ? { sort: q.sort } : {}),
           q: q.q,
           offset: pageParam,
           withTop: withTop && pageParam === 0,
@@ -107,7 +107,7 @@ export function FilterPills({
   onChange,
 }: {
   value: Filters;
-  onChange: (f: Filters) => void;
+  onChange: (f: Filters, changed?: "equipment" | "time" | "sort") => void;
 }) {
   const [open, setOpen] = useState<"equipment" | "time" | "sort" | null>(null);
   const eq = EQUIPMENT_OPTIONS.find((o) => o.key === value.equipment);
@@ -124,21 +124,21 @@ export function FilterPills({
           title: "Equipment",
           options: [{ key: null, label: "Any equipment" }, ...EQUIPMENT_OPTIONS],
           current: value.equipment,
-          set: (k: string | null) => onChange({ ...value, equipment: k as EquipmentKey | null }),
+          set: (k: string | null) => onChange({ ...value, equipment: k as EquipmentKey | null }, "equipment"),
         }
       : open === "time"
         ? {
             title: "Time",
             options: [{ key: null, label: "Any time" }, ...TIME_OPTIONS],
             current: value.time,
-            set: (k: string | null) => onChange({ ...value, time: k as TimeKey | null }),
+            set: (k: string | null) => onChange({ ...value, time: k as TimeKey | null }, "time"),
           }
         : open === "sort"
           ? {
               title: "Sort by",
               options: [...SORT_OPTIONS],
               current: value.sort,
-              set: (k: string | null) => onChange({ ...value, sort: (k ?? "saved") as SortKey }),
+              set: (k: string | null) => onChange({ ...value, sort: (k ?? "saved") as SortKey }, "sort"),
             }
           : null;
   return (
