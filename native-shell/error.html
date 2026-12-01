@@ -35,6 +35,16 @@
     </div>
     <script>
       (function () {
+        // The native splash waits for the web app to hide it, so this page must
+        // hide it itself or the member only ever sees the splash logo.
+        function hideSplash() {
+          try {
+            var P = window.Capacitor && window.Capacitor.Plugins;
+            if (P && P.SplashScreen) P.SplashScreen.hide({ fadeOutDuration: 0 });
+          } catch (e) {}
+        }
+        hideSplash();
+        setTimeout(hideSplash, 300);
         var APP = "https://pactara.lovable.app";
         var KEY = "pactara-shell-auto-retry";
         var button = document.getElementById("retry");
