@@ -3,18 +3,18 @@ import { filterCards, musclesOf, pageOf, queryMuscle, searchWorkoutCards, sortCa
 import { understandQuery } from "../exercise-search";
 import { rankSearchWorkouts } from "../search-workouts";
 
-const card = (code: string, primary: string[], focus: string | null, overrides: Partial<DiscoverCard> = {}): DiscoverCard => ({
+const card = (code: string, primary: string[], part: string | null, overrides: Partial<DiscoverCard> = {}): DiscoverCard => ({
   code, name: `Session ${code}`, pactara: true, author: "Pactara", coverUrl: null, drawing: null,
   exercises: 1, minutes: 15, equipment: "home", muscles: musclesOf(primary), exerciseNames: ["Movement"],
   saves: 0, savesWeek: 0, didIt: 0, createdAt: "2026-12-01", myCopyId: null, myCopyEdited: false,
-  tags: [{ primary, focus }], ...overrides,
+  tags: [{ primary, parts: part ? [part] : [] }], ...overrides,
 });
 const cards = [
-  ...Array.from({ length: 21 }, (_, i) => card(`core-${i}`, ["abs"], "core_upper")),
-  card("curl", ["biceps"], "biceps_curl"),
-  card("bridge", ["glutes"], "glutes_thrust"),
-  card("row", ["back"], "back_width"),
-  card("squat", ["quads"], "legs_quads", { name: "Morning strength", exerciseNames: ["Squat"] }),
+  ...Array.from({ length: 21 }, (_, i) => card(`core-${i}`, ["abs"], "core_rectus")),
+  card("curl", ["biceps"], "biceps_short"),
+  card("bridge", ["glutes"], "glutes_max"),
+  card("row", ["back"], "back_lats"),
+  card("squat", ["quads"], "quads_lateralis", { name: "Morning strength", exerciseNames: ["Squat"] }),
 ];
 const query = (q: string, overrides: Partial<DiscoverQuery> = {}): DiscoverQuery => ({
   q, muscle: queryMuscle(q), equipment: null, time: null, sort: null, ...overrides,
@@ -43,22 +43,22 @@ describe("See all shares the Search Workouts matching", () => {
     expect(pageOf(list, 20).items).toHaveLength(1);
   });
   it("keeps ranking by muscle share unless an explicit sort is selected", () => {
-    const full = card("full", ["abs"], "core_upper", { saves: 1, createdAt: "2026-11-01" });
+    const full = card("full", ["abs"], "core_rectus", { saves: 1, createdAt: "2026-11-01" });
     const half = card("half", ["abs", "chest"], null, { exercises: 2, saves: 50, tags: [
-      { primary: ["abs"], focus: "core_upper" }, { primary: ["chest"], focus: "chest_middle" },
+      { primary: ["abs"], parts: ["core_rectus"] }, { primary: ["chest"], parts: ["chest_middle"] },
     ] });
     expect(filterCards([half, full], query("abs")).map(c => c.code)).toEqual(["full", "half"]);
     for (const sort of ["saved", "newest"] as const)
       expect(filterCards([half, full], query("abs", { sort })).map(c => c.code)).toEqual(["half", "full"]);
   });
-  it("matches only the requested angle, plus literal name and exercise-name matches", () => {
-    const list = [card("wide", ["back"], "back_width"), card("lower", ["back"], "back_lower"),
+  it("matches only the requested part, plus literal name and exercise-name matches", () => {
+    const list = [card("wide", ["back"], "back_lats"), card("lower", ["back"], "back_lower"),
       card("literal", ["back"], "back_lower", { name: "Lats builder" }),
       card("exercise", ["back"], "back_lower", { exerciseNames: ["Lats stretch"] })];
     expect(filterCards(list, query("lats")).map(c => c.code)).toEqual(["wide", "literal", "exercise"]);
   });
   it("applies muscle, equipment and time filters after search", () => {
-    const list = [card("gym", ["abs"], "core_upper", { equipment: "gym", minutes: 30 }), cards[0]];
+    const list = [card("gym", ["abs"], "core_rectus", { equipment: "gym", minutes: 30 }), cards[0]];
     expect(filterCards(list, query("abs", { equipment: "gym", time: "20-40" })).map(c => c.code)).toEqual(["gym"]);
     expect(filterCards(cards, query("abs", { muscle: "arms" }))).toEqual([]);
   });

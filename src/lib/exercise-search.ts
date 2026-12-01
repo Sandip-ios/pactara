@@ -1,51 +1,82 @@
 /**
- * Discover search (new version): what the search text means (muscle group,
- * angle, equipment, leftover words), exercise matching and ranking, the
- * "Hit <muscle> from every angle" card, workout muscle coverage, and the
- * exercise sheet's "Round out your <muscle>" picks. Pure, no React.
+ * Discover search (new version): what the search text means (muscles, one
+ * part, equipment, leftover words), exercise matching and ranking, the
+ * part/muscle tab layout and workout muscle matching. Pure, no React.
  */
 import { normalizeSearch } from "./discover-page";
-import { ANGLES, GROUP_LABEL, angleOf, anglesOf, groupsOfExercise, muscleName, type Angle, type AngleGroup } from "./muscle-angles";
+import { MUSCLE_INFO, PARTS, muscleName, musclesOfExercise, partOf, partsOf, type Muscle, type Part } from "./muscle-parts";
 
 export type ExEquipment = "dumbbell" | "barbell" | "cable" | "machine" | "bodyweight" | "band" | "kettlebell" | "other";
 
 export type Understood = {
-  /** Muscle groups the text names ("arms" → biceps + triceps). */
-  groups: AngleGroup[];
-  /** A specific angle ("side delts"). */
-  angle: Angle | null;
+  /** Muscles the text names ("arms" → biceps, triceps, forearms). */
+  groups: Muscle[];
+  /** One specific part ("side delts", "brachioradialis"). */
+  part: Part | null;
+  /** The broad word when one names several muscles ("legs"). */
+  broad: string | null;
   /** Equipment filter; null = any. */
   equipment: ExEquipment[] | null;
   /** Words left after taking out muscle and equipment words. */
   words: string[];
 };
 
-type Hit = { groups?: AngleGroup[]; angle?: string; equipment?: ExEquipment[] };
+type Hit = { groups?: Muscle[]; part?: string; broad?: string; equipment?: ExEquipment[] };
+const LEGS: Muscle[] = ["quads", "hamstrings", "glutes", "calves", "adductors"];
+const ARMS: Muscle[] = ["biceps", "triceps", "forearms"];
+const UPPER: Muscle[] = ["chest", "back", "shoulders", "biceps", "triceps"];
+
+/** Broad words: how the intro line talks about them. */
+export const BROAD: Record<string, { label: string; possessive: string; complete: string }> = {
+  legs: { label: "Legs", possessive: "legs have", complete: "complete legs" },
+  arms: { label: "Arms", possessive: "arms have", complete: "complete arms" },
+  "upper body": { label: "Upper body", possessive: "upper body has", complete: "a complete upper body" },
+  "lower body": { label: "Lower body", possessive: "lower body has", complete: "a complete lower body" },
+  push: { label: "Push", possessive: "push day has", complete: "a complete push day" },
+  pull: { label: "Pull", possessive: "pull day has", complete: "a complete pull day" },
+};
+
 /** Longest phrases are matched first, so "upper chest" wins over "chest". */
 const PHRASES: Record<string, Hit> = {
   "six pack": { groups: ["core"] },
-  "upper chest": { angle: "chest_upper" },
-  "lower chest": { angle: "chest_lower" },
-  "middle chest": { angle: "chest_middle" },
-  "side delts": { angle: "delts_side" },
-  "side delt": { angle: "delts_side" },
-  "lateral delts": { angle: "delts_side" },
-  "lateral delt": { angle: "delts_side" },
-  "rear delts": { angle: "delts_rear" },
-  "rear delt": { angle: "delts_rear" },
-  "front delts": { angle: "delts_front" },
-  "front delt": { angle: "delts_front" },
-  "lower back": { angle: "back_lower" },
-  "upper traps": { angle: "traps_upper" },
-  "middle traps": { angle: "traps_middle" },
-  "mid traps": { angle: "traps_middle" },
-  "lower traps": { angle: "traps_lower" },
-  "inner thigh": { angle: "legs_inner" },
-  "inner thighs": { angle: "legs_inner" },
-  "lower abs": { angle: "core_lower" },
-  "upper abs": { angle: "core_upper" },
-  "upper body": { groups: ["chest", "shoulders", "back", "traps", "biceps", "triceps"] },
-  "lower body": { groups: ["glutes", "legs"] },
+  "upper chest": { part: "chest_upper" },
+  "lower chest": { part: "chest_lower" },
+  "middle chest": { part: "chest_middle" },
+  "mid chest": { part: "chest_middle" },
+  "side delts": { part: "delts_side" },
+  "side delt": { part: "delts_side" },
+  "lateral delts": { part: "delts_side" },
+  "lateral delt": { part: "delts_side" },
+  "rear delts": { part: "delts_rear" },
+  "rear delt": { part: "delts_rear" },
+  "front delts": { part: "delts_front" },
+  "front delt": { part: "delts_front" },
+  "upper back": { part: "back_upper" },
+  "lower back": { part: "back_lower" },
+  "upper traps": { part: "traps_upper" },
+  "middle traps": { part: "back_upper" },
+  "mid traps": { part: "back_upper" },
+  "lower traps": { part: "traps_lower" },
+  "long head": { part: "biceps_long" },
+  "short head": { part: "biceps_short" },
+  "rectus femoris": { part: "quads_rectus" },
+  "vastus lateralis": { part: "quads_lateralis" },
+  "vastus medialis": { part: "quads_medialis" },
+  "vastus intermedius": { groups: ["quads"] },
+  "outer quads": { part: "quads_lateralis" },
+  "inner thigh": { part: "adductors" },
+  "inner thighs": { part: "adductors" },
+  "gluteus maximus": { part: "glutes_max" },
+  "glute max": { part: "glutes_max" },
+  "gluteus medius": { part: "glutes_medius" },
+  "glute medius": { part: "glutes_medius" },
+  "gluteus minimus": { part: "glutes_medius" },
+  "side glutes": { part: "glutes_medius" },
+  "rectus abdominis": { part: "core_rectus" },
+  "transverse abdominis": { part: "core_transverse" },
+  "hip hinge": { part: "hamstrings_hinge" },
+  "upper body": { groups: UPPER, broad: "upper body" },
+  "lower body": { groups: LEGS, broad: "lower body" },
   "no equipment": { equipment: ["bodyweight"] },
   "body weight": { equipment: ["bodyweight"] },
   "resistance band": { equipment: ["band"] },
@@ -67,32 +98,46 @@ const WORDS: Record<string, Hit> = {
   delt: { groups: ["shoulders"] },
   shoulder: { groups: ["shoulders"] },
   shoulders: { groups: ["shoulders"] },
-  lats: { angle: "back_width" },
-  lat: { angle: "back_width" },
+  lats: { part: "back_lats" },
+  lat: { part: "back_lats" },
+  rhomboids: { part: "back_upper" },
   back: { groups: ["back"] },
-  traps: { groups: ["traps"] },
-  trap: { groups: ["traps"] },
+  traps: { groups: ["back"] },
+  trap: { groups: ["back"] },
   biceps: { groups: ["biceps"] },
   bicep: { groups: ["biceps"] },
+  brachialis: { part: "biceps_brachialis" },
+  brachioradialis: { part: "biceps_brachioradialis" },
   triceps: { groups: ["triceps"] },
   tricep: { groups: ["triceps"] },
-  arms: { groups: ["biceps", "triceps"] },
-  arm: { groups: ["biceps", "triceps"] },
-  legs: { groups: ["legs"] },
-  leg: { groups: ["legs"] },
-  quads: { angle: "legs_quads" },
-  quad: { angle: "legs_quads" },
-  hamstrings: { angle: "legs_hamstrings" },
-  hamstring: { angle: "legs_hamstrings" },
-  hammies: { angle: "legs_hamstrings" },
-  calves: { angle: "legs_calves" },
-  calf: { angle: "legs_calves" },
-  adductors: { angle: "legs_inner" },
-  adductor: { angle: "legs_inner" },
-  obliques: { angle: "core_obliques" },
-  oblique: { angle: "core_obliques" },
-  push: { groups: ["chest", "shoulders", "triceps"] },
-  pull: { groups: ["back", "traps", "biceps"] },
+  forearms: { groups: ["forearms"] },
+  forearm: { groups: ["forearms"] },
+  grip: { part: "forearms_grip" },
+  flexors: { part: "forearms_flexors" },
+  extensors: { part: "forearms_extensors" },
+  arms: { groups: ARMS, broad: "arms" },
+  arm: { groups: ARMS, broad: "arms" },
+  legs: { groups: LEGS, broad: "legs" },
+  leg: { groups: LEGS, broad: "legs" },
+  quads: { groups: ["quads"] },
+  quad: { groups: ["quads"] },
+  quadriceps: { groups: ["quads"] },
+  vastus: { groups: ["quads"] },
+  hamstrings: { groups: ["hamstrings"] },
+  hamstring: { groups: ["hamstrings"] },
+  hammies: { groups: ["hamstrings"] },
+  calves: { groups: ["calves"] },
+  calf: { groups: ["calves"] },
+  gastrocnemius: { part: "calves_gastroc" },
+  gastroc: { part: "calves_gastroc" },
+  soleus: { part: "calves_soleus" },
+  adductors: { groups: ["adductors"] },
+  adductor: { groups: ["adductors"] },
+  obliques: { part: "core_obliques" },
+  oblique: { part: "core_obliques" },
+  transverse: { part: "core_transverse" },
+  push: { groups: ["chest", "shoulders", "triceps"], broad: "push" },
+  pull: { groups: ["back", "biceps"], broad: "pull" },
   dumbbell: { equipment: ["dumbbell"] },
   dumbbells: { equipment: ["dumbbell"] },
   barbell: { equipment: ["barbell"] },
@@ -115,10 +160,10 @@ export const SEARCH_VOCABULARY: string[] = [...Object.keys(PHRASES), ...Object.k
 export function understandQuery(text: string): Understood {
   let rest = ` ${normalizeSearch(text).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim()} `;
   const hits: Hit[] = [];
-  for (const p of Object.keys(PHRASES).sort((x, y) => y.length - x.length)) {
-    if (rest.includes(` ${p} `)) {
-      hits.push(PHRASES[p]!);
-      rest = rest.replace(` ${p} `, " ");
+  for (const ph of Object.keys(PHRASES).sort((x, y) => y.length - x.length)) {
+    if (rest.includes(` ${ph} `)) {
+      hits.push(PHRASES[ph]!);
+      rest = rest.replace(` ${ph} `, " ");
     }
   }
   const words: string[] = [];
@@ -127,21 +172,20 @@ export function understandQuery(text: string): Understood {
     if (h) hits.push(h);
     else words.push(w);
   }
-  const groups: AngleGroup[] = [];
-  let angle: Angle | null = null;
+  const groups: Muscle[] = [];
+  let part: Part | null = null;
+  let broad: string | null = null;
   let equipment: ExEquipment[] | null = null;
   for (const h of hits) {
-    if (h.angle && !angle) angle = angleOf(h.angle);
+    if (h.part && !part) part = partOf(h.part);
+    if (h.broad && !broad) broad = h.broad;
     for (const g of h.groups ?? []) if (!groups.includes(g)) groups.push(g);
     if (h.equipment) equipment = [...new Set([...(equipment ?? []), ...h.equipment])];
   }
-  if (angle && !groups.includes(angle.group)) groups.unshift(angle.group);
-  return { groups, angle, equipment, words };
+  if (part && !groups.includes(part.muscle)) groups.unshift(part.muscle);
+  if (groups.length < 2) broad = null;
+  return { groups, part, broad, equipment, words };
 }
-
-/** The angle card shows only for one muscle group with angles and no specific angle. */
-export const angleCardGroup = (u: Understood): AngleGroup | null =>
-  u.groups.length === 1 && !u.angle ? u.groups[0]! : null;
 
 export type SearchExercise = {
   id: string;
@@ -151,13 +195,14 @@ export type SearchExercise = {
   imageStart: string | null;
   imagePeak?: string | null;
   difficulty: string | null;
-  focus: string | null;
+  /** Every part it trains (muscle-parts.ts); empty when untagged. */
+  parts: string[];
   category?: string;
 };
 
 const EQUIP_RANK: Record<string, number> = { bodyweight: 0, dumbbell: 0, band: 1, kettlebell: 1, cable: 2, barbell: 2, machine: 3 };
 const DIFF_RANK: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
-/** Lower is a better pick: bodyweight/dumbbell staples, beginner, has a photo, moving (not a hold), short common name. */
+/** Lower is a better pick: bodyweight/dumbbell staples, beginner, has a photo, moving (not a hold), fewer parts, short common name. */
 export function stapleScore(e: SearchExercise): number {
   return (EQUIP_RANK[e.equipment] ?? 4) * 10 + (DIFF_RANK[e.difficulty ?? ""] ?? 1) * 3 + (e.imageStart ? 0 : 20) + (/\b(hold|iso)\b/i.test(e.name) ? 8 : 0) + Math.min(e.name.length, 40) / 40;
 }
@@ -173,12 +218,14 @@ export const EQUIPMENT_NAME: Record<string, string> = {
   kettlebell: "Kettlebell",
   other: "Other",
 };
+const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+export const equipmentName = (e: string) => EQUIPMENT_NAME[e] ?? cap(e);
 
-/** Purple muscle text on an exercise row: the angle when tagged, else its main muscle. */
-export function exerciseMuscleText(e: Pick<SearchExercise, "focus" | "primary">): string {
-  const f = angleOf(e.focus);
-  if (f) return f.short;
-  return e.primary[0] ? muscleName(e.primary[0]) : "";
+/** Details sheet TRAINS tags: "Biceps · Long head" for every part, else its main muscle. */
+export function trainsTags(e: Pick<SearchExercise, "parts" | "primary">): string[] {
+  const tags = e.parts.map(partOf).filter((x): x is Part => !!x).map((x) => (x.label === MUSCLE_INFO[x.muscle].label ? x.label : `${MUSCLE_INFO[x.muscle].label} · ${x.label}`));
+  if (tags.length) return tags;
+  return e.primary[0] ? [muscleName(e.primary[0])] : [];
 }
 
 const nameHas = (name: string, words: readonly string[]) => {
@@ -186,17 +233,17 @@ const nameHas = (name: string, words: readonly string[]) => {
   return words.length > 0 && words.every((w) => n.includes(w));
 };
 
-/** Exercises for the search: name matches first, then by muscle/angle, staples first. */
+/** Exercises for the search: name matches first, then by muscle/part, staples first. */
 export function searchExercises<T extends SearchExercise>(lib: readonly T[], text: string, u: Understood = understandQuery(text)): T[] {
   const eqOk = (e: T) => !u.equipment || u.equipment.includes(e.equipment as ExEquipment);
   const allWords = normalizeSearch(text).split(/\s+/).filter(Boolean);
   // Equipment words narrow the list rather than having to appear in the name.
   const nameWords = allWords.filter((w) => !WORDS[w]?.equipment);
   const muscleHit = (e: T) => {
-    if (u.angle) return e.focus === u.angle.key;
+    if (u.part) return e.parts.includes(u.part.key);
     if (!u.groups.length) return false;
-    const gs = groupsOfExercise(e);
-    return u.groups.some((g) => gs.includes(g));
+    const ms = musclesOfExercise(e);
+    return u.groups.some((g) => ms.includes(g));
   };
   const byName: T[] = [];
   const byMuscle: T[] = [];
@@ -206,73 +253,78 @@ export function searchExercises<T extends SearchExercise>(lib: readonly T[], tex
     else if (muscleHit(e) && (!u.words.length || nameHas(e.name, u.words))) byMuscle.push(e);
     else if (!nameWords.length && u.equipment && !u.groups.length && !u.words.length) byMuscle.push(e);
   }
-  const angleIdx = (e: T) => {
-    const i = ANGLES.findIndex((x) => x.key === e.focus);
-    return i < 0 ? 999 : i;
+  const partIdx = (e: T) => {
+    const i = Math.min(...e.parts.map((k) => PARTS.findIndex((x) => x.key === k)).filter((i) => i >= 0));
+    return Number.isFinite(i) ? i : 999;
   };
   byName.sort(byStaple);
-  byMuscle.sort((x, y) => (u.angle ? 0 : angleIdx(x) - angleIdx(y)) || byStaple(x, y));
+  byMuscle.sort((x, y) => (u.part ? 0 : partIdx(x) - partIdx(y)) || byStaple(x, y));
   return [...byName, ...byMuscle];
 }
 
-export type AngleBlock<T> = { angle: Angle; exercises: T[] };
-/** "Hit <muscle> from every angle": top 1-2 per angle in order; empty angles skipped. */
-export function angleCard<T extends SearchExercise>(lib: readonly T[], group: AngleGroup, equipment: ExEquipment[] | null, perAngle = 2): AngleBlock<T>[] {
-  return anglesOf(group)
-    .map((angle) => ({
-      angle,
-      exercises: lib
-        .filter((e) => e.focus === angle.key && (!equipment || equipment.includes(e.equipment as ExEquipment)))
-        .sort(byStaple)
-        .slice(0, perAngle),
-    }))
-    .filter((b) => b.exercises.length > 0);
-}
+/** One tab under the search box: a part of one muscle, or one muscle of a broad query. */
+export type SearchTab<T> = {
+  key: string;
+  label: string;
+  /** Few words next to the All-tab heading. */
+  tag: string;
+  /** "<label>: <about>" line on its own tab. */
+  about: string;
+  note: string | null;
+  exercises: T[];
+};
+export type SearchLayout<T> =
+  | { kind: "plain" }
+  | { kind: "tabs"; by: "part" | "muscle"; title: string; intro: { bold: string; rest: string }; noun: "parts" | "muscles"; possessive: string; tabs: SearchTab<T>[]; initial: string };
 
-/** Exercise sheet: one pick for each other angle, same equipment when there is one, else a bodyweight/dumbbell staple. */
-export function roundOut<T extends SearchExercise>(lib: readonly T[], ex: SearchExercise): { angle: Angle; exercise: T }[] {
-  const f = angleOf(ex.focus);
-  if (!f) return [];
-  const out: { angle: Angle; exercise: T }[] = [];
-  for (const angle of anglesOf(f.group)) {
-    if (angle.key === f.key) continue;
-    const pool = lib.filter((e) => e.focus === angle.key && e.id !== ex.id).sort(byStaple);
-    const pick = pool.find((e) => e.equipment === ex.equipment) ?? pool.find((e) => e.equipment === "bodyweight" || e.equipment === "dumbbell") ?? pool[0];
-    if (pick) out.push({ angle, exercise: pick });
+/** One muscle → tabs per part; a broad query (legs, arms) → tabs per muscle; anything with name words → plain sections. */
+export function searchLayout<T extends SearchExercise>(results: readonly T[], u: Understood): SearchLayout<T> {
+  if (u.words.length || !u.groups.length) return { kind: "plain" };
+  const sorted = [...results].sort(byStaple);
+  if (u.groups.length === 1 || u.part) {
+    const m = u.part?.muscle ?? u.groups[0]!;
+    const info = MUSCLE_INFO[m];
+    const tabs = partsOf(m)
+      .map((x) => ({ key: x.key, label: x.label, tag: x.tag, about: x.about, note: x.note ?? null, exercises: sorted.filter((e) => e.parts.includes(x.key)) }))
+      .filter((t) => t.exercises.length > 0);
+    if (!tabs.length) return { kind: "plain" };
+    const intro = tabs.length === 1
+      ? { bold: `${tabs[0]!.label}:`, rest: ` ${tabs[0]!.about}` }
+      : { bold: `Your ${info.possessive} ${tabs.length} parts.`, rest: ` Pick one exercise from each for ${info.complete}.` };
+    const initial = u.part && tabs.some((t) => t.key === u.part!.key) ? u.part.key : "all";
+    return { kind: "tabs", by: "part", title: info.label, intro, noun: "parts", possessive: `your ${info.label.toLowerCase()}`, tabs, initial };
   }
-  return out;
+  const b = u.broad ? BROAD[u.broad] : null;
+  const tabs = u.groups
+    .map((m) => ({ key: m, label: MUSCLE_INFO[m].label, tag: partsOf(m).map((x) => x.label.toLowerCase()).slice(0, 2).join(" · "), about: "", note: null, exercises: sorted.filter((e) => musclesOfExercise(e).includes(m)) }))
+    .filter((t) => t.exercises.length > 0)
+    .map((t) => ({ ...t, about: `${t.exercises.length} ${t.exercises.length === 1 ? "exercise" : "exercises"} for your ${t.label.toLowerCase()}.` }));
+  if (!tabs.length) return { kind: "plain" };
+  const title = b?.label ?? tabs.map((t) => t.label).join(" and ");
+  const intro = b
+    ? { bold: `Your ${b.possessive} ${tabs.length} muscles.`, rest: ` Pick one exercise from each for ${b.complete}.` }
+    : { bold: `${tabs.length} muscles.`, rest: " Pick one exercise from each." };
+  return { kind: "tabs", by: "muscle", title, intro, noun: "muscles", possessive: b ? `your ${b.label.toLowerCase()}` : "these muscles", tabs, initial: "all" };
 }
 
-export type WorkoutExerciseTag = { focus: string | null; primary: string[] };
+/** Other tabs an exercise also appears under ("+ Brachioradialis"). */
+export function alsoIn<T extends SearchExercise>(tabs: readonly SearchTab<T>[], e: T, current: string): string[] {
+  return tabs.filter((t) => t.key !== current && t.exercises.some((x) => x.id === e.id)).map((t) => t.label);
+}
 
-/** How much of a workout works a group (0-1) and which of its angles it covers. */
-export function workoutMuscleMatch(tags: readonly WorkoutExerciseTag[], groups: readonly AngleGroup[], angle: Angle | null) {
-  if (!tags.length) return { share: 0, covered: [] as string[] };
-  const hits = tags.filter((t) => (angle ? t.focus === angle.key : groupsOfExercise(t).some((g) => groups.includes(g))));
-  const covered = groups.length === 1 ? anglesOf(groups[0]!).filter((x) => tags.some((t) => t.focus === x.key)).map((x) => x.key) : [];
+export type WorkoutExerciseTag = { parts: string[]; primary: string[] };
+
+/** How much of a workout works the searched muscles or part (0-1). */
+export function workoutMuscleMatch(tags: readonly WorkoutExerciseTag[], groups: readonly Muscle[], part: Part | null) {
+  if (!tags.length) return { share: 0, covered: 0 };
+  const hits = tags.filter((t) => (part ? t.parts.includes(part.key) : musclesOfExercise(t).some((g) => groups.includes(g))));
+  const covered = groups.length === 1 ? partsOf(groups[0]!).filter((x) => tags.some((t) => t.parts.includes(x.key))).length : 0;
   return { share: hits.length / tags.length, covered };
 }
 
-/** A workout's main muscles, max 2, most exercises first ("Glutes, Hamstrings"). */
+/** A workout's main muscles, max 2, most exercises first ("Biceps, Triceps"). */
 export function workoutMuscleLine(tags: readonly WorkoutExerciseTag[]): string {
   const count = new Map<string, number>();
-  tags.forEach((t) => t.primary.forEach((p, i) => {
-    if (p === "forearms") return;
-    count.set(p, (count.get(p) ?? 0) + (i === 0 ? 2 : 1));
-  }));
-  return [...count.entries()].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([p]) => muscleName(p)).join(", ");
+  tags.forEach((t) => musclesOfExercise(t).forEach((m, i) => count.set(m, (count.get(m) ?? 0) + (i === 0 ? 2 : 1))));
+  return [...count.entries()].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([m]) => MUSCLE_INFO[m as Muscle].label).join(", ");
 }
-
-export type CoveragePill = { tone: "green" | "amber"; dots: boolean[]; text: string };
-/** Under a workout when the query is one muscle with angles. Null when it covers none. */
-export function coveragePill(group: AngleGroup, covered: readonly string[]): CoveragePill | null {
-  const angles = anglesOf(group);
-  const dots = angles.map((x) => covered.includes(x.key));
-  const n = dots.filter(Boolean).length;
-  if (n === 0) return null;
-  if (n === angles.length) return { tone: "green", dots, text: `Hits all ${angles.length} angles` };
-  const labels = angles.filter((x) => covered.includes(x.key)).map((x) => x.label);
-  return { tone: "amber", dots, text: n === 1 ? `${labels[0]} only` : labels.join(" + ") };
-}
-
-export const groupLabel = (g: AngleGroup) => GROUP_LABEL[g];

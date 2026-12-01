@@ -1,0 +1,1 @@
+UPDATE public.exercises SET parts = ARRAY['traps_lower']::text[] WHERE owner_id IS NULL AND id IN ('prone-y-raise','incline-dumbbell-y-raise','cable-y-raise');

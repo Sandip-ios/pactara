@@ -23,14 +23,14 @@ export type LibraryExercise = {
   difficulty: string | null;
   /** RepDB family of versions of the same move, used to find an easier one. */
   variationGroup: string | null;
-  /** The one angle it trains (muscle-angles.ts); null when untagged. */
-  focus: string | null;
+  /** Every part it trains (muscle-parts.ts); empty when untagged. */
+  parts: string[];
 };
 
 export async function fetchExerciseLibrary(): Promise<LibraryExercise[]> {
   const { data, error } = await supabase
     .from("exercises")
-    .select("id, name, primary_muscles, secondary_muscles, equipment, category, log_type, image_start, image_peak, image_bg, owner_id, difficulty, variation_group, muscles_detail, focus")
+    .select("id, name, primary_muscles, secondary_muscles, equipment, category, log_type, image_start, image_peak, image_bg, owner_id, difficulty, variation_group, muscles_detail, parts")
     .order("name")
     .range(0, 2999);
   if (error) throw new Error(error.message);
@@ -49,7 +49,7 @@ export async function fetchExerciseLibrary(): Promise<LibraryExercise[]> {
     custom: !!e.owner_id,
     difficulty: e.difficulty ?? null,
     variationGroup: e.variation_group ?? null,
-    focus: e.focus ?? null,
+    parts: e.parts ?? [],
   }));
 }
 

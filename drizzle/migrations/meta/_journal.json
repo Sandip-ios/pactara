@@ -1079,6 +1079,20 @@
       "when": 1796127045077,
       "tag": "0153_exercise_focus_angles",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796163830922,
+      "tag": "0154_exercise_muscle_parts",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796163863436,
+      "tag": "0155_exercise_parts_y_raises",
+      "breakpoints": true
     }
   ]
 }

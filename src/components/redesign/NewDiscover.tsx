@@ -83,8 +83,8 @@ export function NewDiscover() {
           <label className={`p5-search${focused ? " p5-search-open" : ""}`}>
             <Search size={18} />
             <input
-              placeholder="Search workouts, plans, meals, people"
-              aria-label="Search workouts, plans, meals, people"
+              placeholder="Exercises, workouts, plans, meals, people"
+              aria-label="Exercises, workouts, plans, meals, people"
               value={query}
               onFocus={() => setFocused(true)}
               onChange={(e) => setQuery(e.target.value)}

@@ -23,9 +23,13 @@ import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { NewSheet, NewSheetRow } from "./NewSheet";
-import { DiscoverExerciseResults } from "./DiscoverExercises";
-import { useExerciseLibrary } from "@/lib/exercise-library";
-import { searchExercises, understandQuery } from "@/lib/exercise-search";
+import { AddPicksSheet, ExerciseSheet, MuscleResults, PickTray, PlainExerciseResults } from "./DiscoverExercises";
+import { useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
+import { searchExercises, searchLayout, understandQuery } from "@/lib/exercise-search";
+import { togglePick } from "@/lib/search-selection";
+
+const MUSCLE_CHIPS = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Glutes", "Quads", "Hamstrings", "Calves", "Adductors", "Forearms", "Core"];
+const POPULAR_CHIPS = ["Hip thrust", "Lat pulldown", "Bench press", "Romanian deadlift", "Lateral raise"];
 import type { SearchWorkout } from "@/lib/search-workouts";
 import { newToast } from "./new-toast";
 export function DiscoverSearch({
@@ -45,6 +49,11 @@ export function DiscoverSearch({
   const [recent, setRecent] = useState<string[]>([]);
   const [debounced, setDebounced] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [opened, setOpened] = useState<LibraryExercise | null>(null);
+  const [adding, setAdding] = useState(false);
+  // Picks belong to one search: new text (or Cancel) clears them.
+  useEffect(() => setPicked([]), [query]);
   useEffect(() => {
     try {
       setRecent(readRecentSearches(localStorage));
@@ -94,57 +103,71 @@ export function DiscoverSearch({
     () => (debounced ? searchExercises(library.data ?? [], debounced, understood) : []),
     [library.data, debounced, understood],
   );
+  const layout = useMemo(() => searchLayout(exerciseResults, understood), [exerciseResults, understood]);
+  const tabs = layout.kind === "tabs" ? layout : null;
+  const byId = useMemo(() => new Map((library.data ?? []).map((e) => [e.id, e])), [library.data]);
+  const picks = picked.map((id) => byId.get(id)).filter((e): e is LibraryExercise => !!e);
+  const toggle = (id: string) => setPicked((p) => togglePick(p, id));
+  const openEx = (e: LibraryExercise) => { save(); setOpened(e); };
   const searchWorkouts = (result.data?.workouts ?? []) as SearchWorkout[];
   const mealResults = mealsOn ? searchMealPlans(mealPlans.data?.plans ?? [], debounced, mealPlans.data?.teen ?? true) : [];
   if (!query.trim())
-    return recent.length ? (
-      <section className="p5-white">
-        <div className="p5-group-heading">
-          <h2>RECENT</h2>
-          <Button
-            variant="ghost"
-            className="p5-link"
-            onClick={() => {
-              setRecent([]);
-              try {
-                writeRecentSearches(localStorage, []);
-              } catch {
-                /* Disabled phone storage. */
-              }
-            }}
-          >
-            Clear all
-          </Button>
+    return (
+      <section className="p5-white p7-empty p7-search-page">
+        {recent.length > 0 && (
+          <>
+            <div className="p7-empty-head">
+              <h2>Recent</h2>
+              <Button
+                variant="ghost"
+                className="p5-link text-[15px]"
+                onClick={() => {
+                  setRecent([]);
+                  try {
+                    writeRecentSearches(localStorage, []);
+                  } catch {
+                    /* Disabled phone storage. */
+                  }
+                }}
+              >
+                Clear all
+              </Button>
+            </div>
+            {recent.map((text) => (
+              <div key={text} className="p7-recent">
+                <Clock size={18} className="text-[var(--new-disabled-text)]" />
+                <Button variant="ghost" className="p5-result-main text-[16px]" onClick={() => onQuery(text)}>
+                  {text}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="p5-icon"
+                  aria-label={`Remove ${text}`}
+                  onClick={() => {
+                    const next = recent.filter((r) => r !== text);
+                    setRecent(next);
+                    try {
+                      writeRecentSearches(localStorage, next);
+                    } catch {
+                      /* Disabled phone storage. */
+                    }
+                  }}
+                >
+                  <X />
+                </Button>
+              </div>
+            ))}
+          </>
+        )}
+        <h2 className="p7-empty-title">Search by muscle</h2>
+        <div className="p7-chip-wrap">
+          {MUSCLE_CHIPS.map((c) => <Button key={c} variant="ghost" className="p7-qchip" onClick={() => onQuery(c)}>{c}</Button>)}
         </div>
-        {recent.map((text) => (
-          <div key={text} className="p5-result">
-            <Clock size={18} className="text-[var(--new-disabled-text)]" />
-            <Button variant="ghost" className="p5-result-main" onClick={() => onQuery(text)}>
-              {text}
-            </Button>
-            <Button
-              variant="ghost"
-              className="p5-icon"
-              aria-label={`Remove ${text}`}
-              onClick={() => {
-                const next = recent.filter((r) => r !== text);
-                setRecent(next);
-                try {
-                  writeRecentSearches(localStorage, next);
-                } catch {
-                  /* Disabled phone storage. */
-                }
-              }}
-            >
-              <X />
-            </Button>
-          </div>
-        ))}
+        <h2 className="p7-empty-title">Popular exercises</h2>
+        <div className="p7-chip-wrap">
+          {POPULAR_CHIPS.map((c) => <Button key={c} variant="ghost" className="p7-qchip" onClick={() => onQuery(c)}>{c}</Button>)}
+        </div>
       </section>
-    ) : (
-      <p className="p5-empty text-[14px] text-[var(--new-disabled-text)]">
-        Search for a workout, a plan, an exercise, or someone's name.
-      </p>
     );
   if (query.trim() !== debounced || result.isPending || library.isPending || (mealsOn && mealPlans.isPending))
     return (
@@ -179,9 +202,8 @@ export function DiscoverSearch({
         <p>Or try a muscle, a goal like "lose fat", or someone's name.</p>
       </div><DiscoverMealSearch q={debounced} /></>
     );
-  return (
-    <section className="p5-white">
-      <DiscoverExerciseResults results={exerciseResults} library={library.data ?? []} understood={understood} onOpened={save} />
+  const sections = (
+    <>
       {groups.map((group) => (
         <div key={group.key}>
           <div className="p5-group-heading">
@@ -234,14 +256,6 @@ export function DiscoverSearch({
                           {c.exercises} {c.exercises === 1 ? "exercise" : "exercises"} · {c.minutes}{" "}
                           min · by {c.author}
                         </small>
-                        {c.coverage && (
-                          <span className={`p5-pill ${c.coverage.tone}`}>
-                            <span className="dots" aria-hidden>
-                              {c.coverage.dots.map((on, i) => <i key={i} className={on ? "on" : ""} />)}
-                            </span>
-                            {c.coverage.text}
-                          </span>
-                        )}
                       </span>
                       <ChevronRight />
                     </Button>
@@ -275,6 +289,21 @@ export function DiscoverSearch({
       ))}
       <DiscoverMealSearch q={debounced} />
       {mealsOn && <DiscoverMealPlanSearch q={debounced} />}
+    </>
+  );
+  return (
+    <section className={`p5-white p7-search-page${picks.length ? " p7-has-tray" : ""}`}>
+      {tabs ? (
+        <MuscleResults layout={tabs} picked={picked} onToggle={toggle} onOpen={openEx} after={sections} />
+      ) : (
+        <>
+          <PlainExerciseResults results={exerciseResults} picked={picked} onToggle={toggle} onOpen={openEx} />
+          {sections}
+        </>
+      )}
+      <PickTray picks={picks} layout={tabs} onToggle={toggle} onClear={() => setPicked([])} onAdd={() => setAdding(true)} />
+      {opened && <ExerciseSheet ex={opened} selected={picked.includes(opened.id)} onToggle={() => toggle(opened.id)} onClose={() => setOpened(null)} />}
+      {adding && <AddPicksSheet picks={picks} layout={tabs} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setPicked([]); }} />}
     </section>
   );
 }

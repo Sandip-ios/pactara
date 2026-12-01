@@ -17,7 +17,7 @@ const lib = (id: string, over: Partial<LibraryExercise> = {}): LibraryExercise =
   custom: false,
   difficulty: "intermediate",
   variationGroup: "bench-press",
-  focus: null,
+  parts: [],
   ...over,
 });
 const label = () => "Dumbbell";
