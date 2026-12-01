@@ -5,6 +5,7 @@ import {
   joinNames,
   leftLong,
   leftShort,
+  links,
   nextMidnight,
   reminderMinutes,
   atRiskMinutes,
@@ -39,6 +40,21 @@ function inputs(over: Partial<WidgetInputs> = {}): WidgetInputs {
     workoutDoneNotCheckedIn: false, plan: null, completedPlan: null, meal: null, ...over,
   };
 }
+
+describe("widget check-in link", () => {
+  it("opens the check-in for that crew, marked as coming from the widget", () => {
+    expect(links.checkIn("g1")).toBe("pactara://check-in?group=g1&from=widget");
+  });
+
+  it("opens the check-in with no crew when the member has none", () => {
+    expect(links.checkIn(null)).toBe("pactara://check-in?from=widget");
+  });
+
+  it("never routes through the Activity opener", () => {
+    expect(links.checkIn("g1")).not.toContain("activity/open");
+    expect(links.checkIn(null)).not.toContain("activity/open");
+  });
+});
 
 describe("widget priority", () => {
   it("membership lapsed beats everything", () => {

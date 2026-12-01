@@ -9,6 +9,7 @@ import { getRestDayInfo } from "@/lib/rest-days.functions";
 import { parseFeedDeepLink } from "@/lib/feed-deeplink";
 import { restLeftForGroup } from "@/lib/streak-rules";
 import { claimPlanCheckInForLaunch } from "@/lib/plan-checkin";
+import { beginNewCheckIn } from "@/lib/redesign-checkin";
 
 const PURPLE = "#7C3AED";
 const BG = "#F5F2EE";
@@ -92,9 +93,17 @@ function CheckInLaunch() {
   useEffect(() => {
     // A reminder or nudge about a specific group opens /check-in?group=<id>,
     // so the check-in posts to that group, not the one last viewed.
-    const group = parseFeedDeepLink(window.location.search).group;
+    const params = new URLSearchParams(window.location.search);
+    const group = params.get("group") || undefined;
     if (group && typeof localStorage !== "undefined") {
       localStorage.setItem("active-group-id", group);
+    }
+    // The iPhone widget's "Check in" opens /check-in?group=<id>&from=widget, so
+    // it must arm the new-version session itself, exactly like /activity/open
+    // does on success. Only that entry point: other flows (Activity's reminder
+    // row with returnToActivity, Home's crew strip) already set their session.
+    if (params.get("from") === "widget" && group) {
+      beginNewCheckIn(group, null, false);
     }
     // Only a plan workout's Workout done carries a plan day into this check-in.
     claimPlanCheckInForLaunch();

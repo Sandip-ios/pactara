@@ -167,7 +167,7 @@ const SLOT_NAME: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunc
 
 export const links = {
   home: (groupId: string | null) => (groupId ? `pactara://home?group=${groupId}` : "pactara://home"),
-  checkIn: (groupId: string | null) => (groupId ? `pactara://activity/open?kind=reminder&group=${groupId}` : "pactara://check-in"),
+  checkIn: (groupId: string | null) => (groupId ? `pactara://check-in?group=${groupId}&from=widget` : "pactara://check-in?from=widget"),
   planDay: (slug: string, week: number, day: number) => `pactara://plans/${slug}/day?week=${week}&day=${day}`,
   resume: "pactara://workout/log",
   plan: (slug: string) => `pactara://plans/${slug}`,
