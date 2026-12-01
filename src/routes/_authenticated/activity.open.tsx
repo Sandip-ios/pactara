@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { createFileRoute, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useVersionToast } from "@/components/redesign/new-toast";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -9,13 +9,13 @@ import { beginNewCheckIn } from "@/lib/redesign-checkin";
 
 export const Route = createFileRoute("/_authenticated/activity/open")({
   validateSearch: (search: Record<string, unknown>) => ({
-    kind: typeof search.kind === "string" ? search.kind : "",
-    groupId: typeof search.group === "string" ? search.group : undefined,
-    postId: typeof search.post === "string" ? search.post : undefined,
-    commentId: typeof search.comment === "string" ? search.comment : undefined,
-    actorId: typeof search.actor === "string" ? search.actor : undefined,
-    requestId: typeof search.request === "string" ? search.request : undefined,
-    checkInId: typeof search.checkin === "string" ? search.checkin : undefined,
+    kind: typeof search["kind"] === "string" ? search["kind"] : "",
+    group: typeof search["group"] === "string" ? search["group"] : undefined,
+    post: typeof search["post"] === "string" ? search["post"] : undefined,
+    comment: typeof search["comment"] === "string" ? search["comment"] : undefined,
+    actor: typeof search["actor"] === "string" ? search["actor"] : undefined,
+    request: typeof search["request"] === "string" ? search["request"] : undefined,
+    checkin: typeof search["checkin"] === "string" ? search["checkin"] : undefined,
   }),
   head: () => ({ meta: [
     { title: "Open Activity · Pactara" },
@@ -33,43 +33,58 @@ function ActivityOpenRoute() {
   const toast = useVersionToast();
   const prefs = useAppPrefs();
   const search = Route.useSearch();
-  const searchStr = useRouterState({ select: state => state.location.searchStr });
   const navigate = useNavigate();
   const resolve = useServerFn(resolveActivityDeepLink);
+  const resolveRef = useRef(resolve);
+  resolveRef.current = resolve;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const handledRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const { kind, group, post, comment, actor, request, checkin } = search;
+  const linkKey = JSON.stringify([kind, group, post, comment, actor, request, checkin]);
 
   useEffect(() => {
     if (!prefs.isSuccess || version !== "new") return;
-    let current = true;
-    void resolve({ data: {
-      kind: search.kind as ActivityDeepLinkKind,
-      groupId: search.groupId,
-      postId: search.postId,
-      commentId: search.commentId,
-      actorId: search.actorId,
-      requestId: search.requestId,
-      checkInId: search.checkInId,
+    if (handledRef.current === linkKey) return;
+    handledRef.current = linkKey;
+    const fail = () => {
+      if (!mountedRef.current) return;
+      toastRef.current.error(ACTIVITY_UNAVAILABLE);
+      void navigateRef.current({ to: "/activity", replace: true });
+    };
+    void resolveRef.current({ data: {
+      kind: kind as ActivityDeepLinkKind,
+      groupId: group,
+      postId: post,
+      commentId: comment,
+      actorId: actor,
+      requestId: request,
+      checkInId: checkin,
     } }).then(destination => {
-      if (!current) return;
+      if (!mountedRef.current) return;
       if (destination.checkInGroupId) {
         beginNewCheckIn(destination.checkInGroupId, null, false);
-        void navigate({ href: `/check-in?group=${destination.checkInGroupId}`, replace: true });
+        void navigateRef.current({ href: `/check-in?group=${destination.checkInGroupId}`, replace: true });
         return;
       }
       if (destination.href) {
-        void navigate({ href: destination.href, replace: true });
+        void navigateRef.current({ href: destination.href, replace: true });
         return;
       }
-      toast.error(ACTIVITY_UNAVAILABLE);
-      void navigate({ to: "/activity", replace: true });
-    }).catch(() => {
-      if (!current) return;
-      toast.error(ACTIVITY_UNAVAILABLE);
-      void navigate({ to: "/activity", replace: true });
-    });
-    return () => { current = false; };
-    // The serialized URL is the trigger; the validated object is rebuilt by the router.
+      fail();
+    }).catch(fail);
+    // linkKey captures every id below; the refs hold the latest callbacks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchStr, prefs.isSuccess, version, resolve]);
+  }, [linkKey, prefs.isSuccess, version]);
 
   if (prefs.isSuccess && version === "classic") return <Navigate to="/notifications" replace />;
   return <div className="redesign-step3 fixed inset-0 bg-[var(--new-bg)]" aria-label="Opening Activity" />;
