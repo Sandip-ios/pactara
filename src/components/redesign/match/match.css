@@ -1,7 +1,8 @@
 @keyframes match-peak {
-  0%, 38% { opacity: 0; }
-  50%, 88% { opacity: 1; }
-  100% { opacity: 0; }
+  /* 1.6s: hold start .55s, fade .2s, hold peak .6s, fade back .2s, rest on start */
+  0%, 34% { opacity: 0; }
+  47%, 84% { opacity: 1; }
+  97%, 100% { opacity: 0; }
 }
 .match-peak { opacity: 0; animation: match-peak 1.6s ease-in-out infinite; }
 @keyframes match-fan-l { from { transform: translateX(0) rotate(0); } to { transform: translateX(-62px) rotate(-12deg); } }

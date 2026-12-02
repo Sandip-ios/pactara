@@ -33,5 +33,10 @@ function MatchRoute() {
   // New version only.
   if (version !== "new") return <Navigate to="/home" />;
   const picks = (focus ?? "").split(",").filter(isFocusKey).slice(0, 2) as FocusKey[];
-  return <MatchFlow step={step ?? null} focusParam={picks} edit={edit === "1"} />;
+  // The new-version colors are scoped to .redesign-step3.
+  return (
+    <div className="redesign-step3">
+      <MatchFlow step={step ?? null} focusParam={picks} edit={edit === "1"} />
+    </div>
+  );
 }

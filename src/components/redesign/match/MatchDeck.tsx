@@ -346,7 +346,7 @@ function MatchScreen({ w, map, busy, onStart, onSave, onKeep }: { w: MatchWorkou
       <div className="mt-8 text-[15px] font-extrabold tracking-[3px]">IT'S A</div>
       <div className="text-[64px] font-black italic leading-none tracking-[-1px]">Match!</div>
       <div className="match-pop mt-8 w-full max-w-[300px] rounded-[22px] bg-white p-2.5" style={{ transform: "rotate(-3deg)", boxShadow: "0 16px 40px rgba(20,18,24,.35)", color: INK }}>
-        <MatchGrid moves={w.moves} map={map} gap={3} radius={10} doses={false} />
+        <MatchGrid moves={w.moves} map={map} gap={3} radius={10} />
         <div className="px-1.5 pb-1.5 pt-2.5">
           <div className="text-[19px] font-extrabold leading-tight">{w.name}</div>
           <div className="mt-1 text-[13px] font-bold" style={{ color: GREEN }}>✓ {coverageLine(w.focus, w.coverage)}</div>
@@ -424,7 +424,7 @@ function NotEnoughCard({ deck, setup, matches, onAdd, onMore, onReview, onUndo }
         </>
       )}
       <NewSheetButton className="mt-6" onClick={onMore}>Show more matches</NewSheetButton>
-      <NewSheetButton secondary onClick={onReview}>Review my {matches} {matches === 1 ? "match" : "matches"}</NewSheetButton>
+      {matches > 0 && <NewSheetButton secondary onClick={onReview}>Review my {matches} {matches === 1 ? "match" : "matches"}</NewSheetButton>}
       {deck.decisions.length > 0 && <button type="button" onClick={onUndo} className="mt-2 h-11 w-full text-[15px] font-bold" style={{ color: MUTED }}>Undo last swipe</button>}
     </div>
   );

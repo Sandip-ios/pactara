@@ -43,7 +43,7 @@ export function MatchEntryCard() {
               className="absolute w-[84px] rounded-[12px] bg-white p-1"
               style={{ top: i ? 4 : 22, left: i ? 30 : 0, transform: `rotate(${i ? 8 : -7}deg)`, boxShadow: "0 6px 16px rgba(20,18,24,.25)" }}
             >
-              {samples[i] ? <MatchGrid moves={samples[i]!.moves} map={map} gap={2} radius={5} doses={false} animate={false} /> : <div className="aspect-[3/2] rounded-[6px] bg-[#EDE9FE]" />}
+              {samples[i] ? <MatchGrid moves={samples[i]!.moves} map={map} gap={2} radius={5} doses={false} /> : <div className="aspect-[3/2] rounded-[6px] bg-[#EDE9FE]" />}
               <div className="mt-1 h-1.5 w-12 rounded-full bg-[#E7E3DE]" />
             </div>
           ))}

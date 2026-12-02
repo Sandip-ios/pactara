@@ -39,15 +39,15 @@ export const TIME_CHOICES: { key: MatchMinutes; title: string; subtitle: string 
 export const EXERCISE_COUNT: Record<MatchMinutes, number> = { 20: 4, 30: 5, 45: 7, 60: 9 };
 
 export const FOCUSES: { key: FocusKey; title: string; subtitle: string; phrase: string; name: string; parts: string[] }[] = [
-  { key: "push", title: "Push", subtitle: "Chest · shoulders · tris", phrase: "chest, shoulders and triceps", name: "Push", parts: ["chest_upper", "chest_middle", "delts_front", "delts_side", "triceps_long", "triceps_lateral"] },
-  { key: "pull", title: "Pull", subtitle: "Back · biceps", phrase: "back and biceps", name: "Pull", parts: ["back_lats", "back_upper", "traps_upper", "delts_rear", "biceps_long", "biceps_short"] },
-  { key: "legs", title: "Legs", subtitle: "Quads · hams · glutes", phrase: "legs", name: "Legs", parts: ["quads_rectus", "quads_lateralis", "hamstrings_hinge", "hamstrings_curl", "glutes_max", "calves_gastroc"] },
-  { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "biceps_long", "biceps_short", "biceps_brachialis"] },
+  { key: "push", title: "Push", subtitle: "Chest · shoulders · tris", phrase: "chest, shoulders and triceps", name: "Push", parts: ["chest_upper", "chest_middle", "chest_lower", "delts_front", "delts_side", "delts_rear", "triceps_long", "triceps_lateral"] },
+  { key: "pull", title: "Pull", subtitle: "Back · biceps", phrase: "back, biceps and rear delts", name: "Pull", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower", "biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis", "delts_rear"] },
+  { key: "legs", title: "Legs", subtitle: "Quads · glutes · calves", phrase: "legs", name: "Legs", parts: ["quads_rectus", "quads_lateralis", "quads_medialis", "hamstrings_hinge", "hamstrings_curl", "glutes_max", "glutes_medius", "calves_gastroc", "calves_soleus"] },
+  { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower", "biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis"] },
   { key: "chest_tris", title: "Chest & Tris", subtitle: "Chest · triceps", phrase: "chest and triceps", name: "Chest & Tris", parts: ["chest_upper", "chest_middle", "chest_lower", "triceps_long", "triceps_lateral"] },
   { key: "glutes", title: "Glutes", subtitle: "Max · medius", phrase: "glutes", name: "Glutes", parts: ["glutes_max", "glutes_medius"] },
-  { key: "arms", title: "Arms", subtitle: "Biceps · triceps", phrase: "arms", name: "Arms", parts: ["biceps_long", "biceps_short", "biceps_brachialis", "triceps_long", "triceps_lateral"] },
+  { key: "arms", title: "Arms", subtitle: "Biceps · triceps", phrase: "arms", name: "Arms", parts: ["biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis", "triceps_long", "triceps_lateral"] },
   { key: "shoulders", title: "Shoulders", subtitle: "Front · side · rear", phrase: "shoulders", name: "Shoulders", parts: ["delts_front", "delts_side", "delts_rear"] },
-  { key: "full", title: "Full body", subtitle: "Everything, lighter", phrase: "whole body", name: "Full Body", parts: ["chest_middle", "back_lats", "quads_rectus", "hamstrings_hinge", "glutes_max", "delts_side", "core_rectus"] },
+  { key: "full", title: "Full body", subtitle: "Everything, lighter", phrase: "whole body", name: "Full Body", parts: ["chest_middle", "back_lats", "quads_rectus", "hamstrings_hinge", "glutes_max", "delts_side", "back_upper"] },
   { key: "core", title: "Core", subtitle: "Abs · obliques", phrase: "core", name: "Core", parts: ["core_rectus", "core_obliques", "core_transverse"] },
 ];
 const FOCUS = new Map(FOCUSES.map((f) => [f.key, f]));

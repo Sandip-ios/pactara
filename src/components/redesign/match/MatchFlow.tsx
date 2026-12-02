@@ -88,17 +88,25 @@ export function MatchFlow({ step, focusParam, edit }: { step: MatchStep | null; 
           setLoading({ focus: focusParam, minutes });
           const started = Date.now();
           const res = buildMatches({ focus: focusParam, equipment: setup.equipment, level: setup.level, goal: setup.goal, minutes, library: lib, history: historyQ.data ?? [], today });
-          for (const w of res.workouts.slice(0, 2)) for (const m of w.moves) {
+          // Preload (and decode) the first two cards' images so the deck opens with no blank tiles.
+          const loads: Promise<unknown>[] = [];
+          for (const w of res.workouts.slice(0, 2)) for (const m of [...w.moves, ...w.warmup]) {
             const ex = map.get(m.exerciseId);
-            for (const src of [ex?.imageStart, ex?.imagePeak]) if (src) new Image().src = src;
+            for (const src of [ex?.imageStart, ex?.imagePeak]) if (src) {
+              const img = new Image();
+              img.src = src;
+              loads.push(img.decode().catch(() => undefined));
+            }
           }
+          const ready = Promise.race([Promise.all(loads), new Promise((r) => window.setTimeout(r, 8000))]);
           const next: DeckState = { day: today, focus: focusParam, minutes, workouts: res.workouts, reason: res.reason, pos: 0, decisions: [] };
           saveDeck(userId, next);
-          window.setTimeout(() => {
+          const minWait = new Promise((r) => window.setTimeout(r, Math.max(0, 2500 - (Date.now() - started))));
+          void Promise.all([ready, minWait]).then(() => {
             setDeck(next);
             setLoading(null);
             go("deck", {}, true);
-          }, Math.max(0, 2500 - (Date.now() - started)));
+          });
         }}
       />
     );

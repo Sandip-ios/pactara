@@ -18,6 +18,7 @@ import {
   workoutName,
   type MatchExercise,
 } from "@/lib/workout-match";
+import { PARTS } from "@/lib/muscle-parts";
 import { gridLayout } from "@/lib/workout-match-grid";
 import { replaySkipped, swipe, undo, matchesOf, skippedOf, type DeckState } from "@/lib/match-deck-state";
 
@@ -37,14 +38,14 @@ const ex = (parts: string[], o: Partial<MatchExercise> = {}): MatchExercise => (
   imageBg: null,
 });
 
-const BACK_BIS = ["back_lats", "back_upper", "traps_upper", "traps_lower", "biceps_long", "biceps_short", "biceps_brachialis"];
+const BACK_BIS = ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower", "biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis"];
 function backLibrary(): MatchExercise[] {
   const out: MatchExercise[] = [];
   // Two-part compound moves and single-part isolations, plenty of each.
   for (let i = 0; i < 6; i++) out.push(ex(["back_lats", "biceps_long"], { name: `Row ${i}` }));
   for (let i = 0; i < 6; i++) out.push(ex(["back_upper", "traps_upper"], { name: `Rear row ${i}` }));
-  for (let i = 0; i < 6; i++) out.push(ex(["traps_lower", "biceps_short"], { name: `Y pull ${i}` }));
-  for (let i = 0; i < 6; i++) out.push(ex(["biceps_brachialis"], { name: `Hammer curl ${i}` }));
+  for (let i = 0; i < 6; i++) out.push(ex(["traps_lower", "biceps_short", "back_lower"], { name: `Y pull ${i}` }));
+  for (let i = 0; i < 6; i++) out.push(ex(["biceps_brachialis", "biceps_brachioradialis"], { name: `Hammer curl ${i}` }));
   for (let i = 0; i < 6; i++) out.push(ex(["biceps_long"], { name: `Curl ${i}` }));
   out.push(ex(["back_lats"], { category: "cardio", name: "Rowing machine" }));
   out.push(ex(["back_lats"], { category: "stretching", name: "Lat stretch" }));
@@ -54,6 +55,26 @@ function backLibrary(): MatchExercise[] {
   return out;
 }
 const base = { focus: ["back_bis" as const], equipment: ["dumbbells" as const], level: "beginner" as const, goal: "muscle" as const, minutes: 45 as const, history: [], today: "2026-12-02" };
+
+describe("focus map", () => {
+  const all = (...muscles: string[]) => PARTS.filter((p) => muscles.includes(p.muscle)).map((p) => p.key).sort();
+  const of = (k: Parameters<typeof partsForFocus>[0][number]) => [...partsForFocus([k])].sort();
+  it("each focus covers every part of each muscle it names", () => {
+    expect(of("push")).toEqual(all("chest", "shoulders", "triceps"));
+    expect(of("pull")).toEqual([...all("back", "biceps"), "delts_rear"].sort());
+    expect(of("legs")).toEqual(all("quads", "hamstrings", "glutes", "calves"));
+    expect(of("back_bis")).toEqual(all("back", "biceps"));
+    expect(of("back_bis")).toHaveLength(9);
+    expect(of("chest_tris")).toEqual(all("chest", "triceps"));
+    expect(of("glutes")).toEqual(all("glutes"));
+    expect(of("arms")).toEqual(all("biceps", "triceps"));
+    expect(of("shoulders")).toEqual(all("shoulders"));
+    expect(of("core")).toEqual(all("core"));
+  });
+  it("full body has no core", () => {
+    expect(partsForFocus(["full"]).some((p) => p.startsWith("core_"))).toBe(false);
+  });
+});
 
 describe("setup rules", () => {
   it("tapping a third focus replaces the oldest pick", () => {
@@ -109,14 +130,14 @@ describe("buildMatches", () => {
     }
   });
   it("marks main parts when the time is too short", () => {
-    // Prefers two-part moves, so 4 exercises still cover all 7 parts here.
+    // Prefers two-part moves, so 4 exercises still cover all 9 parts here.
     expect(buildMatches({ ...base, library, minutes: 20 }).workouts[0]!.coverage).toBe("every");
     const singles = BACK_BIS.flatMap((p) => [ex([p]), ex([p]), ex([p])]);
     const { workouts } = buildMatches({ ...base, library: singles, minutes: 20 });
     expect(workouts[0]!.moves).toHaveLength(4);
     expect(workouts[0]!.coverage).toBe("main");
-    expect(timeNote({ ...base, library: singles }, 20)).toBe("Pick 45 min or more to hit every part of your back and biceps.");
-    expect(timeNote({ ...base, library: singles }, 45)).toBeNull();
+    expect(timeNote({ ...base, library: singles }, 20)).toBe("Pick 60 min or more to hit every part of your back and biceps.");
+    expect(timeNote({ ...base, library: singles }, 60)).toBeNull();
   });
   it("no two workouts share more than half their exercises", () => {
     const { workouts } = buildMatches({ ...base, library });
