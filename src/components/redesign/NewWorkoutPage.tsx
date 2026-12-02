@@ -65,6 +65,21 @@ export function NewWorkoutPage({ id }: { id: string }) {
     return () => window.clearTimeout(t);
   }, [id]);
 
+  useEffect(() => {
+    if (!swapped || !page?.exercises.some((e) => e.exerciseId === swapped)) return;
+    const frame = window.requestAnimationFrame(() => {
+      const root = scrollRef.current;
+      const row = root?.querySelector<HTMLElement>('[data-swapped-row="true"]');
+      if (!root || !row) return;
+      const rect = row.getBoundingClientRect();
+      const toast = document.querySelector<HTMLElement>("[data-new-toast]");
+      const safeBottom = Math.min(root.getBoundingClientRect().bottom - 160, toast?.getBoundingClientRect().top ?? window.innerHeight - 160);
+      const target = Math.min(root.getBoundingClientRect().top + root.clientHeight * 0.45, safeBottom - rect.height - 24);
+      root.scrollTop += rect.top - target;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [swapped, page, scrollRef]);
+
   const back = () => {
     if (window.history.length > 1) router.history.back();
     else navigate({ to: "/workout" });
@@ -232,7 +247,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="px-4 pt-4" style={{ paddingBottom: "calc(max(32px, env(safe-area-inset-bottom)) + var(--workout-bar-pad, 0px))" }}>
+      <div className="px-4 pt-4" style={{ paddingBottom: `calc(max(32px, env(safe-area-inset-bottom)) + var(--workout-bar-pad, 0px) + ${swapped ? 160 : 0}px)` }}>
         <div className="overflow-hidden rounded-[18px] bg-white">
           {rows.map((r, i) => {
             const tip = tipText(r.tip);
@@ -252,7 +267,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
             const style = { color: INK, borderTop: i === 0 ? undefined : `1px solid ${HAIR}`, background: swapped === r.exerciseId ? "#EDE9FE" : undefined, transition: "background 600ms ease-out" };
             if (!r.ex) return <div key={`${r.exerciseId}-${i}`} className={cls} style={style}>{body}<span className="w-5" /></div>;
             return (
-              <Link key={`${r.exerciseId}-${i}`} to="/exercises/$exerciseId" params={{ exerciseId: r.ex.id }} search={{ tab: "howto", workout: page.key }} className={cls} style={style} aria-label={`How to do ${r.name}`}>
+              <Link key={`${r.exerciseId}-${i}`} to="/exercises/$exerciseId" params={{ exerciseId: r.ex.id }} search={{ tab: "howto", workout: page.key }} className={cls} style={style} data-swapped-row={swapped === r.exerciseId} aria-label={`How to do ${r.name}`}>
                 {body}
                 <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
               </Link>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeLabel, historyRows, nextTarget, progressStats, tipCard, weeksSpanned } from "@/lib/exercise-page";
+import { changeLabel, exerciseHeaderMuscles, historyRows, nextTarget, progressStats, tipCard, weeksSpanned } from "@/lib/exercise-page";
 import { repsFromTarget } from "@/lib/lift-rules";
 
 const s = (weight: number, reps: number, isPr = false) => ({ weight, reps, seconds: null, unit: "lb" as const, isPr });
@@ -10,6 +10,19 @@ const sessions = [
   { date: "2026-11-02", sets: [s(105, 8)] },
   { date: "2026-10-26", sets: [s(95, 8), s(95, 8)] },
 ];
+
+describe("exercise header target source", () => {
+  it("uses biceps parts for curls with missing or incorrect primary tags", () => {
+    for (const primary of [[], ["abs"], ["biceps"]]) {
+      expect(exerciseHeaderMuscles({ primary, parts: ["biceps_long", "biceps_short"] })).toEqual(["biceps"]);
+    }
+    expect(exerciseHeaderMuscles({ primary: [], parts: ["biceps_brachialis", "biceps_brachioradialis"] })).toEqual(["biceps"]);
+  });
+  it("never invents a core target for untagged exercises", () => {
+    expect(exerciseHeaderMuscles({ primary: [], parts: [] })).toEqual([]);
+    expect(exerciseHeaderMuscles({ primary: ["abs"], parts: ["core_rectus"] })).toEqual(["core"]);
+  });
+});
 
 describe("exercise progress", () => {
   it("weekly sessions over 4 weeks count as 5 weeks", () => expect(weeksSpanned("2026-10-26", "2026-11-23")).toBe(5));

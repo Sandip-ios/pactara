@@ -20,6 +20,7 @@ import { trackMatch } from "@/lib/workout-analytics";
 import {
   EQUIPMENT_CHOICES,
   buildMatches,
+  compoundFirst,
   coverageLine,
   doseLabel,
   equipmentLabel,
@@ -69,7 +70,7 @@ function useMatchActions(userId: string, deck: DeckState) {
   const [busy, setBusy] = useState(false);
   const exercisesOf = (w: MatchWorkout) => [
     ...w.warmup.map((m) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, tip: "Warm-up", ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) })),
-    ...w.moves.map((m) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) })),
+    ...compoundFirst(w.moves).map((m) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) })),
   ];
   const ensureSaved = async (w: MatchWorkout): Promise<string> => {
     const saved = readSaved(userId);
@@ -128,7 +129,9 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   const [review, setReview] = useState(false);
   const [fly, setFly] = useState<0 | 1 | -1>(0);
   const today = deck.day;
-  const top = deck.workouts[deck.pos] ?? null;
+  const topWorkout = deck.workouts[deck.pos];
+  const top = topWorkout ? { ...topWorkout, moves: compoundFirst(topWorkout.moves) } : null;
+  const nextWorkout = deck.workouts[deck.pos + 1];
   const ended = atEnd(deck);
   const title = focusTitle(deck.focus);
 
@@ -205,7 +208,9 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
       <div className="relative min-h-0 flex-1" style={{ margin: "10px 12px", marginBottom: "calc(22px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px))" }}>
         {!ended && top ? (
           <>
-            {deck.workouts[deck.pos + 1] && <div className="absolute inset-0 rounded-[28px] bg-white" style={{ transform: "translateY(8px) scale(.96)", boxShadow: "0 6px 18px rgba(20,18,24,.08)" }} aria-hidden />}
+            {nextWorkout && <div className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
+              <SwipeCard w={{ ...nextWorkout, moves: compoundFirst(nextWorkout.moves) }} map={map} setup={setup} today={today} fly={0} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
+            </div>}
             <SwipeCard key={top.signature} w={top} map={map} setup={setup} today={today} fly={fly} onDecide={decide} onUndo={doUndo} canUndo={deck.decisions.length > 0} />
           </>
         ) : deck.reason && !review ? (
@@ -219,7 +224,7 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   );
 }
 
-function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo }: {
+function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo, preview = false }: {
   w: MatchWorkout;
   map: ReadonlyMap<string, LibraryExercise>;
   setup: MatchSetup;
@@ -228,6 +233,7 @@ function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo }: {
   onDecide: (a: "match" | "skip") => void;
   onUndo: () => void;
   canUndo: boolean;
+  preview?: boolean;
 }) {
   const [dx, setDx] = useState(0);
   const drag = useRef<{ x: number; y: number; on: boolean } | null>(null);
@@ -300,11 +306,11 @@ function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo }: {
           {x > 0 ? "MATCH" : "SKIP"}
         </span>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5 pb-4 pt-10" style={{ background: "linear-gradient(to bottom, rgba(255,255,255,0), #FFFFFF 55%)" }}>
+      {!preview && <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5 pb-4 pt-10" style={{ background: "linear-gradient(to bottom, rgba(255,255,255,0), #FFFFFF 55%)" }}>
         <button type="button" aria-label="Undo" onClick={onUndo} disabled={!canUndo} className="flex h-11 w-11 items-center justify-center rounded-full bg-white disabled:opacity-40" style={{ boxShadow: "0 2px 8px rgba(20,18,24,.14)", color: "#D97706" }}><RotateCcw size={20} /></button>
         <button type="button" aria-label="Skip" onClick={() => onDecide("skip")} className="flex h-16 w-16 items-center justify-center rounded-full bg-white" style={{ boxShadow: "0 4px 12px rgba(20,18,24,.16)", color: "#DC2626" }}><X size={30} strokeWidth={3} /></button>
         <button type="button" aria-label="Match" onClick={() => onDecide("match")} className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: PURPLE, color: "#FFFFFF", boxShadow: "0 6px 16px rgba(124,58,237,.4)" }}><Heart size={28} fill="currentColor" /></button>
-      </div>
+      </div>}
     </article>
   );
 }
@@ -413,8 +419,8 @@ function NotEnoughCard({ deck, setup, matches, onAdd, onMore, onReview, onUndo }
   const addable = EQUIPMENT_CHOICES.filter((c) => c.key !== "bodyweight" && !setup.equipment.includes(c.key) && !setup.equipment.includes("gym"));
   return (
     <div className="absolute inset-0 overflow-y-auto rounded-[28px] bg-white px-5 pb-6 pt-8" style={{ boxShadow: "0 10px 30px rgba(20,18,24,.1)" }}>
-      <h2 className="m-0 text-center text-[22px] font-extrabold leading-tight">That's every complete match for {equipmentLabel(setup.equipment)}</h2>
-      <p className="mt-2 text-center text-[15px] leading-[1.4]" style={{ color: MUTED }}>{deck.reason}</p>
+      <h2 className="m-0 text-center text-[22px] font-extrabold leading-tight">That's every complete {focusTitle(deck.focus)} match</h2>
+      <p className="mt-2 text-center text-[15px] leading-[1.4]" style={{ color: MUTED }}>{equipmentLabel(setup.equipment)} · {deck.reason}</p>
       {addable.length > 0 && (
         <>
           <SectionLabel left="Add equipment for more" />

@@ -5,6 +5,9 @@ import {
   alsoWorksLine,
   buildMatches,
   candidatesFor,
+  compoundFirst,
+  isCompound,
+  isMatchWarmup,
   doseFor,
   focusTitle,
   levelAllows,
@@ -108,6 +111,43 @@ describe("setup rules", () => {
 
 describe("buildMatches", () => {
   const library = backLibrary();
+  it("keeps compound and isolation order stable, including barbell curls and face pulls", () => {
+    const moves = [
+      ex(["back_upper"], { name: "Barbell Row", equipment: "barbell" }),
+      ex(["back_upper", "delts_rear"], { name: "Face Pull" }),
+      ex(["biceps_brachialis"], { name: "Reverse Curl", equipment: "barbell" }),
+      ex(["back_lats"], { name: "Pull-Up", equipment: "bodyweight" }),
+      ex(["back_lower"], { name: "Rack Pull", equipment: "barbell" }),
+    ];
+    expect(compoundFirst(moves).map((m) => m.name)).toEqual(["Barbell Row", "Pull-Up", "Rack Pull", "Face Pull", "Reverse Curl"]);
+    expect(isCompound(ex(["biceps_long"], { name: "Barbell Curl", equipment: "barbell" }))).toBe(false);
+    expect(moves.map((m) => m.name)).toEqual(["Barbell Row", "Face Pull", "Reverse Curl", "Pull-Up", "Rack Pull"]);
+  });
+  it("warm-ups use light activation, never main pull-up or chin-up lifts", () => {
+    const mobility = ["Cat-Cow", "Band Pull-Aparts", "Superman", "Scap Pulls", "Light Hangs"].map((name) => ex(["back_lower"], { name, equipment: name.startsWith("Band") ? "band" : "bodyweight" }));
+    const lifts = ["Chin-Up", "Pull-Up", "Squat", "Deadlift", "Push-Up"].map((name) => ex(["back_lats"], { name, equipment: "bodyweight" }));
+    for (const m of mobility) expect(isMatchWarmup(m)).toBe(true);
+    for (const m of lifts) expect(isMatchWarmup(m)).toBe(false);
+    const workouts = buildMatches({ ...base, library: [...library, ...mobility, ...lifts] }).workouts;
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const w of workouts) {
+      expect(w.warmup).toHaveLength(2);
+      expect(w.warmup.every((m) => mobility.some((e) => e.id === m.exerciseId))).toBe(true);
+    }
+  });
+  it("the chosen 30 minutes produces five working exercises and survives deck resume", () => {
+    const workouts = buildMatches({ ...base, library, minutes: 30 }).workouts;
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const w of workouts) {
+      expect(w.minutes).toBe(30);
+      expect(w.moves).toHaveLength(5);
+    }
+    const deck: DeckState = { day: base.today, focus: base.focus, minutes: 30, workouts, reason: null, pos: 0, decisions: [] };
+    const restored = JSON.parse(JSON.stringify(swipe(deck, "skip"))) as DeckState;
+    expect(restored.minutes).toBe(30);
+    expect(restored.workouts[restored.pos]?.minutes).toBe(30);
+    expect(restored.workouts[restored.pos]?.moves).toHaveLength(5);
+  });
   it("never uses cardio, stretching, out-of-level, other-equipment or off-target moves", () => {
     const pool = candidatesFor({ ...base, library }, BACK_BIS);
     const names = pool.map((p) => p.name);
@@ -125,8 +165,8 @@ describe("buildMatches", () => {
       expect(w.moves).toHaveLength(EXERCISE_COUNT[45]);
       const covered = new Set(w.moves.flatMap((m) => m.parts));
       for (const p of BACK_BIS) expect(covered.has(p)).toBe(true);
-      const firstSingle = w.moves.findIndex((m) => m.parts.length < 2);
-      if (firstSingle >= 0) expect(w.moves.slice(firstSingle).every((m) => m.parts.length < 2)).toBe(true);
+      const firstIsolation = w.moves.findIndex((m) => !isCompound(m));
+      if (firstIsolation >= 0) expect(w.moves.slice(firstIsolation).every((m) => !isCompound(m))).toBe(true);
     }
   });
   it("marks main parts when the time is too short", () => {

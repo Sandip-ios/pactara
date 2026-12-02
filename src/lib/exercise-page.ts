@@ -5,6 +5,7 @@
  */
 import type { LibraryExercise } from "@/lib/exercise-library";
 import { detailWord, muscleWord } from "@/lib/new-workout-view";
+import { PARTS } from "@/lib/muscle-parts";
 import {
   DEFAULT_REPS_HI,
   DEFAULT_REPS_LO,
@@ -23,6 +24,17 @@ import {
 
 export type ExerciseTab = "howto" | "progress";
 export const parseExerciseTab = (v: unknown): ExerciseTab => (v === "progress" ? "progress" : "howto");
+
+/** Real target muscles, not the picker's default Core bucket for untagged moves. */
+export function exerciseHeaderMuscles(ex: Pick<LibraryExercise, "primary" | "parts">): string[] {
+  const fromParts = [...new Set(ex.parts.flatMap((key) => {
+    const part = PARTS.find((p) => p.key === key);
+    return part ? [part.muscle] : [];
+  }))];
+  const primary = ex.primary.map((m) => m === "abs" ? "core" : m);
+  const matched = primary.filter((m) => fromParts.includes(m as typeof fromParts[number]));
+  return matched.length ? matched : fromParts.length ? fromParts : primary;
+}
 
 export type ProgressSession = { date: string; sets: (SetEntry & { isPr?: boolean })[] };
 

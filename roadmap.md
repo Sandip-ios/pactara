@@ -1,3 +1,8 @@
+# Workout Match QA review fixes
+- [x] Stable compound-first working sets across deck/save/start; activation-only warm-ups; selected-time regression checks. The old capture script switched 30 to 45 after its time screenshot; actual selected-time flow is correct.
+- [x] Focus-based shortage title and existing zero-match action guard verified; real next card under swipes; swapped row scrolls clear of the toast; new exercise headers use actual target parts rather than the picker's Core fallback.
+- [x] 156 affected tests pass; refreshed all eight 390px JPEG/base64 pairs from one 30-minute run. Browser-only catalog examples used stored illustrations; real save/swap/Undo/reload verified with no page errors. Temporary member and owned test workouts/history removed; seed.sql and migrations untouched. Saved-workout duration estimation and physical-device touch behavior remain unchanged/unverified.
+
 # Workout Match (draft "Workout Match: swipe to find today's workout")
 - [x] Setup (equipment, level, goal), daily focus + time, ~2.5s loading, swipe deck with undo, Match screen, end of deck, not-enough-matches card; Home entry card under Today.
 - [x] Pure builder/grid/deck rules with 17 tests; owner-only setup + history tables (schema-only migration, no rows).

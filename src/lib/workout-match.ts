@@ -170,8 +170,24 @@ export type BuildResult = { workouts: MatchWorkout[]; reason: string | null };
 const NOT_TRAINING = /cardio|stretch/i;
 const PART_MUSCLE = new Map(PARTS.map((p) => [p.key, p.muscle]));
 const muscleCount = (parts: readonly string[]) => new Set(parts.map((p) => PART_MUSCLE.get(p) ?? p)).size;
-/** Compound: trains two or more muscles, or a barbell lift. */
-export const isCompound = (ex: Pick<MatchExercise, "parts" | "equipment">) => muscleCount(ex.parts) >= 2 || ex.equipment === "barbell";
+/** Movement pattern wins over equipment and incidental secondary muscle tags. */
+export function isCompound(ex: Pick<MatchExercise, "name" | "parts">): boolean {
+  if (/curl|face[ -]?pull|raise|shrug|extension|flye?|pull[ -]?apart|scap|hang|cat[ -]?cow|superman/i.test(ex.name)) return false;
+  if (/row|pull[ -]?up|chin[ -]?up|pull[ -]?down|deadlift|rack[ -]?pull|squat|press|push[ -]?up|dip|lunge|thrust|good[ -]?morning/i.test(ex.name)) return true;
+  return muscleCount(ex.parts) >= 2;
+}
+
+/** Stable partition shared by building, rendering, saving and starting a match. */
+export function compoundFirst<T extends { name: string; parts: string[] }>(moves: readonly T[]): T[] {
+  return [...moves.filter(isCompound), ...moves.filter((m) => !isCompound(m))];
+}
+
+/** Only explicitly light mobility/activation patterns, never main lifts. */
+export function isMatchWarmup(ex: Pick<MatchExercise, "name" | "equipment" | "difficulty">): boolean {
+  return (ex.equipment === "bodyweight" || ex.equipment === "band")
+    && (ex.difficulty ?? "beginner") === "beginner"
+    && /cat[ -]?cow|pull[ -]?apart|superman|scapular[ -]?pull|scap[ -]?pull|(?:light|dead|passive|active)[ -]?hang|arm[ -]?circle|shoulder[ -]?circle|hip[ -]?circle|bird[ -]?dog|glute[ -]?activation/i.test(ex.name);
+}
 
 /** Moves the builder may use for these parts with this setup. */
 export function candidatesFor(input: Pick<BuildInput, "equipment" | "level" | "library">, target: readonly string[]): MatchExercise[] {
@@ -261,7 +277,7 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
     if (!pick) break;
     take(pick);
   }
-  const ordered = [...chosen].sort((a, b) => Number(isCompound(b)) - Number(isCompound(a)) || muscleCount(b.parts) - muscleCount(a.parts) || b.parts.length - a.parts.length);
+  const ordered = compoundFirst(chosen);
   return { moves: ordered, coverage: left.size ? "main" : "every" };
 }
 
@@ -317,7 +333,7 @@ export function buildMatches(input: BuildInput): BuildResult {
   const lastStart = new Map<string, string>();
   for (const h of input.history) if (h.action === "start" && (!lastStart.has(h.signature) || h.day > lastStart.get(h.signature)!)) lastStart.set(h.signature, h.day);
 
-  const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && (e.equipment === "bodyweight" || e.equipment === "band") && (e.difficulty ?? "beginner") === "beginner" && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
+  const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && isMatchWarmup(e) && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
   const base = focusTitle(input.focus);
   const accepted: { ids: string[]; built: Built }[] = [];
   const seed0 = input.today.split("-").reduce((a, n) => a * 31 + Number(n), 7) + input.focus.join("").length * 97 + (input.variant ?? 0) * 104729;

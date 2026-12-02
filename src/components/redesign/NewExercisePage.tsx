@@ -7,10 +7,9 @@ import { ExerciseDemo } from "./ExerciseDemo";
 import { newToast as toast } from "./new-toast";
 import { useMatchSetup } from "./match/useMatchData";
 import { NewAvatarFallback } from "./NewAvatarFallback";
-import { exerciseKicker } from "@/components/workout/WorkoutBits";
 import { usePlans } from "@/components/plans/PlanBits";
 import { useExerciseDetail, useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
-import { SHOW_COMMON_MISTAKES, changeLabel, exercisePageChips, historyRows, nextTarget, progressStats, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
+import { SHOW_COMMON_MISTAKES, changeLabel, exerciseHeaderMuscles, exercisePageChips, historyRows, nextTarget, progressStats, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
 import { buildHowTo, planMoveFor } from "@/lib/how-to-view";
 import { getExerciseProgress, saveBuiltWorkout } from "@/lib/lifts.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
@@ -61,7 +60,7 @@ export function NewExercisePage({ exerciseId, tab, workout }: { exerciseId: stri
       <Demo ex={ex} onBack={back} />
 
       <div className="bg-white px-4 pb-0 pt-4">
-        <div className="text-[12px] font-extrabold uppercase tracking-[0.6px]" style={{ color: PURPLE }}>{exerciseKicker(ex)}</div>
+        <div className="text-[12px] font-extrabold uppercase tracking-[0.6px]" style={{ color: PURPLE }}>{[exerciseHeaderMuscles(ex).map((m) => m.replaceAll("_", " ")).join(" · "), EQUIPMENT_LABEL[ex.equipment]].filter(Boolean).join(" · ")}</div>
         <h1 className="mt-1 text-[26px] font-extrabold leading-[1.15] tracking-[-0.5px]">{ex.name}</h1>
         {chips.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
