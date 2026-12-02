@@ -1,9 +1,9 @@
 @keyframes wm-intro-nudge {
-  0% { transform: translateX(0) rotate(0deg); }
-  45% { transform: translateX(26px) rotate(4deg); }
-  100% { transform: translateX(0) rotate(0deg); }
+  0% { transform: translateX(0) rotate(6deg); }
+  45% { transform: translateX(18px) rotate(9deg); }
+  100% { transform: translateX(0) rotate(6deg); }
 }
-.wm-intro-top { animation: wm-intro-nudge 600ms ease-in-out 450ms 1 both; }
+.wm-intro-right { transform: rotate(6deg); animation: wm-intro-nudge 600ms ease 450ms 1 both; }
 @media (prefers-reduced-motion: reduce) {
-  .wm-intro-top { animation: none; }
+  .wm-intro-right { animation: none; }
 }

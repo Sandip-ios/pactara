@@ -1,54 +1,73 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Clock, Heart, X } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
-import { useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
+import { Heart, X } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { NewSheet } from "@/components/redesign/NewSheet";
+import { useExerciseMap, type LibraryExercise } from "@/lib/exercise-library";
+import type { MatchMove } from "@/lib/workout-match";
+import { MatchGrid } from "../match/MatchGrid";
 import { WORKOUT_MATCH_INTRO } from "@/lib/feature-intro";
 import { useFeatureIntroOnHome, useMarkFeatureIntroSeen } from "./FeatureIntro";
 import "./intro.css";
 
-const HERO_NAMES = ["barbell row", "pull-up", "hammer curl", "face pull"];
-const FALLBACK_TINT = "#D8F1FD";
+const LEGS = ["goblet squat", "dumbbell romanian deadlift|romanian deadlift|rdl", "hip thrust|smith machine squat", "leg extension"];
+const PULL = ["deadlift", "barbell row|bent over row", "pull-up|pull up", "dumbbell curl", "barbell curl", "machine row|seated row", "face pull"];
+const DOSE = { sets: 3, reps: "10", restSeconds: 60 };
 
-function pickHeroExercises(list: readonly LibraryExercise[] | undefined): (LibraryExercise | null)[] {
-  const withImg = (list ?? []).filter((e) => e.imageStart);
-  const picked: LibraryExercise[] = [];
-  for (const name of HERO_NAMES) {
-    const hit = withImg.find((e) => e.name.toLowerCase().includes(name) && !picked.includes(e));
-    if (hit) picked.push(hit);
-  }
-  for (const e of withImg) if (picked.length < 4 && !picked.includes(e)) picked.push(e);
-  return [0, 1, 2, 3].map((i) => picked[i] ?? null);
+function buildMoves(patterns: string[], list: readonly LibraryExercise[] | undefined, tag: string): MatchMove[] {
+  const used = new Set<string>();
+  return patterns.map((pat, i) => {
+    const hit = (list ?? []).find((e) => !used.has(e.id) && e.imageStart && pat.split("|").some((n) => e.name.toLowerCase().includes(n)));
+    if (hit) used.add(hit.id);
+    // A missing exercise falls back to MatchGrid's plain tint tile.
+    return { exerciseId: hit?.id ?? `intro-${tag}-${i}`, name: hit?.name ?? pat, parts: [], dose: DOSE };
+  });
 }
 
-function Hero() {
-  const { data } = useExerciseLibrary();
-  const tiles = pickHeroExercises(data);
+function PreviewCard({ title, moves, map, extra, className, style }: {
+  title: string; moves: MatchMove[]; map: ReadonlyMap<string, LibraryExercise>; extra?: ReactNode; className?: string; style?: CSSProperties;
+}) {
   return (
-    <div aria-hidden className="relative mx-0 flex h-[230px] items-center justify-center overflow-hidden rounded-[20px] bg-[#F3EEFF]">
-      <div className="absolute h-[170px] w-[150px] rounded-[18px] bg-white/70 shadow-sm" style={{ transform: "rotate(-6deg) translateX(-14px)" }} />
-      <div className="absolute h-[170px] w-[150px] rounded-[18px] bg-white/85 shadow-sm" style={{ transform: "rotate(5deg) translateX(14px)" }} />
-      <div className="wm-intro-top absolute flex h-[176px] w-[156px] flex-col rounded-[18px] bg-white p-2 shadow-md">
-        <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-1.5">
-          {tiles.map((ex, i) => (
-            <div key={ex?.id ?? i} className="relative overflow-hidden rounded-[10px]" style={{ background: ex?.imageBg ?? FALLBACK_TINT }}>
-              {ex?.imageStart && <img src={ex.imageStart} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-            </div>
-          ))}
-        </div>
-        <span className="absolute left-2 top-3 rounded-[6px] border-2 border-[#16A34A] bg-white/90 px-1.5 py-[1px] text-[12px] font-black tracking-[1px] text-[#16A34A]" style={{ transform: "rotate(-12deg)" }}>MATCH</span>
+    <div className={`absolute top-[40px] h-[136px] w-[140px] overflow-hidden rounded-[16px] bg-white ${className ?? ""}`} style={{ boxShadow: "0 18px 36px rgba(20,6,50,.4)", ...style }}>
+      <div className="relative p-[4px]">
+        <MatchGrid moves={moves} map={map} gap={2} radius={6} doses={false} animate={false} />
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-1.5 py-[2px] text-[8px] font-bold text-[#6D28D9]">New for you</span>
+      </div>
+      <div className="px-2 pt-0.5">
+        <div className="truncate text-[11px] font-black leading-[1.2] text-[#1C1917]">{title}</div>
+        {extra}
       </div>
     </div>
   );
 }
 
-function Line({ icon, tint, color, children }: { icon: ReactNode; tint: string; color: string; children: ReactNode }) {
+function Hero({ onClose }: { onClose: () => void }) {
+  const { data, map } = useExerciseMap();
+  const legs = buildMoves(LEGS, data, "legs");
+  const pull = buildMoves(PULL, data, "pull");
   return (
-    <li className="flex items-center gap-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] [&>svg]:size-[18px]" style={{ background: tint, color }}>{icon}</span>
-      <span className="min-w-0 text-[15px] font-semibold leading-[1.35] text-[var(--new-ink)]">{children}</span>
-    </li>
+    <div className="relative h-[272px] shrink-0 overflow-hidden" style={{ background: "radial-gradient(circle at 50% 40%, rgba(255,255,255,.18), rgba(255,255,255,0) 60%), linear-gradient(160deg, #A855F7 0%, #7C3AED 45%, #4C1D95 100%)" }}>
+      <div aria-hidden className="absolute left-1/2 top-[10px] h-[5px] w-9 -translate-x-1/2 rounded-[3px] bg-white/55" />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full text-white" style={{ background: "rgba(255,255,255,.2)" }}><X size={18} /></span>
+      </button>
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <PreviewCard
+          title="Legs Builder"
+          moves={legs}
+          map={map}
+          style={{ left: "calc(50% - 68px - 70px)", transform: "rotate(-6deg)" }}
+          extra={<>
+            <div className="truncate text-[8.5px] leading-[1.3] font-bold text-[#15803D]">✓ Works all of your legs</div>
+            <div className="mt-0.5 flex gap-1"><span className="rounded-full bg-[#EDE9FE] px-1.5 py-[1px] text-[7.5px] font-bold text-[#6D28D9]">40 min</span><span className="rounded-full bg-[#F5F2EC] px-1.5 py-[1px] text-[7.5px] font-bold text-[#44403C]">Gym</span></div>
+          </>}
+        />
+        <PreviewCard title="Pull Builder" moves={pull} map={map} className="wm-intro-right" style={{ left: "calc(50% + 70px - 70px)", top: 46 }} />
+        <div className="absolute left-1/2 top-[156px] flex -translate-x-1/2 gap-[18px]">
+          <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white text-[#DC2626]" style={{ boxShadow: "0 8px 20px rgba(20,6,50,.35)" }}><X size={26} strokeWidth={3} /></span>
+          <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white text-[#7C3AED]" style={{ boxShadow: "0 8px 20px rgba(20,6,50,.35)" }}><Heart size={24} fill="currentColor" /></span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -67,32 +86,29 @@ export function WorkoutMatchIntroSheet({ open, onOpenChange }: { open: boolean; 
       title="Swipe to find today's workout"
       hideTitle
       description="Workout Match: swipe through workouts made for your muscles, time and gear."
-      contentClassName="h-[85dvh] px-4"
+      contentClassName="h-[74dvh] overflow-hidden p-0 pt-0 pb-0 [&>div[aria-hidden]:first-child]:hidden"
+      childrenClassName="flex min-h-0 flex-1 flex-col"
     >
-      <Button variant="ghost" size="icon" aria-label="Close" onClick={() => close(false)} className="absolute right-2 top-2 z-10 h-11 w-11 rounded-full p-0 text-[var(--new-muted)] hover:bg-transparent">
-        <X className="size-5!" />
-      </Button>
-      <Hero />
-      <div className="px-1 pt-5">
+      <Hero onClose={() => close(false)} />
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-[26px] text-center">
         <div className="text-[12px] font-extrabold tracking-[1px] text-[#7C3AED]">NEW · WORKOUT MATCH</div>
-        <p className="mt-1.5 text-[28px] font-black leading-[1.1] tracking-[-0.5px] text-[#1C1917]" aria-hidden>Swipe to find today's workout</p>
-        <ul className="m-0 mt-5 flex list-none flex-col gap-3.5 p-0">
-          <Line icon={<Heart />} tint="#EDE4FF" color="#7C3AED">Swipe right on a workout you like, left to skip.</Line>
-          <Line icon={<Check />} tint="#DCFCE7" color="#15803D">Every match works every part of the muscles you pick.</Line>
-          <Line icon={<Clock />} tint="#FFEDD5" color="#C2410C">Fits your time, your equipment and your level.</Line>
-        </ul>
-        <NewSheetButton
-          className="mt-6"
+        <p aria-hidden className="mt-1.5 text-[27px] font-black leading-[1.12] tracking-[-0.5px] text-[#1C1917]">Swipe to find today's workout</p>
+        <p className="mt-2.5 text-[15px] leading-[1.45] text-[#57534E]">Swipe right on a workout you like, left to skip. Every match fits your time, your equipment and the muscles you pick.</p>
+      </div>
+      <div className="shrink-0 px-6 pt-4 pb-[calc(max(env(safe-area-inset-bottom),16px)+14px)]">
+        <button
+          type="button"
           onClick={() => {
             close(false);
             void navigate({ to: "/match" });
           }}
+          className="h-[52px] w-full rounded-full bg-[#7C3AED] text-[17px] font-bold text-white"
         >
           Try Workout Match
-        </NewSheetButton>
-        <Button variant="ghost" onClick={() => close(false)} className="mt-1 h-11 w-full text-[15px] font-semibold text-[#78716C] hover:bg-transparent">
+        </button>
+        <button type="button" onClick={() => close(false)} className="mt-1 h-11 w-full text-[15px] font-bold text-[#78716C]">
           Maybe later
-        </Button>
+        </button>
       </div>
     </NewSheet>
   );
