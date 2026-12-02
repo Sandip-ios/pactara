@@ -239,20 +239,35 @@ export function timeNote(input: Pick<BuildInput, "focus" | "equipment" | "level"
   return `Pick ${enough.key} min or more to hit every part of your ${focusPhrase(input.focus)}.`;
 }
 
+/** Full gym favors its standard tools; home-tool setups keep their existing ranking. */
+export function gymEquipmentScore(ex: Pick<MatchExercise, "equipment" | "name">, equipment: readonly MatchEquipment[] | null): number {
+  if (!equipment?.includes("gym")) return 0;
+  if (ex.equipment === "bodyweight" && /pull[ -]?up|chin[ -]?up|dip|push[ -]?up/i.test(ex.name)) return 0;
+  if (["barbell", "dumbbell", "cable", "machine"].includes(ex.equipment)) return 25;
+  if (["kettlebell", "band", "other", "trx", "suspension"].includes(ex.equipment) || /\btrx\b|suspension/i.test(ex.name)) return -40;
+  return 0;
+}
+
 type Built = { moves: MatchExercise[]; coverage: Coverage };
 const BICEPS_HEADS = new Set(["biceps_long", "biceps_short", "biceps_brachialis"]);
-function buildOne(target: readonly string[], pool: readonly MatchExercise[], count: number, rand: () => number, usage: Map<string, number>): Built {
+function buildOne(target: readonly string[], pool: readonly MatchExercise[], count: number, rand: () => number, usage: Map<string, number>, equipment: readonly MatchEquipment[]): Built {
   const left = new Set(target);
   const chosen: MatchExercise[] = [];
   const groups = new Set<string>();
   // A niche move is eligible only for a target part no staple/common move in this setup can cover.
   const ordinaryParts = new Set(pool.filter((e) => exercisePopularity(e.id) !== "niche").flatMap((e) => e.parts));
   const nicheOnlyParts = new Set(target.filter((p) => !ordinaryParts.has(p) && pool.some((e) => exercisePopularity(e.id) === "niche" && e.parts.includes(p))));
+  const standardParts = new Set(pool.filter((e) => gymEquipmentScore(e, equipment) === 25 && exercisePopularity(e.id) !== "niche").flatMap((e) => e.parts));
+  const gymOnlyParts = new Set(equipment.includes("gym") ? target.filter((p) => !standardParts.has(p)) : []);
+  const directCurl = (e: MatchExercise) => e.parts.includes("biceps_brachialis") && /curl/i.test(e.name) && /hammer|reverse|cross[ -]?body|zottman/i.test(e.name);
+  // Preserve a direct brachialis curl even when only an alternate tool offers that grip at this level.
+  const standardBrachialisCurl = pool.some((e) => directCurl(e) && gymEquipmentScore(e, equipment) === 25 && exercisePopularity(e.id) !== "niche");
+  const preference = (e: MatchExercise) => exercisePopularityScore(e.id) + gymEquipmentScore(e, equipment);
   const usable = (e: MatchExercise, requiredHeads = false) => !chosen.includes(e) && (
     !(e.variationGroup && groups.has(e.variationGroup))
     // Distinct curls may share a variation group when each is needed for a different biceps head.
     || (requiredHeads && e.parts.some((p) => BICEPS_HEADS.has(p) && left.has(p)))
-  ) && (exercisePopularity(e.id) !== "niche" || e.parts.some((p) => left.has(p) && nicheOnlyParts.has(p)));
+  ) && (exercisePopularity(e.id) !== "niche" || e.parts.some((p) => left.has(p) && nicheOnlyParts.has(p))) && (gymEquipmentScore(e, equipment) !== -40 || e.parts.some((p) => left.has(p) && gymOnlyParts.has(p)) || (left.has("biceps_brachialis") && directCurl(e) && !standardBrachialisCurl));
   const take = (e: MatchExercise) => {
     chosen.push(e);
     if (e.variationGroup) groups.add(e.variationGroup);
@@ -263,8 +278,8 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
     let best = -Infinity;
     let pick: MatchExercise | null = null;
     for (const e of pool) {
-      if (!usable(e) || !e.parts.includes("biceps_brachialis") || !/curl/i.test(e.name) || !/hammer|reverse|cross[ -]?body|zottman/i.test(e.name)) continue;
-      const score = e.parts.filter((p) => left.has(p)).length * 20 + exercisePopularityScore(e.id) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      if (!usable(e) || !directCurl(e)) continue;
+      const score = e.parts.filter((p) => left.has(p)).length * 20 + preference(e) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
     }
     if (pick) take(pick);
@@ -280,22 +295,22 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
       // A hammer/reverse/cross-body curl must win over a reverse-grip back move for brachialis.
       const directBrachialis = heads.includes("biceps_brachialis") && /curl/i.test(e.name) ? 80 : 0;
       const gain = e.parts.filter((p) => left.has(p)).length;
-      const score = heads.length * 200 + directBrachialis + gain * 20 + exercisePopularityScore(e.id) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      const score = heads.length * 200 + directBrachialis + gain * 20 + preference(e) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
     }
     if (!pick) break;
     take(pick);
   }
   // Coverage still wins: reserve parts for which this equipment/level has no staple/common option.
-  while (chosen.length < count && [...nicheOnlyParts].some((p) => left.has(p))) {
+  while (chosen.length < count && [...new Set([...nicheOnlyParts, ...gymOnlyParts])].some((p) => left.has(p))) {
     let best = -Infinity;
     let pick: MatchExercise | null = null;
     for (const e of pool) {
       if (!usable(e)) continue;
-      const uniqueGain = e.parts.filter((p) => nicheOnlyParts.has(p) && left.has(p)).length;
+      const uniqueGain = e.parts.filter((p) => (nicheOnlyParts.has(p) || gymOnlyParts.has(p)) && left.has(p)).length;
       if (!uniqueGain) continue;
       const gain = e.parts.filter((p) => left.has(p)).length;
-      const score = uniqueGain * 1000 + gain * 20 + exercisePopularityScore(e.id) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      const score = uniqueGain * 1000 + gain * 20 + preference(e) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
     }
     if (!pick) break;
@@ -308,7 +323,7 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
       if (!usable(e)) continue;
       const gain = e.parts.filter((p) => left.has(p)).length;
       if (!gain) continue;
-      const score = gain * 100 + exercisePopularityScore(e.id) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      const score = gain * 100 + preference(e) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
     }
     if (!pick) break;
@@ -323,7 +338,7 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
       if (!usable(e)) continue;
       const hits = e.parts.filter((p) => want.has(p));
       if (!hits.length || hits.some((p) => load(p) >= 2)) continue;
-      const score = exercisePopularityScore(e.id) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      const score = preference(e) + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
     }
     // Keep the time's exercise count when only the two-hits-per-part preference is exhausted.
@@ -333,7 +348,7 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
         const hits = e.parts.filter((p) => want.has(p));
         if (!hits.length) continue;
         const loadPenalty = hits.reduce((sum, p) => sum + load(p), 0) * 10;
-        const score = exercisePopularityScore(e.id) + (isCompound(e) ? 12 : 0) - loadPenalty - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+        const score = preference(e) + (isCompound(e) ? 12 : 0) - loadPenalty - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
         if (score > best) { best = score; pick = e; }
       }
     }
@@ -402,7 +417,7 @@ export function buildMatches(input: BuildInput): BuildResult {
   const seed0 = input.today.split("-").reduce((a, n) => a * 31 + Number(n), 7) + input.focus.join("").length * 97 + (input.variant ?? 0) * 104729;
   const excluded = new Set(input.exclude ?? []);
   for (let attempt = 0; attempt < max * 8 && accepted.length < max; attempt++) {
-    const built = buildOne(target, pool, count, rng(seed0 + attempt * 7919), usage);
+    const built = buildOne(target, pool, count, rng(seed0 + attempt * 7919), usage, input.equipment);
     if (built.moves.length < minMoves) continue;
     const ids = built.moves.map((m) => m.id);
     if (excluded.has(signatureOf(ids))) continue;
@@ -417,7 +432,7 @@ export function buildMatches(input: BuildInput): BuildResult {
   const used = new Set<string>();
   const workouts: MatchWorkout[] = accepted.map((a, i) => {
     const rand = rng(seed0 + i * 131);
-    const warm = warmPool.filter((e) => !a.ids.includes(e.id)).map((e) => ({ e, r: exercisePopularityScore(e.id) + rand() })).sort((x, y) => y.r - x.r).slice(0, 2).map(({ e }) => e);
+    const warm = warmPool.filter((e) => !a.ids.includes(e.id)).map((e) => ({ e, r: exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + rand() })).sort((x, y) => y.r - x.r).slice(0, 2).map(({ e }) => e);
     const moves: MatchMove[] = a.built.moves.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: doseFor(input.goal, isCompound(e), e.logType === "timed") }));
     const name = workoutName(base, input.goal, a.built.moves[0]?.name, i, used);
     used.add(name);
@@ -476,7 +491,7 @@ export function matchSwapOptions<T extends MatchExercise>(ex: Pick<MatchExercise
   const pool = library.filter((o) => !skip.has(o.id) && !o.custom && o.parts.length > 0 && !NOT_TRAINING.test(o.category) && (!eq || eq.has(o.equipment)) && shared(o) > 0);
   const all = pool.filter((o) => shared(o) === ex.parts.length);
   const list = all.length >= 3 ? all : pool;
-  return [...list].sort((a, b) => shared(b) - shared(a) || exercisePopularityScore(b.id) - exercisePopularityScore(a.id) || Number(b.variationGroup === ex.variationGroup) - Number(a.variationGroup === ex.variationGroup) || a.name.localeCompare(b.name)).slice(0, limit);
+  return [...list].sort((a, b) => shared(b) - shared(a) || (exercisePopularityScore(b.id) + gymEquipmentScore(b, equipment)) - (exercisePopularityScore(a.id) + gymEquipmentScore(a, equipment)) || Number(b.variationGroup === ex.variationGroup) - Number(a.variationGroup === ex.variationGroup) || a.name.localeCompare(b.name)).slice(0, limit);
 }
 
 /** "✓ Also works your lats and biceps long head". */

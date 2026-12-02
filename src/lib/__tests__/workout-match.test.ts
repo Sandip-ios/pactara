@@ -10,6 +10,7 @@ import {
   isMatchWarmup,
   doseFor,
   focusTitle,
+  gymEquipmentScore,
   levelAllows,
   matchSwapOptions,
   overlap,
@@ -311,6 +312,66 @@ describe("exercise popularity", () => {
       ex(["glutes_max", "glutes_medius"], { id: "hip-thrust", name: "Barbell Hip Thrust", equipment: "barbell" }),
     ], ["gym"]);
     expect(swaps.map((move) => move.id)).toEqual(["hip-thrust", "single-leg-glute-bridge", "thoracic-bridge"]);
+  });
+});
+
+describe("Full gym equipment preference", () => {
+  const focuses = ["back_bis", "pull", "arms", "push", "legs", "chest_tris"] as const;
+  const parts = [...new Set(focuses.flatMap((focus) => partsForFocus([focus])))];
+  const library = parts.flatMap((part) => ["barbell", "dumbbell", "cable", "machine", "kettlebell", "band", "other"].flatMap((equipment) =>
+    Array.from({ length: 3 }, (_, i) => ex([part], { equipment, name: `${equipment === "other" ? "TRX" : equipment} ${part === "biceps_brachialis" ? "Hammer Curl" : "Move"} ${i}` })),
+  ));
+
+  it("applies +25/-40 only with Full gym and leaves bodyweight staples neutral", () => {
+    for (const equipment of ["barbell", "dumbbell", "cable", "machine"]) expect(gymEquipmentScore(ex([], { equipment }), ["gym"])).toBe(25);
+    for (const equipment of ["kettlebell", "band", "other", "trx", "suspension"]) expect(gymEquipmentScore(ex([], { equipment }), ["gym"])).toBe(-40);
+    for (const name of ["Pull-Up", "Chin-Up", "Dips", "Push-Up"]) expect(gymEquipmentScore(ex([], { name, equipment: "bodyweight" }), ["gym"])).toBe(0);
+    for (const equipment of ["dumbbells", "kettlebells", "bands"] as const) expect(gymEquipmentScore(ex([], { equipment: "kettlebell" }), [equipment])).toBe(0);
+  });
+  for (const focus of focuses) for (const minutes of [20, 30, 45, 60] as const) {
+    it(`${focus} ${minutes} min avoids alternate gym tools when standard tools cover the same parts`, () => {
+      const { workouts } = buildMatches({ ...base, focus: [focus], equipment: ["gym"], minutes, library });
+      expect(workouts.length).toBeGreaterThan(0);
+      for (const workout of workouts) {
+        expect(workout.moves).toHaveLength(EXERCISE_COUNT[minutes]);
+        expect(workout.moves.every((move) => library.some((e) => e.id === move.exerciseId && ["barbell", "dumbbell", "cable", "machine"].includes(e.equipment)))).toBe(true);
+      }
+    });
+  }
+  it("keeps kettlebell-only matches on the member's tools", () => {
+    const { workouts } = buildMatches({ ...base, equipment: ["kettlebells"], library });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const workout of workouts) expect(workout.moves.every((move) => library.some((e) => e.id === move.exerciseId && e.equipment === "kettlebell"))).toBe(true);
+  });
+  it("allows alternate tools for parts without a standard move at the member's level", () => {
+    for (const equipment of ["kettlebell", "band", "other"]) {
+      const fallback = library.filter((e) => !e.parts.includes("back_lower"));
+      const only = ex(["back_lower"], { equipment });
+      fallback.push(only, ex(["back_lower"], { equipment: "machine", difficulty: "advanced" }));
+      const { workouts } = buildMatches({ ...base, equipment: ["gym"], minutes: 60, library: fallback });
+      expect(workouts.length).toBeGreaterThan(0);
+      for (const workout of workouts) expect(workout.moves.some((move) => move.exerciseId === only.id)).toBe(true);
+    }
+  });
+  it("keeps a direct brachialis curl when standard tools only offer incidental compound coverage", () => {
+    const fallback = library.filter((e) => !e.parts.includes("biceps_brachialis"));
+    const hammer = ex(["biceps_brachialis", "biceps_brachioradialis"], { equipment: "kettlebell", name: "Kettlebell Hammer Curl" });
+    fallback.push(hammer, ex(["biceps_brachialis", "back_lats"], { name: "Reverse Grip Row", equipment: "barbell" }));
+    const { workouts } = buildMatches({ ...base, equipment: ["gym"], library: fallback });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const workout of workouts) expect(workout.moves.some((move) => move.exerciseId === hammer.id)).toBe(true);
+  });
+  it("uses gym preference for warm-ups and swaps after shared parts, without changing home-tool ordering", () => {
+    const warmups = [ex(["back_lower"], { equipment: "band", name: "Band Glute Activation" }), ex(["back_lower"], { equipment: "bodyweight", name: "Superman" }), ex(["back_lower"], { equipment: "bodyweight", name: "Cat Cow" })];
+    const { workouts } = buildMatches({ ...base, equipment: ["gym"], library: [...library, ...warmups] });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const workout of workouts) expect(workout.warmup.map((m) => m.exerciseId)).not.toContain(warmups[0]?.id);
+    const current = ex(["back_lats", "back_upper"]);
+    const kb = ex(current.parts, { equipment: "kettlebell", name: "A Kettlebell Row" });
+    const db = ex(current.parts, { equipment: "dumbbell", name: "Z Dumbbell Row" });
+    const partial = ex(["back_lats"], { equipment: "machine" });
+    expect(matchSwapOptions(current, [kb, db, partial], ["gym"]).map((e) => e.id)).toEqual([db.id, kb.id, partial.id]);
+    expect(matchSwapOptions(current, [kb, db], ["kettlebells", "dumbbells"]).map((e) => e.id)).toEqual([kb.id, db.id]);
   });
 });
 

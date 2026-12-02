@@ -1,3 +1,10 @@
+# Workout Match: Full gym equipment preference
+- [x] Apply Full gym scores in main picks, warm-ups and swaps, preserving coverage and home equipment.
+- [x] Test all six focuses at 20/30/45/60 minutes, level fallback and kettlebell-only behavior.
+- [x] Recapture four scrolled exercise-list JPEGs; remove temporary draft data; no seed/migration changes; do not publish.
+
+- [x] 103 focused tests pass; 288 real-catalog gym matches avoid alternate tools; all 72 home-tool combinations are unchanged; four 390x844 full-list JPEGs verified; temporary catalog/member data removed.
+
 # Workout Match: everyday exercise popularity
 - [x] Add code-only staple/common/niche tiers for the exercise library, with common as the default and no data changes.
 - [x] Apply popularity after coverage/variety in deck building, warm-ups and swap ordering; keep niche-only parts available.
