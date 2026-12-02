@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import { Drawer, DrawerPortal, DrawerOverlay, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,8 +28,9 @@ export function NewSheet({ open, onOpenChange, title, subtitle, description, hid
     <DrawerPortal>
       <DrawerOverlay className="new-sheet bg-[var(--new-sheet-overlay)]" />
       <DrawerPrimitive.Content style={contentStyle} className={cn(`new-sheet fixed inset-x-0 bottom-0 z-[70] flex max-h-[calc(100dvh-60px)] flex-col overflow-y-auto rounded-t-[24px] border-0 bg-[var(--new-white)] pt-[10px] ${compact || compose ? "px-4 pb-[calc(30px+env(safe-area-inset-bottom))]" : "px-5 pb-[calc(40px+env(safe-area-inset-bottom))]"} text-[var(--new-ink)] outline-none`, scrollBody && "h-[calc(100dvh-60px)] overflow-hidden pb-0 touch-pan-y!", contentClassName)}>
-        {scrollBody ? <div className="shrink-0 pb-[14px]"><DrawerPrimitive.Handle data-exercise-sheet-handle preventCycle className="h-[5px]! w-9! touch-none! rounded-[3px]! bg-[var(--new-handle)]! opacity-100!" /></div> : <div className={`mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[var(--new-handle)] ${compose ? "mb-3" : "mb-[14px]"}`} aria-hidden />}
-        {scrollBody ? <div data-vaul-no-drag className="shrink-0">{heading}</div> : heading}
+        {scrollBody ? <DrawerPrimitive.Handle data-exercise-sheet-handle preventCycle className={cn("-mt-[10px] h-11! shrink-0 touch-none! rounded-none! bg-transparent! opacity-100! [&>[data-vaul-handle-hitarea]]:flex [&>[data-vaul-handle-hitarea]]:items-center [&>[data-vaul-handle-hitarea]]:justify-center", compact || compose ? "-mx-4! w-[calc(100%+32px)]!" : "-mx-5! w-[calc(100%+40px)]!")}><span className="h-[5px] w-9 rounded-[3px] bg-[var(--new-handle)]" /></DrawerPrimitive.Handle> : <div className={`mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[var(--new-handle)] ${compose ? "mb-3" : "mb-[14px]"}`} aria-hidden />}
+        {scrollBody && <Button variant="ghost" size="icon" aria-label="Close" data-vaul-no-drag onPointerDown={(event) => event.stopPropagation()} onClick={() => onOpenChange(false)} className={cn("absolute right-5 z-10 h-11 w-11 rounded-full bg-transparent p-0 hover:bg-transparent text-[var(--new-ink)] hover:text-[var(--new-ink)]", hideTitle ? "top-[50px]" : "top-11")}><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--new-white)] shadow-sm"><X className="size-[18px]!" /></span></Button>}
+        {scrollBody ? <div data-vaul-no-drag className={cn("shrink-0", !hideTitle && "flex min-h-11 flex-col justify-center pr-12")}>{heading}</div> : heading}
         <div data-vaul-no-drag={scrollBody ? "" : undefined} className={cn(!hideTitle && "mt-[10px]", scrollBody && "min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y pb-[calc(24px+env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]", childrenClassName)}>{children}</div>
         {footer && <div data-vaul-no-drag className="shrink-0">{footer}</div>}
       </DrawerPrimitive.Content>
