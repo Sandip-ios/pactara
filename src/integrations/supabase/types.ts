@@ -44,6 +44,7 @@ export type Database = {
           expires_at: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           expires_at?: string
           token?: string
@@ -62,6 +63,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           announcement: string
           created_at?: string
@@ -3271,23 +3273,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_announcement: {
-        Args: { _announcement: string; _user_id: string }
-        Returns: boolean
-      }
-      consume_announcement_ticket: {
-        Args: { _token: string }
-        Returns: boolean
-      }
-      dispatch_workout_match_announcement: { Args: never; Returns: undefined }
-      stop_workout_match_announcement: { Args: never; Returns: undefined }
-      workout_match_announcement_candidates: {
-        Args: { _announcement: string; _limit?: number; _now: string }
-        Returns: {
-          timezone: string
-          user_id: string
-        }[]
-      }
       bump_meal_food_adds: { Args: { _ids: string[] }; Returns: undefined }
       caller_on_new_version: {
         Args: Record<PropertyKey, never>
@@ -3329,6 +3314,10 @@ export type Database = {
         Returns: boolean
       }
       choose_profile_privacy: { Args: { private: boolean }; Returns: undefined }
+      claim_announcement: {
+        Args: { _announcement: string; _user_id: string }
+        Returns: boolean
+      }
       claim_evening_push: {
         Args: { _hour: number; _local_date: string; _user_id: string }
         Returns: boolean
@@ -3388,6 +3377,10 @@ export type Database = {
           _week: number
         }
         Returns: Json
+      }
+      consume_announcement_ticket: {
+        Args: { _token: string }
+        Returns: boolean
       }
       create_library_meal_post: {
         Args: {
@@ -3523,6 +3516,10 @@ export type Database = {
           saves: number
           saves_week: number
         }[]
+      }
+      dispatch_workout_match_announcement: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       end_crew: { Args: { _group_id: string }; Returns: undefined }
       exercise_muscles_detail: {
@@ -3819,6 +3816,10 @@ export type Database = {
         }
         Returns: string
       }
+      stop_workout_match_announcement: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       submit_content_report: {
         Args: {
           _block: boolean
@@ -3847,6 +3848,13 @@ export type Database = {
       workout_detail_for_check_in: {
         Args: { _check_in_id: string }
         Returns: Json
+      }
+      workout_match_announcement_candidates: {
+        Args: { _announcement: string; _limit?: number; _now: string }
+        Returns: {
+          timezone: string
+          user_id: string
+        }[]
       }
       workout_snapshot_items: { Args: { _items: Json }; Returns: Json }
       workout_summaries_for_check_ins: {
