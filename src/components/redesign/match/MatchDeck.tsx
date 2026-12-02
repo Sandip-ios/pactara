@@ -204,7 +204,7 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
       <div className="relative min-h-0 flex-1" style={{ margin: "10px 12px", marginBottom: "calc(22px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px))" }}>
         {!ended && top ? (
           <>
-            {nextWorkout && <div ref={nextCard} className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
+            {nextWorkout && <div key={nextWorkout.signature} ref={nextCard} className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
               <SwipeCard w={{ ...nextWorkout, moves: compoundFirst(nextWorkout.moves) }} map={map} setup={setup} today={today} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
             </div>}
             <SwipeCard key={top.signature} w={top} map={map} setup={setup} today={today} onDecide={decide} onUndo={doUndo} canUndo={deck.decisions.length > 0} underCard={nextCard} />
