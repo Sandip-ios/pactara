@@ -97,7 +97,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
     const ex = map.get(e.exerciseId) ?? null;
     return { ...e, ex, name: ex?.name ?? e.name ?? "Exercise", primary: ex?.primary ?? e.primary, detail: ex?.detail?.length ? ex.detail : e.detail };
   });
-  const stats = workoutStats(rows);
+  const stats = workoutStats(rows, page.matchMinutes);
   const chips = topMuscleChips(rows);
   const buttons = workoutButtons({ isMine: page.isMine, saved: !!page.savedWorkoutId });
   const social = buttons.showSocial ? socialLine(null, null) : null;

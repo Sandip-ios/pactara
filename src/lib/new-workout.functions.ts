@@ -24,6 +24,7 @@ export type WorkoutPage = {
   workoutId: string | null;
   shareCode: string | null;
   name: string;
+  matchMinutes: number | null;
   isMine: boolean;
   author: { kind: "you" | "member" | "pactara"; name: string; avatarUrl: string | null; avatarColor: string };
   /** Someone else's: the copy already in my workouts. */
@@ -61,6 +62,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
         workoutId: null,
         shareCode: data.id,
         name: w.name,
+        matchMinutes: null,
         isMine,
         author: found.pactara
           ? { kind: "pactara", name: "Pactara", avatarUrl: null, avatarColor: "#7C3AED" }
@@ -87,7 +89,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
 
 async function ownPage(supabase: SupabaseClient, userId: string, id: string): Promise<WorkoutPage | null> {
   const [{ data: wk }, { data: me }] = await Promise.all([
-    supabase.from("workouts").select("id, name, exercises, equipment").eq("id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("workouts").select("id, name, exercises, equipment, match_minutes").eq("id", id).eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("avatar_url, avatar_color").eq("id", userId).maybeSingle(),
   ]);
   if (!wk) return null;
@@ -106,6 +108,7 @@ async function ownPage(supabase: SupabaseClient, userId: string, id: string): Pr
     workoutId: wk.id as string,
     shareCode: null,
     name: wk.name as string,
+    matchMinutes: typeof wk.match_minutes === "number" ? wk.match_minutes : null,
     isMine: true,
     author: { kind: "you", name: "you", avatarUrl, avatarColor: (me?.avatar_color as string | undefined) ?? "#7C3AED" },
     savedWorkoutId: null,

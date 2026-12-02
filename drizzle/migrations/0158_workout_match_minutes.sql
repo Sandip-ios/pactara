@@ -1,0 +1,2 @@
+ALTER TABLE public.workouts ADD COLUMN match_minutes integer CHECK (match_minutes IN (20, 30, 45, 60));
+COMMENT ON COLUMN public.workouts.match_minutes IS 'Selected Workout Match duration; NULL uses the normal workout-page estimate.';

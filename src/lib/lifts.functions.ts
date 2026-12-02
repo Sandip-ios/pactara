@@ -168,6 +168,8 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
     exercises: { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string }[];
     /** New-version builder only; classic never sends it, so it stays as it was. */
     equipment?: "gym" | "dumbbells" | "home" | null;
+    /** Only Workout Match supplies its selected duration. Omitted edits preserve it. */
+    matchMinutes?: 20 | 30 | 45 | 60;
   }) => {
     const name = String(input?.name ?? "").trim().slice(0, 60);
     if (!name) throw new Error("Give your workout a name");
@@ -187,7 +189,9 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
     if (!exercises.length) throw new Error("Add at least one exercise");
     const eq = input?.equipment;
     const equipment = eq === "gym" || eq === "dumbbells" || eq === "home" ? eq : eq === null ? null : undefined;
-    return { workoutId: input?.workoutId ?? null, name, exercises, ...(equipment !== undefined ? { equipment } : {}) };
+    const matchMinutes = input?.matchMinutes;
+    if (matchMinutes !== undefined && ![20, 30, 45, 60].includes(matchMinutes)) throw new Error("Choose a valid match duration");
+    return { workoutId: input?.workoutId ?? null, name, exercises, ...(equipment !== undefined ? { equipment } : {}), ...(matchMinutes !== undefined ? { match_minutes: matchMinutes } : {}) };
   })
   .handler(async ({ context, data }): Promise<{ workout: SavedWorkout }> => {
     const { supabase, userId } = context;
@@ -195,12 +199,12 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
     const res = data.workoutId
       ? await supabase
           .from("workouts")
-          .update({ name: data.name, exercises: data.exercises as never, ...("equipment" in data ? { equipment: data.equipment } : {}), updated_at: new Date().toISOString() })
+          .update({ name: data.name, exercises: data.exercises as never, ...("equipment" in data ? { equipment: data.equipment } : {}), ...("match_minutes" in data ? { match_minutes: data.match_minutes } : {}), updated_at: new Date().toISOString() })
           .eq("id", data.workoutId)
           .eq("user_id", userId)
           .select(cols)
           .maybeSingle()
-      : await supabase.from("workouts").insert({ user_id: userId, name: data.name, exercises: data.exercises as never, ...("equipment" in data ? { equipment: data.equipment } : {}) }).select(cols).single();
+      : await supabase.from("workouts").insert({ user_id: userId, name: data.name, exercises: data.exercises as never, ...("equipment" in data ? { equipment: data.equipment } : {}), ...("match_minutes" in data ? { match_minutes: data.match_minutes } : {}) }).select(cols).single();
     if (res.error) throw new Error(res.error.message);
     if (!res.data) throw new Error("That workout is gone. Go back and build it again.");
     const w = res.data;

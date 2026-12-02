@@ -78,7 +78,7 @@ function useMatchActions(userId: string, deck: DeckState) {
     if (existing) return existing;
     const exercises = exercisesOf(w);
     const equipment = equipmentFromExercises(exercises.map((e) => map.get(e.exerciseId)?.equipment ?? "bodyweight"));
-    const res = await saveFn({ data: { name: w.name, exercises, equipment } });
+    const res = await saveFn({ data: { name: w.name, exercises, equipment, matchMinutes: w.minutes } });
     writeSaved(userId, { ...saved, [w.signature]: res.workout.id });
     void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
     return res.workout.id;

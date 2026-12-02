@@ -7,6 +7,14 @@ describe("workout page stats", () => {
     expect(workoutStats(sets)).toEqual({ exercises: 6, sets: 20, minutes: 50 });
   });
   it("empty workout", () => expect(workoutStats([])).toEqual({ exercises: 0, sets: 0, minutes: 0 }));
+  it("keeps the matched 30 minutes even when the sets estimate 45", () => {
+    const items = [1, 1, 3, 3, 3, 3, 3].map((sets) => ({ sets }));
+    expect(workoutStats(items, 30)).toEqual({ exercises: 7, sets: 17, minutes: 30 });
+  });
+  it("keeps the current estimate for a workout without match minutes", () => {
+    const items = [1, 1, 3, 3, 3, 3, 3].map((sets) => ({ sets }));
+    expect(workoutStats(items, null).minutes).toBe(45);
+  });
 });
 
 describe("muscle chips", () => {

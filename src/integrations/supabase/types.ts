@@ -3078,6 +3078,7 @@ export type Database = {
           exercises: Json
           id: string
           last_done_at: string | null
+          match_minutes: number | null
           name: string
           source_post_id: string | null
           source_session_id: string | null
@@ -3093,6 +3094,7 @@ export type Database = {
           exercises?: Json
           id?: string
           last_done_at?: string | null
+          match_minutes?: number | null
           name: string
           source_post_id?: string | null
           source_session_id?: string | null
@@ -3108,6 +3110,7 @@ export type Database = {
           exercises?: Json
           id?: string
           last_done_at?: string | null
+          match_minutes?: number | null
           name?: string
           source_post_id?: string | null
           source_session_id?: string | null
