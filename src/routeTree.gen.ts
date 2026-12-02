@@ -30,6 +30,7 @@ import { Route as AuthenticatedFindMealPlanRouteImport } from './routes/_authent
 import { Route as AuthenticatedFindPlanRouteImport } from './routes/_authenticated/find-plan'
 import { Route as AuthenticatedFollowRequestsRouteImport } from './routes/_authenticated/follow-requests'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedMatchRouteImport } from './routes/_authenticated/match'
 import { Route as AuthenticatedNewPactaraRouteImport } from './routes/_authenticated/new-pactara'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedNotificationsOffRouteImport } from './routes/_authenticated/notifications-off'
@@ -236,6 +237,11 @@ const AuthenticatedFollowRequestsRoute =
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMatchRoute = AuthenticatedMatchRouteImport.update({
+  id: '/match',
+  path: '/match',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedNewPactaraRoute = AuthenticatedNewPactaraRouteImport.update({
@@ -812,6 +818,7 @@ export interface FileRoutesByFullPath {
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/match': typeof AuthenticatedMatchRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -931,6 +938,7 @@ export interface FileRoutesByTo {
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/match': typeof AuthenticatedMatchRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -1054,6 +1062,7 @@ export interface FileRoutesById {
   '/_authenticated/find-plan': typeof AuthenticatedFindPlanRoute
   '/_authenticated/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/match': typeof AuthenticatedMatchRoute
   '/_authenticated/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -1177,6 +1186,7 @@ export interface FileRouteTypes {
     | '/find-plan'
     | '/follow-requests'
     | '/home'
+    | '/match'
     | '/new-pactara'
     | '/notifications'
     | '/notifications-off'
@@ -1296,6 +1306,7 @@ export interface FileRouteTypes {
     | '/find-plan'
     | '/follow-requests'
     | '/home'
+    | '/match'
     | '/new-pactara'
     | '/notifications'
     | '/notifications-off'
@@ -1418,6 +1429,7 @@ export interface FileRouteTypes {
     | '/_authenticated/find-plan'
     | '/_authenticated/follow-requests'
     | '/_authenticated/home'
+    | '/_authenticated/match'
     | '/_authenticated/new-pactara'
     | '/_authenticated/notifications'
     | '/_authenticated/notifications-off'
@@ -1711,6 +1723,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/match': {
+      id: '/_authenticated/match'
+      path: '/match'
+      fullPath: '/match'
+      preLoaderRoute: typeof AuthenticatedMatchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/new-pactara': {
@@ -2451,6 +2470,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFindPlanRoute: typeof AuthenticatedFindPlanRoute
   AuthenticatedFollowRequestsRoute: typeof AuthenticatedFollowRequestsRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedMatchRoute: typeof AuthenticatedMatchRoute
   AuthenticatedNewPactaraRoute: typeof AuthenticatedNewPactaraRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedNotificationsOffRoute: typeof AuthenticatedNotificationsOffRoute
@@ -2516,6 +2536,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFindPlanRoute: AuthenticatedFindPlanRoute,
   AuthenticatedFollowRequestsRoute: AuthenticatedFollowRequestsRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedMatchRoute: AuthenticatedMatchRoute,
   AuthenticatedNewPactaraRoute: AuthenticatedNewPactaraRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedNotificationsOffRoute: AuthenticatedNotificationsOffRoute,

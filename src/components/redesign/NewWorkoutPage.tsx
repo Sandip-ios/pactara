@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bookmark, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Play, Share, Trash2 } from "lucide-react";
 import { newToast as toast } from "./new-toast";
 import { NewStatBox } from "./NewStatBox";
@@ -22,6 +22,7 @@ import { shareText, shareTitle, shareUrl } from "@/lib/workout-share";
 import { shareLink } from "@/lib/share-link";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { resetDraft } from "@/lib/post-draft";
+import { takeSwapped } from "@/lib/match-deck-state";
 
 const PURPLE = "#7C3AED";
 const PURPLE_INK = "#6D28D9";
@@ -55,6 +56,14 @@ export function NewWorkoutPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [swapped, setSwapped] = useState<string | null>(null);
+  useEffect(() => {
+    const ex = takeSwapped(id);
+    if (!ex) return;
+    setSwapped(ex);
+    const t = window.setTimeout(() => setSwapped(null), 1500);
+    return () => window.clearTimeout(t);
+  }, [id]);
 
   const back = () => {
     if (window.history.length > 1) router.history.back();
@@ -240,7 +249,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
               </>
             );
             const cls = "flex min-h-[72px] items-center gap-3 py-3 pl-3.5 pr-2.5";
-            const style = { color: INK, borderTop: i === 0 ? undefined : `1px solid ${HAIR}` };
+            const style = { color: INK, borderTop: i === 0 ? undefined : `1px solid ${HAIR}`, background: swapped === r.exerciseId ? "#EDE9FE" : undefined, transition: "background 600ms ease-out" };
             if (!r.ex) return <div key={`${r.exerciseId}-${i}`} className={cls} style={style}>{body}<span className="w-5" /></div>;
             return (
               <Link key={`${r.exerciseId}-${i}`} to="/exercises/$exerciseId" params={{ exerciseId: r.ex.id }} search={{ tab: "howto", workout: page.key }} className={cls} style={style} aria-label={`How to do ${r.name}`}>
@@ -250,7 +259,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
             );
           })}
         </div>
-        <p className="mt-3 text-center text-[13px]" style={{ color: MUTED }}>Tap an exercise to see how to do it and your history</p>
+        <p className="mt-3 text-center text-[13px]" style={{ color: MUTED }}>Tap an exercise to see how to do it or swap it</p>
       </div>
 
       <NewSheet open={menuOpen} onOpenChange={setMenuOpen} title={page.name} hideTitle>

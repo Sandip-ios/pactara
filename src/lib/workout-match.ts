@@ -1,0 +1,422 @@
+/**
+ * Workout Match (new version): pure rules for the setup, the focus-to-parts
+ * map, the time note and the deck builder. No React, no I/O.
+ */
+import { PARTS, muscleLabel, type Part } from "@/lib/muscle-parts";
+
+export type MatchEquipment = "gym" | "dumbbells" | "kettlebells" | "bands" | "bodyweight";
+export type MatchLevel = "beginner" | "intermediate" | "advanced";
+export type MatchGoal = "muscle" | "strength" | "fat" | "active";
+export type MatchMinutes = 20 | 30 | 45 | 60;
+export type FocusKey = "push" | "pull" | "legs" | "back_bis" | "chest_tris" | "glutes" | "arms" | "shoulders" | "full" | "core";
+
+export type MatchSetup = { equipment: MatchEquipment[]; level: MatchLevel; goal: MatchGoal; minutes: MatchMinutes | null };
+
+export const EQUIPMENT_CHOICES: { key: MatchEquipment; title: string; subtitle?: string; short: string }[] = [
+  { key: "gym", title: "Full gym", subtitle: "Machines, cables, barbells", short: "Full gym" },
+  { key: "dumbbells", title: "Dumbbells", short: "Dumbbells" },
+  { key: "kettlebells", title: "Kettlebells", short: "Kettlebells" },
+  { key: "bands", title: "Resistance bands", short: "Bands" },
+  { key: "bodyweight", title: "Bodyweight only", short: "Bodyweight" },
+];
+export const LEVEL_CHOICES: { key: MatchLevel; title: string }[] = [
+  { key: "beginner", title: "Beginner" },
+  { key: "intermediate", title: "Intermediate" },
+  { key: "advanced", title: "Advanced" },
+];
+export const GOAL_CHOICES: { key: MatchGoal; title: string; subtitle: string }[] = [
+  { key: "muscle", title: "Build muscle", subtitle: "8–12 reps, moderate rest" },
+  { key: "strength", title: "Get stronger", subtitle: "4–6 reps, longer rest" },
+  { key: "fat", title: "Burn fat", subtitle: "Circuits, shorter rest" },
+  { key: "active", title: "Stay active", subtitle: "Lighter, full body" },
+];
+export const TIME_CHOICES: { key: MatchMinutes; title: string; subtitle: string }[] = [
+  { key: 20, title: "20 min", subtitle: "About 4 exercises" },
+  { key: 30, title: "30 min", subtitle: "About 5 exercises" },
+  { key: 45, title: "45 min", subtitle: "About 7 exercises" },
+  { key: 60, title: "60+ min", subtitle: "8 or more exercises" },
+];
+export const EXERCISE_COUNT: Record<MatchMinutes, number> = { 20: 4, 30: 5, 45: 7, 60: 9 };
+
+export const FOCUSES: { key: FocusKey; title: string; subtitle: string; phrase: string; name: string; parts: string[] }[] = [
+  { key: "push", title: "Push", subtitle: "Chest · shoulders · tris", phrase: "chest, shoulders and triceps", name: "Push", parts: ["chest_upper", "chest_middle", "delts_front", "delts_side", "triceps_long", "triceps_lateral"] },
+  { key: "pull", title: "Pull", subtitle: "Back · biceps", phrase: "back and biceps", name: "Pull", parts: ["back_lats", "back_upper", "traps_upper", "delts_rear", "biceps_long", "biceps_short"] },
+  { key: "legs", title: "Legs", subtitle: "Quads · hams · glutes", phrase: "legs", name: "Legs", parts: ["quads_rectus", "quads_lateralis", "hamstrings_hinge", "hamstrings_curl", "glutes_max", "calves_gastroc"] },
+  { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "biceps_long", "biceps_short", "biceps_brachialis"] },
+  { key: "chest_tris", title: "Chest & Tris", subtitle: "Chest · triceps", phrase: "chest and triceps", name: "Chest & Tris", parts: ["chest_upper", "chest_middle", "chest_lower", "triceps_long", "triceps_lateral"] },
+  { key: "glutes", title: "Glutes", subtitle: "Max · medius", phrase: "glutes", name: "Glutes", parts: ["glutes_max", "glutes_medius"] },
+  { key: "arms", title: "Arms", subtitle: "Biceps · triceps", phrase: "arms", name: "Arms", parts: ["biceps_long", "biceps_short", "biceps_brachialis", "triceps_long", "triceps_lateral"] },
+  { key: "shoulders", title: "Shoulders", subtitle: "Front · side · rear", phrase: "shoulders", name: "Shoulders", parts: ["delts_front", "delts_side", "delts_rear"] },
+  { key: "full", title: "Full body", subtitle: "Everything, lighter", phrase: "whole body", name: "Full Body", parts: ["chest_middle", "back_lats", "quads_rectus", "hamstrings_hinge", "glutes_max", "delts_side", "core_rectus"] },
+  { key: "core", title: "Core", subtitle: "Abs · obliques", phrase: "core", name: "Core", parts: ["core_rectus", "core_obliques", "core_transverse"] },
+];
+const FOCUS = new Map(FOCUSES.map((f) => [f.key, f]));
+export const isFocusKey = (v: unknown): v is FocusKey => typeof v === "string" && FOCUS.has(v as FocusKey);
+
+/** Tapping a third card replaces the oldest pick. */
+export function toggleFocus(picked: readonly FocusKey[], key: FocusKey): FocusKey[] {
+  if (picked.includes(key)) return picked.filter((k) => k !== key);
+  const next = [...picked, key];
+  return next.length > 2 ? next.slice(next.length - 2) : next;
+}
+
+/** The parts of one or two picks, merged with no duplicates. */
+export function partsForFocus(focus: readonly FocusKey[]): string[] {
+  const out: string[] = [];
+  for (const k of focus) for (const p of FOCUS.get(k)?.parts ?? []) if (!out.includes(p)) out.push(p);
+  return out;
+}
+
+/** "Back & Bis", "Glutes + Core". */
+export function focusTitle(focus: readonly FocusKey[]): string {
+  const names = focus.map((k) => FOCUS.get(k)?.title ?? k);
+  return names.join(names.some((n) => n.includes("&")) ? " + " : " & ");
+}
+/** "back and biceps", "glutes and core". */
+export function focusPhrase(focus: readonly FocusKey[]): string {
+  return focus.map((k) => FOCUS.get(k)?.phrase ?? k).join(" and ");
+}
+export function coverageLine(focus: readonly FocusKey[], coverage: Coverage): string {
+  return coverage === "every" ? `Works every part of your ${focusPhrase(focus)}` : `Works the main parts of your ${focusPhrase(focus)}`;
+}
+
+/** Library equipment each setup choice allows; bodyweight is always allowed. */
+export function allowedEquipment(choices: readonly MatchEquipment[]): Set<string> {
+  const out = new Set<string>(["bodyweight"]);
+  for (const c of choices) {
+    if (c === "gym") for (const e of ["barbell", "cable", "machine", "dumbbell", "kettlebell", "band", "other"]) out.add(e);
+    if (c === "dumbbells") out.add("dumbbell");
+    if (c === "kettlebells") out.add("kettlebell");
+    if (c === "bands") out.add("band");
+  }
+  return out;
+}
+export function equipmentLabel(choices: readonly MatchEquipment[]): string {
+  const picked = EQUIPMENT_CHOICES.filter((c) => choices.includes(c.key));
+  if (!picked.length) return "Bodyweight";
+  if (picked.some((c) => c.key === "gym")) return "Full gym";
+  return picked.map((c) => c.short).join(" + ");
+}
+
+const LEVEL_RANK: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
+/** Difficulty must be at or below the member's level (untagged counts as beginner). */
+export function levelAllows(level: MatchLevel, difficulty: string | null): boolean {
+  return (LEVEL_RANK[difficulty ?? "beginner"] ?? 0) <= (LEVEL_RANK[level] ?? 0);
+}
+export const levelLabel = (l: MatchLevel) => LEVEL_CHOICES.find((c) => c.key === l)?.title ?? "Beginner";
+
+export type Dose = { sets: number; reps: string; restSeconds: number; seconds?: number };
+/** Sets, reps and rest from the goal; compound moves go heavier when getting stronger. */
+export function doseFor(goal: MatchGoal, compound: boolean, timed: boolean): Dose {
+  const base: Record<MatchGoal, { sets: number; reps: string; rest: number; secs: number }> = {
+    muscle: { sets: 3, reps: "10", rest: 90, secs: 40 },
+    strength: compound ? { sets: 4, reps: "5", rest: 150, secs: 30 } : { sets: 3, reps: "8", rest: 120, secs: 30 },
+    fat: { sets: 3, reps: "15", rest: 30, secs: 40 },
+    active: { sets: 2, reps: "12", rest: 60, secs: 30 },
+  };
+  const b = base[goal];
+  return timed ? { sets: b.sets, reps: "", restSeconds: b.rest, seconds: b.secs } : { sets: b.sets, reps: b.reps, restSeconds: b.rest };
+}
+export function doseLabel(d: Pick<Dose, "sets" | "reps" | "seconds">): string {
+  return d.seconds ? `${d.sets}×${d.seconds}s` : `${d.sets}×${d.reps}`;
+}
+
+export type MatchExercise = {
+  id: string;
+  name: string;
+  equipment: string;
+  category: string;
+  logType: string;
+  difficulty: string | null;
+  variationGroup: string | null;
+  parts: string[];
+  custom: boolean;
+  imageStart: string | null;
+  imagePeak: string | null;
+  imageBg: string | null;
+};
+export type Coverage = "every" | "main";
+export type MatchMove = { exerciseId: string; name: string; parts: string[]; dose: Dose };
+export type MatchWorkout = {
+  signature: string;
+  name: string;
+  focus: FocusKey[];
+  minutes: MatchMinutes;
+  coverage: Coverage;
+  warmup: MatchMove[];
+  moves: MatchMove[];
+  totalSets: number;
+  /** yyyy-mm-dd of the last time it was started, when it's a repeat. */
+  lastDone: string | null;
+};
+export type MatchHistoryEntry = { signature: string; action: string; day: string };
+export type BuildInput = {
+  focus: FocusKey[];
+  equipment: MatchEquipment[];
+  level: MatchLevel;
+  goal: MatchGoal;
+  minutes: MatchMinutes;
+  library: readonly MatchExercise[];
+  history: readonly MatchHistoryEntry[];
+  /** yyyy-mm-dd, the member's local today. */
+  today: string;
+  max?: number;
+  /** Show more matches: a different mix, skipping these signatures. */
+  variant?: number;
+  exclude?: readonly string[];
+};
+export type BuildResult = { workouts: MatchWorkout[]; reason: string | null };
+
+const NOT_TRAINING = /cardio|stretch/i;
+const PART_MUSCLE = new Map(PARTS.map((p) => [p.key, p.muscle]));
+const muscleCount = (parts: readonly string[]) => new Set(parts.map((p) => PART_MUSCLE.get(p) ?? p)).size;
+/** Compound: trains two or more muscles, or a barbell lift. */
+export const isCompound = (ex: Pick<MatchExercise, "parts" | "equipment">) => muscleCount(ex.parts) >= 2 || ex.equipment === "barbell";
+
+/** Moves the builder may use for these parts with this setup. */
+export function candidatesFor(input: Pick<BuildInput, "equipment" | "level" | "library">, target: readonly string[]): MatchExercise[] {
+  const eq = allowedEquipment(input.equipment);
+  const want = new Set(target);
+  return input.library.filter(
+    (e) => !e.custom && e.parts.length > 0 && !NOT_TRAINING.test(e.category) && eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && e.parts.some((p) => want.has(p)),
+  );
+}
+
+/** Seeded random (mulberry32), so a deck is the same for the same inputs. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Fewest exercises a greedy pick needs to cover every target part (Infinity when it can't). */
+export function exercisesToCoverAll(target: readonly string[], pool: readonly MatchExercise[]): number {
+  const left = new Set(target);
+  let n = 0;
+  while (left.size) {
+    let best = 0;
+    let pick: MatchExercise | null = null;
+    for (const e of pool) {
+      const g = e.parts.filter((p) => left.has(p)).length;
+      if (g > best) { best = g; pick = e; }
+    }
+    if (!pick) return Infinity;
+    for (const p of pick.parts) left.delete(p);
+    n++;
+  }
+  return n;
+}
+
+/** Soft note under the time options when the time can't cover every part; null when it can (or never could). */
+export function timeNote(input: Pick<BuildInput, "focus" | "equipment" | "level" | "library">, minutes: MatchMinutes): string | null {
+  const target = partsForFocus(input.focus);
+  const need = exercisesToCoverAll(target, candidatesFor(input, target));
+  if (!Number.isFinite(need) || need <= EXERCISE_COUNT[minutes]) return null;
+  const enough = TIME_CHOICES.find((t) => EXERCISE_COUNT[t.key] >= need);
+  if (!enough) return `Even 60+ min works the main parts of your ${focusPhrase(input.focus)}.`;
+  return `Pick ${enough.key} min or more to hit every part of your ${focusPhrase(input.focus)}.`;
+}
+
+type Built = { moves: MatchExercise[]; coverage: Coverage };
+function buildOne(target: readonly string[], pool: readonly MatchExercise[], count: number, rand: () => number, usage: Map<string, number>): Built {
+  const left = new Set(target);
+  const chosen: MatchExercise[] = [];
+  const groups = new Set<string>();
+  const usable = (e: MatchExercise) => !chosen.includes(e) && !(e.variationGroup && groups.has(e.variationGroup));
+  const take = (e: MatchExercise) => {
+    chosen.push(e);
+    if (e.variationGroup) groups.add(e.variationGroup);
+    for (const p of e.parts) left.delete(p);
+  };
+  while (chosen.length < count && left.size) {
+    let best = -Infinity;
+    let pick: MatchExercise | null = null;
+    for (const e of pool) {
+      if (!usable(e)) continue;
+      const gain = e.parts.filter((p) => left.has(p)).length;
+      if (!gain) continue;
+      const score = gain * 100 + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      if (score > best) { best = score; pick = e; }
+    }
+    if (!pick) break;
+    take(pick);
+  }
+  const want = new Set(target);
+  const load = (p: string) => chosen.filter((c) => c.parts.includes(p)).length;
+  while (chosen.length < count) {
+    let best = -Infinity;
+    let pick: MatchExercise | null = null;
+    for (const e of pool) {
+      if (!usable(e)) continue;
+      const hits = e.parts.filter((p) => want.has(p));
+      if (!hits.length || hits.some((p) => load(p) >= 2)) continue;
+      const score = (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      if (score > best) { best = score; pick = e; }
+    }
+    if (!pick) break;
+    take(pick);
+  }
+  const ordered = [...chosen].sort((a, b) => Number(isCompound(b)) - Number(isCompound(a)) || muscleCount(b.parts) - muscleCount(a.parts) || b.parts.length - a.parts.length);
+  return { moves: ordered, coverage: left.size ? "main" : "every" };
+}
+
+const WORDS: Record<MatchGoal, string[]> = {
+  muscle: ["Builder", "Pump", "Volume", "Sculpt", "Shape", "Growth"],
+  strength: ["Strength", "Power", "Heavy Day", "Foundations", "Iron", "Base"],
+  fat: ["Burner", "Circuit", "Sweat", "Blitz", "Express", "Torch"],
+  active: ["Flow", "Mover", "Reset", "Tune-Up", "Daily", "Easy Day"],
+};
+const PATTERNS: [RegExp, string][] = [
+  [/curl/i, "Curl"], [/row/i, "Row"], [/squat/i, "Squat"], [/deadlift|hinge|good morning/i, "Hinge"],
+  [/press/i, "Press"], [/pull-?up|pulldown|chin/i, "Pull-Up"], [/lunge|split/i, "Lunge"], [/thrust|bridge/i, "Thrust"], [/raise/i, "Raise"], [/fly|flye/i, "Fly"],
+];
+/** "Back & Bis Builder", "Pull & Curl"; never repeats a name already used. */
+export function workoutName(base: string, goal: MatchGoal, lead: string | undefined, index: number, used: ReadonlySet<string>): string {
+  const words = WORDS[goal];
+  const pattern = lead ? PATTERNS.find(([re]) => re.test(lead))?.[1] : undefined;
+  const tries: string[] = [];
+  if (index % 2 === 1 && pattern && !base.includes("&")) tries.push(`${base} & ${pattern}`);
+  for (let i = 0; i < words.length; i++) tries.push(`${base} ${words[(index + i) % words.length]}`);
+  if (pattern) tries.push(`${base} ${pattern} ${words[index % words.length]}`);
+  for (const t of tries) if (!used.has(t)) return t;
+  let n = 2;
+  while (used.has(`${base} ${words[0]} ${n}`)) n++;
+  return `${base} ${words[0]} ${n}`;
+}
+
+export const signatureOf = (ids: readonly string[]) => [...ids].sort().join(",");
+/** Shared exercises between two workouts. */
+export function overlap(a: readonly string[], b: readonly string[]): number {
+  const s = new Set(a);
+  return b.filter((x) => s.has(x)).length;
+}
+const tooSimilar = (a: readonly string[], b: readonly string[]) => overlap(a, b) > Math.floor(Math.max(a.length, b.length) / 2);
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Up to 12 distinct, complete workouts for today's focus. */
+export function buildMatches(input: BuildInput): BuildResult {
+  const max = input.max ?? 12;
+  const target = partsForFocus(input.focus);
+  const pool = candidatesFor(input, target);
+  const count = EXERCISE_COUNT[input.minutes];
+  const minMoves = Math.min(count, 3);
+  if (pool.length < minMoves) return { workouts: [], reason: "There aren't enough moves for this equipment and level yet." };
+
+  const recent = input.history.filter((h) => daysBetween(h.day, input.today) <= 14);
+  const seen = new Set(recent.map((h) => h.signature));
+  const usage = new Map<string, number>();
+  for (const h of recent) for (const id of h.signature.split(",")) usage.set(id, (usage.get(id) ?? 0) + 0.5);
+  const lastStart = new Map<string, string>();
+  for (const h of input.history) if (h.action === "start" && (!lastStart.has(h.signature) || h.day > lastStart.get(h.signature)!)) lastStart.set(h.signature, h.day);
+
+  const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && (e.equipment === "bodyweight" || e.equipment === "band") && (e.difficulty ?? "beginner") === "beginner" && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
+  const base = focusTitle(input.focus);
+  const accepted: { ids: string[]; built: Built }[] = [];
+  const seed0 = input.today.split("-").reduce((a, n) => a * 31 + Number(n), 7) + input.focus.join("").length * 97 + (input.variant ?? 0) * 104729;
+  const excluded = new Set(input.exclude ?? []);
+  for (let attempt = 0; attempt < max * 8 && accepted.length < max; attempt++) {
+    const built = buildOne(target, pool, count, rng(seed0 + attempt * 7919), usage);
+    if (built.moves.length < minMoves) continue;
+    const ids = built.moves.map((m) => m.id);
+    if (excluded.has(signatureOf(ids))) continue;
+    if (accepted.some((a) => tooSimilar(a.ids, ids))) {
+      for (const id of ids) usage.set(id, (usage.get(id) ?? 0) + 0.25);
+      continue;
+    }
+    accepted.push({ ids, built });
+    for (const id of ids) usage.set(id, (usage.get(id) ?? 0) + 1);
+  }
+
+  const used = new Set<string>();
+  const workouts: MatchWorkout[] = accepted.map((a, i) => {
+    const rand = rng(seed0 + i * 131);
+    const warm = warmPool.filter((e) => !a.ids.includes(e.id)).map((e) => ({ e, r: rand() })).sort((x, y) => x.r - y.r).slice(0, 2).map(({ e }) => e);
+    const moves: MatchMove[] = a.built.moves.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: doseFor(input.goal, isCompound(e), e.logType === "timed") }));
+    const name = workoutName(base, input.goal, a.built.moves[0]?.name, i, used);
+    used.add(name);
+    const signature = signatureOf(a.ids);
+    return {
+      signature,
+      name,
+      focus: [...input.focus],
+      minutes: input.minutes,
+      coverage: a.built.coverage,
+      warmup: warm.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: e.logType === "timed" ? { sets: 1, reps: "", restSeconds: 15, seconds: 30 } : { sets: 1, reps: "10", restSeconds: 15 } })),
+      moves,
+      totalSets: moves.reduce((s, m) => s + m.dose.sets, 0),
+      lastDone: lastStart.get(signature) ?? null,
+    };
+  });
+  // Seen in the last two weeks: move to the back, keeping order otherwise.
+  workouts.sort((a, b) => Number(seen.has(a.signature)) - Number(seen.has(b.signature)));
+  const reason = workouts.length >= max ? null : pool.length < count * 2 ? "There aren't many moves for this equipment and level yet, so the same moves keep coming up." : "Every other mix would repeat more than half of a workout you already have.";
+  return { workouts, reason };
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Pill over the grid: "✦ New for you", or "You did this last Tuesday" / "today" / "yesterday" for a repeat. */
+export function repeatPill(lastDone: string | null, today: string): string {
+  if (!lastDone) return "✦ New for you";
+  const d = daysBetween(lastDone, today);
+  if (d <= 0) return "You did this today";
+  if (d === 1) return "You did this yesterday";
+  if (d < 14) return `You did this last ${WEEKDAYS[new Date(`${lastDone}T12:00:00Z`).getUTCDay()]}`;
+  return "You did this before";
+}
+
+const QUALIFY = new Set(["biceps", "triceps", "forearms", "quads", "hamstrings", "calves"]);
+/** "Long head" reads as "Biceps long head"; parts that name themselves stay as they are. */
+export function partName(p: Part): string {
+  const m = muscleLabel(p.muscle);
+  return QUALIFY.has(p.muscle) && !p.label.toLowerCase().includes(m.toLowerCase().slice(0, 4)) ? `${m} ${p.label.toLowerCase()}` : p.label;
+}
+
+/** Part labels a move covers, in muscle-parts order: "Lats · Biceps long head". */
+export function partsText(parts: readonly string[]): string {
+  return PARTS.filter((p) => parts.includes(p.key)).map(partName).join(" · ");
+}
+
+/**
+ * Swap it for, on one of your own workouts: moves that train the same part(s)
+ * and fit your equipment. Moves covering every part come first; with fewer
+ * than 3 of those, moves sharing one part fill in.
+ */
+export function matchSwapOptions<T extends MatchExercise>(ex: Pick<MatchExercise, "id" | "parts" | "variationGroup">, library: readonly T[], equipment: readonly MatchEquipment[] | null, exclude: readonly string[] = [], limit = 10): T[] {
+  if (!ex.parts.length) return [];
+  const eq = equipment ? allowedEquipment(equipment) : null;
+  const skip = new Set([ex.id, ...exclude]);
+  const shared = (o: T) => o.parts.filter((p) => ex.parts.includes(p)).length;
+  const pool = library.filter((o) => !skip.has(o.id) && !o.custom && o.parts.length > 0 && !NOT_TRAINING.test(o.category) && (!eq || eq.has(o.equipment)) && shared(o) > 0);
+  const all = pool.filter((o) => shared(o) === ex.parts.length);
+  const list = all.length >= 3 ? all : pool;
+  return [...list].sort((a, b) => shared(b) - shared(a) || Number(b.variationGroup === ex.variationGroup) - Number(a.variationGroup === ex.variationGroup) || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
+/** "✓ Also works your lats and biceps long head". */
+export function alsoWorksLine(parts: readonly string[]): string | null {
+  const labels = PARTS.filter((p) => parts.includes(p.key)).map((p) => partName(p).toLowerCase());
+  if (!labels.length) return null;
+  const text = labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+  return `Also works your ${text}`;
+}
+
+type SavedItem = { exerciseId: string; sets: number; reps?: string; restSeconds?: number; seconds?: number; tip?: string };
+/** Replaces the first `fromId` in a saved workout with `to`, keeping sets and rest; timed/reps switch sensibly. */
+export function swapInWorkout(items: readonly SavedItem[], fromId: string, to: { id: string; logType: string }): SavedItem[] {
+  const i = items.findIndex((x) => x.exerciseId === fromId);
+  if (i < 0) return [...items];
+  const old = items[i]!;
+  const next: SavedItem = { exerciseId: to.id, sets: old.sets };
+  if (old.restSeconds != null) next.restSeconds = old.restSeconds;
+  if (to.logType === "timed") next.seconds = old.seconds ?? 30;
+  else next.reps = old.reps || "10";
+  return items.map((x, k) => (k === i ? next : x));
+}

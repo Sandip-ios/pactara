@@ -1,15 +1,22 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, X } from "lucide-react";
 import { ExerciseDemo } from "./ExerciseDemo";
+import { newToast as toast } from "./new-toast";
+import { useMatchSetup } from "./match/useMatchData";
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { exerciseKicker } from "@/components/workout/WorkoutBits";
 import { usePlans } from "@/components/plans/PlanBits";
 import { useExerciseDetail, useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
 import { SHOW_COMMON_MISTAKES, changeLabel, exercisePageChips, historyRows, nextTarget, progressStats, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
 import { buildHowTo, planMoveFor } from "@/lib/how-to-view";
-import { getExerciseProgress } from "@/lib/lifts.functions";
+import { getExerciseProgress, saveBuiltWorkout } from "@/lib/lifts.functions";
+import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { alsoWorksLine, matchSwapOptions, swapInWorkout } from "@/lib/workout-match";
+import { markSwapped } from "@/lib/match-deck-state";
+import { trackMatch } from "@/lib/workout-analytics";
 import { EQUIPMENT_LABEL, fmtDurationShort, fmtNum, type WeightUnit } from "@/lib/lift-rules";
 import { getWorkoutPage } from "@/lib/new-workout.functions";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
@@ -118,7 +125,53 @@ function HowToTab({ ex, library, workout }: { ex: LibraryExercise; library: Libr
   const item = page?.exercises.find((e) => e.exerciseId === ex.id) ?? null;
   const card = page && item ? tipCard({ authorKind: page.author.kind, authorName: page.author.name, workoutName: page.name, tip: item.tip, sets: item.sets, reps: item.reps, seconds: item.seconds }) : null;
   const mistakes = view.mistakes?.map((m) => `${m.mistake} ${m.fix}`.trim()) ?? view.tips ?? [];
-  const swaps = swapOptions(ex, library);
+  const mine = !!page?.isMine && !!page.workoutId;
+  const { data: setup } = useMatchSetup();
+  const qc = useQueryClient();
+  const router = useRouter();
+  const saveFn = useServerFn(saveBuiltWorkout);
+  const [swapBusy, setSwapBusy] = useState(false);
+  const swaps = mine && page ? matchSwapOptions(ex, library, setup?.equipment ?? null, page.exercises.map((e) => e.exerciseId)) : swapOptions(ex, library);
+  const also = mine ? alsoWorksLine(ex.parts) : null;
+  const itemsOf = (p: NonNullable<typeof page>) =>
+    p.exercises.map((e) => {
+      const o: { exerciseId: string; sets: number; reps?: string; restSeconds?: number; seconds?: number; tip?: string } = { exerciseId: e.exerciseId, sets: e.sets };
+      if (e.reps) o.reps = e.reps;
+      if (e.restSeconds != null) o.restSeconds = e.restSeconds;
+      if (e.seconds != null) o.seconds = e.seconds;
+      if (e.tip) o.tip = e.tip;
+      return o;
+    });
+  const swapIn = async (o: LibraryExercise) => {
+    if (!page?.workoutId || swapBusy) return;
+    const workoutId = page.workoutId;
+    const before = itemsOf(page);
+    setSwapBusy(true);
+    try {
+      await saveFn({ data: { workoutId, name: page.name, exercises: swapInWorkout(before, ex.id, o) } });
+      trackMatch("match_swap_in", { from: ex.id, to: o.id });
+      void qc.invalidateQueries({ queryKey: ["new-workout-page", workoutId] });
+      void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      markSwapped(workoutId, o.id);
+      toast(`Swapped in ${o.name}`, {
+        success: true,
+        undo: () => {
+          void saveFn({ data: { workoutId, name: page.name, exercises: before } })
+            .then(() => {
+              void qc.invalidateQueries({ queryKey: ["new-workout-page", workoutId] });
+              void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+            })
+            .catch(() => toast("Couldn't undo. Try again."));
+        },
+      });
+      router.history.back();
+    } catch (e) {
+      console.error("[exercise-page] swap failed", e);
+      toast("Couldn't swap. Try again.");
+    } finally {
+      setSwapBusy(false);
+    }
+  };
 
   return (
     <div>
@@ -164,14 +217,22 @@ function HowToTab({ ex, library, workout }: { ex: LibraryExercise; library: Libr
       {swaps.length > 0 && (
         <section className="mt-6">
           <h2 className="m-0 text-[18px] font-extrabold">Swap it for</h2>
+          {also && <p className="mt-1 text-[14px] font-bold" style={{ color: GREEN }}>✓ {also}</p>}
           <div className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
             {swaps.map((o) => (
-              <Link key={o.id} to="/exercises/$exerciseId" params={{ exerciseId: o.id }} search={{ tab: "howto" }} className="w-[140px] shrink-0">
-                <span className="flex h-[140px] w-[140px] items-center justify-center overflow-hidden rounded-[16px]" style={{ background: o.imageBg ?? "#D8F1FD" }}>
-                  {o.imageStart && <img src={o.imageStart} alt="" loading="lazy" className="h-full w-full object-contain" />}
-                </span>
-                <span className="mt-1.5 line-clamp-2 block text-[14px] font-bold leading-[1.3]" style={{ color: INK }}>{o.name}</span>
-              </Link>
+              <div key={o.id} className="flex w-[140px] shrink-0 flex-col">
+                <Link to="/exercises/$exerciseId" params={{ exerciseId: o.id }} search={{ tab: "howto" }} className="block">
+                  <span className="flex h-[140px] w-[140px] items-center justify-center overflow-hidden rounded-[16px]" style={{ background: o.imageBg ?? "#D8F1FD" }}>
+                    {o.imageStart && <img src={o.imageStart} alt="" loading="lazy" className="h-full w-full object-contain" />}
+                  </span>
+                  <span className="mt-1.5 line-clamp-2 block text-[14px] font-bold leading-[1.3]" style={{ color: INK }}>{o.name}</span>
+                </Link>
+                {mine && (
+                  <button type="button" disabled={swapBusy} onClick={() => void swapIn(o)} aria-label={`Swap in ${o.name}`} className="mt-2 h-9 rounded-full text-[14px] font-bold text-white disabled:opacity-60" style={{ background: PURPLE }}>
+                    Swap in
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </section>

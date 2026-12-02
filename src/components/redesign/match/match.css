@@ -1,0 +1,20 @@
+@keyframes match-peak {
+  0%, 38% { opacity: 0; }
+  50%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.match-peak { opacity: 0; animation: match-peak 1.6s ease-in-out infinite; }
+@keyframes match-fan-l { from { transform: translateX(0) rotate(0); } to { transform: translateX(-62px) rotate(-12deg); } }
+@keyframes match-fan-r { from { transform: translateX(0) rotate(0); } to { transform: translateX(62px) rotate(12deg); } }
+@keyframes match-pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes match-tick { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.match-fan-l { animation: match-fan-l 600ms cubic-bezier(.2,.8,.2,1) forwards; }
+.match-fan-r { animation: match-fan-r 600ms cubic-bezier(.2,.8,.2,1) forwards; }
+.match-pop { animation: match-pop 260ms ease-out both; }
+.match-tick { animation: match-tick 220ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .match-peak { animation: none; opacity: 0; }
+  .match-fan-l { animation: none; transform: translateX(-62px) rotate(-12deg); }
+  .match-fan-r { animation: none; transform: translateX(62px) rotate(12deg); }
+  .match-pop, .match-tick { animation: none; }
+}

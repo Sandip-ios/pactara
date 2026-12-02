@@ -129,6 +129,7 @@ function AuthLayout() {
     pathname === "/partner" ||
     pathname === "/new-pactara" ||
     pathname === "/find-plan" ||
+    pathname === "/match" ||
     pathname.startsWith("/plans/") ||
     pathname === "/workout" ||
     pathname.startsWith("/workout/") ||

@@ -1,3 +1,11 @@
+# Workout Match (draft "Workout Match: swipe to find today's workout")
+- [x] Setup (equipment, level, goal), daily focus + time, ~2.5s loading, swipe deck with undo, Match screen, end of deck, not-enough-matches card; Home entry card under Today.
+- [x] Pure builder/grid/deck rules with 17 tests; owner-only setup + history tables (schema-only migration, no rows).
+- [x] Swap in on your own workouts (same part + your equipment), row highlight and Undo toast; new workout-page hint.
+- [x] Signed-in 390px check with temporary exercises (removed): setup, focus, time, loading, deck, skip/undo, drag-to-match, save, resume, end of deck, Home card, swap. Full suite: 2060 passed, 14 known word-filter draft-data failures.
+- [ ] Ready-made Pactara workouts are not mixed into the deck yet (optional in the plan).
+- [ ] Real-device swipe feel and real exercise images unverified (draft has no exercise catalog).
+
 # Muscle parts search corrections
 - [x] Require matching parts and exclude cardio/stretching; catalog-only migration clears neck/yoga and named invalid tags, with no example/test rows.
 - [x] Preserve ranking within single-part/multi-part groups; search thumbnails load eagerly with peak-image/initials fallback; name sheet shows exercise count only.

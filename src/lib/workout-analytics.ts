@@ -44,3 +44,28 @@ export function trackWorkout(event: WorkoutEvent, props: WorkoutEventProps = {})
     // Analytics must never break the workout flow.
   }
 }
+
+export type MatchEvent =
+  | "match_setup_completed"
+  | "match_focus_picked"
+  | "match_time_picked"
+  | "match_deck_shown"
+  | "match_swipe"
+  | "match_undo"
+  | "match_start_now"
+  | "match_saved"
+  | "match_deck_end"
+  | "match_not_enough_shown"
+  | "match_equipment_added"
+  | "match_swap_in";
+
+/** Workout Match analytics; never throws. */
+export function trackMatch(event: MatchEvent, props: Record<string, string | number | boolean | string[] | null | undefined> = {}) {
+  try {
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(props)) if (value !== undefined && value !== null) clean[key] = value;
+    posthog.capture(event, clean);
+  } catch {
+    // Analytics must never break the flow.
+  }
+}
