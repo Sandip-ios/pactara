@@ -239,16 +239,49 @@ export function timeNote(input: Pick<BuildInput, "focus" | "equipment" | "level"
 }
 
 type Built = { moves: MatchExercise[]; coverage: Coverage };
+const BICEPS_HEADS = new Set(["biceps_long", "biceps_short", "biceps_brachialis"]);
 function buildOne(target: readonly string[], pool: readonly MatchExercise[], count: number, rand: () => number, usage: Map<string, number>): Built {
   const left = new Set(target);
   const chosen: MatchExercise[] = [];
   const groups = new Set<string>();
-  const usable = (e: MatchExercise) => !chosen.includes(e) && !(e.variationGroup && groups.has(e.variationGroup));
+  const usable = (e: MatchExercise, requiredHeads = false) => !chosen.includes(e) && (
+    !(e.variationGroup && groups.has(e.variationGroup))
+    // Distinct curls may share a variation group when each is needed for a different biceps head.
+    || (requiredHeads && e.parts.some((p) => BICEPS_HEADS.has(p) && left.has(p)))
+  );
   const take = (e: MatchExercise) => {
     chosen.push(e);
     if (e.variationGroup) groups.add(e.variationGroup);
     for (const p of e.parts) left.delete(p);
   };
+  // Reserve a grip-specific brachialis curl before a regular curl claims the shared variation group.
+  if (count > 0 && left.has("biceps_brachialis")) {
+    let best = -Infinity;
+    let pick: MatchExercise | null = null;
+    for (const e of pool) {
+      if (!usable(e) || !e.parts.includes("biceps_brachialis") || !/curl/i.test(e.name) || !/hammer|reverse|cross[ -]?body|zottman/i.test(e.name)) continue;
+      const score = e.parts.filter((p) => left.has(p)).length * 20 - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      if (score > best) { best = score; pick = e; }
+    }
+    if (pick) take(pick);
+  }
+  // Biceps heads are requirements, not parts the back/triceps greed may leave until too late.
+  while (chosen.length < count && [...BICEPS_HEADS].some((p) => target.includes(p) && left.has(p))) {
+    let best = -Infinity;
+    let pick: MatchExercise | null = null;
+    for (const e of pool) {
+      if (!usable(e, true)) continue;
+      const heads = e.parts.filter((p) => BICEPS_HEADS.has(p) && left.has(p));
+      if (!heads.length) continue;
+      // A hammer/reverse/cross-body curl must win over a reverse-grip back move for brachialis.
+      const directBrachialis = heads.includes("biceps_brachialis") && /curl/i.test(e.name) ? 80 : 0;
+      const gain = e.parts.filter((p) => left.has(p)).length;
+      const score = heads.length * 200 + directBrachialis + gain * 20 + (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+      if (score > best) { best = score; pick = e; }
+    }
+    if (!pick) break;
+    take(pick);
+  }
   while (chosen.length < count && left.size) {
     let best = -Infinity;
     let pick: MatchExercise | null = null;
@@ -273,6 +306,17 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
       if (!hits.length || hits.some((p) => load(p) >= 2)) continue;
       const score = (isCompound(e) ? 12 : 0) - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
       if (score > best) { best = score; pick = e; }
+    }
+    // Keep the time's exercise count when only the two-hits-per-part preference is exhausted.
+    if (!pick) {
+      for (const e of pool) {
+        if (!usable(e)) continue;
+        const hits = e.parts.filter((p) => want.has(p));
+        if (!hits.length) continue;
+        const loadPenalty = hits.reduce((sum, p) => sum + load(p), 0) * 10;
+        const score = (isCompound(e) ? 12 : 0) - loadPenalty - (usage.get(e.id) ?? 0) * 18 + rand() * 40;
+        if (score > best) { best = score; pick = e; }
+      }
     }
     if (!pick) break;
     take(pick);

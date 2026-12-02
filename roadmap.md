@@ -1,3 +1,10 @@
+# Workout Match: swipe smoothness + full biceps
+- [x] Reproduced all 12 original 30-minute Back & Bis decks with the complete catalog: reverse-grip compounds covered brachialis on paper, while the shared curl variation group kept hammer/reverse curls out.
+- [x] Moved swipe/under-card visuals to refs + requestAnimationFrame; direct drag paints, flick, cancel, button fly-out, rising next card and reduced motion browser-verified at 390px.
+- [x] Required grip-specific brachialis coverage plus long/short heads before remaining slots; 24 focus/time/equipment combinations plus fallback and honest coverage pass in the 47-test focused file.
+- [x] Saved five binary 390x844 JPEGs in public/qa/match2. Scripted 4x-CPU drag: before 16.90ms average/33.30ms worst; after 16.67ms/16.80ms. Full suite 2094 passed, 14 known blocked-word setup failures; typecheck clean.
+- [x] Removed the temporary member, setup/history and all 710 temporary catalog rows; zero auth users/catalog rows remain. seed.sql and migrations unchanged; not published.
+
 # Workout Match QA review fixes
 - [x] Stable compound-first working sets across deck/save/start; activation-only warm-ups; selected-time regression checks. The old capture script switched 30 to 45 after its time screenshot; actual selected-time flow is correct.
 - [x] Focus-based shortage title and existing zero-match action guard verified; real next card under swipes; swapped row scrolls clear of the toast; new exercise headers use actual target parts rather than the picker's Core fallback.

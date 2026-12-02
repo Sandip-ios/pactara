@@ -48,8 +48,11 @@ function backLibrary(): MatchExercise[] {
   for (let i = 0; i < 6; i++) out.push(ex(["back_lats", "biceps_long"], { name: `Row ${i}` }));
   for (let i = 0; i < 6; i++) out.push(ex(["back_upper", "traps_upper"], { name: `Rear row ${i}` }));
   for (let i = 0; i < 6; i++) out.push(ex(["traps_lower", "biceps_short", "back_lower"], { name: `Y pull ${i}` }));
-  for (let i = 0; i < 6; i++) out.push(ex(["biceps_brachialis", "biceps_brachioradialis"], { name: `Hammer curl ${i}` }));
-  for (let i = 0; i < 6; i++) out.push(ex(["biceps_long"], { name: `Curl ${i}` }));
+  for (let i = 0; i < 6; i++) out.push(ex(["biceps_brachialis", "biceps_brachioradialis"], { name: `Hammer curl ${i}`, variationGroup: "bicep-curl" }));
+  for (let i = 0; i < 6; i++) out.push(ex(["biceps_long", "biceps_short"], { name: `Curl ${i}`, variationGroup: "bicep-curl" }));
+  for (let i = 0; i < 6; i++) out.push(ex(["delts_rear"], { name: `Rear delt ${i}` }));
+  for (let i = 0; i < 6; i++) out.push(ex(["triceps_long"], { name: `Overhead extension ${i}` }));
+  for (let i = 0; i < 6; i++) out.push(ex(["triceps_lateral"], { name: `Pushdown ${i}` }));
   out.push(ex(["back_lats"], { category: "cardio", name: "Rowing machine" }));
   out.push(ex(["back_lats"], { category: "stretching", name: "Lat stretch" }));
   out.push(ex(["back_lats", "biceps_long"], { equipment: "barbell", name: "Barbell row" }));
@@ -169,9 +172,37 @@ describe("buildMatches", () => {
       if (firstIsolation >= 0) expect(w.moves.slice(firstIsolation).every((m) => !isCompound(m))).toBe(true);
     }
   });
+  for (const focus of ["back_bis", "pull", "arms"] as const) {
+    for (const equipment of ["gym", "dumbbells"] as const) {
+      for (const minutes of [20, 30, 45, 60] as const) {
+        it(`${focus} ${minutes} min with ${equipment} covers long, short and brachialis in every match`, () => {
+          const { workouts } = buildMatches({ ...base, focus: [focus], equipment: [equipment], minutes, library });
+          expect(workouts.length).toBeGreaterThan(0);
+          const target = partsForFocus([focus]);
+          for (const w of workouts) {
+            const covered = new Set(w.moves.flatMap((m) => m.parts));
+            expect(covered.has("biceps_long")).toBe(true);
+            expect(covered.has("biceps_short")).toBe(true);
+            expect(covered.has("biceps_brachialis")).toBe(true);
+            expect(w.moves.some((m) => /hammer|reverse|cross.body/i.test(m.name) && m.parts.includes("biceps_brachialis"))).toBe(true);
+            expect(w.coverage).toBe(target.every((p) => covered.has(p)) ? "every" : "main");
+          }
+        });
+      }
+    }
+  }
+  it("keeps the main-parts fallback when no brachialis move fits the setup", () => {
+    const withoutBrachialis = library.filter((e) => !e.parts.includes("biceps_brachialis"));
+    const { workouts } = buildMatches({ ...base, library: withoutBrachialis, minutes: 20 });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const w of workouts) {
+      expect(w.moves.some((m) => m.parts.includes("biceps_brachialis"))).toBe(false);
+      expect(w.coverage).toBe("main");
+    }
+  });
   it("marks main parts when the time is too short", () => {
-    // Prefers two-part moves, so 4 exercises still cover all 9 parts here.
-    expect(buildMatches({ ...base, library, minutes: 20 }).workouts[0]!.coverage).toBe("every");
+    // Two reserved curl slots leave only two moves for five back parts at 20 minutes.
+    expect(buildMatches({ ...base, library, minutes: 20 }).workouts[0]!.coverage).toBe("main");
     const singles = BACK_BIS.flatMap((p) => [ex([p]), ex([p]), ex([p])]);
     const { workouts } = buildMatches({ ...base, library: singles, minutes: 20 });
     expect(workouts[0]!.moves).toHaveLength(4);

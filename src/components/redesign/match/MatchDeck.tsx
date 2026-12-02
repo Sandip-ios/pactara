@@ -127,7 +127,7 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   const actions = useMatchActions(userId, deck);
   const [matched, setMatched] = useState<MatchWorkout | null>(null);
   const [review, setReview] = useState(false);
-  const [fly, setFly] = useState<0 | 1 | -1>(0);
+  const nextCard = useRef<HTMLDivElement>(null);
   const today = deck.day;
   const topWorkout = deck.workouts[deck.pos];
   const top = topWorkout ? { ...topWorkout, moves: compoundFirst(topWorkout.moves) } : null;
@@ -152,15 +152,11 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   }, [ended, deck]);
 
   const decide = (action: "match" | "skip") => {
-    if (!top || fly) return;
-    setFly(action === "match" ? 1 : -1);
-    window.setTimeout(() => {
-      setFly(0);
-      trackMatch("match_swipe", { direction: action, signature: top.signature, position: deck.pos + 1 });
-      record({ day: today, focus: deck.focus, signatures: [top.signature], action });
-      onChange(swipe(deck, action));
-      if (action === "match") setMatched(top);
-    }, 220);
+    if (!top) return;
+    trackMatch("match_swipe", { direction: action, signature: top.signature, position: deck.pos + 1 });
+    record({ day: today, focus: deck.focus, signatures: [top.signature], action });
+    onChange(swipe(deck, action));
+    if (action === "match") setMatched(top);
   };
   const doUndo = () => {
     if (!deck.decisions.length) return;
@@ -208,10 +204,10 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
       <div className="relative min-h-0 flex-1" style={{ margin: "10px 12px", marginBottom: "calc(22px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px))" }}>
         {!ended && top ? (
           <>
-            {nextWorkout && <div className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
-              <SwipeCard w={{ ...nextWorkout, moves: compoundFirst(nextWorkout.moves) }} map={map} setup={setup} today={today} fly={0} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
+            {nextWorkout && <div ref={nextCard} className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
+              <SwipeCard w={{ ...nextWorkout, moves: compoundFirst(nextWorkout.moves) }} map={map} setup={setup} today={today} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
             </div>}
-            <SwipeCard key={top.signature} w={top} map={map} setup={setup} today={today} fly={fly} onDecide={decide} onUndo={doUndo} canUndo={deck.decisions.length > 0} />
+            <SwipeCard key={top.signature} w={top} map={map} setup={setup} today={today} onDecide={decide} onUndo={doUndo} canUndo={deck.decisions.length > 0} underCard={nextCard} />
           </>
         ) : deck.reason && !review ? (
           <NotEnoughCard deck={deck} setup={setup} matches={matches.length} onAdd={addEquipment} onMore={() => rebuild(setup, true)} onReview={() => setReview(true)} onUndo={doUndo} />
@@ -224,57 +220,165 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   );
 }
 
-function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo, preview = false }: {
+function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard, preview = false }: {
   w: MatchWorkout;
   map: ReadonlyMap<string, LibraryExercise>;
   setup: MatchSetup;
   today: string;
-  fly: 0 | 1 | -1;
   onDecide: (a: "match" | "skip") => void;
   onUndo: () => void;
   canUndo: boolean;
+  underCard?: React.RefObject<HTMLDivElement | null>;
   preview?: boolean;
 }) {
-  const [dx, setDx] = useState(0);
-  const drag = useRef<{ x: number; y: number; on: boolean } | null>(null);
-  const x = fly ? fly * 640 : dx;
-  const tint = Math.min(1, Math.abs(x) / THRESHOLD);
+  const card = useRef<HTMLElement>(null);
+  const tint = useRef<HTMLDivElement>(null);
+  const matchStamp = useRef<HTMLSpanElement>(null);
+  const skipStamp = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{ x: number; y: number; on: boolean; samples: { x: number; t: number }[] } | null>(null);
+  const xNow = useRef(0);
+  const frame = useRef<number | null>(null);
+  const timer = useRef<number | null>(null);
+  const animating = useRef(false);
+  const reduced = useRef(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      reduced.current = media.matches;
+      if (matchStamp.current) matchStamp.current.style.transform = media.matches ? "none" : "rotate(-14deg)";
+      if (skipStamp.current) skipStamp.current.style.transform = media.matches ? "none" : "rotate(14deg)";
+    };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+
+  const paint = (x: number) => {
+    xNow.current = x;
+    const progress = Math.min(1, Math.abs(x) / THRESHOLD);
+    if (card.current) card.current.style.transform = `translate3d(${x}px,0,0) rotate(${reduced.current ? 0 : x / 22}deg)`;
+    if (tint.current) tint.current.style.background = x > 0 ? `rgba(22,163,74,${0.22 * progress})` : x < 0 ? `rgba(220,38,38,${0.22 * progress})` : "transparent";
+    if (matchStamp.current) matchStamp.current.style.opacity = x > 0 ? String(progress) : "0";
+    if (skipStamp.current) skipStamp.current.style.opacity = x < 0 ? String(progress) : "0";
+    if (underCard?.current) underCard.current.style.transform = `translateY(${8 * (1 - progress)}px) scale(${0.96 + 0.04 * progress})`;
+  };
+  const schedulePaint = (x: number) => {
+    xNow.current = x;
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      paint(xNow.current);
+    });
+  };
+  const transitions = (ms: number) => {
+    const ease = reduced.current ? "linear" : "cubic-bezier(.2,.8,.2,1)";
+    if (card.current) card.current.style.transition = `transform ${ms}ms ${ease}, opacity ${reduced.current ? 90 : ms}ms ${ease}`;
+    if (underCard?.current) underCard.current.style.transition = `transform ${ms}ms ${ease}`;
+    for (const stamp of [matchStamp.current, skipStamp.current]) if (stamp) stamp.style.transition = `opacity ${Math.min(120, ms)}ms linear`;
+    if (tint.current) tint.current.style.transition = `background ${Math.min(120, ms)}ms linear`;
+  };
+  const stopTransitions = () => {
+    if (card.current) card.current.style.transition = "none";
+    if (underCard?.current) underCard.current.style.transition = "none";
+    for (const stamp of [matchStamp.current, skipStamp.current]) if (stamp) stamp.style.transition = "none";
+    if (tint.current) tint.current.style.transition = "none";
+  };
+  const snapBack = () => {
+    const el = card.current;
+    if (!el || animating.current) return;
+    drag.current = null;
+    animating.current = true;
+    if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
+    const ms = reduced.current ? 100 : 260;
+    transitions(ms);
+    el.style.opacity = "1";
+    paint(0);
+    timer.current = window.setTimeout(() => { animating.current = false; }, ms);
+  };
+  const flyOut = (direction: "match" | "skip", velocity = 0) => {
+    const el = card.current;
+    if (!el || animating.current) return;
+    drag.current = null;
+    animating.current = true;
+    if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
+    paint(xNow.current);
+    const sign = direction === "match" ? 1 : -1;
+    // The final displacement is at least viewport + card width, even on a reversed flick.
+    const target = sign * (window.innerWidth + el.offsetWidth + Math.max(24, Math.abs(xNow.current)));
+    const distance = Math.abs(target - xNow.current);
+    const ms = reduced.current ? 100 : Math.max(140, Math.min(260, distance / Math.max(Math.abs(velocity) * 2, 2.8)));
+    transitions(ms);
+    el.style.opacity = reduced.current ? "0" : "1";
+    paint(target);
+    timer.current = window.setTimeout(() => onDecide(direction), ms);
+  };
   const onDown = (e: React.PointerEvent) => {
+    if (preview || animating.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     if ((e.target as HTMLElement).closest("button")) return;
-    drag.current = { x: e.clientX, y: e.clientY, on: false };
+    drag.current = { x: e.clientX, y: e.clientY, on: false, samples: [] };
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || animating.current) return;
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
     if (!d.on) {
       if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) {
         d.on = true;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        d.x = e.clientX;
+        d.y = e.clientY;
+        d.samples = [{ x: 0, t: performance.now() }];
+        e.currentTarget.setPointerCapture(e.pointerId);
+        stopTransitions();
+        schedulePaint(0);
       } else if (Math.abs(my) > 10) {
         drag.current = null;
         return;
       }
     }
-    if (d.on) setDx(mx);
+    if (!d.on) return;
+    const x = e.clientX - d.x;
+    const now = performance.now();
+    d.samples.push({ x, t: now });
+    d.samples = d.samples.filter((s) => now - s.t <= 80);
+    schedulePaint(x);
   };
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d?.on) return;
-    if (Math.abs(dx) > THRESHOLD) onDecide(dx > 0 ? "match" : "skip");
-    else setDx(0);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    const now = performance.now();
+    const recent = d.samples.filter((s) => now - s.t <= 80);
+    const last = recent[recent.length - 1] ?? d.samples[d.samples.length - 1];
+    const first = recent[0] ?? last;
+    const velocity = last && first && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+    const x = xNow.current;
+    if (Math.abs(x) > THRESHOLD) flyOut(x > 0 ? "match" : "skip", velocity);
+    else if (Math.abs(velocity) > 0.5) flyOut(velocity > 0 ? "match" : "skip", velocity);
+    else snapBack();
+  };
+  const onCancel = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (d?.on) snapBack();
   };
   const chips = [`${w.minutes === 60 ? "60+" : w.minutes} min`, equipmentLabel(setup.equipment), levelLabel(setup.level)];
   return (
     <article
+      ref={card}
       className="absolute inset-0 overflow-hidden rounded-[28px] bg-white"
-      style={{ transform: `translateX(${x}px) rotate(${x / 22}deg)`, transition: drag.current?.on ? "none" : "transform 220ms ease-out", boxShadow: "0 10px 30px rgba(20,18,24,.14)", touchAction: "pan-y" }}
+      style={{ transform: "translate3d(0,0,0) rotate(0deg)", transition: "transform 260ms cubic-bezier(.2,.8,.2,1)", willChange: preview ? "auto" : "transform", boxShadow: "0 10px 30px rgba(20,18,24,.14)", touchAction: "pan-y" }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={onUp}
+      onPointerCancel={onCancel}
       aria-label={w.name}
     >
       <div className="h-full overflow-y-auto overscroll-contain pb-[120px]">
@@ -300,16 +404,13 @@ function SwipeCard({ w, map, setup, today, fly, onDecide, onUndo, canUndo, previ
           <MoveList moves={w.moves} map={map} numbered />
         </div>
       </div>
-      <div className="pointer-events-none absolute inset-0 rounded-[28px]" style={{ background: x > 0 ? `rgba(22,163,74,${0.22 * tint})` : x < 0 ? `rgba(220,38,38,${0.22 * tint})` : "transparent" }} aria-hidden />
-      {x !== 0 && (
-        <span className="pointer-events-none absolute top-16 rounded-[10px] border-[4px] px-3 py-1 text-[34px] font-black tracking-[2px]" style={{ opacity: tint, ...(x > 0 ? { left: 24, color: "#16A34A", borderColor: "#16A34A", transform: "rotate(-14deg)" } : { right: 24, color: "#DC2626", borderColor: "#DC2626", transform: "rotate(14deg)" }) }} aria-hidden>
-          {x > 0 ? "MATCH" : "SKIP"}
-        </span>
-      )}
+      <div ref={tint} className="pointer-events-none absolute inset-0 rounded-[28px]" style={{ background: "transparent" }} aria-hidden />
+      <span ref={matchStamp} className="pointer-events-none absolute left-6 top-16 rounded-[10px] border-[4px] px-3 py-1 text-[34px] font-black tracking-[2px]" style={{ opacity: 0, color: "#16A34A", borderColor: "#16A34A", transform: "rotate(-14deg)" }} aria-hidden>MATCH</span>
+      <span ref={skipStamp} className="pointer-events-none absolute right-6 top-16 rounded-[10px] border-[4px] px-3 py-1 text-[34px] font-black tracking-[2px]" style={{ opacity: 0, color: "#DC2626", borderColor: "#DC2626", transform: "rotate(14deg)" }} aria-hidden>SKIP</span>
       {!preview && <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5 pb-4 pt-10" style={{ background: "linear-gradient(to bottom, rgba(255,255,255,0), #FFFFFF 55%)" }}>
         <button type="button" aria-label="Undo" onClick={onUndo} disabled={!canUndo} className="flex h-11 w-11 items-center justify-center rounded-full bg-white disabled:opacity-40" style={{ boxShadow: "0 2px 8px rgba(20,18,24,.14)", color: "#D97706" }}><RotateCcw size={20} /></button>
-        <button type="button" aria-label="Skip" onClick={() => onDecide("skip")} className="flex h-16 w-16 items-center justify-center rounded-full bg-white" style={{ boxShadow: "0 4px 12px rgba(20,18,24,.16)", color: "#DC2626" }}><X size={30} strokeWidth={3} /></button>
-        <button type="button" aria-label="Match" onClick={() => onDecide("match")} className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: PURPLE, color: "#FFFFFF", boxShadow: "0 6px 16px rgba(124,58,237,.4)" }}><Heart size={28} fill="currentColor" /></button>
+        <button type="button" aria-label="Skip" onClick={() => flyOut("skip")} className="flex h-16 w-16 items-center justify-center rounded-full bg-white" style={{ boxShadow: "0 4px 12px rgba(20,18,24,.16)", color: "#DC2626" }}><X size={30} strokeWidth={3} /></button>
+        <button type="button" aria-label="Match" onClick={() => flyOut("match")} className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: PURPLE, color: "#FFFFFF", boxShadow: "0 6px 16px rgba(124,58,237,.4)" }}><Heart size={28} fill="currentColor" /></button>
       </div>}
     </article>
   );
