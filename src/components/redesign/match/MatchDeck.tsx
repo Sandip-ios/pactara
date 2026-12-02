@@ -294,8 +294,10 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
     drag.current = null;
     animating.current = true;
     if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
+    paint(xNow.current); // land on the latest drag position first
     const ms = reduced.current ? 100 : 260;
     transitions(ms);
+    void el.offsetWidth; // commit the transition before the new transform so it animates
     el.style.opacity = "1";
     paint(0);
     timer.current = window.setTimeout(() => { animating.current = false; }, ms);
@@ -313,46 +315,51 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
     const distance = Math.abs(target - xNow.current);
     const ms = reduced.current ? 100 : Math.max(140, Math.min(260, distance / Math.max(Math.abs(velocity) * 2, 2.8)));
     transitions(ms);
+    void el.offsetWidth; // commit the transition before the new transform so it animates
     el.style.opacity = reduced.current ? "0" : "1";
     paint(target);
     timer.current = window.setTimeout(() => onDecide(direction), ms);
   };
-  const onDown = (e: React.PointerEvent) => {
-    if (preview || animating.current || (e.pointerType === "mouse" && e.button !== 0)) return;
-    if ((e.target as HTMLElement).closest("button")) return;
-    drag.current = { x: e.clientX, y: e.clientY, on: false, samples: [] };
+  // One gesture core shared by touch (iOS) and mouse/pen pointer input.
+  const beginDrag = (x: number, y: number, target: EventTarget | null) => {
+    if (preview || animating.current) return;
+    if (target instanceof Element && target.closest("button")) return;
+    drag.current = { x, y, on: false, samples: [] };
   };
-  const onMove = (e: React.PointerEvent) => {
+  /** Returns true while the gesture is (or is becoming) a horizontal card drag. */
+  const moveDrag = (cx: number, cy: number): boolean => {
     const d = drag.current;
-    if (!d || animating.current) return;
-    const mx = e.clientX - d.x;
-    const my = e.clientY - d.y;
+    if (!d || animating.current) return false;
+    const mx = cx - d.x;
+    const my = cy - d.y;
     if (!d.on) {
       if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) {
         d.on = true;
-        d.x = e.clientX;
-        d.y = e.clientY;
+        d.x = cx;
+        d.y = cy;
         d.samples = [{ x: 0, t: performance.now() }];
-        e.currentTarget.setPointerCapture(e.pointerId);
         stopTransitions();
         schedulePaint(0);
-      } else if (Math.abs(my) > 10) {
-        drag.current = null;
-        return;
+        return true;
       }
+      if (Math.abs(my) > 10) {
+        drag.current = null;
+        return false;
+      }
+      // Not decided yet: horizontal-leaning moves are still ours.
+      return Math.abs(mx) > Math.abs(my);
     }
-    if (!d.on) return;
-    const x = e.clientX - d.x;
+    const x = cx - d.x;
     const now = performance.now();
     d.samples.push({ x, t: now });
     d.samples = d.samples.filter((s) => now - s.t <= 80);
     schedulePaint(x);
+    return true;
   };
-  const onUp = (e: React.PointerEvent) => {
+  const endDrag = () => {
     const d = drag.current;
     drag.current = null;
     if (!d?.on) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     const now = performance.now();
     const recent = d.samples.filter((s) => now - s.t <= 80);
     const last = recent[recent.length - 1] ?? d.samples[d.samples.length - 1];
@@ -363,11 +370,80 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
     else if (Math.abs(velocity) > 0.5) flyOut(velocity > 0 ? "match" : "skip", velocity);
     else snapBack();
   };
-  const onCancel = (e: React.PointerEvent) => {
+  const cancelDrag = () => {
     const d = drag.current;
     drag.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    // snapBack animates (260ms), never jumps.
     if (d?.on) snapBack();
+  };
+  const handlers = useRef({ beginDrag, moveDrag, endDrag, cancelDrag });
+  handlers.current = { beginDrag, moveDrag, endDrag, cancelDrag };
+
+  // iOS WKWebView: drive the drag from non-passive touch events so a locked
+  // horizontal drag can preventDefault every move (no scroll, no back-swipe,
+  // no pointercancel stealing the gesture).
+  useEffect(() => {
+    const el = card.current;
+    if (!el || preview) return;
+    let touchId: number | null = null;
+    const find = (list: TouchList) => {
+      for (let i = 0; i < list.length; i++) if (list[i]!.identifier === touchId) return list[i]!;
+      return null;
+    };
+    const onStart = (e: TouchEvent) => {
+      if (touchId !== null || e.touches.length !== 1) return;
+      const t = e.changedTouches[0]!;
+      touchId = t.identifier;
+      handlers.current.beginDrag(t.clientX, t.clientY, e.target);
+    };
+    const onMove = (e: TouchEvent) => {
+      const t = touchId === null ? null : find(e.changedTouches);
+      if (!t) return;
+      if (handlers.current.moveDrag(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (touchId === null || !find(e.changedTouches)) return;
+      touchId = null;
+      handlers.current.endDrag();
+    };
+    const onCancel = (e: TouchEvent) => {
+      if (touchId === null || !find(e.changedTouches)) return;
+      touchId = null;
+      handlers.current.cancelDrag();
+    };
+    const opts = { passive: false } as const;
+    el.addEventListener("touchstart", onStart, opts);
+    el.addEventListener("touchmove", onMove, opts);
+    el.addEventListener("touchend", onEnd, opts);
+    el.addEventListener("touchcancel", onCancel, opts);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onCancel);
+    };
+  }, [preview]);
+
+  // Mouse and pen only; touch is handled above.
+  const onDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || (e.pointerType === "mouse" && e.button !== 0)) return;
+    beginDrag(e.clientX, e.clientY, e.target);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    const wasOn = drag.current?.on;
+    moveDrag(e.clientX, e.clientY);
+    if (!wasOn && drag.current?.on) e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onUp = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    endDrag();
+  };
+  const onCancel = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    cancelDrag();
   };
   const chips = [`${w.minutes === 60 ? "60+" : w.minutes} min`, equipmentLabel(setup.equipment), levelLabel(setup.level)];
   return (
@@ -381,7 +457,7 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
       onPointerCancel={onCancel}
       aria-label={w.name}
     >
-      <div className="h-full overflow-y-auto overscroll-contain pb-[120px]">
+      <div className="h-full overflow-y-auto overscroll-contain pb-[120px]" style={{ touchAction: "pan-y" }}>
         <div className="relative p-2.5">
           <MatchGrid moves={w.moves} map={map} />
           <span className="absolute left-5 top-5 rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ background: "rgba(255,255,255,.92)", color: w.lastDone ? INK : PURPLE_INK }}>{repeatPill(w.lastDone, today)}</span>
