@@ -27,12 +27,12 @@ function PreviewCard({ title, moves, map, extra, className, style }: {
   title: string; moves: MatchMove[]; map: ReadonlyMap<string, LibraryExercise>; extra?: ReactNode; className?: string; style?: CSSProperties;
 }) {
   return (
-    <div className={`absolute top-[40px] h-[136px] w-[140px] overflow-hidden rounded-[16px] bg-white ${className ?? ""}`} style={{ boxShadow: "0 18px 36px rgba(20,6,50,.4)", ...style }}>
+    <div className={`absolute top-[40px] h-[144px] w-[140px] overflow-hidden rounded-[16px] bg-white ${className ?? ""}`} style={{ boxShadow: "0 18px 36px rgba(20,6,50,.4)", ...style }}>
       <div className="relative p-[4px]">
         <MatchGrid moves={moves} map={map} gap={2} radius={6} doses={false} animate={false} />
         <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-1.5 py-[2px] text-[8px] font-bold text-[#6D28D9]">New for you</span>
       </div>
-      <div className="px-2 pt-0.5">
+      <div className="px-1.5 pt-0.5">
         <div className="truncate text-[11px] font-black leading-[1.2] text-[#1C1917]">{title}</div>
         {extra}
       </div>
@@ -57,12 +57,16 @@ function Hero({ onClose }: { onClose: () => void }) {
           map={map}
           style={{ left: "calc(50% - 68px - 70px)", transform: "rotate(-6deg)" }}
           extra={<>
-            <div className="truncate text-[8.5px] leading-[1.3] font-bold text-[#15803D]">✓ Works all of your legs</div>
-            <div className="mt-0.5 flex gap-1"><span className="rounded-full bg-[#EDE9FE] px-1.5 py-[1px] text-[7.5px] font-bold text-[#6D28D9]">40 min</span><span className="rounded-full bg-[#F5F2EC] px-1.5 py-[1px] text-[7.5px] font-bold text-[#44403C]">Gym</span></div>
+            <div className="truncate text-[8.5px] leading-[1.3] font-bold text-[#15803D]">✓ Works the main parts of your legs</div>
+            <div className="mt-[3px] flex flex-nowrap gap-[2px]">
+              {["30 min", "Full gym", "Intermediate"].map((c, i) => (
+                <span key={c} className="whitespace-nowrap rounded-full px-[4px] py-[1px] text-[7px] font-bold" style={i === 0 ? { background: "#EDE9FE", color: "#6D28D9" } : { background: "#F5F2EC", color: "#44403C" }}>{c}</span>
+              ))}
+            </div>
           </>}
         />
         <PreviewCard title="Pull Builder" moves={pull} map={map} className="wm-intro-right" style={{ left: "calc(50% + 70px - 70px)", top: 46 }} />
-        <div className="absolute left-1/2 top-[156px] flex -translate-x-1/2 gap-[18px]">
+        <div className="absolute left-1/2 top-[177px] flex -translate-x-1/2 gap-[18px]">
           <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white text-[#DC2626]" style={{ boxShadow: "0 8px 20px rgba(20,6,50,.35)" }}><X size={26} strokeWidth={3} /></span>
           <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white text-[#7C3AED]" style={{ boxShadow: "0 8px 20px rgba(20,6,50,.35)" }}><Heart size={24} fill="currentColor" /></span>
         </div>
