@@ -1,3 +1,10 @@
+# Workout Match announcement
+- [x] Schema-only atomic claims/private tickets and published-only delivery guard; no seed data or draft sends.
+- [x] Exact announcement copy, shared new-version rule, Match/push/account eligibility, local window and December 9 at 13:04 UTC cutoff.
+- [x] 21 announcement tests pass; captured QA first run: only new with push, second: nobody. All temporary data removed. Full suite: 2171 pass, 14 existing blocked-word failures; preview validation clean. Commit without publishing.
+- [x] Record guarded hourly schedule configuration in 0162; renumber claims/dispatch to 0160/0161 with a reserved 0159 gap; migration-history check passes. Publishing after acceptance activates the next eligible hourly run. Early-stop instructions are in ANNOUNCEMENTS.md.
+- [ ] Merge dependency: accept feature intros (0159) first, then refresh this draft to retain its real journal entry and link 0160 to its snapshot before accepting this draft. The other draft's metadata is not available here.
+
 # Workout Match: Full gym equipment preference
 - [x] Apply Full gym scores in main picks, warm-ups and swaps, preserving coverage and home equipment.
 - [x] Test all six focuses at 20/30/45/60 minutes, level fallback and kettlebell-only behavior.

@@ -118,6 +118,7 @@ import { Route as ApiPublicHooksRevenuecatRouteImport } from './routes/api/publi
 import { Route as ApiPublicHooksStreakRiskRouteImport } from './routes/api/public/hooks/streak-risk'
 import { Route as ApiPublicHooksTrialReminderRouteImport } from './routes/api/public/hooks/trial-reminder'
 import { Route as ApiPublicHooksWarmFoodsRouteImport } from './routes/api/public/hooks/warm-foods'
+import { Route as ApiPublicHooksWorkoutMatchAnnouncementRouteImport } from './routes/api/public/hooks/workout-match-announcement'
 import { Route as ApiPublicInviteClaimRouteImport } from './routes/api/public/invite/claim'
 import { Route as ApiPublicInviteDeferRouteImport } from './routes/api/public/invite/defer'
 import { Route as ApiPublicReferralInstallRouteImport } from './routes/api/public/referral/install'
@@ -732,6 +733,12 @@ const ApiPublicHooksWarmFoodsRoute = ApiPublicHooksWarmFoodsRouteImport.update({
   path: '/api/public/hooks/warm-foods',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWorkoutMatchAnnouncementRoute =
+  ApiPublicHooksWorkoutMatchAnnouncementRouteImport.update({
+    id: '/api/public/hooks/workout-match-announcement',
+    path: '/api/public/hooks/workout-match-announcement',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicInviteClaimRoute = ApiPublicInviteClaimRouteImport.update({
   id: '/api/public/invite/claim',
   path: '/api/public/invite/claim',
@@ -906,6 +913,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
+  '/api/public/hooks/workout-match-announcement': typeof ApiPublicHooksWorkoutMatchAnnouncementRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
@@ -1026,6 +1034,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
+  '/api/public/hooks/workout-match-announcement': typeof ApiPublicHooksWorkoutMatchAnnouncementRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
@@ -1150,6 +1159,7 @@ export interface FileRoutesById {
   '/api/public/hooks/streak-risk': typeof ApiPublicHooksStreakRiskRoute
   '/api/public/hooks/trial-reminder': typeof ApiPublicHooksTrialReminderRoute
   '/api/public/hooks/warm-foods': typeof ApiPublicHooksWarmFoodsRoute
+  '/api/public/hooks/workout-match-announcement': typeof ApiPublicHooksWorkoutMatchAnnouncementRoute
   '/api/public/invite/claim': typeof ApiPublicInviteClaimRoute
   '/api/public/invite/defer': typeof ApiPublicInviteDeferRoute
   '/api/public/referral/install': typeof ApiPublicReferralInstallRoute
@@ -1274,6 +1284,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
+    | '/api/public/hooks/workout-match-announcement'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
@@ -1394,6 +1405,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
+    | '/api/public/hooks/workout-match-announcement'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
@@ -1517,6 +1529,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/streak-risk'
     | '/api/public/hooks/trial-reminder'
     | '/api/public/hooks/warm-foods'
+    | '/api/public/hooks/workout-match-announcement'
     | '/api/public/invite/claim'
     | '/api/public/invite/defer'
     | '/api/public/referral/install'
@@ -1562,6 +1575,7 @@ export interface RootRouteChildren {
   ApiPublicHooksStreakRiskRoute: typeof ApiPublicHooksStreakRiskRoute
   ApiPublicHooksTrialReminderRoute: typeof ApiPublicHooksTrialReminderRoute
   ApiPublicHooksWarmFoodsRoute: typeof ApiPublicHooksWarmFoodsRoute
+  ApiPublicHooksWorkoutMatchAnnouncementRoute: typeof ApiPublicHooksWorkoutMatchAnnouncementRoute
   ApiPublicInviteClaimRoute: typeof ApiPublicInviteClaimRoute
   ApiPublicInviteDeferRoute: typeof ApiPublicInviteDeferRoute
   ApiPublicReferralInstallRoute: typeof ApiPublicReferralInstallRoute
@@ -2341,6 +2355,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWarmFoodsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/workout-match-announcement': {
+      id: '/api/public/hooks/workout-match-announcement'
+      path: '/api/public/hooks/workout-match-announcement'
+      fullPath: '/api/public/hooks/workout-match-announcement'
+      preLoaderRoute: typeof ApiPublicHooksWorkoutMatchAnnouncementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/invite/claim': {
       id: '/api/public/invite/claim'
       path: '/api/public/invite/claim'
@@ -2671,6 +2692,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksStreakRiskRoute: ApiPublicHooksStreakRiskRoute,
   ApiPublicHooksTrialReminderRoute: ApiPublicHooksTrialReminderRoute,
   ApiPublicHooksWarmFoodsRoute: ApiPublicHooksWarmFoodsRoute,
+  ApiPublicHooksWorkoutMatchAnnouncementRoute:
+    ApiPublicHooksWorkoutMatchAnnouncementRoute,
   ApiPublicInviteClaimRoute: ApiPublicInviteClaimRoute,
   ApiPublicInviteDeferRoute: ApiPublicInviteDeferRoute,
   ApiPublicReferralInstallRoute: ApiPublicReferralInstallRoute,

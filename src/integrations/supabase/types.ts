@@ -39,6 +39,45 @@ export type Database = {
         }
         Relationships: []
       }
+      announcement_hook_tickets: {
+        Row: {
+          expires_at: string
+          token: string
+        }
+        Insert: {
+          expires_at?: string
+          token?: string
+        }
+        Update: {
+          expires_at?: string
+          token?: string
+        }
+        Relationships: []
+      }
+      announcement_sends: {
+        Row: {
+          announcement: string
+          created_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          announcement: string
+          created_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          announcement?: string
+          created_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_events: {
         Row: {
           app_version: string | null
@@ -3232,6 +3271,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_announcement: {
+        Args: { _announcement: string; _user_id: string }
+        Returns: boolean
+      }
+      consume_announcement_ticket: {
+        Args: { _token: string }
+        Returns: boolean
+      }
+      dispatch_workout_match_announcement: { Args: never; Returns: undefined }
+      stop_workout_match_announcement: { Args: never; Returns: undefined }
+      workout_match_announcement_candidates: {
+        Args: { _announcement: string; _limit?: number; _now: string }
+        Returns: {
+          timezone: string
+          user_id: string
+        }[]
+      }
       bump_meal_food_adds: { Args: { _ids: string[] }; Returns: undefined }
       caller_on_new_version: {
         Args: Record<PropertyKey, never>
