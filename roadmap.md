@@ -1,3 +1,10 @@
+# Workout Match: everyday exercise popularity
+- [x] Add code-only staple/common/niche tiers for the exercise library, with common as the default and no data changes.
+- [x] Apply popularity after coverage/variety in deck building, warm-ups and swap ordering; keep niche-only parts available.
+- [x] Add full-gym niche avoidance and niche-only regressions across the requested focuses and times.
+- [x] Add pull-45-card1.jpg and legs-30-card1.jpg to public/qa/match2 using temporary draft data only.
+- [x] Run typecheck/full tests, remove temporary data, list the niche IDs for owner review, and do not publish.
+
 # Workout Match: swipe smoothness + full biceps
 - [x] Reproduced all 12 original 30-minute Back & Bis decks with the complete catalog: reverse-grip compounds covered brachialis on paper, while the shared curl variation group kept hammer/reverse curls out.
 - [x] Moved swipe/under-card visuals to refs + requestAnimationFrame; direct drag paints, flick, cancel, button fly-out, rising next card and reduced motion browser-verified at 390px.

@@ -24,6 +24,7 @@ import {
 import { PARTS } from "@/lib/muscle-parts";
 import { gridLayout } from "@/lib/workout-match-grid";
 import { replaySkipped, swipe, undo, matchesOf, skippedOf, type DeckState } from "@/lib/match-deck-state";
+import { exercisePopularity, exercisePopularityScore } from "@/lib/exercise-popularity";
 
 let n = 0;
 const ex = (parts: string[], o: Partial<MatchExercise> = {}): MatchExercise => ({
@@ -240,6 +241,76 @@ describe("buildMatches", () => {
     expect(new Set(names).size).toBe(names.length);
     expect(workoutName("Pull", "muscle", "Dumbbell Curl", 1, new Set())).toBe("Pull & Curl");
     expect(workoutName("Back & Bis", "muscle", undefined, 0, new Set())).toBe("Back & Bis Builder");
+  });
+});
+
+describe("exercise popularity", () => {
+  const nicheFixtures = [
+    ex(["back_lower", "glutes_max"], { id: "thoracic-bridge", name: "Thoracic Bridge", equipment: "bodyweight", logType: "timed", difficulty: "intermediate" }),
+    ex(["biceps_brachialis", "biceps_brachioradialis"], { id: "zottman-curl", name: "Zottman Curl", variationGroup: "bicep-curl" }),
+    ex(["triceps_lateral"], { id: "crab-dips", name: "Crab Dips", equipment: "bodyweight", variationGroup: "plank" }),
+    ex(["chest_middle"], { id: "db-svend-press", name: "Dumbbell Svend Press" }),
+    ex(["quads_rectus"], { id: "reverse-nordic-curl", name: "Reverse Nordic Curl", equipment: "bodyweight", variationGroup: "leg-extension" }),
+  ];
+  const popularityFocuses = ["back_bis", "pull", "arms", "push", "legs", "chest_tris"] as const;
+  const allParts = [...new Set(popularityFocuses.flatMap((focus) => partsForFocus([focus])))];
+  const ordinaryAlternatives = allParts.flatMap((part) => [ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" })]);
+  const library = [...ordinaryAlternatives, ...nicheFixtures];
+
+  it("tiers real IDs, defaults unknown IDs to common and applies the approved scores", () => {
+    expect(exercisePopularity("barbell-row")).toBe("staple");
+    expect(exercisePopularity("thoracic-bridge")).toBe("niche");
+    expect(exercisePopularity("an-untiered-library-move")).toBe("common");
+    expect([exercisePopularityScore("barbell-row"), exercisePopularityScore("an-untiered-library-move"), exercisePopularityScore("thoracic-bridge")]).toEqual([30, 0, -60]);
+  });
+
+  for (const focus of popularityFocuses) {
+    for (const minutes of [20, 30, 45, 60] as const) {
+      it(`${focus} ${minutes} min never picks niche over a staple/common alternative`, () => {
+        const { workouts } = buildMatches({ ...base, focus: [focus], equipment: ["gym"], minutes, library });
+        expect(workouts.length).toBeGreaterThan(0);
+        for (const workout of workouts) {
+          expect(workout.moves.filter((move) => exercisePopularity(move.exerciseId) === "niche")).toEqual([]);
+        }
+      });
+    }
+  }
+
+  it("uses a niche move when it is the only option for a required part", () => {
+    const onlyNicheLowerBack = BACK_BIS.flatMap((part) => part === "back_lower"
+      ? [nicheFixtures[0]!]
+      : [ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" })]);
+    const { workouts } = buildMatches({ ...base, equipment: ["gym"], level: "intermediate", minutes: 60, library: onlyNicheLowerBack });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const workout of workouts) {
+      expect(workout.moves.some((move) => move.exerciseId === "thoracic-bridge")).toBe(true);
+      expect(workout.coverage).toBe("every");
+    }
+  });
+
+  it("prefers ordinary warm-ups and orders swaps by popularity after shared parts", () => {
+    const warmups = [
+      ex(["core_rectus", "core_transverse"], { id: "plank", name: "Plank", equipment: "bodyweight", logType: "timed" }),
+      ex(["core_rectus", "core_transverse"], { id: "dead-bug", name: "Dead Bug", equipment: "bodyweight", logType: "timed" }),
+      ex(["core_rectus", "core_transverse"], { id: "high-plank", name: "High Plank", equipment: "bodyweight", logType: "timed" }),
+      ex(["back_lower", "core_transverse"], { id: "bird-dog", name: "Bird-Dog", equipment: "bodyweight", logType: "timed" }),
+      ex(["core_rectus", "core_transverse"], { id: "ring-plank", name: "Ring Plank", equipment: "other", logType: "timed", difficulty: "advanced" }),
+      ex(["core_rectus", "core_transverse"], { id: "balance-dome-plank", name: "Balance Dome Plank", equipment: "other", logType: "timed" }),
+    ];
+    const coreParts = partsForFocus(["core"]);
+    const coreLibrary = [...coreParts.flatMap((part) => [ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" }), ex([part], { equipment: "machine" })]), ...warmups];
+    const { workouts } = buildMatches({ ...base, focus: ["core"], level: "advanced", library: coreLibrary });
+    expect(workouts.length).toBeGreaterThan(0);
+    for (const workout of workouts) expect(workout.warmup.every((move) => exercisePopularity(move.exerciseId) !== "niche")).toBe(true);
+
+    const current = ex(["glutes_max"], { id: "glute-bridge", name: "Glute Bridge", equipment: "bodyweight" });
+    const swaps = matchSwapOptions(current, [
+      current,
+      nicheFixtures[0]!,
+      ex(["glutes_max"], { id: "single-leg-glute-bridge", name: "Single Leg Glute Bridge", equipment: "bodyweight" }),
+      ex(["glutes_max", "glutes_medius"], { id: "hip-thrust", name: "Barbell Hip Thrust", equipment: "barbell" }),
+    ], ["gym"]);
+    expect(swaps.map((move) => move.id)).toEqual(["hip-thrust", "single-leg-glute-bridge", "thoracic-bridge"]);
   });
 });
 
