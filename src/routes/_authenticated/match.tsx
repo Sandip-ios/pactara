@@ -1,6 +1,9 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { MatchFlow, type MatchStep } from "@/components/redesign/match/MatchFlow";
+import { useEffect } from "react";
+import { WORKOUT_MATCH_INTRO } from "@/lib/feature-intro";
+import { useMarkFeatureIntroSeen } from "@/components/redesign/intro/FeatureIntro";
 import { isFocusKey, type FocusKey } from "@/lib/workout-match";
 
 type MatchSearch = { step?: MatchStep; focus?: string; edit?: string };
@@ -29,6 +32,12 @@ function MatchRoute() {
   const { step, focus, edit } = Route.useSearch();
   const version = useAppVersion();
   const { isLoading } = useAppPrefs();
+  const markIntroSeen = useMarkFeatureIntroSeen();
+  // Finding Match on your own means its intro sheet never needs to show.
+  useEffect(() => {
+    if (!isLoading && version === "new") markIntroSeen(WORKOUT_MATCH_INTRO);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, version]);
   if (isLoading) return null;
   // New version only.
   if (version !== "new") return <Navigate to="/home" />;

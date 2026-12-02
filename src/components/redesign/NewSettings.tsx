@@ -12,6 +12,7 @@ import { OnboardingSheet } from "@/components/OnboardingSheet";
 import { useAppleHealth } from "@/lib/use-apple-health";
 import { SwitchToClassicSheet } from "./SwitchToClassicSheet";
 import { WhatsNewScreen } from "./WhatsNewScreen";
+import { WorkoutMatchIntroSheet } from "./intro/WorkoutMatchIntroSheet";
 import { usePushPermission } from "@/lib/use-push-permission";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 
@@ -29,6 +30,7 @@ export function NewSettings() {
   const notifOff = push.native && push.permission === "denied";
   const [showGuide, setShowGuide] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [showMatchIntro, setShowMatchIntro] = useState(false);
   const [showSwitch, setShowSwitch] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -108,6 +110,7 @@ export function NewSettings() {
       <Section label="HELP">
         <Row icon={p(CircleHelp)} title="How Pactara works" subtitle="A quick guide to the app" onClick={() => setShowGuide(true)} />
         <Row icon={p(Sparkles)} title="What's new" subtitle="The latest in Pactara" onClick={() => setShowWhatsNew(true)} />
+        <Row icon={p(Heart)} title="Workout Match" subtitle="Swipe to find today's workout" onClick={() => setShowMatchIntro(true)} />
         <Row icon={p(Shield)} title="Community guidelines" subtitle="How we keep Pactara safe and kind" onClick={() => navigate({ to: "/support" })} />
         <Row icon={tile(<LogOut size={18} style={{ color: MUTED }} />, GRAY_SOFT)} title="Sign out" onClick={signOut} noChevron />
       </Section>
@@ -149,6 +152,7 @@ export function NewSettings() {
       {showGuide && <OnboardingSheet firstName="" onClose={() => setShowGuide(false)} />}
       <SwitchToClassicSheet open={showSwitch} onOpenChange={setShowSwitch} />
       {showWhatsNew && <WhatsNewScreen onClose={() => setShowWhatsNew(false)} />}
+      <WorkoutMatchIntroSheet open={showMatchIntro} onOpenChange={setShowMatchIntro} />
     </div>
   );
 }

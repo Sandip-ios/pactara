@@ -31,6 +31,7 @@ import { MatchEntryCard } from "./match/MatchEntryCard";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
+import { WorkoutMatchIntroOnHome } from "./intro/WorkoutMatchIntroSheet";
 
 export function NewHome() {
   const navigate = useNavigate();
@@ -167,6 +168,7 @@ export function NewHome() {
       {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
       <WidgetPromptSheet />
+      <WorkoutMatchIntroOnHome />
     </div>
   );
 }
