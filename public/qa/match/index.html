@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workout Match QA screens</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px 64px;
+        background: #f4f4f5;
+        color: #18181b;
+        font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 auto 4px;
+        max-width: 390px;
+      }
+      p.note {
+        margin: 0 auto 24px;
+        max-width: 390px;
+        color: #71717a;
+        font-size: 12px;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+      figure {
+        margin: 0;
+        width: 390px;
+        max-width: 100%;
+      }
+      figcaption {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: #52525b;
+        margin-bottom: 6px;
+        word-break: break-all;
+      }
+      figure img {
+        display: block;
+        width: 390px;
+        max-width: 100%;
+        height: auto;
+        border: 1px solid #d4d4d8;
+        border-radius: 10px;
+        background: #fff;
+      }
+      .status {
+        width: 390px;
+        max-width: 100%;
+        padding: 10px 12px;
+        border: 1px dashed #a1a1aa;
+        border-radius: 10px;
+        background: #fafafa;
+        color: #52525b;
+        font-size: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #09090b;
+          color: #fafafa;
+        }
+        p.note {
+          color: #a1a1aa;
+        }
+        figcaption {
+          color: #a1a1aa;
+        }
+        figure img {
+          border-color: #3f3f46;
+        }
+        .status {
+          border-color: #52525b;
+          background: #18181b;
+          color: #a1a1aa;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Workout Match QA screens</h1>
+    <p class="note">
+      Base64 JPEG text files in this folder, rendered in order at 390px wide.
+    </p>
+    <main id="screens"></main>
+
+    <script>
+      (function () {
+        var NAMES = [
+          "home-entry",
+          "setup-1-equipment",
+          "setup-2-level",
+          "setup-3-goal",
+          "focus",
+          "time",
+          "loading",
+          "deck-top",
+          "deck-scrolled",
+          "swipe-right",
+          "match-screen",
+          "end-of-deck",
+          "not-enough-matches",
+          "exercise-swap-in",
+          "workout-after-swap",
+        ];
+
+        var host = document.getElementById("screens");
+
+        function row(name) {
+          var figure = document.createElement("figure");
+          var caption = document.createElement("figcaption");
+          caption.textContent = name + ".jpg.b64";
+          var img = document.createElement("img");
+          img.alt = name;
+          img.decoding = "async";
+          var status = document.createElement("div");
+          status.className = "status";
+          status.textContent = "loading…";
+          figure.appendChild(caption);
+          figure.appendChild(status);
+          host.appendChild(figure);
+          return { figure: figure, img: img, status: status };
+        }
+
+        function show(rows, name) {
+          rows.figure.removeChild(rows.status);
+          rows.figure.appendChild(rows.img);
+        }
+
+        function fail(rows, name, message) {
+          rows.status.textContent = name + ".jpg.b64 — " + message;
+        }
+
+        function toDataUrl(text) {
+          var body = text
+            .replace(/^data:[^,]*,/i, "")
+            .replace(/\s+/g, "");
+          if (!body) return "";
+          return "data:image/jpeg;base64," + body;
+        }
+
+        function loadOne(name) {
+          var rows = row(name);
+          return fetch(name + ".jpg.b64", { cache: "no-store" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              return res.text();
+            })
+            .then(function (text) {
+              var url = toDataUrl(text);
+              if (!url) throw new Error("empty file");
+              return new Promise(function (resolve, reject) {
+                rows.img.onload = function () {
+                  show(rows, name);
+                  resolve();
+                };
+                rows.img.onerror = function () {
+                  reject(new Error("not a readable jpeg"));
+                };
+                rows.img.src = url;
+              });
+            })
+            .catch(function (err) {
+              fail(rows, name, err.message || "could not load");
+            });
+        }
+
+        NAMES.reduce(
+          function (chain, name) {
+            return chain.then(function () {
+              return loadOne(name);
+            });
+          },
+          Promise.resolve()
+        );
+      })();
+    </script>
+  </body>
+</html>
