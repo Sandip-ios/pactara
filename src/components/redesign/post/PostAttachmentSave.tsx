@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPostAttachmentSaved, togglePostAttachment } from "@/lib/post-attachment.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
 import { newToast } from "../new-toast";
 import { getCheckInWorkout, toggleCheckInWorkout } from "@/lib/checkin-workout.functions";
-export function PostAttachmentSave({ postId, kind, checkIn = false }: { postId: string; kind: "workout" | "meal"; checkIn?: boolean }) {
+export function PostAttachmentSave({ postId, kind, checkIn = false, variant = "compact", onOpenSaved }: { postId: string; kind: "workout" | "meal"; checkIn?: boolean; variant?: "compact" | "sheet"; onOpenSaved?: () => void }) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const get = useServerFn(getPostAttachmentSaved);
   const toggle = useServerFn(togglePostAttachment);
@@ -53,13 +55,20 @@ export function PostAttachmentSave({ postId, kind, checkIn = false }: { postId: 
       disabled={busy || saved.isPending || saved.isError}
       onClick={(e) => {
         e.stopPropagation();
+        if (variant === "sheet" && added) {
+          onOpenSaved?.();
+          void navigate({ to: "/workouts" });
+          return;
+        }
         void run();
       }}
       aria-pressed={added}
-      className={`new-post-section-save ${kind} ${added ? "added" : ""}`}
+      className={variant === "sheet"
+        ? `flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-full text-[16px] font-bold [&_svg]:size-[18px] ${added ? "bg-[var(--new-profile-plan-current)] text-[var(--new-purple-text)] hover:bg-[var(--new-profile-plan-current)] hover:text-[var(--new-purple-text)]" : "bg-[var(--new-purple)] text-[var(--new-white)] hover:bg-[var(--new-purple)] hover:text-[var(--new-white)]"}`
+        : `new-post-section-save ${kind} ${added ? "added" : ""}`}
     >
       {added ? <Check size={16} /> : <Plus size={16} />}{" "}
-      {added ? "Added" : `Add to my ${kind === "workout" ? "workouts" : "meals"}`}
+      {variant === "sheet" ? (added ? "Saved · Open in Workouts" : busy ? "Saving…" : "Save to my workouts") : added ? "Added" : `Add to my ${kind === "workout" ? "workouts" : "meals"}`}
     </Button>
   );
 }

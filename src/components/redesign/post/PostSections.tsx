@@ -86,7 +86,7 @@ export function PostWorkoutCard({
         isMine={isMine}
         planSlug={checkIn?.planSlug ?? null}
         detail={checkIn?.detail ?? postWorkoutDetail(workout, isMine)}
-        attachmentAction={action}
+        attachmentAction={postSectionCanSave(isMine) ? <PostAttachmentSave postId={postId} kind="workout" checkIn={!!checkIn} variant="sheet" onOpenSaved={() => setOpen(false)} /> : null}
       />
     </>
   );

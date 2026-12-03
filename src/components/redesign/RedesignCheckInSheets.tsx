@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getWorkoutDetail, type WorkoutDetail } from "@/lib/lifts.functions";
 import { saveCrewWorkout } from "@/lib/workout-share.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
@@ -50,7 +51,10 @@ function PrChip({ text }: { text: string }) {
   );
 }
 
-function CloseButton({ onClose }: { onClose: () => void }) {
+function CloseButton({ onClose, workout = false }: { onClose: () => void; workout?: boolean }) {
+  if (workout) return (
+    <Button type="button" variant="ghost" onClick={onClose} className="h-[52px] w-full shrink-0 rounded-full border-[1.5px] border-[var(--new-header-border)] bg-[var(--new-white)] text-[15px] font-bold text-[var(--new-ink-deep)] hover:bg-[var(--new-white)] hover:text-[var(--new-ink-deep)]">Close</Button>
+  );
   return (
     <button type="button" onClick={onClose} className="mt-2.5 h-12 w-full shrink-0 rounded-full bg-white text-[15px] font-bold" style={{ border: `1.5px solid ${LINE}`, color: INK }}>
       Close
@@ -140,41 +144,40 @@ export function RedesignWorkoutSheet({
           </ul>
         ) : null}
         <div className="mt-4">
-          {attachmentAction}
-          {canSave && hasWeightedExercise(exercises) && (
+          {(canSave || attachmentAction) && hasWeightedExercise(exercises) && (
             <p className="mb-2.5 text-center text-[12px]" style={{ color: NOTE }}>Your weights fill in from your own history.</p>
           )}
+          <div className="flex flex-col gap-2.5">
+          {attachmentAction}
           {canSave && (saved ? (
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => { onOpenChange(false); void navigate({ to: "/workouts" }); }}
-              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-bold"
-              style={{ background: "#EDE9FE", color: "#6D28D9" }}
+              className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--new-profile-plan-current)] text-[16px] font-bold text-[var(--new-purple-text)] hover:bg-[var(--new-profile-plan-current)] hover:text-[var(--new-purple-text)] [&_svg]:size-[18px]"
             >
               <Check size={18} aria-hidden /> Saved · Open in Workouts
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="ghost"
               type="button"
               disabled={saving}
               onClick={() => void save()}
-              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-bold text-white disabled:opacity-70"
-              style={{ background: "#7C3AED" }}
+              className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--new-purple)] text-[16px] font-bold text-[var(--new-white)] hover:bg-[var(--new-purple)] hover:text-[var(--new-white)] disabled:opacity-70 [&_svg]:size-[18px]"
             >
               <Plus size={18} aria-hidden /> {saving ? "Saving…" : "Save to my workouts"}
-            </button>
+            </Button>
           ))}
           {card.kind === "plan" && planSlug && (
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => { onOpenChange(false); void navigate({ to: "/plans/$slug", params: { slug: planSlug } }); }}
-              className="flex h-[52px] w-full items-center justify-center rounded-full text-[16px] font-bold"
-              style={{ background: "#EDE9FE", color: "#6D28D9" }}
+              className="flex h-[52px] w-full shrink-0 items-center justify-center rounded-full bg-[var(--new-profile-plan-current)] text-[16px] font-bold text-[var(--new-purple-text)] hover:bg-[var(--new-profile-plan-current)] hover:text-[var(--new-purple-text)]"
             >
               View plan
-            </button>
+            </Button>
           )}
-          <CloseButton onClose={() => onOpenChange(false)} />
+          <CloseButton workout onClose={() => onOpenChange(false)} />
+          </div>
         </div>
       </div>
     </NewSheet>
