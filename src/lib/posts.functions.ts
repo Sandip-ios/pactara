@@ -486,6 +486,13 @@ async function notifySocialComment(actorId: string, postId: string, parentId: st
   }
 }
 
+/** Activity read state for library-post rows, shared with markNotificationsRead's notification_reads keys. */
+async function readActivityKeys(client: unknown, userId: string, keys: string[]): Promise<Set<string>> {
+  if (!keys.length) return new Set();
+  const { data } = await sb(client as never).from("notification_reads").select("item_key").eq("user_id", userId).in("item_key", keys.slice(0, 300));
+  return new Set(((data ?? []) as Row[]).map((r) => r["item_key"] as string));
+}
+
 /** Activity rows for comments on my library posts and replies to my comments, read live so deleted comments drop out. */
 export const getSocialCommentActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -539,6 +546,7 @@ export const getSocialCommentActivity = createServerFn({ method: "GET" })
       signFeedMedia(supabaseAdmin, [...firstItem.values()].map(thumb).filter((p): p is string => !!p), "posts"),
       signAvatarThumbs(supabaseAdmin, ((actors ?? []) as Row[]).map((a) => a["avatar_url"] as string | null)),
     ]);
+    const readSet = await readActivityKeys(context.supabase, me, rows.map(({ c }) => `social-comment:${c["id"] as string}`));
     return rows.flatMap(({ c, kind }) => {
       const postId = c["post_id"] as string;
       const a = byActor.get(c["user_id"] as string);
@@ -547,7 +555,7 @@ export const getSocialCommentActivity = createServerFn({ method: "GET" })
       const path = thumb(item);
       const av = (a["avatar_url"] as string | null) ?? null;
       return [{
-        key: `social-comment:${c["id"] as string}`, kind, postId, commentId: c["id"] as string, actorId: a["id"] as string,
+        key: `social-comment:${c["id"] as string}`, kind, read: readSet.has(`social-comment:${c["id"] as string}`), postId, commentId: c["id"] as string, actorId: a["id"] as string,
         actorName: ((a["name"] as string | null) ?? "").trim() || (a["username"] as string | null) || "Someone",
         avatar: av ? (av.startsWith("http") ? av : avatars.get(av) ?? null) : null,
         createdAt: c["created_at"] as string,
@@ -688,6 +696,7 @@ export const getTagActivity = createServerFn({ method: "GET" })
     const thumbPaths = [...firstItem.values()].map((i) => (i["kind"] === "video" ? i["poster_path"] : i["path"]) as string | null).filter((p): p is string => !!p);
     const { signFeedMedia } = await import("./media-urls");
     const [signed, avatars] = await Promise.all([signFeedMedia(supabase, thumbPaths, "posts"), signAvatarThumbs(supabaseAdmin, ((authors ?? []) as Row[]).map((a) => a["avatar_url"] as string | null))]);
+    const readSet = await readActivityKeys(context.supabase, context.userId, ids.map((id) => `tag:${id}`));
     return ((tags ?? []) as Row[]).flatMap((t) => {
       const postId = t["post_id"] as string;
       const authorId = live.get(postId);
@@ -697,7 +706,7 @@ export const getTagActivity = createServerFn({ method: "GET" })
       const path = item ? ((item["kind"] === "video" ? item["poster_path"] : item["path"]) as string | null) : null;
       const av = (a["avatar_url"] as string | null) ?? null;
       return [{
-        key: `tag:${postId}`, postId, actorId: authorId,
+        key: `tag:${postId}`, read: readSet.has(`tag:${postId}`), postId, actorId: authorId,
         actorName: ((a["name"] as string | null) ?? "").trim() || (a["username"] as string | null) || "Someone",
         avatar: av ? (av.startsWith("http") ? av : avatars.get(av) ?? null) : null,
         createdAt: t["created_at"] as string,

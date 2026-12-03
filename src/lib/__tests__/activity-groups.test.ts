@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupActivityRows, type ActivityRow } from '../activity-groups';
+import { ACTIVITY_BADGES, activityRowSection, groupActivityRows, type ActivityRow } from '../activity-groups';
+import type { ActivityDeepLinkKind } from '../activity-deeplink';
 
 const now = new Date('2026-11-26T12:00:00Z');
 function row(key: string, actorId: string, overrides: Partial<ActivityRow> = {}): ActivityRow {
@@ -93,5 +94,48 @@ describe('new-version Activity grouping', () => {
       row('b', 'maya', { kind: 'comment', text: 'commented on your check-in', commentId: 'two' }),
     ], now);
     expect(result).toHaveLength(2);
+  });
+});
+
+describe('Activity NEW section, messages and badges', () => {
+  it('never merges a new row with an old one, and groups inside NEW separately', () => {
+    const result = groupActivityRows([
+      row('n1', 'maya', { isNew: true, createdAt: '2026-11-26T11:10:00Z' }),
+      row('n2', 'alex', { isNew: true, createdAt: '2026-11-26T11:20:00Z' }),
+      row('o1', 'sam', { createdAt: '2026-11-26T10:00:00Z' }),
+    ], now);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ key: 'group:n2|n1', isNew: true });
+    expect(result[1]).toMatchObject({ key: 'o1', grouped: false });
+    expect(activityRowSection(result[0]!, now)).toBe('NEW');
+    expect(activityRowSection(result[1]!, now)).toBe('TODAY');
+  });
+
+  const msg = (key: string, actorId: string, groupId: string, minute: number, overrides: Partial<ActivityRow> = {}) =>
+    row(key, actorId, { kind: 'message', groupId, groupName: groupId === 'crew' ? 'FitFam' : 'Runners', postId: null, media: null, text: 'sent a message', createdAt: `2026-11-26T11:${String(minute).padStart(2, '0')}:00Z`, ...overrides });
+
+  it('groups messages per crew per section with sender and message counts', () => {
+    const result = groupActivityRows([
+      msg('a', 'maya', 'crew', 1), msg('b', 'alex', 'crew', 2), msg('c', 'sam', 'crew', 3), msg('d', 'sam', 'crew', 4),
+      msg('e', 'maya', 'run', 5), msg('f', 'maya', 'run', 6),
+      msg('g', 'jo', 'run', 7, { isNew: true }),
+    ], now);
+    const texts = result.map(r => r.grouped ? r.groupText : `${r.name} ${r.text}`);
+    expect(texts).toEqual([
+      'JO sent a message in Runners',
+      'MAYA sent 2 messages in Runners',
+      'SAM and 2 others sent 4 messages in FitFam',
+    ]);
+    expect(result[2]?.key).toBe('group:d|c|b|a');
+  });
+
+  it('has a badge decision for every Activity kind', () => {
+    const kinds: ActivityDeepLinkKind[] = ['comment', 'reply', 'comment_like', 'reaction', 'checkin', 'nudge', 'reminder', 'crew_request', 'crew_approved', 'pact_signed', 'pact_restart', 'pact_complete', 'join', 'milestone', 'follow', 'follow_request', 'follow_accepted', 'message', 'plan_invite', 'tag', 'post_comment'];
+    expect(Object.keys(ACTIVITY_BADGES).sort()).toEqual([...kinds].sort());
+    expect(ACTIVITY_BADGES.message).toEqual({ color: '#7C3AED', icon: 'message', filled: true });
+    expect(ACTIVITY_BADGES.comment_like).toEqual({ color: '#EF4444', icon: 'heart', filled: true });
+    expect(ACTIVITY_BADGES.checkin?.color).toBe('#22C55E');
+    expect(ACTIVITY_BADGES.follow_accepted?.icon).toBe('check');
+    for (const k of ['reminder', 'crew_approved', 'pact_complete'] as const) expect(ACTIVITY_BADGES[k]).toBeNull();
   });
 });

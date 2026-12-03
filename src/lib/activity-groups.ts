@@ -8,7 +8,48 @@ export type ActivityRow = {
   /** New version: the exact check-in a cheer or reply belongs to. */
   checkInId?: string | null;
   media: string | null; mediaKind: string | null; canFollow: boolean; canCheckIn: boolean; relationship: string;
+  /** Unread when Activity opened; stays in the NEW section for the whole visit. */
+  isNew?: boolean;
 };
+
+export type ActivitySectionLabel = 'NEW' | 'TODAY' | 'THIS WEEK' | 'EARLIER';
+
+/** NEW wins over the time sections, so new and old rows never share a section or a group. */
+export function activityRowSection(row: Pick<ActivityRow, 'createdAt' | 'isNew'>, now = new Date()): ActivitySectionLabel {
+  return row.isNew ? 'NEW' : activitySection(row.createdAt, now);
+}
+
+export type ActivityBadgeIcon = 'message' | 'heart' | 'flame' | 'zap' | 'hand' | 'plus' | 'check' | 'sparkles' | 'rotate' | 'dumbbell' | 'at' | 'trophy';
+export type ActivityBadge = { color: string; icon: ActivityBadgeIcon; filled: boolean };
+
+const badge = (color: string, icon: ActivityBadgeIcon, filled = false): ActivityBadge => ({ color, icon, filled });
+
+/** Avatar type badge per kind; null means no badge (system circles and request rows). */
+export const ACTIVITY_BADGES: Record<ActivityDeepLinkKind, ActivityBadge | null> = {
+  message: badge('#7C3AED', 'message', true),
+  comment: badge('#3B82F6', 'message'),
+  reply: badge('#3B82F6', 'message'),
+  post_comment: badge('#3B82F6', 'message'),
+  comment_like: badge('#EF4444', 'heart', true),
+  reaction: badge('#F59E0B', 'flame'),
+  checkin: badge('#22C55E', 'zap', true),
+  nudge: badge('#EA580C', 'hand'),
+  join: badge('#0EA5E9', 'plus'),
+  follow: badge('#0EA5E9', 'plus'),
+  follow_accepted: badge('#0EA5E9', 'check'),
+  pact_signed: badge('#7C3AED', 'sparkles'),
+  pact_restart: badge('#7C3AED', 'rotate'),
+  plan_invite: badge('#7C3AED', 'dumbbell'),
+  tag: badge('#7C3AED', 'at'),
+  milestone: badge('#D97706', 'trophy'),
+  reminder: null,
+  crew_approved: null,
+  pact_complete: null,
+  crew_request: null,
+  follow_request: null,
+};
+
+export const ACTIVITY_SYSTEM_KINDS = ['reminder', 'crew_approved', 'pact_complete'] as const;
 
 export type ActivityActor = { id: string; name: string; avatar: string | null };
 export type ActivityDisplayRow = ActivityRow & {
@@ -40,7 +81,8 @@ function peopleLabel(actors: ActivityActor[]) {
 }
 
 function peopleBucket(row: ActivityRow, now: Date): string | null {
-  const section = activitySection(row.createdAt, now);
+  const section = activityRowSection(row, now);
+  if (row.kind === 'message' && row.groupId) return `${section}:message:${row.groupId}`;
   if (row.kind === 'follow') return `${section}:follow`;
   if (['checkin', 'join', 'pact_signed'].includes(row.kind) && row.groupId) return `${section}:${row.kind}:${row.groupId}:${localDay(row.createdAt)}`;
   if ((row.kind === 'reaction' || row.kind === 'comment') && row.postId) return `${section}:${row.kind}:${row.postId}${row.checkInId ? `:${row.checkInId}` : ''}`;
@@ -53,6 +95,15 @@ function grouped(rows: ActivityRow[], groupKind: 'people' | 'posts'): ActivityDi
   const postCount = new Set(rows.map(row => row.postId)).size;
   const actorLabel = peopleLabel(actors);
   let groupText: string;
+  if (latest.kind === 'message') {
+    const label = actors.length === 1 ? latest.name : `${latest.name} and ${actors.length - 1} ${actors.length === 2 ? 'other' : 'others'}`;
+    groupText = `${label} sent ${rows.length} messages in ${latest.groupName}`;
+    return {
+      ...latest, key: `group:${rows.map(row => row.key).join('|')}`, read: rows.every(row => row.read),
+      canFollow: false, canCheckIn: false, relationship: 'none', grouped: true, groupKind: 'people',
+      groupText, groupActorLabel: label, actors,
+    };
+  }
   if (groupKind === 'posts') {
     groupText = `${latest.name} ${latest.kind === 'reaction' ? 'reacted to' : 'commented on'} ${postCount} of your check-ins`;
   } else if (latest.kind === 'follow') {
@@ -82,6 +133,7 @@ function grouped(rows: ActivityRow[], groupKind: 'people' | 'posts'): ActivityDi
 }
 
 function single(row: ActivityRow): ActivityDisplayRow {
+  if (row.kind === 'message' && row.groupName) row = { ...row, text: `sent a message in ${row.groupName}` };
   return { ...row, grouped: false, groupKind: null, groupText: null, groupActorLabel: null, actors: actorsFor([row]) };
 }
 
@@ -97,7 +149,7 @@ export function groupActivityRows(input: ActivityRow[], now = new Date()): Activ
     const bucket = peopleBucket(row, now);
     if (!bucket) continue;
     const matches = rows.filter(candidate => !used.has(candidate.key) && peopleBucket(candidate, now) === bucket);
-    if (actorsFor(matches).length < 2) continue;
+    if (row.kind === 'message' ? matches.length < 2 : actorsFor(matches).length < 2) continue;
     matches.forEach(candidate => used.add(candidate.key));
     output.push(grouped(matches, 'people'));
   }
@@ -107,7 +159,7 @@ export function groupActivityRows(input: ActivityRow[], now = new Date()): Activ
     if (used.has(row.key) || !row.postId || !['reaction', 'comment'].includes(row.kind) || !row.text.includes('your check-in')) continue;
     const matches = rows.filter(candidate => !used.has(candidate.key) && candidate.actorId === row.actorId && candidate.kind === row.kind
       && candidate.postId && candidate.text.includes('your check-in')
-      && activitySection(candidate.createdAt, now) === activitySection(row.createdAt, now));
+      && activityRowSection(candidate, now) === activityRowSection(row, now));
     if (new Set(matches.map(candidate => candidate.postId)).size < 2) continue;
     matches.forEach(candidate => used.add(candidate.key));
     output.push(grouped(matches, 'posts'));

@@ -3,13 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { ChevronRight, Flame, Image as ImageIcon, Play } from 'lucide-react';
+import { AtSign, Check, ChevronRight, Dumbbell, Flame, Hand, Heart, Image as ImageIcon, MessageCircle, Play, Plus, RotateCcw, Sparkles, Trophy, Zap, type LucideIcon } from 'lucide-react';
 import { newToastApi as toast } from "./new-toast";
 import { Button } from '@/components/ui/button';
 import { markNotificationsRead } from '@/lib/notifications.functions';
 import { followUser } from '@/lib/follows.functions';
-import { activityReadBatches, activitySection, activityTime, requestSummary } from '@/lib/profile-social';
-import { groupActivityRows, type ActivityDisplayRow, type ActivityRow } from '@/lib/activity-groups';
+import { activityReadBatches, activityTime, requestSummary } from '@/lib/profile-social';
+import { ACTIVITY_BADGES, activityRowSection, groupActivityRows, type ActivityBadgeIcon, type ActivityDisplayRow, type ActivityRow } from '@/lib/activity-groups';
 import { ACTIVITY_UNAVAILABLE, withActivityReturn, type ActivityDeepLinkKind } from '@/lib/activity-deeplink';
 import { resolveActivityDeepLink } from '@/lib/activity-deeplink.functions';
 import { syncAppBadge } from '@/lib/badge-client';
@@ -28,6 +28,24 @@ function ActivityCopy({ row }: { row: ActivityDisplayRow }) {
     : row.kind.startsWith('follow') ? row.text.replace(/^\S+\s+/, '') : row.text;
   const index = row.groupName ? text.indexOf(row.groupName) : -1;
   return <span>{!hideActor && <><strong>{actorLabel}</strong>{' '}</>}{index >= 0 ? <>{text.slice(0, index)}<strong>{row.groupName}</strong>{text.slice(index + row.groupName.length)}</> : text}</span>;
+}
+
+const BADGE_ICONS: Record<ActivityBadgeIcon, LucideIcon> = {
+  message: MessageCircle, heart: Heart, flame: Flame, zap: Zap, hand: Hand, plus: Plus, check: Check,
+  sparkles: Sparkles, rotate: RotateCcw, dumbbell: Dumbbell, at: AtSign, trophy: Trophy,
+};
+
+function TypeBadge({ kind }: { kind: ActivityDisplayRow['kind'] }) {
+  const badge = ACTIVITY_BADGES[kind];
+  if (!badge) return null;
+  const Icon = BADGE_ICONS[badge.icon];
+  return <span className="new-activity-badge" style={{ background: badge.color }} aria-hidden><Icon size={11} strokeWidth={2.5} fill={badge.filled ? 'currentColor' : 'none'} /></span>;
+}
+
+function SystemIcon({ kind }: { kind: ActivityDisplayRow['kind'] }) {
+  if (kind === 'crew_approved') return <span className="new-activity-icon" style={{ background: '#DCFCE7', color: '#16A34A' }}><Check size={20} /></span>;
+  if (kind === 'pact_complete') return <span className="new-activity-icon" style={{ background: '#FEF3C7', color: '#D97706' }}><Trophy size={20} /></span>;
+  return <span className="new-activity-icon"><Flame size={20} /></span>;
 }
 
 function ActivityThumbnail({ row, onOpen }: { row: ActivityDisplayRow; onOpen: () => void }) {
@@ -76,12 +94,16 @@ export function NewActivity() {
   const allRows: ActivityRow[] = [
     ...data.crew.map(i => ({ key: i.key, kind: i.kind, actorId: i.actorId, name: i.actorName, avatar: i.actorAvatarUrl, text: i.text, createdAt: i.createdAt, read: i.read, groupId: i.groupId, groupName: i.groupName, postId: i.postId, commentId: i.commentId, checkInId: i.checkInId ?? null, targetId: null, media: i.mediaUrl, mediaKind: i.mediaKind, canFollow: false, canCheckIn: false, relationship: 'none' })),
     ...data.follows.map(i => ({ ...i, kind: i.kind as ActivityDeepLinkKind, name: i.actorName, groupId: null, groupName: '', postId: null, commentId: null, targetId: null, media: null, mediaKind: null, canCheckIn: false })),
-    ...data.tags.map(i => ({ key: i.key, kind: 'tag' as const, actorId: i.actorId, name: i.actorName, avatar: i.avatar, text: 'tagged you in a post', createdAt: i.createdAt, read: true, groupId: null, groupName: '', postId: i.postId, commentId: null, checkInId: null, targetId: null, media: i.media, mediaKind: i.mediaKind, canFollow: false, canCheckIn: false, relationship: 'none' })),
-    ...data.postComments.map(i => ({ key: i.key, kind: 'post_comment' as const, actorId: i.actorId, name: i.actorName, avatar: i.avatar, text: socialCommentActivityText(i.kind), createdAt: i.createdAt, read: true, groupId: null, groupName: '', postId: i.postId, commentId: i.commentId, checkInId: null, targetId: null, media: i.media, mediaKind: i.mediaKind, canFollow: false, canCheckIn: false, relationship: 'none' })),
+    ...data.tags.map(i => ({ key: i.key, kind: 'tag' as const, actorId: i.actorId, name: i.actorName, avatar: i.avatar, text: 'tagged you in a post', createdAt: i.createdAt, read: i.read, groupId: null, groupName: '', postId: i.postId, commentId: null, checkInId: null, targetId: null, media: i.media, mediaKind: i.mediaKind, canFollow: false, canCheckIn: false, relationship: 'none' })),
+    ...data.postComments.map(i => ({ key: i.key, kind: 'post_comment' as const, actorId: i.actorId, name: i.actorName, avatar: i.avatar, text: socialCommentActivityText(i.kind), createdAt: i.createdAt, read: i.read, groupId: null, groupName: '', postId: i.postId, commentId: i.commentId, checkInId: null, targetId: null, media: i.media, mediaKind: i.mediaKind, canFollow: false, canCheckIn: false, relationship: 'none' })),
     ...data.items.map(i => ({ ...i, name: i.actorName, postId: null, commentId: null, targetId: i.targetId ?? null, media: null, mediaKind: null, canFollow: false, relationship: 'none' })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   // Own actions and individual pending follow requests never show as rows; the summary row covers the latter.
-  const rows = groupActivityRows(allRows.filter(r => (r.actorId !== user.id || r.kind === 'reminder' || r.kind === 'pact_complete') && r.kind !== 'follow_request'));
+  // Snapshot what was unread on arrival, before the background mark-read flips it.
+  const newKeys = useRef<Set<string> | null>(null);
+  if (!newKeys.current) newKeys.current = new Set(allRows.filter(r => !r.read).map(r => r.key));
+  const seenNew = newKeys.current;
+  const rows = groupActivityRows(allRows.map(r => ({ ...r, isNew: seenNew.has(r.key) })).filter(r => (r.actorId !== user.id || r.kind === 'reminder' || r.kind === 'pact_complete') && r.kind !== 'follow_request'));
   const unread = allRows.filter(i => !i.read).map(i => i.key).join('|');
   useEffect(() => {
     const keys = unread.split('|').filter(key => key && !submitted.current.has(key));
@@ -146,16 +168,16 @@ export function NewActivity() {
       <span className="new-social-person-copy"><strong>Follow requests</strong><small>{requestSummary(firstPending.name.trim().split(/\s+/)[0] || firstPending.username || 'Member', data.pendingCount)}</small></span><span className="new-activity-dot" /><ChevronRight size={20} className="text-[var(--new-chevron)]" />
     </Button>}
     {!rows.length && <p className="new-social-empty">No activity yet.</p>}
-    {(['TODAY', 'THIS WEEK', 'EARLIER'] as const).map(section => {
-      const items = rows.filter(i => activitySection(i.createdAt) === section);
+    {(['NEW', 'TODAY', 'THIS WEEK', 'EARLIER'] as const).map(section => {
+      const items = rows.filter(i => activityRowSection(i) === section);
       if (!items.length) return null;
-      return <section key={section}><h2 className="new-activity-section">{section}</h2>{items.map(row => <div className="new-activity-row" key={row.key}>
+      return <section key={section}><h2 className={`new-activity-section${section === 'NEW' ? ' is-new' : ''}`}>{section}</h2>{items.map(row => <div className={`new-activity-row${row.isNew ? ' is-new' : ''}`} key={row.key}>
         <div className="new-activity-content">
-          {row.kind === 'reminder'
-            ? <Button variant="ghost" className="new-activity-avatar" aria-label="Open check-in reminder" onClick={() => void open(row)}><span className="new-activity-icon"><Flame size={20} /></span></Button>
-            : row.groupKind === 'people'
-              ? <div className="new-activity-group-avatars">{row.actors.slice(0, 2).map(actor => <Button key={actor.id} variant="ghost" className="new-activity-group-avatar" aria-label={actor.id === user.id ? 'Your profile' : `${actor.name}'s profile`} onClick={() => void open(row, 'follow', actor.id, true)}><SocialAvatar url={actor.avatar} size={28} /></Button>)}</div>
-              : <Button variant="ghost" className="new-activity-avatar" aria-label={row.actorId === user.id ? 'Your profile' : `${row.name}'s profile`} onClick={() => void open(row, 'follow')}><SocialAvatar url={row.avatar} size={40} /></Button>}
+          {row.kind === 'reminder' || row.kind === 'crew_approved' || row.kind === 'pact_complete'
+            ? <Button variant="ghost" className="new-activity-avatar" aria-label={row.kind === 'reminder' ? 'Open check-in reminder' : 'Open'} onClick={() => void open(row)}><SystemIcon kind={row.kind} /></Button>
+            : row.groupKind === 'people' && row.kind !== 'message'
+              ? <div className="new-activity-group-avatars">{row.actors.slice(0, 2).map(actor => <Button key={actor.id} variant="ghost" className="new-activity-group-avatar" aria-label={actor.id === user.id ? 'Your profile' : `${actor.name}'s profile`} onClick={() => void open(row, 'follow', actor.id, true)}><SocialAvatar url={actor.avatar} size={28} /></Button>)}<TypeBadge kind={row.kind} /></div>
+              : <div className="new-activity-avatar-wrap"><Button variant="ghost" className="new-activity-avatar" aria-label={row.actorId === user.id ? 'Your profile' : `${row.name}'s profile`} onClick={() => void open(row, 'follow')}><SocialAvatar url={row.avatar} size={40} /></Button><TypeBadge kind={row.kind} /></div>}
           <Button variant="ghost" className="new-activity-open" disabled={opening === row.key} onClick={() => void open(row)}>
             <span className="new-activity-copy"><ActivityCopy row={row} /><small>{activityTime(row.createdAt)}{row.grouped && row.kind === 'checkin' ? ` · ${row.groupName}` : ''}</small></span>
           </Button>
@@ -174,9 +196,12 @@ export function NewActivity() {
               }}>Follow back</Button>
             : row.kind === 'reminder' && row.canCheckIn && row.groupId
               ? <Button variant="ghost" className="new-activity-pill soft" onClick={() => void open(row)}>Check in</Button>
-              : row.postId && (row.media || row.mediaKind === 'video')
-                ? <ActivityThumbnail row={row} onOpen={() => void open(row)} />
-                : null}
+              : row.kind === 'plan_invite'
+                ? <Button variant="ghost" className="new-activity-pill primary" onClick={() => void open(row)}>View</Button>
+                : row.postId && (row.media || row.mediaKind === 'video')
+                  ? <ActivityThumbnail row={row} onOpen={() => void open(row)} />
+                  : null}
+        {row.isNew && <span className="new-activity-dot" aria-label="New" />}
       </div>)}</section>;
     })}
   </div>;
