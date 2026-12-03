@@ -619,7 +619,9 @@ async function computeUnreadTotal(supabase: SupabaseClient, userId: string): Pro
   const visible = isNew ? lists.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 200) : lists.flat();
   const total = visible.filter(item => !read.has(item.key)).length;
   const { additionalActivityUnread } = await import('./profile-social.server');
-  return total + await additionalActivityUnread(supabase, read);
+  const { libraryActivityUnread } = await import('./library-activity.server');
+  const [extra, library] = await Promise.all([additionalActivityUnread(supabase, read), libraryActivityUnread(supabase, userId)]);
+  return total + extra + library;
 }
 
 /** New Activity's bell and native badge count the same visible notification window. */
