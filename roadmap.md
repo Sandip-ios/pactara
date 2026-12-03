@@ -1,3 +1,7 @@
+# Full 5-second check-in recordings
+- [x] Start the recording clock on MediaRecorder's start event with a one-second fallback; add a 400 ms new-version tail while preserving classic manual-stop limits.
+- [x] Five focused timing tests and typecheck pass; full suite: 2184 passed, 14 pre-existing blocked-word failures from unconfigured draft terms. Simulated 450 ms recorder delay held the visible countdown at zero and stopped 5400 ms after capture start; no browser errors, physical iPhone encoder duration unverified. No seed/migration changes or publication.
+
 # Workout Match announcement
 - [x] Schema-only atomic claims/private tickets and published-only delivery guard; no seed data or draft sends.
 - [x] Exact announcement copy, shared new-version rule, Match/push/account eligibility, local window and December 9 at 13:04 UTC cutoff.

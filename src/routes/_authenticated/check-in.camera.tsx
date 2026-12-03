@@ -8,6 +8,12 @@ import { cameraOpenedDirect, markCameraDirect } from "@/lib/active-workout";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewCheckInCameraControls } from "@/components/redesign/NewCheckInCameraControls";
 import { clearNewCheckIn, readNewCheckIn } from "@/lib/redesign-checkin";
+import {
+  NEW_CHECK_IN_TAIL_MS,
+  RECORDER_START_FALLBACK_MS,
+  recordingAutoStopDelayMs,
+  recordingElapsedSeconds,
+} from "@/lib/checkin-recording";
 
 const JAKARTA = "'Plus Jakarta Sans', Inter, system-ui, sans-serif";
 const PURPLE = "#7C3AED";
@@ -78,6 +84,7 @@ function VideoRecordScreen() {
   const startedAtRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const autoStopRef = useRef<number | null>(null);
+  const recorderStartFallbackRef = useRef<number | null>(null);
   const countdownTimeoutRef = useRef<number | null>(null);
   const recordingRef = useRef(false);
   const startingRef = useRef(false);
@@ -356,6 +363,21 @@ function VideoRecordScreen() {
     }
   };
 
+  const clearRecordingClock = () => {
+    if (recorderStartFallbackRef.current !== null) {
+      window.clearTimeout(recorderStartFallbackRef.current);
+      recorderStartFallbackRef.current = null;
+    }
+    if (autoStopRef.current !== null) {
+      window.clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -380,8 +402,7 @@ function VideoRecordScreen() {
     return () => {
       cancelled = true;
       mountedRef.current = false;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (autoStopRef.current) window.clearTimeout(autoStopRef.current);
+      clearRecordingClock();
       if (countdownTimeoutRef.current) window.clearTimeout(countdownTimeoutRef.current);
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
         try { recorderRef.current.stop(); } catch { /* noop */ }
@@ -525,10 +546,12 @@ function VideoRecordScreen() {
   };
 
   const tick = () => {
-    const secs = (Date.now() - startedAtRef.current) / 1000;
+    const secs = recordingElapsedSeconds(startedAtRef.current, Date.now(), maxSeconds);
     setElapsed(secs);
-    if (secs < maxSeconds) {
+    if (secs < maxSeconds && recordingRef.current) {
       rafRef.current = requestAnimationFrame(tick);
+    } else {
+      rafRef.current = null;
     }
   };
 
@@ -617,6 +640,7 @@ function VideoRecordScreen() {
       if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
     };
     rec.onerror = () => {
+      clearRecordingClock();
       recordingRef.current = false;
       setRecording(false);
       bakeCleanupRef.current?.();
@@ -640,13 +664,35 @@ function VideoRecordScreen() {
       stopStream();
       navigate({ to: "/check-in/notes" });
     };
+    clearRecordingClock();
     recorderRef.current = rec;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = 0;
     setElapsed(0);
     recordingRef.current = true;
     startingRef.current = false;
     setStarting(false);
     setRecording(true);
+
+    const beginRecordingClock = () => {
+      if (
+        startedAtRef.current !== 0
+        || !recordingRef.current
+        || recorderRef.current !== rec
+        || rec.state === "inactive"
+      ) return;
+      if (recorderStartFallbackRef.current !== null) {
+        window.clearTimeout(recorderStartFallbackRef.current);
+        recorderStartFallbackRef.current = null;
+      }
+      startedAtRef.current = Date.now();
+      rafRef.current = requestAnimationFrame(tick);
+      autoStopRef.current = window.setTimeout(() => {
+        stopRecording();
+      }, recordingAutoStopDelayMs(maxSeconds, version === "new" ? NEW_CHECK_IN_TAIL_MS : 0));
+    };
+    // iOS can spend several hundred ms preparing its encoder after start().
+    // Only the recorder's start event proves that capture has begun.
+    rec.onstart = beginRecordingClock;
     // Ask for regular fragments instead of leaving the whole recording in
     // Safari's encoder buffer. Some iOS versions otherwise finalize only the
     // first ~15-second MP4 fragment even though the recording UI reaches 60s.
@@ -655,6 +701,8 @@ function VideoRecordScreen() {
     try {
       rec.start(1000);
     } catch {
+      clearRecordingClock();
+      startedAtRef.current = 0;
       recordingRef.current = false;
       startingRef.current = false;
       setRecording(false);
@@ -665,21 +713,17 @@ function VideoRecordScreen() {
       setError("The video couldn't start recording. Tap record to try again.");
       return;
     }
-    rafRef.current = requestAnimationFrame(tick);
-    autoStopRef.current = window.setTimeout(() => {
-      stopRecording();
-    }, maxSeconds * 1000);
+    // A missing start event must not leave the recorder running forever.
+    if (startedAtRef.current === 0) {
+      recorderStartFallbackRef.current = window.setTimeout(
+        beginRecordingClock,
+        RECORDER_START_FALLBACK_MS,
+      );
+    }
   };
 
   const stopRecording = () => {
-    if (autoStopRef.current) {
-      window.clearTimeout(autoStopRef.current);
-      autoStopRef.current = null;
-    }
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
+    clearRecordingClock();
     recordingRef.current = false;
     setRecording(false);
     const rec = recorderRef.current;
@@ -738,8 +782,7 @@ function VideoRecordScreen() {
       countdownTimeoutRef.current = null;
     }
     setCountdownRemaining(null);
-    if (autoStopRef.current) window.clearTimeout(autoStopRef.current);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    clearRecordingClock();
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
       try {
         recorderRef.current.onstop = null;
