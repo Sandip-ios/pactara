@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { RefreshCw } from "lucide-react";
-import { pullDirection, shouldStartPull, type PullScroller } from "@/lib/pull-to-refresh";
+import { pullDirection, pullIconState, shouldStartPull, type PullScroller } from "@/lib/pull-to-refresh";
 import { readScrollLock } from "@/lib/status-bar-scroll";
 
 const PURPLE = "#7C3AED";
@@ -168,7 +168,7 @@ export function PullToRefresh({ onRefresh, children, scrollRef, className, conte
   const progress = Math.min(1, pull / THRESHOLD);
   const iconOpacity = refreshing ? 1 : Math.max(0.15, progress);
   const still = !!scrollRef && reduced;
-  const rotate = refreshing || still ? 0 : progress * 270;
+  const icon = pullIconState({ still, refreshing, progress });
   const transition = dragging ? "none" : "transform 260ms ease, opacity 200ms ease";
 
   return (
@@ -202,11 +202,11 @@ export function PullToRefresh({ onRefresh, children, scrollRef, className, conte
             alignItems: "center",
             justifyContent: "center",
             opacity: iconOpacity,
-            transform: `rotate(${rotate}deg)`,
+            transform: `rotate(${icon.rotate}deg)`,
             transition,
           }}
         >
-          <RefreshCw size={18} color={PURPLE} className={refreshing && !still ? "animate-spin" : ""} />
+          <RefreshCw size={18} color={PURPLE} className={icon.spin ? "animate-spin" : ""} />
         </div>
       </div>
 

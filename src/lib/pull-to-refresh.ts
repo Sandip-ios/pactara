@@ -42,6 +42,25 @@ export function pullDirection(dx: number, dy: number): "pending" | "pull" | "can
   return "pull";
 }
 
+export type PullIconInput = {
+  /** Reduced motion is on, on a new-design (scoped) page. */
+  still: boolean;
+  refreshing: boolean;
+  /** 0..1 pull progress while the finger is down. */
+  progress: number;
+};
+
+/**
+ * Indicator icon state. Under reduced motion the icon never follows the
+ * finger, but it still spins while the refresh is running so people can
+ * see that loading is happening.
+ */
+export function pullIconState(input: PullIconInput): { rotate: number; spin: boolean } {
+  if (input.refreshing) return { rotate: 0, spin: true };
+  if (input.still) return { rotate: 0, spin: false };
+  return { rotate: Math.min(1, Math.max(0, input.progress)) * 270, spin: false };
+}
+
 /** Refetch exactly these keys (prefix match) and wait until the data is back. */
 export function refetchKeys(qc: QueryClient, keys: QueryKey[]): Promise<unknown> {
   return Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
