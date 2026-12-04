@@ -186,6 +186,16 @@
 .new-activity-badge { position: absolute; right: -4px; bottom: -4px; z-index: 3; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid var(--new-white); border-radius: 50%; color: var(--new-white); pointer-events: none; }
 .new-activity-content { display: flex; flex: 1; min-width: 0; height: auto; gap: 12px; padding: 0; justify-content: flex-start; text-align: left; white-space: normal; border-radius: 0; }
 .new-activity-copy { min-width: 0; flex: 1; font-size: 15px; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+.new-activity-sk { display: block; flex-shrink: 0; background: #ECE8E3; animation: new-activity-pulse 1.4s ease-in-out infinite; }
+.new-activity-sk-label { display: block; width: 44px; height: 10px; border-radius: 5px; background: #DCD6CF; animation: new-activity-pulse 1.4s ease-in-out infinite; }
+.new-activity-sk-avatar { width: 40px; height: 40px; border-radius: 9999px; }
+.new-activity-sk-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 7px; }
+.new-activity-sk-line { height: 11px; border-radius: 6px; }
+.new-activity-sk-time { height: 8px; border-radius: 4px; }
+.new-activity-sk-thumb { width: 44px; height: 44px; border-radius: 10px; }
+.new-activity-sk-pill { width: 84px; height: 36px; border-radius: 9999px; }
+@keyframes new-activity-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .new-activity-sk, .new-activity-sk-label { animation: none; } }
 .new-activity-copy strong { font-weight: 700; }
 .new-activity-copy small { display: block; margin-top: 2px; font-size: 12px; color: var(--new-chevron); }
 .new-activity-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--new-profile-fire-bg); color: var(--new-orange-icon); }

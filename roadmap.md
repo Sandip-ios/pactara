@@ -511,3 +511,4 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Share search name candidates and muscle/angle ranking, plus the same card loader with exercise focus; preserve default ranking and explicit sorts, URL muscle selection and manual overrides. No design or database changes.
 - [x] 120 focused tests passed, including concrete count/order parity for abs, biceps, glutes, lats and a workout name, pagination, sorts and chip overrides; full suite 1866 passed / 179 skipped with database-writing tests disabled. Preview build OK. No database data added or changed.
 - [ ] Live signed-in Search → See all verification: blocked because this draft has no auth accounts; account/data creation was avoided for this no-database-change fix.
+- [x] Faster Search/Activity taps from Home: Activity loader prefetches without blocking, Activity loading placeholders, header Links with intent preload, idle preload of both routes; unpublished.

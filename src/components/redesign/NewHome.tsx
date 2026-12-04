@@ -1,7 +1,7 @@
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
-import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, Search } from "lucide-react";
@@ -37,6 +37,13 @@ import { WorkoutMatchIntroOnHome } from "./intro/WorkoutMatchIntroSheet";
 
 export function NewHome() {
   const navigate = useNavigate();
+  const router = useRouter();
+  // Warm the header destinations' code and data once Home is idle, so taps open instantly.
+  useEffect(() => {
+    const warm = () => { void router.preloadRoute({ to: "/groups" }).catch(() => {}); void router.preloadRoute({ to: "/activity" }).catch(() => {}); };
+    if (typeof window.requestIdleCallback === "function") { const id = window.requestIdleCallback(warm, { timeout: 3000 }); return () => window.cancelIdleCallback(id); }
+    const t = window.setTimeout(warm, 1500); return () => window.clearTimeout(t);
+  }, [router]);
   const queryClient = useQueryClient();
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   useStatusBarScrollToTop();
@@ -141,8 +148,8 @@ export function NewHome() {
       <header className="flex items-center justify-between bg-[var(--new-white)] px-5 pb-3 pt-new-top">
         <h1 className="text-[24px] font-extrabold tracking-[-0.5px]"><span className="text-[var(--new-purple-text)]">P</span>actara</h1>
         <div className="flex gap-2">
-          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Search" onClick={() => navigate({ to: "/groups" })}><Search className="!size-5" /></Button>
-          <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Activity" onClick={() => navigate({ to: "/activity" })}><Bell className="!size-5" />{(notifications?.total ?? 0) > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-[var(--new-red)]" />}</Button>
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Search" asChild><Link to="/groups"><Search className="!size-5" /></Link></Button>
+          <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Activity" asChild><Link to="/activity"><Bell className="!size-5" />{(notifications?.total ?? 0) > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-[var(--new-red)]" />}</Link></Button>
         </div>
       </header>
       <nav className="new-home-tabs" role="tablist" aria-label="Home feed">

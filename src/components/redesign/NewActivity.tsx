@@ -2,7 +2,7 @@ import { PullToRefresh } from '@/components/PullToRefresh';
 import { refetchKeys } from '@/lib/pull-to-refresh';
 import { socialCommentActivityText, socialCommentUrl } from '@/lib/social-comment-notify';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { AtSign, Check, ChevronRight, Dumbbell, Flame, Hand, Heart, Image as ImageIcon, MessageCircle, Play, Plus, RotateCcw, Sparkles, Trophy, Zap, type LucideIcon } from 'lucide-react';
@@ -56,8 +56,45 @@ function ActivityThumbnail({ row, onOpen }: { row: ActivityDisplayRow; onOpen: (
   return <Button variant="ghost" className="new-activity-thumbnail" aria-label={`Open ${row.name}'s post`} onClick={onOpen}>{hasImage ? <img src={row.media ?? ''} alt="" onError={() => setFailed(row.media)} /> : row.mediaKind === 'video' || row.media?.includes('.poster.jpg') ? <Play size={18} aria-hidden /> : <ImageIcon size={18} aria-hidden />}</Button>;
 }
 
+// Placeholder rows shown only while Activity has no cached list yet.
+const SKELETON_ROWS: { lines: [string, string]; time: string; side?: 'thumb' | 'pill' }[][] = [
+  [{ lines: ['78%', '46%'], time: '18%' }, { lines: ['64%', '38%'], time: '14%', side: 'thumb' }, { lines: ['82%', '52%'], time: '20%' }],
+  [{ lines: ['58%', '34%'], time: '16%', side: 'pill' }, { lines: ['72%', '44%'], time: '12%', side: 'thumb' }, { lines: ['86%', '50%'], time: '18%' }, { lines: ['66%', '40%'], time: '15%' }],
+];
+
+function ActivitySkeleton() {
+  return <div data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
+    <SocialHeader title="Activity" />
+    <div aria-busy="true" className="new-activity-skeleton">
+      <span className="sr-only">Loading activity</span>
+      {SKELETON_ROWS.map((group, g) => <section key={g} aria-hidden="true">
+        <div className="new-activity-section"><span className="new-activity-sk-label" /></div>
+        {group.map((row, r) => <div key={r} className="new-activity-row">
+          <span className="new-activity-sk new-activity-sk-avatar" />
+          <span className="new-activity-sk-copy">
+            <span className="new-activity-sk new-activity-sk-line" style={{ width: row.lines[0] }} />
+            <span className="new-activity-sk new-activity-sk-line" style={{ width: row.lines[1] }} />
+            <span className="new-activity-sk new-activity-sk-time" style={{ width: row.time }} />
+          </span>
+          {row.side === 'thumb' && <span className="new-activity-sk new-activity-sk-thumb" />}
+          {row.side === 'pill' && <span className="new-activity-sk new-activity-sk-pill" />}
+        </div>)}
+      </section>)}
+    </div>
+  </div>;
+}
+
+const useActivityQuery = () => useQuery(activityOptions);
+type ActivityData = NonNullable<ReturnType<typeof useActivityQuery>['data']>;
+
 export function NewActivity() {
-  const { data } = useSuspenseQuery(activityOptions);
+  const query = useActivityQuery();
+  if (query.data) return <ActivityList data={query.data} />;
+  if (query.error) throw query.error;
+  return <ActivitySkeleton />;
+}
+
+function ActivityList({ data }: { data: ActivityData }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
