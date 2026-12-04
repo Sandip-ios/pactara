@@ -1,9 +1,11 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
 import { DiscoverMealsRow } from "./DiscoverMeals";
 import { DiscoverMealPlansSection, PlanSectionTopCard } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Search, Sparkle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Plan } from "@/lib/workout-plans";
@@ -27,6 +29,7 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 const PURPLE = "var(--new-purple)";
 
 export function NewDiscover() {
+  const queryClient = useQueryClient();
   const mealsOn = useMealPlansEnabled();
   const scroll = useOpenAtTop();
   const navigate = useNavigate();
@@ -120,7 +123,7 @@ export function NewDiscover() {
       {focused ? (
         <DiscoverSearch query={query} onQuery={setQuery} plans={all} onWorkout={setOpened} />
       ) : (
-        <>
+        <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(queryClient, [["plans"], ["my-plans"], ["plan-quiz"], ["discover-plan-starts"], ["discover-workouts"], ["my-groups"], ["meal-discover"], ["plan-answers"], ["discover-meals"]])}>
           {layout.topPlacement === "above" && <div className="px-4 pt-4">
             {plans.isPending || mine.isPending || quiz.isPending ? (
               <div className="p5-skeleton h-[80px] animate-pulse" />
@@ -229,7 +232,7 @@ export function NewDiscover() {
             </section>
           )}
           <DiscoverMealsRow />
-        </>
+        </PullToRefresh>
       )}
       {opened && <DiscoverWorkoutSheet card={opened} onClose={() => setOpened(null)} />}
     </div>

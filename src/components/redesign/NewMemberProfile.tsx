@@ -1,3 +1,5 @@
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { refetchKeys } from '@/lib/pull-to-refresh';
 import { useState } from 'react';
 import { Navigate, useNavigate, useRouter } from '@tanstack/react-router';
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -164,6 +166,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
 
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
     <P51Header title={<span className="inline-flex max-w-full items-center gap-1">{profile.isPrivate && <Lock size={14} aria-label="Private account" className="shrink-0" />}<span className="truncate">{profile.username || first}</span></span>} left={<P51Back onClick={back} />} right={<P51More label={`Options for ${first}`} onClick={() => setSheet('menu')} />} />
+    <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-member-profile'], ['member-social-posts', profile.id], ['profile-checkins', profile.id], ['profile-workouts'], ['profile-plans'], ['profile-meal-plans'], ['profile-meals', profile.id], ...profile.sharedCrews.map(c => ['home-crew', c.id])])}>
     <section className="new-profile-identity">
       <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} label={first} /><P51Stats userId={profile.id} posts={profile.posts} followers={profile.followers} following={profile.following} listsOpen={canSeeLists} /></div>
       <div>
@@ -185,6 +188,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
       {tab === 'workouts' && <ProfileWorkoutsTab target={profile.id} />}
       {tab === 'meals' && <MealsTab own={false} target={profile.id} />}
     </>}
+    </PullToRefresh>
 
     <NewSheet open={sheet === 'menu'} onOpenChange={open => setSheet(open ? 'menu' : null)} title={`Options for ${first}`} hideTitle>
       <NewSheetRow title={`Report ${first}`} subtitle="Tell us what's going on. We review every report within 24 hours." leading={<NewSheetMenuIcon><Flag /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={openReport} />

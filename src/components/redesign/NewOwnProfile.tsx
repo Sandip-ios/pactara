@@ -1,3 +1,5 @@
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { refetchKeys } from '@/lib/pull-to-refresh';
 import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -28,6 +30,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
   const navigate = useNavigate();
   const { data: profile } = useSuspenseQuery(ownNewProfileOptions);
   const { data: posts } = useQuery({ queryKey: ['my-social-posts'], queryFn: () => getMySocialPosts(), staleTime: 30_000 });
+  const qc = useQueryClient();
   const scroll = useOpenAtTop();
   useStatusBarScrollToTop();
   const [menu, setMenu] = useState(false);
@@ -37,6 +40,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
   const go = (to: '/saved' | '/profile/privacy' | '/follow-requests' | '/account-settings/blocked' | '/account-settings') => { setMenu(false); void navigate({ to }); };
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
     <P51Header title={handle} left={null} right={<Button variant="ghost" className="p51-round" aria-label="Profile menu" onClick={() => setMenu(true)}><Menu size={22} /></Button>} />
+    <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-own-profile'], ['my-social-posts'], ['profile-checkins', 'me'], ['profile-workouts'], ['profile-plans'], ['profile-meal-plans'], ['my-meals']])}>
     <section className="new-profile-identity">
       <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} label="Your photo" /><P51Stats userId={profile.id} posts={posts?.length ?? 0} followers={profile.followers} following={profile.following} listsOpen /></div>
       <div>
@@ -56,6 +60,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
     {tab === 'posts' && <P51PostsGrid tiles={posts ? profileGridTiles(posts, 'Your post') : undefined} emptyBody="Your workouts, meals and photos show up here." />}
     {tab === 'workouts' && <ProfileWorkoutsTab />}
     {tab === 'meals' && <MealsTab own />}
+    </PullToRefresh>
     <NewSheet open={menu} onOpenChange={setMenu} title="Profile" hideTitle description="Your profile menu">
       <NewSheetRow simple className="border-b-0" title="Saved" leading={<Bookmark />} trailing={<NewSheetChevron />} onClick={() => go('/saved')} />
       <NewSheetRow simple className="border-b-0" title="Account privacy" leading={<Lock />} trailing={<><span className="text-[14px] font-normal text-[var(--new-muted)]">{profile.isPrivate ? 'Private' : 'Public'}</span><NewSheetChevron /></>} onClick={() => go('/profile/privacy')} />

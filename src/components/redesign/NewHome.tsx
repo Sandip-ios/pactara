@@ -1,3 +1,5 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -146,6 +148,7 @@ export function NewHome() {
       <nav className="new-home-tabs" role="tablist" aria-label="Home feed">
         {(["following", "for-you"] as const).map((value) => <Button key={value} variant="ghost" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{value === "following" ? "Following" : "For you"}</Button>)}
       </nav>
+      <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["new-activity-unread"], ["new-home-plan-status"], ["today-meal"], ["home-suggestions"], ["home-social-posts", tab]])}>
       <PostingStrip />
       {crewsQuery.data && <NewNotifBanner crewNames={crewsQuery.data.groups.map((group) => group.name)} />}
       {showHomeToday(tab) && (
@@ -167,6 +170,7 @@ export function NewHome() {
       {showHomeToday(tab) && <MatchEntryCard />}
       {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
+      </PullToRefresh>
       <WidgetPromptSheet />
       <WorkoutMatchIntroOnHome />
     </div>

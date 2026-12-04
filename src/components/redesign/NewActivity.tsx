@@ -1,3 +1,5 @@
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { refetchKeys } from '@/lib/pull-to-refresh';
 import { socialCommentActivityText, socialCommentUrl } from '@/lib/social-comment-notify';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -163,6 +165,7 @@ export function NewActivity() {
   const firstPending = data.pending[0];
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
     <SocialHeader title="Activity" />
+    <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-activity'], ['new-activity-unread'], ['unread-notification-count']])}>
     {data.isPrivate && firstPending && <Button variant="ghost" className="new-activity-requests" onClick={() => void navigate({ to: '/follow-requests' })}>
       <CrewAvatarOverlap members={data.pending.map(p => ({ id: p.id, name: p.name, avatarUrl: p.avatar, avatarColor: '' }))} size={32} limit={2} />
       <span className="new-social-person-copy"><strong>Follow requests</strong><small>{requestSummary(firstPending.name.trim().split(/\s+/)[0] || firstPending.username || 'Member', data.pendingCount)}</small></span><span className="new-activity-dot" /><ChevronRight size={20} className="text-[var(--new-chevron)]" />
@@ -204,5 +207,6 @@ export function NewActivity() {
         {row.isNew && <span className="new-activity-dot" aria-label="New" />}
       </div>)}</section>;
     })}
+    </PullToRefresh>
   </div>;
 }

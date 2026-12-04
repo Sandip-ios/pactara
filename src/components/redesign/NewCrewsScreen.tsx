@@ -1,5 +1,7 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
 import { getGroupsToday } from "@/lib/group-today.functions";
 import { getUnreadChatCounts } from "@/lib/chat.functions";
@@ -18,6 +20,7 @@ const MUTED = "#57534E";
 const PURPLE = "#7C3AED";
 
 export function NewCrewsScreen() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   const { data, isLoading } = useQuery({
@@ -49,6 +52,7 @@ export function NewCrewsScreen() {
         </button>
       </header>
 
+      <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["unread-chat-counts"], ["partner-state"]])}>
       <div className="text-[13px] font-extrabold" style={{ color: MUTED, letterSpacing: "0.6px", padding: "18px 16px 8px" }}>YOUR CREWS</div>
 
       {isLoading && !data ? (
@@ -102,6 +106,7 @@ export function NewCrewsScreen() {
 
 
       <NewCrewFindSection />
+      </PullToRefresh>
     </div>
   );
 }

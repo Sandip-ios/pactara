@@ -114,7 +114,7 @@ export function shouldTreatAsStatusTap(opts: {
 
 export const LOCK_GRACE_MS = 1500;
 
-function readScrollLock(): boolean {
+export function readScrollLock(): boolean {
   const body = document.body;
   const html = document.documentElement;
   const bs = window.getComputedStyle(body);

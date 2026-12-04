@@ -1,6 +1,8 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, ChevronLeft, ChevronRight, CircleCheck, Flame, Lock, Moon, Snowflake } from "lucide-react";
 import { getGroupsToday, type GroupToday, type MemberToday } from "@/lib/group-today.functions";
 import { getHomeCrew, type HomeCrewMember } from "@/lib/home-crew.functions";
@@ -57,6 +59,7 @@ function avatarMember(member: MemberToday | HomeCrewMember) {
 }
 
 export function NewCrewScreen({ groupId }: { groupId: string }) {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
   const searchStr = useRouterState({ select: state => state.location.searchStr });
@@ -249,6 +252,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
         )}
 
         {tab === "posts" && (
+          <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["group-feed", groupId], ["crew-social-posts", groupId], ["groups-today"], ["home-crew", groupId], ["pact-status", groupId]])}>
           <main className="pb-2">
             <FeedList
               items={groupFeed.feed?.items}
@@ -275,9 +279,10 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               }}
             />
           </main>
+          </PullToRefresh>
         )}
 
-        {tab === "chat" && <main className="flex min-h-0 flex-1 overflow-hidden"><GroupChatView groupId={group.id} embedded crewName={displayName} keyboardOpen={chatViewport?.keyboardOpen ?? false} /></main>}
+        {tab === "chat" && <main className="flex min-h-0 flex-1 overflow-hidden"><PullToRefresh scrollRef={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-hidden" contentClassName="flex min-h-0 flex-1 flex-col" onRefresh={() => refetchKeys(queryClient, [["group-chat", groupId], ["unread-chat-counts"]])}><GroupChatView groupId={group.id} embedded crewName={displayName} keyboardOpen={chatViewport?.keyboardOpen ?? false} /></PullToRefresh></main>}
       </div>
 
       <NewSheet open={streakOpen} onOpenChange={setStreakOpen} title="Crew streak" description="Today's crew streak details">

@@ -1,3 +1,6 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -36,6 +39,7 @@ function PlansList() {
   return <NewPlansList />;
 }
 function NewPlansList() {
+  const queryClient = useQueryClient();
   const scroll = useOpenAtTop();
   useStatusBarScrollToTop();
   const navigate = useNavigate({ from: "/discover/plans" });
@@ -59,6 +63,7 @@ function NewPlansList() {
       className="redesign-step3 p5-discover fixed inset-0 overflow-y-auto overscroll-none"
     >
       <DiscoverHeader title="Plans" />
+      <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(queryClient, [["plans"], ["my-plans"]])}>
       <div ref={chipRail} className="p5-rail p5-goal-rail" role="group" aria-label="Goals">
         {NEW_GOAL_CHIPS.map((c) => (
           <Button
@@ -128,6 +133,7 @@ function NewPlansList() {
           ))
         )}
       </div>
+      </PullToRefresh>
     </div>
   );
 }

@@ -46,3 +46,4 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
+- New-design pull to refresh: wrap content below the header in `PullToRefresh` with `scrollRef` (page data-scroll-root); start rules are pure in `src/lib/pull-to-refresh.ts` and each page refetches only its own keys via `refetchKeys`. Classic usages omit `scrollRef` and keep window listeners. Why: fixed scroll containers, sheets and horizontal rails must never trigger a refresh.

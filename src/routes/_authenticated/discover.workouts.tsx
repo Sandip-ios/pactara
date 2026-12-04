@@ -1,3 +1,6 @@
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { refetchKeys } from "@/lib/pull-to-refresh";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { workoutEmptyLine } from "@/lib/discover-page";
 import { createFileRoute, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
@@ -70,6 +73,8 @@ function WorkoutsListPage() {
 }
 
 function NewWorkoutsList() {
+  const queryClient = useQueryClient();
+  const scrollRoot = useRef<HTMLDivElement>(null);
   useStatusBarScrollToTop();
   const navigate = useNavigate({ from: "/discover/workouts" });
   const router = useRouter();
@@ -112,6 +117,7 @@ function NewWorkoutsList() {
   };
   return (
     <div
+      ref={scrollRoot}
       data-scroll-root
       className="redesign-step3 p5-discover fixed inset-0 w-full overflow-y-auto overscroll-none"
     >
@@ -154,6 +160,7 @@ function NewWorkoutsList() {
           )}
         </label>
       </div>
+      <PullToRefresh scrollRef={scrollRoot} onRefresh={() => refetchKeys(queryClient, [["discover-workouts"]])}>
       <div className="flex flex-col gap-3 px-4 pb-[130px] pt-[14px]">
         <MuscleChips
           value={q.muscle}
@@ -214,6 +221,7 @@ function NewWorkoutsList() {
           onMore={() => void fetchNextPage()}
         />
       </div>
+      </PullToRefresh>
       {opened && <DiscoverWorkoutSheet card={opened} onClose={() => setOpened(null)} />}
     </div>
   );
