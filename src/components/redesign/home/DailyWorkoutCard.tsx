@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,10 +18,10 @@ export const DAILY_WORKOUT_ANCHOR = "daily-workout";
 const SLIDE_MS = 2400;
 const chipTitle = (k: FocusKey) => FOCUSES.find((f) => f.key === k)?.title ?? k;
 
-/** Cycles through the cover images while on screen; static first image with reduced motion. */
+/** Cycles start/finish within each slide, then the cover images; static first start image with reduced motion. */
 function useCrossfade(count: number) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [idx, setIdx] = useState(0);
+  const [tick, setTick] = useState(0);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -45,13 +45,20 @@ function useCrossfade(count: number) {
     return () => io.disconnect();
   }, [el]);
   const running = visible && !reduced && count > 1;
+  const animating = visible && !reduced && count > 0;
   useEffect(() => {
-    if (!running) return;
-    const t = window.setInterval(() => setIdx((i) => (i + 1) % count), SLIDE_MS);
+    if (!animating) return;
+    const t = window.setInterval(() => setTick((v) => v + 1), SLIDE_MS / 2);
     return () => window.clearInterval(t);
-  }, [running, count]);
-  useEffect(() => setIdx(0), [count]);
-  return { ref: setEl, idx: reduced ? 0 : idx % Math.max(count, 1), running, reduced };
+  }, [animating]);
+  useEffect(() => setTick(0), [count]);
+  return {
+    ref: setEl,
+    idx: reduced ? 0 : Math.floor(tick / 2) % Math.max(count, 1),
+    showPeak: !reduced && tick % 2 === 1,
+    running,
+    reduced,
+  };
 }
 
 export function DailyWorkoutCard() {
@@ -78,6 +85,44 @@ export function DailyWorkoutCard() {
   const slides = moves.filter((m) => map.get(m.exerciseId)?.imageStart);
   const fade = useCrossfade(slides.length);
   const current = slides[fade.idx];
+  const currentExercise = current ? map.get(current.exerciseId) : undefined;
+  const currentSlideKey = current ? `${current.exerciseId}-${fade.idx}` : "";
+  const startRef = useRef<HTMLImageElement | null>(null);
+  const [sampledBg, setSampledBg] = useState<{ key: string; color: string } | null>(null);
+  const sampleStart = useCallback((key: string) => {
+    const img = startRef.current;
+    if (!img || !img.naturalWidth) return;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 2, 2, 1, 1, 0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      setSampledBg({ key, color: `rgb(${r}, ${g}, ${b})` });
+    } catch {
+      /* Keep the fallback tint when the image cannot be sampled. */
+    }
+  }, []);
+  useEffect(() => {
+    if (!currentSlideKey || currentExercise?.imageBg) return;
+    if (startRef.current?.complete) sampleStart(currentSlideKey);
+  }, [currentExercise?.imageBg, currentSlideKey, sampleStart]);
+
+  const next = slides.length > 1 ? slides[(fade.idx + 1) % slides.length] : undefined;
+  const nextExercise = next ? map.get(next.exerciseId) : undefined;
+  const nextStart = nextExercise?.imageStart;
+  const nextPeak = nextExercise?.imagePeak;
+  useEffect(() => {
+    for (const src of [nextStart, nextPeak]) {
+      if (!src) continue;
+      const img = new Image();
+      img.src = src;
+    }
+  }, [nextStart, nextPeak]);
+
+  const coverBg = currentExercise?.imageBg ?? (sampledBg?.key === currentSlideKey ? sampledBg.color : null) ?? "#D8F1FD";
 
   // A tap on the daily push opens Home here.
   const scrolled = useRef(false);
@@ -116,21 +161,47 @@ export function DailyWorkoutCard() {
       </div>
 
       <div className="px-4 pt-3">
-        <div ref={fade.ref} className="relative h-[176px] overflow-hidden rounded-[16px]" style={{ background: "#D2EDFB" }} aria-hidden>
-          {slides.map((m, i) => (
-            <img
-              key={`${m.exerciseId}-${i}`}
-              src={map.get(m.exerciseId)?.imageStart ?? ""}
-              alt=""
-              loading={i === 0 ? "eager" : "lazy"}
-              className="absolute inset-y-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain transition-opacity duration-[350ms]"
-              style={{
-                opacity: i === fade.idx ? 1 : 0,
-                maskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
-                WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
-              }}
-            />
-          ))}
+        <div
+          ref={fade.ref}
+          className="relative h-[176px] overflow-hidden rounded-[16px]"
+          style={{ background: coverBg, transition: fade.reduced ? "none" : "background-color 350ms ease-in-out" }}
+          aria-hidden
+        >
+          {slides.map((m, i) => {
+            const ex = map.get(m.exerciseId);
+            const active = i === fade.idx;
+            const slideKey = `${m.exerciseId}-${i}`;
+            const mask = "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)";
+            return (
+              <div key={slideKey} className="absolute inset-0 transition-opacity duration-[350ms]" style={{ opacity: active ? 1 : 0 }}>
+                <img
+                  ref={active ? startRef : undefined}
+                  src={ex?.imageStart ?? ""}
+                  alt=""
+                  loading={i === 0 ? "eager" : "lazy"}
+                  onLoad={() => {
+                    if (active && !ex?.imageBg) sampleStart(slideKey);
+                  }}
+                  className="absolute inset-y-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain"
+                  style={{ maskImage: mask, WebkitMaskImage: mask }}
+                />
+                {ex?.imagePeak && (
+                  <img
+                    src={ex.imagePeak}
+                    alt=""
+                    loading={i === 0 ? "eager" : "lazy"}
+                    className="absolute inset-y-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain"
+                    style={{
+                      opacity: active && fade.showPeak ? 1 : 0,
+                      transition: fade.reduced ? "none" : "opacity 200ms ease-in-out",
+                      maskImage: mask,
+                      WebkitMaskImage: mask,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
         {current && (
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
