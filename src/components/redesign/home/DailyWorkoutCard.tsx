@@ -20,7 +20,7 @@ const chipTitle = (k: FocusKey) => FOCUSES.find((f) => f.key === k)?.title ?? k;
 
 /** Cycles through the cover images while on screen; static first image with reduced motion. */
 function useCrossfade(count: number) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [idx, setIdx] = useState(0);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -32,12 +32,18 @@ function useCrossfade(count: number) {
     return () => mq.removeEventListener("change", on);
   }, []);
   useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el) {
+      setVisible(false);
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
     const io = new IntersectionObserver(([e]) => setVisible(!!e?.isIntersecting), { threshold: 0.3 });
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [el]);
   const running = visible && !reduced && count > 1;
   useEffect(() => {
     if (!running) return;
@@ -45,7 +51,7 @@ function useCrossfade(count: number) {
     return () => window.clearInterval(t);
   }, [running, count]);
   useEffect(() => setIdx(0), [count]);
-  return { ref, idx: reduced ? 0 : idx % Math.max(count, 1), running, reduced };
+  return { ref: setEl, idx: reduced ? 0 : idx % Math.max(count, 1), running, reduced };
 }
 
 export function DailyWorkoutCard() {
@@ -110,15 +116,19 @@ export function DailyWorkoutCard() {
       </div>
 
       <div className="px-4 pt-3">
-        <div ref={fade.ref} className="relative h-[176px] overflow-hidden rounded-[16px]" style={{ background: "#E0F2FE" }} aria-hidden>
+        <div ref={fade.ref} className="relative h-[176px] overflow-hidden rounded-[16px]" style={{ background: "#D2EDFB" }} aria-hidden>
           {slides.map((m, i) => (
             <img
               key={`${m.exerciseId}-${i}`}
               src={map.get(m.exerciseId)?.imageStart ?? ""}
               alt=""
               loading={i === 0 ? "eager" : "lazy"}
-              className="absolute inset-0 h-full w-full object-contain transition-opacity duration-[350ms]"
-              style={{ opacity: i === fade.idx ? 1 : 0 }}
+              className="absolute inset-y-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain transition-opacity duration-[350ms]"
+              style={{
+                opacity: i === fade.idx ? 1 : 0,
+                maskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+                WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+              }}
             />
           ))}
         </div>
