@@ -41,6 +41,7 @@ type Prefs = {
   nudges_enabled: boolean;
   group_milestones_enabled: boolean;
   tags_enabled: boolean;
+  daily_workout_enabled: boolean;
 };
 
 function NotificationsPage() {
@@ -188,6 +189,18 @@ function NotificationsPage() {
           </>
         )}
       </Card>
+
+      {version === "new" && <>
+        <SectionLabel>DAILY WORKOUT</SectionLabel>
+        <Card>
+          <ToggleRow
+            title="Daily workout"
+            subtitle="Your workout for today, at 7 AM"
+            value={prefs.daily_workout_enabled}
+            onChange={(v) => save.mutate({ daily_workout_enabled: v })}
+          />
+        </Card>
+      </>}
 
       <SectionLabel>GROUP ACTIVITY</SectionLabel>
       <Card>

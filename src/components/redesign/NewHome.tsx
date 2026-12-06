@@ -29,7 +29,7 @@ import { PostingStrip } from "./post/PostingStrip";
 import { HOME_INITIAL_TAB, showHomeToday, type HomeTab } from "@/lib/home-feed";
 import { HomeSocialFeed } from "./HomeSocialFeed";
 import { NewTodayCard } from "./NewTodayCard";
-import { MatchEntryCard } from "./match/MatchEntryCard";
+import { DailyWorkoutCard } from "./home/DailyWorkoutCard";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
@@ -174,7 +174,7 @@ export function NewHome() {
           onResumePlan={() => void navigate({ to: "/workout/log" })}
         />
       )}
-      {showHomeToday(tab) && <MatchEntryCard />}
+      {showHomeToday(tab) && !active && !mine.isLoading && <DailyWorkoutCard />}
       {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
       </PullToRefresh>

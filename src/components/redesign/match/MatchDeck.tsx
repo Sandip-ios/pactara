@@ -60,7 +60,7 @@ function writeSaved(userId: string, s: SaveState) {
 }
 
 /** Saves a matched workout to My workouts once per signature, then starts or reports it. */
-function useMatchActions(userId: string, deck: DeckState) {
+export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "focus">) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const saveFn = useServerFn(saveBuiltWorkout);

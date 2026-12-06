@@ -1,0 +1,55 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseFocus, type RecentPart } from "@/lib/daily-workout";
+import type { FocusKey, MatchEquipment, MatchExercise, MatchGoal, MatchLevel, MatchMinutes, MatchSetup } from "@/lib/workout-match";
+
+export type DailyInputs = { setup: MatchSetup | null; recent: RecentPart[]; override: FocusKey[] | null };
+
+function minusDays(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Setup, body parts trained in the last 7 local days, and today's swap. */
+export async function loadDailyInputs(db: SupabaseClient, userId: string, localDate: string): Promise<DailyInputs> {
+  const [setupRes, logsRes, choiceRes] = await Promise.all([
+    db.from("match_setups").select("equipment, level, goal, minutes").eq("user_id", userId).maybeSingle(),
+    db.from("workout_set_logs").select("local_date, exercises(parts)").eq("user_id", userId).gte("local_date", minusDays(localDate, 6)).lte("local_date", localDate).limit(1000),
+    db.from("daily_workout_choices").select("focus").eq("user_id", userId).eq("local_date", localDate).maybeSingle(),
+  ]);
+  if (setupRes.error) throw new Error(setupRes.error.message);
+  const s = setupRes.data;
+  const setup: MatchSetup | null = s
+    ? { equipment: (s.equipment ?? []) as MatchEquipment[], level: s.level as MatchLevel, goal: s.goal as MatchGoal, minutes: (s.minutes ?? null) as MatchMinutes | null }
+    : null;
+  const recent: RecentPart[] = [];
+  type Ex = { parts: string[] | null };
+  for (const row of (logsRes.data ?? []) as unknown as { local_date: string; exercises: Ex | Ex[] | null }[]) {
+    const exs = Array.isArray(row.exercises) ? row.exercises : row.exercises ? [row.exercises] : [];
+    for (const ex of exs) for (const part of ex.parts ?? []) recent.push({ part, day: row.local_date });
+  }
+  return { setup, recent, override: parseFocus(choiceRes.data?.focus) };
+}
+
+/** Library-only exercises in the shape the Match engine reads. */
+export async function loadMatchLibrary(db: SupabaseClient): Promise<MatchExercise[]> {
+  const { data, error } = await db
+    .from("exercises")
+    .select("id, name, equipment, category, log_type, image_start, image_peak, image_bg, difficulty, variation_group, parts")
+    .is("owner_id", null)
+    .order("name")
+    .range(0, 2999);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((e) => ({
+    id: e.id,
+    name: e.name,
+    equipment: e.equipment,
+    category: e.category,
+    logType: e.log_type,
+    difficulty: e.difficulty ?? null,
+    variationGroup: e.variation_group ?? null,
+    parts: e.parts ?? [],
+    custom: false,
+    imageStart: e.image_start,
+    imagePeak: e.image_peak,
+    imageBg: e.image_bg ?? null,
+  }));
+}

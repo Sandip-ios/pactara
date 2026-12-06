@@ -111,6 +111,7 @@ import { Route as AuthenticatedPlansSlugDayRouteImport } from './routes/_authent
 import { Route as AuthenticatedWorkoutsWorkoutIdEditRouteImport } from './routes/_authenticated/workouts_.$workoutId_.edit'
 import { Route as ApiPublicHooksAutoMissRouteImport } from './routes/api/public/hooks/auto-miss'
 import { Route as ApiPublicHooksDailyReminderRouteImport } from './routes/api/public/hooks/daily-reminder'
+import { Route as ApiPublicHooksDailyWorkoutRouteImport } from './routes/api/public/hooks/daily-workout'
 import { Route as ApiPublicHooksEveningReminderRouteImport } from './routes/api/public/hooks/evening-reminder'
 import { Route as ApiPublicHooksMorningRitualReminderRouteImport } from './routes/api/public/hooks/morning-ritual-reminder'
 import { Route as ApiPublicHooksReportAlertRouteImport } from './routes/api/public/hooks/report-alert'
@@ -692,6 +693,12 @@ const ApiPublicHooksDailyReminderRoute =
     path: '/api/public/hooks/daily-reminder',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksDailyWorkoutRoute =
+  ApiPublicHooksDailyWorkoutRouteImport.update({
+    id: '/api/public/hooks/daily-workout',
+    path: '/api/public/hooks/daily-workout',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksEveningReminderRoute =
   ApiPublicHooksEveningReminderRouteImport.update({
     id: '/api/public/hooks/evening-reminder',
@@ -906,6 +913,7 @@ export interface FileRoutesByFullPath {
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
+  '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
@@ -1027,6 +1035,7 @@ export interface FileRoutesByTo {
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
+  '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
@@ -1152,6 +1161,7 @@ export interface FileRoutesById {
   '/_authenticated/workouts_/$workoutId_/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
+  '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
   '/api/public/hooks/evening-reminder': typeof ApiPublicHooksEveningReminderRoute
   '/api/public/hooks/morning-ritual-reminder': typeof ApiPublicHooksMorningRitualReminderRoute
   '/api/public/hooks/report-alert': typeof ApiPublicHooksReportAlertRoute
@@ -1277,6 +1287,7 @@ export interface FileRouteTypes {
     | '/workouts/$workoutId/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
+    | '/api/public/hooks/daily-workout'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/report-alert'
@@ -1398,6 +1409,7 @@ export interface FileRouteTypes {
     | '/workouts/$workoutId/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
+    | '/api/public/hooks/daily-workout'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/report-alert'
@@ -1522,6 +1534,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workouts_/$workoutId_/edit'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
+    | '/api/public/hooks/daily-workout'
     | '/api/public/hooks/evening-reminder'
     | '/api/public/hooks/morning-ritual-reminder'
     | '/api/public/hooks/report-alert'
@@ -1568,6 +1581,7 @@ export interface RootRouteChildren {
   UHandleFollowsRoute: typeof UHandleFollowsRoute
   ApiPublicHooksAutoMissRoute: typeof ApiPublicHooksAutoMissRoute
   ApiPublicHooksDailyReminderRoute: typeof ApiPublicHooksDailyReminderRoute
+  ApiPublicHooksDailyWorkoutRoute: typeof ApiPublicHooksDailyWorkoutRoute
   ApiPublicHooksEveningReminderRoute: typeof ApiPublicHooksEveningReminderRoute
   ApiPublicHooksMorningRitualReminderRoute: typeof ApiPublicHooksMorningRitualReminderRoute
   ApiPublicHooksReportAlertRoute: typeof ApiPublicHooksReportAlertRoute
@@ -2306,6 +2320,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDailyReminderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/daily-workout': {
+      id: '/api/public/hooks/daily-workout'
+      path: '/api/public/hooks/daily-workout'
+      fullPath: '/api/public/hooks/daily-workout'
+      preLoaderRoute: typeof ApiPublicHooksDailyWorkoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/evening-reminder': {
       id: '/api/public/hooks/evening-reminder'
       path: '/api/public/hooks/evening-reminder'
@@ -2684,6 +2705,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleFollowsRoute: UHandleFollowsRoute,
   ApiPublicHooksAutoMissRoute: ApiPublicHooksAutoMissRoute,
   ApiPublicHooksDailyReminderRoute: ApiPublicHooksDailyReminderRoute,
+  ApiPublicHooksDailyWorkoutRoute: ApiPublicHooksDailyWorkoutRoute,
   ApiPublicHooksEveningReminderRoute: ApiPublicHooksEveningReminderRoute,
   ApiPublicHooksMorningRitualReminderRoute:
     ApiPublicHooksMorningRitualReminderRoute,

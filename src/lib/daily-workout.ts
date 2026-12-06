@@ -1,0 +1,144 @@
+/**
+ * Daily recommended workout (new version Home card + 7 AM push). Pure: the
+ * same member, local date and inputs always give the same workout, so the
+ * card and the push agree and a refresh never changes it.
+ */
+import {
+  buildMatches,
+  compoundFirst,
+  equipmentLabel,
+  focusTitle,
+  isFocusKey,
+  partsForFocus,
+  type FocusKey,
+  type MatchExercise,
+  type MatchSetup,
+  type MatchWorkout,
+} from "@/lib/workout-match";
+import type { PostWorkout } from "@/lib/social-post-types";
+
+/** Local hour the daily workout push goes out (never the reminder time). */
+export const DAILY_WORKOUT_PUSH_HOUR = 7;
+/** "Training something else today?" chips. */
+export const DAILY_CHIPS: FocusKey[] = ["push", "pull", "legs", "back_bis", "arms", "full"];
+/** Body parts compared for "trained least recently". */
+export const LEAST_RECENT_CANDIDATES: FocusKey[][] = [["push"], ["pull"], ["legs"], ["core"]];
+/** No setup: Mon..Sun. After Friday the cycle starts again. */
+export const WEEKDAY_ROTATION: FocusKey[][] = [["glutes", "core"], ["push"], ["core"], ["pull"], ["full"], ["glutes", "core"], ["push"]];
+export const NO_SETUP: MatchSetup = { equipment: ["bodyweight"], level: "beginner", goal: "muscle", minutes: 30 };
+export const DAILY_WORKOUT_LINK = "/home?today=workout";
+
+export type RecentPart = { part: string; day: string };
+
+/** Stable 32-bit seed from member id + local date. */
+export function dailyWorkoutSeed(userId: string, localDate: string): number {
+  let h = 2166136261;
+  for (const ch of `${userId}|${localDate}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h >>> 0;
+}
+
+/** Monday = 0 … Sunday = 6 for a yyyy-mm-dd. */
+export function weekdayIndex(localDate: string): number {
+  const d = new Date(`${localDate}T12:00:00Z`).getUTCDay();
+  return (d + 6) % 7;
+}
+
+export function parseFocus(value: string | null | undefined): FocusKey[] | null {
+  const keys = (value ?? "").split(",").filter(isFocusKey);
+  return keys.length ? keys : null;
+}
+
+export type FocusPick = { focus: FocusKey[]; source: "override" | "least-recent" | "rotation" };
+
+export function pickDailyFocus(input: {
+  setup: MatchSetup | null;
+  recent: readonly RecentPart[];
+  localDate: string;
+  seed: number;
+  override: FocusKey[] | null;
+}): FocusPick {
+  if (input.override?.length) return { focus: input.override, source: "override" };
+  if (!input.setup) return { focus: WEEKDAY_ROTATION[weekdayIndex(input.localDate)] ?? ["full"], source: "rotation" };
+  const scored = LEAST_RECENT_CANDIDATES.map((focus, i) => {
+    const parts = new Set(partsForFocus(focus));
+    let last = "";
+    for (const r of input.recent) if (parts.has(r.part) && r.day > last) last = r.day;
+    return { focus, last, tie: (input.seed + i * 2654435761) >>> 0 };
+  });
+  scored.sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : a.tie - b.tie));
+  return { focus: scored[0]?.focus ?? ["full"], source: "least-recent" };
+}
+
+export function equipmentText(setup: MatchSetup | null): string {
+  const eq = setup?.equipment ?? [];
+  if (!eq.length || eq.every((e) => e === "bodyweight")) return "No equipment";
+  return equipmentLabel(eq.filter((e) => e !== "bodyweight"));
+}
+
+export type DailyWorkout = { focus: FocusKey[]; title: string; equipment: string; workout: MatchWorkout };
+
+/** Builds today's workout with the Workout Match engine; null when the library can't make one. */
+export function buildDailyWorkout(input: {
+  setup: MatchSetup | null;
+  focus: FocusKey[];
+  library: readonly MatchExercise[];
+  localDate: string;
+  seed: number;
+}): DailyWorkout | null {
+  const s = input.setup ?? NO_SETUP;
+  const { workouts } = buildMatches({
+    focus: input.focus,
+    equipment: s.equipment.length ? s.equipment : ["bodyweight"],
+    level: s.level,
+    goal: s.goal,
+    minutes: s.minutes ?? 30,
+    library: input.library,
+    history: [],
+    today: input.localDate,
+  });
+  const workout = workouts.length ? workouts[input.seed % workouts.length] : undefined;
+  if (!workout) return null;
+  return { focus: input.focus, title: focusTitle(input.focus), equipment: equipmentText(input.setup), workout };
+}
+
+/** Moves in the order they're shown and started: warm-up, then compound first. */
+export function dailyMoves(w: MatchWorkout) {
+  return [...w.warmup, ...compoundFirst(w.moves)];
+}
+
+/** Same shape the feed post workout block reads. */
+export function dailyPostWorkout(w: MatchWorkout, imageOf: (id: string) => string | null): PostWorkout {
+  const moves = dailyMoves(w).map((m) => {
+    const reps = m.dose.seconds ? null : Number.parseInt(m.dose.reps, 10) || null;
+    return {
+      exerciseId: m.exerciseId,
+      name: m.name,
+      imageStart: imageOf(m.exerciseId),
+      logType: m.dose.seconds ? ("timed" as const) : ("reps" as const),
+      sets: Array.from({ length: m.dose.sets }, () => ({ reps, seconds: m.dose.seconds ?? null, isPr: false })),
+    };
+  });
+  return { source: "saved", title: w.name, minutes: w.minutes, sets: moves.reduce((n, m) => n + m.sets.length, 0), prCount: 0, moves };
+}
+
+export type DailyPushCopy = { title: string; body: string };
+export function dailyWorkoutPushCopy(
+  input: { kind: "match"; name: string; minutes: number; equipment: string } | { kind: "plan"; plan: string; day: string; minutes: string | null },
+): DailyPushCopy {
+  if (input.kind === "plan") {
+    return { title: `Today: ${input.plan} · ${input.day}`, body: input.minutes ? `${input.minutes} min. Tap to start.` : "Tap to start." };
+  }
+  const gear = input.equipment === "No equipment" ? "no equipment" : input.equipment.toLowerCase();
+  return { title: `Today: ${input.name} 🔥`, body: `${input.minutes} min, ${gear}. Tap to start, or pick another body part.` };
+}
+
+export function shouldSendDailyWorkoutPush(i: {
+  localHour: number;
+  pushEnabled: boolean;
+  settingEnabled: boolean;
+  checkedInToday: boolean;
+  loggedToday: boolean;
+  restToday: boolean;
+}): boolean {
+  return i.localHour === DAILY_WORKOUT_PUSH_HOUR && i.pushEnabled && i.settingEnabled && !i.checkedInToday && !i.loggedToday && !i.restToday;
+}
