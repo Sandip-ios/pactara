@@ -152,7 +152,7 @@ export function DailyWorkoutCard() {
         <Button disabled={actions.busy} onClick={() => actions.start(daily.workout)} className="h-12 rounded-full text-[15px] font-bold text-white" style={{ background: "#7C3AED" }}>
           <Play className="!size-4" fill="currentColor" aria-hidden /> Start workout
         </Button>
-        <Button variant="ghost" disabled={actions.busy} onClick={() => actions.save(daily.workout)} aria-label="Save to My workouts" className="h-12 w-12 rounded-full" style={{ background: "#F5F3FF", color: "#6D28D9" }}>
+        <Button variant="ghost" disabled={actions.busy} onClick={() => actions.save(daily.workout)} aria-label="Save to My workouts" className="h-12 w-12 rounded-full" style={{ background: "#F5F2EC", color: "#1C1917" }}>
           <Bookmark className="!size-5" aria-hidden />
         </Button>
       </div>
