@@ -3,7 +3,7 @@
 ## Who can do what today (confirmed in code, kept as is)
 - Renew pact: owner only. The database rejects anyone else ("Only the person who runs this crew can start the next pact") and refuses while the current pact is not done.
 - End crew: owner only. The database rejects anyone else; ending keeps memberships and history.
-- Members who are not the owner see "Ask {owner first name} to renew" instead of the two buttons.
+- Members who are not the owner see, instead of the two buttons, one white outlined full-width button "💬 Ask {owner first name} to renew" that opens that crew's chat, with a small centered line under it: "Only the person who runs this crew can renew or end it." Their sub line drops "Go again?".
 
 ## What the member sees
 1. A crew whose last pact day (start + duration - 1, member's local date) has passed:
@@ -27,7 +27,7 @@ Will not change (still active by design):
 - Chat, comments, reactions, feed, activity links: `chat.functions.ts`, `comment-reads.functions.ts`, `posts.functions.ts`, `activity-deeplink.functions.ts`, `crew-lifecycle(.server).ts`, `notifications.functions.ts`, `notify.server.ts`.
 - Crew pages, settings, membership, invites: `groups.functions.ts`, `group-today.functions.ts`, `crew-management.functions.ts`, `crew-join*.ts`, `invite.functions.ts`, `new-signup.functions.ts`, `signup-pact.server.ts`, invite claim/defer/og routes, `pact.functions.ts`, `pact-cycle.functions.ts` (renew needs the crew active).
 - Profiles, stats, sharing, partners: `member-profile.functions.ts`, `redesign-profile.functions.ts`, `profile-social*.ts`, `share-crews.server.ts`, `partners*.ts`, `member-goal.functions.ts`, `lifts.functions.ts`, `new-discover.functions.ts`, `new-plan.functions.ts`.
-- Streak bookkeeping: `rest-days.functions.ts`, `streak-freezes.functions.ts`, `nudge.server.ts`, `trial-ended.server.ts`, `hooks/auto-miss.ts`. First step on auto-miss: check whether it marks missed days after a pact ends; if it does, report it and ask before changing it.
+- Streak bookkeeping: `rest-days.functions.ts`, `streak-freezes.functions.ts`, `nudge.server.ts`, `trial-ended.server.ts`, `hooks/auto-miss.ts`. Auto-miss: investigate and report only whether it marks missed days after a pact ends; no change in this draft.
 
 ## Technical details
 - Pure rules in `src/lib/pact-cycle.ts` (already has `pactLastDay`, `isPactDone`, `daysShownUp`): add `pactPhase(today, start, duration)` returning running / last_day / over, the card copy builder, and `activeTodayCrews(crews, today)`. Today comes from the member's timezone via streak-rules; start falls back to the created date and duration to 30, matching the database.
@@ -35,8 +35,8 @@ Will not change (still active by design):
 - Server returns per pact-over crew: name, duration, start, last day, distinct check-in days within the pact, owner first name, isOwner.
 - New `PactCompleteCard` in `src/components/home/`, rendered by `TodayCard`; Renew reuses `NewNextPact` / `startNextPact`, End reuses `endCrew` behind a confirm sheet.
 - Tests: phase on the day before / last day / day after, timezone edge, start fallback, days shown up (dedup, outside days excluded), filter drops over crews and keeps last-day ones, owner vs member buttons, copy.
-- No migrations, no data changes, no seed.sql, no public/qa.
+- No migrations, no data changes, no seed.sql, no public/qa, and src/integrations/supabase/types.ts is not regenerated.
 - AGENTS.md line: "A crew whose pact is over (member-local today after start + duration - 1) is left out of Today, the composer and reminder pushes via the pact-cycle helper, but is not ended. Why: ended_at alone kept finished pacts counting as active."
 
 ## Checks
-At 390px with this draft's test data: pact-over crew shows the card and is gone from counts and composer; owner sees both buttons, a member sees "Ask {owner} to renew"; a last-day crew shows "last day today"; Renew and End flows work. Test rows removed afterwards.
+At 390px with this draft's test data: pact-over crew shows the card and is gone from counts and composer; owner sees both buttons, a member sees the Ask button (opens crew chat) and the owner-only line, with no "Go again?"; a last-day crew shows "last day today"; Renew and End flows work. Test rows removed afterwards.
