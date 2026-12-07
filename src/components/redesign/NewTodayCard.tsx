@@ -122,10 +122,15 @@ export function NewTodayCard({
     </div>
   ) : null;
 
+  // Pact cards sit inside the card: 14px inset on top and sides (the same inset as the
+  // rows below). Padding, not margin, so the first card's top inset can't collapse away.
+  // The row underneath already carries 12px of its own, so 2px here keeps that gap at 14px too.
+  const topBlock = top ? <div className="space-y-2.5 px-3.5 pt-3.5 pb-0.5">{top}</div> : null;
+
   if (selection.crew === "empty") {
     return (
       <section ref={sectionRef} aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)]">
-        {top}
+        {topBlock}
         <div className="flex items-center gap-3 p-3.5">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-extrabold leading-[1.3]">Start or join a crew</p>
@@ -220,7 +225,7 @@ export function NewTodayCard({
 
   return (
     <section ref={sectionRef} aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)]">
-      {top}
+      {topBlock}
       {crewPart}
       {showCrewList && (
         <div className="px-3 pb-3">

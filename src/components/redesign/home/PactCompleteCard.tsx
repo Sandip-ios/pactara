@@ -20,12 +20,12 @@ export function PactCompleteCard({ crew }: { crew: GroupToday }) {
   const copy = pactCompleteCopy({ crew: crew.name, duration: crew.durationDays, start: crew.pactStart, lastDay: crew.pactLastDay, shownUp: crew.shownUp, isOwner: crew.isAdmin });
 
   return (
-    <div className="mx-3.5 mt-3.5 rounded-[16px] border p-3.5" style={{ background: "#FFF7E6", borderColor: "#FCE3B0" }} data-testid="pact-complete-card">
+    <div className="rounded-[16px] border p-3.5" style={{ background: "#FFF7E6", borderColor: "#FCE3B0" }} data-testid="pact-complete-card">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "#FDECC8" }}><Trophy size={20} color="#B45309" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-extrabold leading-[1.3]">{copy.title}</p>
-          <p className="mt-0.5 text-[13px] leading-[1.4] text-[var(--new-muted)]">{copy.sub}</p>
+          <p className="mt-0.5 text-[13px] leading-[1.4] text-balance text-[var(--new-muted)]">{copy.sub}</p>
         </div>
       </div>
       {crew.isAdmin ? (
