@@ -14,7 +14,7 @@
 - How the retry picked its crews: the selection comes back from the saved composer session and keeps only crews still listed. The default selection leaves out crews that already show "in today". The code alone can't show why Busi and FitFam dropped out while Primrose and Camila stayed. The likely cause is a crew list that refreshed with only some crews marked done, or the member changing the chips. Step 1 checks this.
 
 3. Fit Fam's ended pact
-- The crew filter only looks at whether `ended_at` is empty, not at the pact's end date. So Fit Fam was accepted as active. Nothing rejected it and it did not cause the failure; it was just last. It is a separate bug: a crew past its end date still shows as active on Home.
+- The crew filter only looks at whether `ended_at` is empty, not at the pact's end date. So Fit Fam was accepted as active. Nothing rejected it and it did not cause the failure; it was just last. How ended pacts should behave is out of scope for this draft (owner still deciding).
 
 4. What a duplicate same-day check-in affects
 - Streaks and badges: nothing. Streaks count distinct dates, and the second check-in is not counted, so it earns no badges and sends no crew push.
@@ -25,13 +25,12 @@
 
 ## Fix
 
-1. Confirm first, read only: pull the 7 Dec 6 rows and the server logs around 20:32 to confirm a cut-off request rather than an error. List exact row ids, and check which counts read raw rows.
+1. Confirm first, read only, with no cleanup and no edits to existing check-ins: pull the 7 Dec 6 rows and the server logs around 20:32 to confirm a cut-off request rather than an error. List exact row ids, and check which counts read raw rows.
 2. One attempt id per check-in: created when the member taps Post and stored in the composer session with the uploaded media path. A retry reuses both, so the media is uploaded once.
 3. One atomic save for all crews: a database function takes the attempt id and crews and saves every check-in and daily post in one transaction. A unique key on (member, crew, attempt) makes a repeat call return the rows already saved. Crews saved earlier are skipped and only missing ones are added.
 4. Slow work comes after the save: badges, pushes, plan progress and workout linking run only for crews newly saved in that call. A retry then never pushes twice or moves a plan forward twice.
 5. Client: on a timeout, ask the server whether the attempt was saved. If it was saved in full, go to the celebration instead of showing the error. Give multi-crew posts a longer timeout.
-6. Ended pacts: count a crew past its end date as ended in the crew filter and on Home. This is a separate small change.
-7. Tests:
+6. Tests:
    - A retry with the same attempt adds nothing.
    - A partly saved attempt adds only the missing crews.
    - A real second check-in (new attempt) still posts as not counted.
@@ -44,7 +43,7 @@ A cleanup would remove the retry's duplicates and keep the first attempt's rows:
 - Keep Fit Fam's 20:34 row, its only one. Optionally point it at the first video and delete the second upload and its poster.
 
 ## Technical details
-- `src/lib/daily-posts.functions.ts`: recordCheckIn loop, getMyTargetGroupsAndTz end-date filter.
+- `src/lib/daily-posts.functions.ts`: recordCheckIn loop.
 - `src/routes/_authenticated/check-in.notes.tsx`: submit, upload reuse, timeout and status check.
 - `src/lib/redesign-checkin.ts`: session gains `attemptId` and `mediaPath`.
 - Migration: `check_ins.attempt_id uuid`, partial unique index (user_id, group_id, attempt_id), security definer RPC `post_check_in_attempt` modeled on `post_health_check_in`; Health check-ins move onto the same path.
