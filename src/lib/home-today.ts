@@ -7,6 +7,8 @@ export type TodayCrewInput = {
   cover: TodayCover | null;
   checkedInCount: number;
   dueCount: number;
+  /** Today is the crew's last pact day. */
+  lastDay?: boolean;
 };
 
 export type TodayPlanInput = {

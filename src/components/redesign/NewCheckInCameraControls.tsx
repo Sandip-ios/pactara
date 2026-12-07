@@ -6,6 +6,7 @@ import { getGroupsToday } from "@/lib/group-today.functions";
 import { showCameraAlreadyIn } from "@/lib/new-checkin-form";
 import { getPlanCheckIn } from "@/lib/plan-checkin";
 import { getWorkoutCheckIn } from "@/lib/active-workout";
+import { crewsStillCounting } from "@/lib/pact-cycle";
 
 export function NewCheckInCameraControls({ recording, starting, elapsed, switching, onCancel, onFlip, onRecord }: {
   recording: boolean; starting: boolean; elapsed: number; switching: boolean;
@@ -18,7 +19,7 @@ export function NewCheckInCameraControls({ recording, starting, elapsed, switchi
     const workout = getWorkoutCheckIn();
     if (plan) setAttachment(`${plan.planName} · ${workout?.title ?? `Day ${plan.day}`} added`);
   }, []);
-  const alreadyIn = showCameraAlreadyIn((data?.groups ?? []).map((g) => ({ id: g.id, name: g.name, inToday: g.members.find((m) => m.isYou)?.status === "done" })));
+  const alreadyIn = showCameraAlreadyIn(crewsStillCounting(data?.groups ?? []).map((g) => ({ id: g.id, name: g.name, inToday: g.members.find((m) => m.isYou)?.status === "done" })));
   const left = Math.max(0, 5 - Math.floor(elapsed));
   const progress = Math.min(1, elapsed / 5);
   return <>

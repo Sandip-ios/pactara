@@ -36,6 +36,7 @@ import { NewCheckInCompose, type ComposeCrewChip } from "@/components/redesign/N
 import { restoreCrewSelection, shouldConfirmClipDiscard } from "@/lib/new-checkin-form";
 import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/NewSheet";
 import { getGroupsToday, type GroupToday } from "@/lib/group-today.functions";
+import { crewsStillCounting } from "@/lib/pact-cycle";
 
 const SHARE_HIDE_KEY = "checkin-share-hide";
 const PURPLE = "#7C3AED";
@@ -195,7 +196,7 @@ function NotesPage() {
   const myGroups = groupsData?.groups ?? [];
   const { data: partnerState } = usePartnerState();
   const { data: todayData } = useQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 30_000, enabled: version === "new" });
-  const composeCrews: ComposeCrewChip[] = (todayData?.groups ?? []).map((g) => {
+  const composeCrews: ComposeCrewChip[] = crewsStillCounting(todayData?.groups ?? []).map((g) => {
     const relation = relationForGroup(g.id, partnerState);
     return { id: g.id, name: relation?.name ?? g.name, emoji: relation?.emoji ?? g.emoji ?? null, inToday: g.members.find((m) => m.isYou)?.status === "done" };
   });

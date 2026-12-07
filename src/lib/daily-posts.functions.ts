@@ -126,17 +126,25 @@ async function getMyTargetGroupsAndTz(
   if (groupIds && groupIds.length > 0) {
     const { data: members } = await supabase
       .from("group_members")
-      .select("group_id, groups!inner(ended_at)").is("groups.ended_at", null)
+      .select("group_id, groups!inner(ended_at, start_date, duration_days, created_at)").is("groups.ended_at", null)
       .eq("user_id", userId)
       .in("group_id", groupIds);
-    const allowed = (members ?? []).map((m) => m.group_id as string);
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("id", userId)
+      .maybeSingle();
+    const tz = profile?.timezone ?? "UTC";
+    const today = localDateFor(tz);
+    const { pactBounds, pactPhase } = await import("./pact-cycle");
+    // A crew past its last pact day takes no new check-ins until it's renewed.
+    const allowed = (members ?? []).filter((m) => {
+      const g = m.groups as unknown as { start_date: string | null; duration_days: number | null; created_at: string };
+      const b = pactBounds({ start_date: g.start_date, duration_days: g.duration_days, created_on: localDateFor(tz, new Date(g.created_at)) });
+      return pactPhase(today, b.start, b.duration) !== "over";
+    }).map((m) => m.group_id as string);
     if (allowed.length > 0) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("timezone")
-        .eq("id", userId)
-        .maybeSingle();
-      return { groupIds: allowed, timezone: profile?.timezone ?? "UTC" };
+      return { groupIds: allowed, timezone: tz };
     }
     return { groupIds: [], timezone: "UTC" };
   }

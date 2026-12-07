@@ -29,6 +29,8 @@ import { PostingStrip } from "./post/PostingStrip";
 import { HOME_INITIAL_TAB, showHomeToday, type HomeTab } from "@/lib/home-feed";
 import { HomeSocialFeed } from "./HomeSocialFeed";
 import { NewTodayCard } from "./NewTodayCard";
+import { PactCompleteCard } from "./home/PactCompleteCard";
+import { crewsPactOver, crewsStillCounting } from "@/lib/pact-cycle";
 import { DailyWorkoutCard } from "./home/DailyWorkoutCard";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
@@ -63,7 +65,9 @@ export function NewHome() {
   const cancelRest = useServerFn(cancelNewHomeRest);
   const [tab, setTab] = useState<HomeTab>(HOME_INITIAL_TAB);
 
-  const crews = (crewsQuery.data?.groups ?? []).map((group) => {
+  const allCrews = crewsQuery.data?.groups ?? [];
+  const finishedPacts = crewsPactOver(allCrews);
+  const crews = crewsStillCounting(allCrews).map((group) => {
     const counts = crewPageCounts(group.members);
     const me = group.members.find((member) => member.isYou);
     return {
@@ -73,6 +77,7 @@ export function NewHome() {
       cover: me?.coverKind ?? null,
       checkedInCount: counts.done,
       dueCount: counts.due,
+      ...(group.pactPhase === "last_day" ? { lastDay: true } : {}),
     };
   });
 
@@ -172,6 +177,7 @@ export function NewHome() {
           onStartCrew={() => void navigate({ to: "/new-pactara" })}
           onStartPlan={startPlan}
           onResumePlan={() => void navigate({ to: "/workout/log" })}
+          top={finishedPacts.length ? finishedPacts.map((crew) => <PactCompleteCard key={crew.id} crew={crew} />) : null}
         />
       )}
       {showHomeToday(tab) && !active && !mine.isLoading && <DailyWorkoutCard />}

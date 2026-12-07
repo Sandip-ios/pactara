@@ -54,3 +54,32 @@ export const notifyNamesLine = (names: string[]) => {
   const list = names.length <= 1 ? (names[0] ?? "Your crew") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `${list} get${names.length === 1 ? "s" : ""} a notification. They stay in unless they leave.`;
 };
+
+/** Where today sits in a pact: still going, on its last day, or past its last day. */
+export type PactPhase = "running" | "last_day" | "over";
+export const pactPhase = (today: string, start: string, duration: number): PactPhase => {
+  const last = pactLastDay(start, duration);
+  return today > last ? "over" : today === last ? "last_day" : "running";
+};
+
+/** Pact start as the database reads it: start_date, else the creation day; 30 days by default. */
+export const pactBounds = (g: { start_date?: string | null; created_on: string; duration_days?: number | null }) => {
+  const start = g.start_date ?? g.created_on;
+  const duration = g.duration_days ?? 30;
+  return { start, duration, lastDay: pactLastDay(start, duration) };
+};
+
+/** Crews that still count today (Today card, composer, reminders): everything not past its last day. */
+export const crewsStillCounting = <T extends { pactPhase: PactPhase }>(crews: T[]) => crews.filter((c) => c.pactPhase !== "over");
+export const crewsPactOver = <T extends { pactPhase: PactPhase }>(crews: T[]) => crews.filter((c) => c.pactPhase === "over");
+
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** Copy for the Home pact-complete card. Owners get "Go again?"; members can't renew. */
+export const pactCompleteCopy = (p: { crew: string; duration: number; start: string; lastDay: string; shownUp: number; isOwner: boolean }) => ({
+  title: `${p.crew} finished its ${p.duration}-day pact`,
+  sub: `${shortDate(p.start)} to ${shortDate(p.lastDay)} · You showed up ${p.shownUp} day${p.shownUp === 1 ? "" : "s"}.${p.isOwner ? " Go again?" : ""}`,
+});
+
+export const askOwnerLabel = (ownerFirstName: string) => `💬 Ask ${ownerFirstName} to renew`;
+export const OWNER_ONLY_NOTE = "Only the person who runs this crew can renew or end it.";

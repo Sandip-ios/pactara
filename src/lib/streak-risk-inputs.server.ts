@@ -1,4 +1,6 @@
 import { crewIsActive } from "./crew-lifecycle";
+import { pactBounds, pactPhase } from "./pact-cycle";
+import { localDateIn } from "./streak-rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RiskGroupInput } from "@/lib/streak-risk-plan";
 
@@ -57,17 +59,26 @@ export async function loadRiskInputs(
 
   const groupIds = [...new Set(memberships.map((m) => m.group_id))];
   const groups = groupIds.length
-    ? await fetchAll<{ id: string; name: string; frequency: string | null; days_per_week: number | null; ended_at: string | null }>(
+    ? await fetchAll<{ id: string; name: string; frequency: string | null; days_per_week: number | null; ended_at: string | null; start_date: string | null; duration_days: number | null; created_at: string }>(
         (from, to) =>
-          admin.from("groups").select("id, name, frequency, days_per_week, ended_at").is("ended_at", null).in("id", groupIds).order("id").range(from, to),
+          admin.from("groups").select("id, name, frequency, days_per_week, ended_at, start_date, duration_days, created_at").is("ended_at", null).in("id", groupIds).order("id").range(from, to),
       )
     : [];
   const groupById = new Map(groups.filter(crewIsActive).map((g) => [g.id, g]));
+
+  // Crews past their last pact day (in each member's own local date) send no reminders.
+  const tzRows = await fetchAll<{ id: string; timezone: string | null }>((from, to) =>
+    admin.from("profiles").select("id, timezone").in("id", userIds).order("id").range(from, to),
+  );
+  const tzByUser = new Map(tzRows.map((p) => [p.id, p.timezone || "UTC"]));
 
   const byUser = new Map<string, Map<string, RiskGroupInput>>();
   for (const m of memberships) {
     const g = groupById.get(m.group_id);
     if (!g) continue;
+    const tz = tzByUser.get(m.user_id) ?? "UTC";
+    const b = pactBounds({ start_date: g.start_date, duration_days: g.duration_days, created_on: localDateIn(tz, g.created_at ? new Date(g.created_at) : now) });
+    if (pactPhase(localDateIn(tz, now), b.start, b.duration) === "over") continue;
     const byGroup = byUser.get(m.user_id) ?? new Map<string, RiskGroupInput>();
     byGroup.set(g.id, {
       groupId: g.id,

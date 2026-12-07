@@ -6,6 +6,7 @@ import { WORKOUT_SESSION_TTL_MS } from "@/lib/workouts.functions";
 import { currentStreak, groupStreak as computeGroupStreak, localDateIn } from "@/lib/streak-rules";
 import { memberOwnToday } from "@/lib/group-today-view";
 import type { NudgeResult } from "@/lib/nudge-rules";
+import { daysShownUp, pactLastDay, pactPhase, type PactPhase } from "@/lib/pact-cycle";
 
 /**
  * Daily accountability status for the Groups tab.
@@ -59,6 +60,13 @@ export type GroupToday = {
   doneCount: number;
   groupStreak: number;
   members: MemberToday[];
+  /** Viewer-local position in the pact; "over" crews leave Today, the composer and reminders. */
+  pactPhase: PactPhase;
+  pactStart: string;
+  pactLastDay: string;
+  /** Distinct days the viewer checked in during this pact. */
+  shownUp: number;
+  ownerFirstName: string;
 };
 
 const STREAK_LOOKBACK_DAYS = 120;
@@ -309,6 +317,11 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         doneCount: members.filter((m) => m.status === "done").length,
         groupStreak,
         members,
+        pactPhase: pactPhase(today, start, duration),
+        pactStart: start,
+        pactLastDay: pactLastDay(start, duration),
+        shownUp: daysShownUp(checkInsByKey.get(`${gid}:${userId}`) ?? [], start, duration),
+        ownerFirstName: (profileById.get((g as { owner_id?: string }).owner_id ?? "")?.name ?? "the owner").split(" ")[0] || "the owner",
       };
     });
 

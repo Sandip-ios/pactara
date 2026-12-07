@@ -23,6 +23,7 @@ export function NewTodayCard({
   onStartCrew,
   onStartPlan,
   onResumePlan,
+  top = null,
 }: {
   selection: TodaySelection;
   crews: TodayCrewInput[];
@@ -36,6 +37,8 @@ export function NewTodayCard({
   onStartCrew: () => void;
   onStartPlan: () => Promise<void>;
   onResumePlan: () => void;
+  /** Pact-complete cards shown at the top of the card. */
+  top?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -122,6 +125,7 @@ export function NewTodayCard({
   if (selection.crew === "empty") {
     return (
       <section ref={sectionRef} aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)]">
+        {top}
         <div className="flex items-center gap-3 p-3.5">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-extrabold leading-[1.3]">Start or join a crew</p>
@@ -168,7 +172,7 @@ export function NewTodayCard({
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--new-soft)] text-[var(--new-purple)]"><Users size={21} /></span>
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-[14px] font-bold leading-[1.25]">
-              <span>{single ? `${first.name} · ${first.checkedInCount} of ${first.dueCount} checked in` : `Your ${crews.length} crews`}</span>
+              <span>{single ? `${first.name} · ${first.checkedInCount} of ${first.dueCount} checked in${first.lastDay ? " · last day today" : ""}` : `Your ${crews.length} crews`}</span>
               {expandable && (open ? <ChevronUp size={16} color={CHEVRON} /> : <ChevronDown size={16} color={CHEVRON} />)}
             </span>
             <span className="mt-0.5 block text-[12px] text-[var(--new-muted)]">Not checked in yet</span>
@@ -180,7 +184,7 @@ export function NewTodayCard({
   } else {
     let line = "";
     if (planDoneLine) line = "Checked in today · plan done";
-    else if (selection.crew === "single-checked") line = `Checked in today · ${first.name} ${first.checkedInCount} of ${first.dueCount}`;
+    else if (selection.crew === "single-checked") line = `Checked in today · ${first.name} ${first.checkedInCount} of ${first.dueCount}${first.lastDay ? " · last day today" : ""}`;
     else if (selection.crew === "multi-partial") line = `Checked in to ${selection.checkedInCrewIds.length} of ${crews.length} crews`;
     else if (selection.crew === "multi-all-checked") line = `Checked in today · all ${crews.length} crews`;
     else line = selection.cover === "freeze" ? "Freeze used · no check-in needed" : "Rest day · no check-in needed";
@@ -216,6 +220,7 @@ export function NewTodayCard({
 
   return (
     <section ref={sectionRef} aria-label="Today" className="mx-3 mt-3 rounded-[20px] bg-[var(--new-white)]">
+      {top}
       {crewPart}
       {showCrewList && (
         <div className="px-3 pb-3">
@@ -228,7 +233,7 @@ export function NewTodayCard({
                   <button type="button" onClick={() => onOpenCrew(crew.id)} className="flex min-h-11 w-full items-center gap-2 py-2 text-left">
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{crew.name}</span>
                     <span className={`shrink-0 text-[12px] ${missing ? "font-semibold" : ""}`} style={{ color: missing ? "#C2410C" : MUTED }}>
-                      {missing ? "Not checked in yet" : `${crew.checkedInCount} of ${crew.dueCount} checked in`}
+                      {missing ? "Not checked in yet" : `${crew.checkedInCount} of ${crew.dueCount} checked in`}{crew.lastDay ? " · last day today" : ""}
                     </span>
                     <ChevronRight size={16} color={CHEVRON} className="shrink-0" />
                   </button>
