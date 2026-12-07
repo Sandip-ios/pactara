@@ -1,11 +1,8 @@
 import type { AudienceKind } from "./post-audience";
 
-/** Where a post went, shown before the time: "FitFam", "FitFam +1", "Only me", or nothing. */
-export function postPlaceLabel(audience: AudienceKind, viewerCrews: { name: string }[]): string | null {
-  if (audience === "only_me") return "Only me";
-  const first = viewerCrews[0];
-  if (!first) return null;
-  return viewerCrews.length > 1 ? `${first.name} +${viewerCrews.length - 1}` : first.name;
+/** Where a post went, shown before the time: only "Only me" (author-only). Posts never name crews: they don't count for crews, and crew names must not leak to outsiders. */
+export function postPlaceLabel(audience: AudienceKind, _viewerCrews: { name: string }[]): string | null {
+  return audience === "only_me" ? "Only me" : null;
 }
 
 export function postSubline(audience: AudienceKind, viewerCrews: { name: string }[], time: string): string {
