@@ -1,3 +1,9 @@
+# Ended pacts: owner-approved fixes
+- [x] Remove pact-over crews from the iPhone widget with the shared pact-phase rule.
+- [x] Keep nightly missed-day decisions inside the pact, including renewed-pact starts; preserve all existing rows.
+- [x] Count distinct check-in days across the full finished-pact window, without the 120-day lookback.
+- [x] Focused rules and typecheck pass; full suite: 2,225 passed, 14 known blocked-word setup failures. No temporary accounts or content remain; no migrations, generated types, example-data changes, QA files or publication.
+
 # Full 5-second check-in recordings
 - [x] Start the recording clock on MediaRecorder's start event with a one-second fallback; add a 400 ms new-version tail while preserving classic manual-stop limits.
 - [x] Five focused timing tests and typecheck pass; full suite: 2184 passed, 14 pre-existing blocked-word failures from unconfigured draft terms. Simulated 450 ms recorder delay held the visible countdown at zero and stopped 5400 ms after capture start; no browser errors, physical iPhone encoder duration unverified. No seed/migration changes or publication.

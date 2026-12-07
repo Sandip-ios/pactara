@@ -7,6 +7,7 @@ import {
   weekStartIso,
   type GroupSchedule,
 } from "@/lib/streak-rules";
+import { pactLastDay } from "@/lib/pact-cycle";
 
 /**
  * Pure planner for the hourly auto-miss job: decides, for every membership
@@ -20,7 +21,7 @@ export type PlanMembership = {
   groupId: string;
   joinedAt: string;
   timezone: string;
-  group: GroupSchedule;
+  group: GroupSchedule & { start_date: string; duration_days: number };
 };
 
 export type PlanPost = { id: string; checkInId: string | null; missed: boolean };
@@ -62,7 +63,7 @@ export function planAutoMiss(input: {
   for (const m of input.memberships) {
     const { day, weekStart, weekEnd } = closedDayFor(m.timezone, input.now);
     const joinedOn = localDateIn(m.timezone, new Date(m.joinedAt));
-    if (day < joinedOn) continue;
+    if (day < joinedOn || day < m.group.start_date || day > pactLastDay(m.group.start_date, m.group.duration_days)) continue;
 
     const dayKey = key(m.userId, m.groupId, day);
     const post = input.posts.get(dayKey);

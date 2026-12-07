@@ -1,6 +1,7 @@
 import { crewIsActive } from "@/lib/crew-lifecycle";
 import { createFileRoute } from "@tanstack/react-router";
 import { closedDayFor, key, planAutoMiss, type PlanMembership, type PlanPost } from "@/lib/auto-miss-plan";
+import { localDateFor } from "@/lib/daily-posts.functions";
 
 /**
  * Hourly job: for every membership, once the member's local day has closed
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
 
         const [profsRes, groupsRes] = await Promise.all([
           supabaseAdmin.from("profiles").select("id, timezone").in("id", userIds),
-          supabaseAdmin.from("groups").select("id, frequency, days_per_week, ended_at").is("ended_at", null).in("id", groupIds),
+          supabaseAdmin.from("groups").select("id, frequency, days_per_week, ended_at, start_date, duration_days, created_at").is("ended_at", null).in("id", groupIds),
         ]);
         if (profsRes.error) return Response.json({ error: profsRes.error.message }, { status: 500 });
         if (groupsRes.error) return Response.json({ error: groupsRes.error.message }, { status: 500 });
@@ -66,7 +67,12 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
             groupId: m.group_id,
             joinedAt: m.joined_at,
             timezone,
-            group: { frequency: g.frequency, days_per_week: g.days_per_week },
+            group: {
+              frequency: g.frequency,
+              days_per_week: g.days_per_week,
+              start_date: g.start_date ?? localDateFor(timezone, new Date(g.created_at)),
+              duration_days: g.duration_days ?? 30,
+            },
           });
         }
         if (planMemberships.length === 0) return Response.json({ ok: true, scanned: userIds.length });

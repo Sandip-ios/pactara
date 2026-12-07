@@ -7,6 +7,7 @@ import { currentStreak, groupStreak as computeGroupStreak, localDateIn } from "@
 import { memberOwnToday } from "@/lib/group-today-view";
 import type { NudgeResult } from "@/lib/nudge-rules";
 import { daysShownUp, pactLastDay, pactPhase, type PactPhase } from "@/lib/pact-cycle";
+import { loadOwnPactWindowCheckIns } from "@/lib/pact-window-checkins.server";
 
 /**
  * Daily accountability status for the Groups tab.
@@ -124,8 +125,14 @@ export const getGroupsToday = createServerFn({ method: "GET" })
     const allMembers = membersRes.data ?? [];
     const memberIds = Array.from(new Set(allMembers.map((m) => m.user_id as string)));
     const safeIds = memberIds.length ? memberIds : ["00000000-0000-0000-0000-000000000000"];
+    const finishedPacts = (groupsRes.data ?? []).flatMap((g) => {
+      const duration = (g as { duration_days?: number }).duration_days ?? 30;
+      const start = (g as { start_date?: string | null }).start_date ?? localDateFor(tz, new Date(g.created_at as string));
+      if (pactPhase(today, start, duration) !== "over") return [];
+      return [{ crewId: g.id as string, start, lastDay: pactLastDay(start, duration) }];
+    });
 
-    const [profilesRes, checkinsRes, postsRes, freezesRes, workoutsRes] = await Promise.all([
+    const [profilesRes, checkinsRes, postsRes, freezesRes, workoutsRes, pactWindowCheckIns] = await Promise.all([
       supabase.from("profiles").select("id, name, avatar_color, avatar_url, timezone").in("id", safeIds),
       supabase
         .rpc('crew_checkin_status')
@@ -156,6 +163,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         .in("group_id", groupIds)
         .eq("status", "active")
         .gte("started_at", new Date(Date.now() - WORKOUT_SESSION_TTL_MS).toISOString()),
+      loadOwnPactWindowCheckIns(supabase, userId, finishedPacts),
     ]);
 
 
@@ -302,6 +310,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         STREAK_LOOKBACK_DAYS,
       );
 
+      const phase = pactPhase(today, start, duration);
       return {
         id: gid,
         name: g.name as string,
@@ -317,10 +326,10 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         doneCount: members.filter((m) => m.status === "done").length,
         groupStreak,
         members,
-        pactPhase: pactPhase(today, start, duration),
+        pactPhase: phase,
         pactStart: start,
         pactLastDay: pactLastDay(start, duration),
-        shownUp: daysShownUp(checkInsByKey.get(`${gid}:${userId}`) ?? [], start, duration),
+        shownUp: daysShownUp(phase === "over" ? pactWindowCheckIns.get(gid) ?? [] : checkInsByKey.get(`${gid}:${userId}`) ?? [], start, duration),
         ownerFirstName: (profileById.get((g as { owner_id?: string }).owner_id ?? "")?.name ?? "the owner").split(" ")[0] || "the owner",
       };
     });
