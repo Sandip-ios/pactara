@@ -244,6 +244,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       healthWorkout?: HealthWorkout | null;
       shareWithFollowers?: boolean;
       mealId?: string | null;
+      attemptId?: string | null;
     }) => ({
       note: input?.note?.slice(0, 500) ?? null,
       photoUrl: input?.photoUrl?.slice(0, 2000) ?? null,
@@ -260,6 +261,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       healthWorkout: input?.healthWorkout ? healthWorkoutSchema.parse(input.healthWorkout) : null,
       shareWithFollowers: input?.shareWithFollowers === true,
       mealId: typeof input?.mealId === "string" && /^[0-9a-f-]{36}$/i.test(input.mealId) ? input.mealId : null,
+      attemptId: typeof input?.attemptId === "string" && /^[0-9a-f-]{36}$/i.test(input.attemptId) ? input.attemptId : null,
     }),
   )
   .handler(async ({ data, context }) => {
@@ -308,58 +310,37 @@ export const recordCheckIn = createServerFn({ method: "POST" })
     let pushMedia: Promise<{ avatarUrl: string | null; imageUrl: string | null }> | null = null;
 
     const countedByGroup: Record<string, boolean> = {};
-    // Which crews already have a check-in from this member today (before this post).
-    const { data: priorToday } = await supabase.from("check_ins").select("group_id, id").eq("user_id", userId).eq("checkin_date", today).in("group_id", groupIds);
-    const healthIds = new Set(healthPosted.values());
-    const alreadyIn = new Set(((priorToday ?? []) as { group_id: string; id: string }[]).filter((r) => !healthIds.has(r.id)).map((r) => r.group_id));
+    // One atomic, idempotent save for every crew: a retry with the same attempt id
+    // returns the rows already saved and only adds crews that are still missing.
+    type Saved = { id: string; isNew: boolean; counted: boolean };
+    const saved = new Map<string, Saved>();
+    if (healthPosted.size) {
+      const { data: priorToday } = await supabase.from("check_ins").select("group_id, id").eq("user_id", userId).eq("checkin_date", today).in("group_id", groupIds);
+      const healthIds = new Set(healthPosted.values());
+      const alreadyIn = new Set(((priorToday ?? []) as { group_id: string; id: string }[]).filter((r) => !healthIds.has(r.id)).map((r) => r.group_id));
+      for (const [gid, id] of healthPosted) saved.set(gid, { id, isNew: true, counted: !alreadyIn.has(gid) });
+    } else {
+      const { data: rows, error } = await supabase.rpc("post_check_in_attempt", {
+        _attempt: data.attemptId ?? crypto.randomUUID(), _groups: groupIds, _date: today,
+        _note: data.note as string, _photo: data.photoUrl as string, _mood: data.mood as string, _activity: data.activity as string,
+        _share: shareWithFollowers, _meal: data.mealId as string,
+      });
+      if (error) throw new Error(error.message);
+      for (const r of (rows ?? []) as { check_in_id: string; crew_id: string; is_new: boolean; counted: boolean }[]) saved.set(r.crew_id, { id: r.check_in_id, isNew: r.is_new, counted: r.counted });
+    }
     for (const groupId of groupIds) {
-      const healthId = healthPosted.get(groupId);
-      const counted = !alreadyIn.has(groupId);
+      const row = saved.get(groupId);
+      if (!row) continue;
+      const counted = row.counted;
       countedByGroup[groupId] = counted;
-      const { data: checkIn, error: ciErr } = healthId ? { data: { id: healthId }, error: null } : await supabase
-        .from("check_ins")
-        .insert({
-          user_id: userId,
-          group_id: groupId,
-          checkin_date: today,
-          note: data.note,
-          photo_url: data.photoUrl,
-          mood: data.mood,
-          activity: data.activity,
-          share_with_followers: shareWithFollowers,
-          ...(data.mealId ? { meal_id: data.mealId } : {}),
-        })
-        .select("id")
-        .single();
-      if (ciErr) throw new Error(ciErr.message);
-      postedCheckInIds.push(checkIn.id);
+      postedCheckInIds.push(row.id);
+      const { data: postRow } = await supabase.from("daily_posts").select("id").eq("user_id", userId).eq("group_id", groupId).eq("local_date", today).maybeSingle();
 
-      // Upsert the daily post; link the FIRST check-in for backwards-compat and clear "missed".
-      // Additional check-ins are surfaced via the per-day check_ins query in getGroupFeed.
-      const { data: existing } = await supabase
-        .from("daily_posts")
-        .select("check_in_id")
-        .eq("user_id", userId)
-        .eq("group_id", groupId)
-        .eq("local_date", today)
-        .maybeSingle();
-
-      const { data: postRow, error: dpErr } = await supabase
-        .from("daily_posts")
-        .upsert(
-          {
-            user_id: userId,
-            group_id: groupId,
-            local_date: today,
-            check_in_id: existing?.check_in_id ?? checkIn.id,
-            check_in_missed: false,
-          },
-          { onConflict: "user_id,group_id,local_date" },
-        )
-        .select("id")
-        .single();
-      if (dpErr) throw new Error(dpErr.message);
-
+      // A retry of a crew this attempt already saved: no second badge pass or push.
+      if (!row.isNew) {
+        badgesByGroup[groupId] = [];
+        continue;
+      }
 
       // A later same-day check-in is a normal post: no badges, no crew push.
       if (!counted) {

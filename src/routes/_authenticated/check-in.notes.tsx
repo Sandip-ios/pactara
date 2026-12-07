@@ -40,7 +40,23 @@ import { getGroupsToday, type GroupToday } from "@/lib/group-today.functions";
 const SHARE_HIDE_KEY = "checkin-share-hide";
 const PURPLE = "#7C3AED";
 const MEDIA_UPLOAD_TIMEOUT_MS = 45_000;
-const POST_TIMEOUT_MS = 20_000;
+const POST_TIMEOUT_MS = 30_000;
+const ATTEMPT_KEY = "pactara:checkin-attempt";
+type CheckInAttempt = { id: string; mediaKey: string | null; mediaPath: string | null };
+function mediaKeyOf(blob: Blob | null) { return blob ? `${blob.type}:${blob.size}` : null; }
+function saveCheckInAttempt(a: CheckInAttempt) { try { sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(a)); } catch { /* private mode */ } }
+function clearCheckInAttempt() { try { sessionStorage.removeItem(ATTEMPT_KEY); } catch { /* private mode */ } }
+/** The current check-in attempt, kept until a save succeeds; new media starts a new attempt. */
+function checkInAttempt(blob: Blob | null): CheckInAttempt {
+  const key = mediaKeyOf(blob);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? "null") as CheckInAttempt | null;
+    if (saved?.id && saved.mediaKey === key) return saved;
+  } catch { /* fall through */ }
+  const fresh = { id: crypto.randomUUID(), mediaKey: key, mediaPath: null };
+  saveCheckInAttempt(fresh);
+  return fresh;
+}
 const CELEBRATION_TIMEOUT_MS = 8_000;
 
 
@@ -358,9 +374,13 @@ function NotesPage() {
         setSubmitError('Add a video to check in with this Health workout.');
         return;
       }
-      if (photo) {
+      // One attempt per check-in: a retry reuses its id and the already-uploaded media.
+      const attempt = checkInAttempt(photo?.blob ?? null);
+      if (photo && attempt.mediaPath) photoUrl = attempt.mediaPath;
+      else if (photo) {
         try {
           photoUrl = await uploadCheckInPhoto(photo.blob);
+          saveCheckInAttempt({ ...attempt, mediaPath: photoUrl });
         } catch (error) {
           console.error("check-in media upload failed", error);
           // Never post without the media the user captured — keep it and let
@@ -373,8 +393,7 @@ function NotesPage() {
           return;
         }
       }
-      const result = await withTimeout(
-        mutation.mutateAsync({
+      const vars = {
           note: note || undefined,
           activity: activity || undefined,
           photoUrl,
@@ -385,10 +404,12 @@ function NotesPage() {
           healthWorkout,
           ...(version === "new" && followers ? { shareWithFollowers: true } : {}),
           ...(version === "new" && mealId ? { mealId } : {}),
-        }),
-        POST_TIMEOUT_MS,
-        "Posting timed out. Please try again.",
-      );
+          attemptId: attempt.id,
+        };
+      const post = () => withTimeout(mutation.mutateAsync(vars), POST_TIMEOUT_MS, "Posting timed out. Please try again.");
+      // On a timeout, ask again with the same attempt: the server returns what it already saved.
+      const result = await post().catch(() => post());
+      clearCheckInAttempt();
       const newBadges = (result as { newBadges?: number[] } | undefined)?.newBadges ?? [];
       setFirstCheckIn(result.firstCheckIn);
       clearHealthWorkout();
