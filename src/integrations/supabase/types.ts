@@ -3760,21 +3760,6 @@ export type Database = {
           week: number
         }[]
       }
-      post_health_check_in: {
-        Args: {
-          _activity: string
-          _date: string
-          _groups: string[]
-          _health: Json
-          _mood: string
-          _note: string
-          _photo: string
-        }
-        Returns: {
-          check_in_id: string
-          crew_id: string
-        }[]
-      }
       post_check_in_attempt: {
         Args: {
           _activity: string
@@ -3792,6 +3777,21 @@ export type Database = {
           counted: boolean
           crew_id: string
           is_new: boolean
+        }[]
+      }
+      post_health_check_in: {
+        Args: {
+          _activity: string
+          _date: string
+          _groups: string[]
+          _health: Json
+          _mood: string
+          _note: string
+          _photo: string
+        }
+        Returns: {
+          check_in_id: string
+          crew_id: string
         }[]
       }
       prune_social_post_tags: { Args: { _post_id: string }; Returns: undefined }
