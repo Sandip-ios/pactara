@@ -3760,23 +3760,6 @@ export type Database = {
           week: number
         }[]
       }
-      post_solo_check_in_attempt: {
-        Args: {
-          _activity: string
-          _attempt: string
-          _date: string
-          _meal: string
-          _mood: string
-          _note: string
-          _photo: string
-          _share: boolean
-        }
-        Returns: {
-          check_in_id: string
-          counted: boolean
-          is_new: boolean
-        }[]
-      }
       post_check_in_attempt: {
         Args: {
           _activity: string
@@ -3809,6 +3792,23 @@ export type Database = {
         Returns: {
           check_in_id: string
           crew_id: string
+        }[]
+      }
+      post_solo_check_in_attempt: {
+        Args: {
+          _activity: string
+          _attempt: string
+          _date: string
+          _meal: string
+          _mood: string
+          _note: string
+          _photo: string
+          _share: boolean
+        }
+        Returns: {
+          check_in_id: string
+          counted: boolean
+          is_new: boolean
         }[]
       }
       prune_social_post_tags: { Args: { _post_id: string }; Returns: undefined }
