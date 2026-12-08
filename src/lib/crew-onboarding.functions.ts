@@ -12,7 +12,10 @@ export const getSignupCrews = createServerFn({ method: 'GET' }).middleware([requ
 
 export type CrewDiscoveryPrompt = { show: boolean; name?: string; about?: string | null };
 export const claimCrewDiscoveryPrompt = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async ({ data, context }) => {
-  const { data: result, error } = await context.supabase.rpc('claim_crew_discovery_prompt', { _group_id: data.groupId });
+  const { data: result, error } = await (context.supabase.rpc as unknown as (
+    fn: 'claim_crew_discovery_prompt',
+    args: { _group_id: string },
+  ) => PromiseLike<{ data: CrewDiscoveryPrompt | null; error: { message: string } | null }>)('claim_crew_discovery_prompt', { _group_id: data.groupId });
   if (error) throw new Error('Could not load crew settings.');
   return result as CrewDiscoveryPrompt;
 });
