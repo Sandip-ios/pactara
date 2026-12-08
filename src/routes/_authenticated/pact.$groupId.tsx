@@ -13,6 +13,7 @@ import { usePartnerState } from "@/hooks/use-partner-state";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { useToastAbove } from "@/lib/toast-offset";
 import { relationForGroup } from "@/lib/group-display";
+import { NewPactScreen } from "@/components/redesign/NewPactScreen";
 
 const PURPLE = "#7C3AED";
 const PURPLE_DEEP = "#5B21B6";
@@ -88,7 +89,7 @@ function PactPage() {
   const partner = data?.isPartner ? data.members.find((m) => !m.isMe) ?? null : null;
 
   const doSign = async () => {
-    if (signing || signed) return;
+    if (signing || signed) return false;
     setSigning(true);
     setError(null);
     try {
@@ -103,12 +104,14 @@ function PactPage() {
         await recordOnboardingStep({ data: { ...journey, step: "pact" } }).catch(() => undefined);
         clearOnboardingJourney();
       }
-      void hapticMedium();
+      if (version !== "new") void hapticMedium();
       setSigned(true);
       await queryClient.invalidateQueries({ queryKey: ["pact", groupId] });
       setShowSuccess(true);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't sign the pact");
+      return false;
     } finally {
       setSigning(false);
     }
@@ -126,6 +129,8 @@ function PactPage() {
   const frequencyLabel = data
     ? crewRuleLabel({ frequency: data.frequency, days_per_week: data.daysPerWeek })
     : crewRuleLabel({ frequency: "daily" });
+
+  if (version === "new") return <NewPactScreen data={data} loading={isLoading} signed={signed} signing={signing} error={error} lines={lines} name={relation?.name ?? data?.name ?? "Loading…"} onSign={doSign} onEnter={enterGroup} actionRef={actionRef} />;
 
   return (
     <div

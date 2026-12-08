@@ -1,3 +1,7 @@
+# New-version Make the pact
+- [x] Shared pact data, signature and entry flow; new-only signing/confirmation and ref-driven accessible swipe.
+- [x] 3 swipe-rule tests pass; full suite: 2339 pass, 14 existing unconfigured word-filter failures. Preview typecheck/build clean. Real 390px short swipe/reset, signing, explicit entry, signed reload, error/retry, keyboard activation and reduced motion verified; classic branch unchanged. Temporary crew/member removed. No migrations, example-data or generated-type changes; not published. Physical iPhone haptics/VoiceOver remain device-only checks.
+
 # Crew cover release fixes
 - [x] Production-safe private bucket provisioning through Storage API before first owner upload; leave 0175 untouched. Bucket SQL is prohibited by the migration tool.
 - [x] 0176 schema-only service-role clear guard and atomic crew report review, file deletion and retry safety.
