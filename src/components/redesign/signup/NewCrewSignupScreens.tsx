@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { getSignupCrews } from '@/lib/crew-onboarding.functions';
 import { requestCrewJoin } from '@/lib/crew-join.functions';
+import { CrewFaceTile } from '../CrewFaceTile';
 import type { SignupCrew } from '@/lib/signup-crews';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -56,7 +57,7 @@ export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, e
       : <div className="new-signup-crew-list">{crews.map(crew => {
         const done = crew.requested || requested.includes(crew.id);
         return <div key={crew.id} className="new-signup-crew-card">
-          <span className="new-signup-crew-emoji" aria-hidden>{crew.emoji}</span>
+          <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
           <div className="new-signup-crew-copy"><strong title={crew.name}>{crew.name}</strong><span>{crew.memberCount} members · {crew.daysPerWeek === 7 ? 'daily' : `${crew.daysPerWeek}x a week`}</span><small>{crew.recentCheckIns} check-ins this week</small></div>
           <Button variant="ghost" className="new-signup-crew-ask" disabled={done || busy} onClick={() => onRequest(crew)}>{done ? 'Requested' : 'Ask to join'}</Button>
         </div>;

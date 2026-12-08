@@ -16,7 +16,7 @@ export function requestCanApprove(count: number, ended: boolean, blocked: boolea
 }
 export type DiscoveryMember = { firstName: string; avatarUrl: string | null; isOwner: boolean };
 export type DiscoveryCrew = {
-  emoji?: string; createdAt?: string; recentCheckIns?: number;
+  coverUrl?: string | null; emoji?: string; createdAt?: string; recentCheckIns?: number;
   id: string; name: string; about: string | null; memberCount: number; limit: number; daysPerWeek: number;
   crewStreak: number; ownerFirstName: string; members: DiscoveryMember[]; requestId: string | null; requested: boolean; isMember: boolean;
 };

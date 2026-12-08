@@ -3,7 +3,7 @@ import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Check, ChevronLeft, ChevronRight, CircleCheck, Flame, Lock, Moon, Snowflake } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Flame, Lock, Moon, Snowflake } from "lucide-react";
 import { getGroupsToday, type GroupToday, type MemberToday } from "@/lib/group-today.functions";
 import { getHomeCrew, type HomeCrewMember } from "@/lib/home-crew.functions";
 import { getNotificationPrefs } from "@/lib/profile.functions";
@@ -28,7 +28,7 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { NewSheet, NewSheetButton, NewSheetChip } from "./NewSheet";
-import { NewCrewControls } from "./NewCrewControls";
+import { NewCrewHeader } from "./NewCrewHeader";
 import { beginNewCheckIn } from "@/lib/redesign-checkin";
 import { useServerFn } from "@tanstack/react-start";
 import { completeCrewJoinGoal, getCrewJoinGoal } from "@/lib/crew-join.functions";
@@ -76,14 +76,14 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("post")) return "posts";
     const value = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("crewTab") : null;
-    return value === "chat" || value === "posts" ? value : "today";
+    return value === "chat" || value === "today" ? value : "posts";
   });
   // Activity rows and new-version pushes share this exact Posts-tab target.
   // Consume the URL after storing it so tapping the same row again still works.
   useEffect(() => {
     const query = new URLSearchParams(searchStr || (typeof window !== "undefined" ? window.location.search : ""));
     const requestedTab = query.get("crewTab");
-    if (requestedTab === "chat" || requestedTab === "posts") setTab(requestedTab);
+    if (requestedTab === "chat" || requestedTab === "posts" || requestedTab === "today") setTab(requestedTab);
     const post = query.get("post");
     if (!post) return;
     setDeepLink({ post, comments: query.get("comments") === "1" || Boolean(query.get("comment")), comment: query.get("comment"), checkIn: query.get("checkin") });
@@ -173,24 +173,10 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
       <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: 0, transform: chatViewport.top ? `translateY(${chatViewport.top}px)` : undefined, transition: "height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)" } : {}) }}>
-        <header className="shrink-0 bg-white pt-new-top">
-          <div className="flex items-center justify-between px-4">
-            <button type="button" aria-label="Back" onClick={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}>
-              <ChevronLeft size={22} />
-            </button>
-            <NewCrewControls group={group} groups={data.groups} tab={tab} name={displayName} />
-          </div>
-          <div className="mt-2 flex items-center gap-3 px-4 pb-3">
-            <CrewAvatarOverlap members={group.members.map(avatarMember)} size={40} />
-            <div className="min-w-0">
-              <NewCrewControls group={group} groups={data.groups} tab={tab} name={displayName} header />
-              <p className="mt-[2px] flex items-center gap-1.5 text-[13px] leading-[15px]" style={{ color: MUTED }}>
-                <Lock size={13} aria-hidden /> Private crew · {pact?.done ? "pact done" : `day ${group.dayNumber} of ${group.durationDays}`}
-              </p>
-            </div>
-          </div>
+        <header className="shrink-0 bg-[var(--new-white)]">
+          <NewCrewHeader group={group} groups={data.groups} tab={tab} name={displayName} pact={pact ?? null} viewerDone={viewerDone} reminder={reminder} scrollRef={scrollRef} onCheckIn={checkIn} onBack={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }} />
           <div className="grid grid-cols-3 border-b" style={{ borderColor: "#E7E3DE" }} role="tablist" aria-label="Crew sections">
-            {(["today", "posts", "chat"] as const).map((item) => (
+            {(["posts", "today", "chat"] as const).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -218,18 +204,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
                 {group.groupStreak > 0 ? `${group.groupStreak}-day crew streak` : "Crew streak starts today"}
                 <ChevronRight size={16} aria-hidden />
               </button>
-              {viewerDone ? (
-                <div className="mt-5 flex h-[52px] items-center justify-center gap-2 text-[16px] font-bold" style={{ color: GREEN }}>
-                  <CircleCheck size={22} aria-hidden /> Checked in today
-                </div>
-              ) : (
-                <>
-                  <button type="button" onClick={checkIn} className="mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-[26px] text-[17px] font-bold text-white" style={{ background: PURPLE }}>
-                    <Camera size={21} aria-hidden /> Check in
-                  </button>
-                  {reminder && <p className="mt-2.5 text-center text-[13px]" style={{ color: MUTED }}>You said you'd be in by {reminder}</p>}
-                </>
-              )}
+
             </section>
 
             <SectionLabel>THIS WEEK</SectionLabel>

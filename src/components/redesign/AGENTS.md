@@ -73,3 +73,5 @@
 - Activity loader never awaits its list (placeholders only without cache); Home Search/Activity are Links, idle-preloaded. Why: instant taps.
 
 - Pact end dates: pick/format/duration rules are pure in `src/lib/pact-end-date.ts` (picked date = `pactLastDay`, tomorrow..today+364); the card/sheet is `src/components/redesign/PactEndDate.tsx`, used by new signup and New crew via optional GroupStep/CommitmentStep props; the server recomputes `duration_days` from `endDate` and `start_date`, and new crews start on the creator's local date. Why: the chosen day must be the real last day in every timezone, and classic signup stays unchanged.
+
+- Crew covers use crew-cover.functions.ts with owner-rechecked compare-and-swap writes and private service-signed storage URLs; discovery signs only its existing visibility-filtered crews. CrewFaceTile owns cover/1-4 face layouts, and NewCrewHeader owns cover controls/status-bar style. Why: covers never bypass crew visibility, owner transfer or classic presentation.

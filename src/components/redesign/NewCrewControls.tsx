@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, Check, ChevronDown, CircleSlash, Copy, Mail, MessageCircle, MoreHorizontal, Plus, Search, Settings, Share2, Target, UserPlus, Users } from "lucide-react";
+import { Camera, Trash2, CalendarDays, Check, ChevronDown, CircleSlash, Copy, Mail, MessageCircle, MoreHorizontal, Plus, Search, Settings, Share2, Target, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GroupToday } from "@/lib/group-today.functions";
 import { crewPageCounts } from "@/lib/group-today-view";
@@ -14,10 +14,14 @@ import { getMemberGoal, setMemberGoal, GOAL_MAX } from "@/lib/member-goal.functi
 import { NewSheet, NewSheetAvatars, NewSheetButton, NewSheetChevron, NewSheetRow } from "./NewSheet";
 import { NewConfirm } from "./NewConfirm";
 import { getCrewJoinOverview } from "@/lib/crew-join.functions";
+import { shareLink } from "@/lib/share-link";
+import { newToastApi as toast } from "./new-toast";
 import { discoveryAvatars } from "./NewCrewDiscovery";
 
-export function NewCrewControls({ group, groups, tab, name, header = false }: {
+export function NewCrewControls({ group, groups, tab, name, header = false, render, coverMenu }: {
   group: GroupToday; groups: GroupToday[]; tab: "today" | "posts" | "chat"; name: string; header?: boolean;
+  render?: (actions: { switchCrew: () => void; menu: () => void; invite: () => void; share: () => void }) => ReactNode;
+  coverMenu?: { isOwner: boolean; hasCover: boolean; busy: boolean; pick: () => void; remove: () => void };
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -54,7 +58,7 @@ export function NewCrewControls({ group, groups, tab, name, header = false }: {
     finally { setBusy(false); }
   };
   return <>
-    {header ? <Button variant="ghost" onClick={() => open("switch")} aria-label="Switch crew" className="h-auto max-w-full justify-start gap-2 p-0 text-[var(--new-ink)] hover:bg-transparent">
+    {render ? render({ switchCrew: () => open("switch"), menu: () => open("menu"), invite: () => open("invite"), share: () => { void shareLink({ title: name, text: CREW_INVITE_TEXT, url: link }).then(result => { if (result === "copied") toast.success("Invite link copied"); if (result === "failed") toast.error("Could not share the invite link"); }); } }) : header ? <Button variant="ghost" onClick={() => open("switch")} aria-label="Switch crew" className="h-auto max-w-full justify-start gap-2 p-0 text-[var(--new-ink)] hover:bg-transparent">
       <h1 className="truncate text-[22px] font-extrabold leading-[24px]">{name}</h1>
       <ChevronDown size={18} className="!size-[18px] shrink-0 text-[var(--new-muted)]" />
       {hasOtherUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--new-purple)]" aria-label="Unread activity in another crew" />}
@@ -67,7 +71,7 @@ export function NewCrewControls({ group, groups, tab, name, header = false }: {
           leading={<NewSheetAvatars members={crew.members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />}
                     className={current ? "rounded-[16px] border-0 bg-[var(--new-lavender)] px-3 py-[10px] hover:bg-[var(--new-lavender)]" : "border-b-0"}
           trailing={current ? <Check size={22} className="!size-[22px] text-[var(--new-purple)]" /> : count > 0 ? <span className="flex h-6 shrink-0 items-center rounded-full bg-[var(--new-purple)] px-2 text-[13px] font-bold text-[var(--new-white)]">{count} new</span> : undefined}
-          onClick={() => go(() => navigate({ to: "/crews/$groupId", params: { groupId: crew.id }, search: tab === "today" ? {} : { crewTab: tab } }))} />;
+          onClick={() => go(() => navigate({ to: "/crews/$groupId", params: { groupId: crew.id }, search: { crewTab: tab } }))} />;
       })}</div>
       {pending.length > 0 && <div>
         {pending.map((crew) => <NewSheetRow key={crew.id} className="border-b-0" title={crew.name} subtitle={`Requested · waiting on ${crew.ownerFirstName}`} leading={<NewSheetAvatars members={discoveryAvatars(crew)} />} trailing={<span className="shrink-0 text-[13px] font-bold text-[var(--new-muted)]">Pending</span>} onClick={() => go(() => navigate({ to: "/crews/$groupId/preview", params: { groupId: crew.id } }))} />)}
@@ -79,6 +83,8 @@ export function NewCrewControls({ group, groups, tab, name, header = false }: {
     </NewSheet>
     <NewSheet open={sheet === "menu"} onOpenChange={(o) => { if (!o) setSheet(null); }} title={name} subtitle="Private. Only members see inside.">
       <div>
+        {coverMenu?.isOwner && <NewSheetRow simple title="Change cover" leading={<Camera size={22} />} onClick={() => go(coverMenu.pick)} disabled={coverMenu.busy} />}
+        {coverMenu?.isOwner && coverMenu.hasCover && <NewSheetRow simple title="Remove cover" leading={<Trash2 size={22} />} onClick={() => go(coverMenu.remove)} disabled={coverMenu.busy} />}
         {group.isAdmin && <NewSheetRow simple title="Crew settings" leading={<Settings size={22} />} trailing={<NewSheetChevron />} onClick={() => go(() => navigate({ to: "/crews/$groupId/settings", params: { groupId: group.id } }))} />}
         <NewSheetRow simple title="Invite people" leading={<UserPlus size={22} />} trailing={<NewSheetChevron />} onClick={() => void invite()} />
         {group.isAdmin && <NewSheetRow simple title="Join requests" leading={<Users size={22} />} trailing={<span className="flex shrink-0 items-center gap-2">{requestCount > 0 && <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--new-purple)] px-1.5 text-[13px] font-bold text-[var(--new-white)]">{requestCount}</span>}<NewSheetChevron /></span>} onClick={() => go(() => navigate({ to: "/crews/$groupId/requests", params: { groupId: group.id } }))} />}

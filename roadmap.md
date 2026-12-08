@@ -1,3 +1,8 @@
+# Crew cover and header (new version only)
+- [x] Schema-only cover field and private owner-managed storage; example data and generated types unchanged.
+- [x] Cover header, shared photo picker, owner menu, Posts/Today/Chat, cover/face thumbnails and new-only emoji removal.
+- [x] Signed-in 390px upload/reload/member-read/change/remove, Find cover, Invite/Chat/Today links and 47px top/34px bottom simulated safe areas verified. Uploaded JPEG is 1600px wide; replaced/removed files deleted. All temporary accounts/crew/storage removed. 13 focused cover checks pass; full suite 2310 pass, 14 pre-existing unconfigured word-filter failures. Preview typecheck/build clean; native status-bar/picker need device verification. No publishing.
+
 # Solo 9 PM check-in reminder
 - [x] Reuse the hourly streak-risk run and shared evening claim for eligible solo members, with exact approved copy and no crew behavior changes.
 - [x] Added focused eligibility and duplicate-send tests; 20 focused tests and typecheck pass. Full suite: 2,271 passed, 14 known blocked-word setup failures. No real pushes sent.

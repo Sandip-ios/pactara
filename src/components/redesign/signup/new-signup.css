@@ -73,7 +73,7 @@ body:has(.new-signup-photo-sheet) [data-vaul-overlay] { z-index: 99; }
 .new-signup-crew-emoji { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 14px; font-size: 28px; background: var(--new-soft); }
 .new-signup-crew-copy { min-width: 0; }
 .new-signup-crew-copy strong, .new-signup-crew-copy span, .new-signup-crew-copy small { display: block; white-space: nowrap; }
-.new-signup-crew-copy strong { overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 800; color: var(--new-ink); }
+.new-signup-crew-copy strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; font-size: 16px; font-weight: 800; color: var(--new-ink); }
 .new-signup-crew-copy span { margin-top: 2px; font-size: 12px; color: var(--username-muted); }
 .new-signup-crew-copy small { margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--new-green); }
 .new-signup-crew-card .new-signup-crew-ask { height: 36px; padding: 0 12px; border-radius: 18px; font-size: 12px; font-weight: 700; background: var(--new-soft); color: var(--new-purple-text); box-shadow: none; }

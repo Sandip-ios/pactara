@@ -7,6 +7,8 @@ import { newToastApi as toast } from "./new-toast";
 import { getFindCrews, requestCrewJoin } from "@/lib/crew-join.functions";
 import { filterDiscovery, type CrewWeekFilter, type DiscoveryCrew } from "@/lib/crew-join";
 import { CrewAvatarOverlap, type RedesignCrewAvatarMember } from "./CrewAvatars";
+import { CrewFaceTile } from "./CrewFaceTile";
+import { Button } from "@/components/ui/button";
 import { NewSheet, NewSheetRow } from "./NewSheet";
 
 const INK = "#1C1917";
@@ -90,56 +92,12 @@ export function NewCrewFindSection() {
           {crews.map((crew) => {
             const full = crew.memberCount >= crew.limit;
             return (
-              <div key={crew.id} className="mx-4 mb-2.5 rounded-[20px] bg-white p-4">
-                <div className="flex items-start gap-3">
-                  <button
-                    type="button"
-                    className="min-w-0 flex-1 text-left"
-                    onClick={() => navigate({ to: "/crews/$groupId/preview", params: { groupId: crew.id } })}
-                    aria-label={`Preview ${crew.name}`}
-                  >
-                    <h3 className="truncate text-[18px] font-extrabold" style={{ color: INK }}>{crew.name}</h3>
-                    {crew.about ? (
-                      <p className="mt-1 line-clamp-2 text-[14px] leading-[1.45]" style={{ color: MUTED }}>{crew.about}</p>
-                    ) : null}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="flex h-7 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold" style={{ background: SOFT, color: INK }}>
-                        <Lock size={12} aria-hidden /> Private
-                      </span>
-                      <span className="flex h-7 items-center rounded-full px-2.5 text-[13px] font-bold" style={{ background: SOFT, color: INK }}>
-                        {crew.daysPerWeek} days a week
-                      </span>
-                    </div>
-                  </button>
-                  {full ? null : crew.requested ? (
-                    <span className="flex h-10 shrink-0 items-center rounded-full px-3.5 text-[15px] font-bold" style={{ background: SOFT, color: MUTED }}>
-                      Requested
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy === crew.id}
-                      onClick={() => void join(crew)}
-                      className="flex h-10 shrink-0 items-center rounded-full px-3.5 text-[15px] font-bold disabled:opacity-60"
-                      style={{ background: LAV, color: LAV_INK }}
-                    >
-                      {busy === crew.id ? "Asking…" : "Ask to join"}
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="mt-2.5 flex w-full min-w-0 items-center gap-2 text-left"
-                  onClick={() => navigate({ to: "/crews/$groupId/preview", params: { groupId: crew.id } })}
-                  tabIndex={-1}
-                  aria-hidden
-                >
-                  <span className="shrink-0"><CrewAvatarOverlap members={discoveryAvatars(crew)} size={28} /></span>
-                  <span className="flex min-w-0 flex-1 whitespace-nowrap text-[13px] leading-[1.35]" style={{ color: MUTED }}>
-                    <span className="shrink-0">{crew.memberCount} of {crew.limit} spots · Started by&nbsp;</span>
-                    <span className="min-w-0 truncate">{crew.ownerFirstName}</span>
-                  </span>
-                </button>
+              <div key={crew.id} className="crew-find-card">
+                <Button variant="ghost" className="crew-find-preview" onClick={() => navigate({ to: "/crews/$groupId/preview", params: { groupId: crew.id } })} aria-label={`Preview ${crew.name}`}>
+                  <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
+                  <span className="crew-find-copy"><strong>{crew.name}</strong><span>{crew.memberCount} members · {crew.daysPerWeek === 7 ? "daily" : `${crew.daysPerWeek}x a week`}</span><small>{crew.recentCheckIns ?? 0} check-ins this week</small></span>
+                </Button>
+                {full ? <span className="crew-find-full">Full</span> : crew.requested ? <span className="crew-find-full">Requested</span> : <Button variant="ghost" disabled={busy === crew.id} onClick={() => void join(crew)} className="crew-find-ask">{busy === crew.id ? "Asking…" : "Ask to join"}</Button>}
               </div>
             );
           })}

@@ -19,6 +19,7 @@ import {
 } from "@/routes/signup";
 import { createGroupForUser } from "@/lib/groups.functions";
 import { setMemberGoal } from "@/lib/member-goal.functions";
+import { useAppVersion } from "@/hooks/use-app-version";
 import { useWordFilter } from "@/lib/use-word-filter";
 import { BLOCKED_WORDS_MESSAGE, writeErrorMessage } from "@/lib/word-filter";
 import { PactEndDateCard, PactEndDateSheet } from "@/components/redesign/PactEndDate";
@@ -74,6 +75,7 @@ async function skipNotifyNative(): Promise<boolean> {
 }
 
 function NewPactaraFlow() {
+  const version = useAppVersion();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getProfileOverview);
@@ -220,7 +222,7 @@ function NewPactaraFlow() {
           firstName={firstName}
           days={days}
           goalLabel={goalLabel}
-          goalEmoji={goalEmoji}
+          goalEmoji={version === "new" ? "" : goalEmoji}
           personalGoal={personalGoal.trim()}
           frequencyLabel={frequencyLabel}
           onContinue={finish}
@@ -279,7 +281,7 @@ function NewPactaraFlow() {
             setGroupName={(v: string) => { setGroupName(v); setFinishError(null); }}
             firstName={firstName}
             goalLabel={goalLabel}
-            goalEmoji={goalEmoji}
+            goalEmoji={version === "new" ? "" : goalEmoji}
             about={about}
             setAbout={(v: string) => { setAbout(v); setFinishError(null); }}
           />

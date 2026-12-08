@@ -104,7 +104,7 @@ export function NewCheckInCompose(p: {
             <Check size={16} strokeWidth={2.75} /><span aria-hidden>🙋</span><span className="truncate">Just me</span></span>}
           {!p.solo && p.crews.map((c) => { const on = p.selected.includes(c.id); return <button key={c.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(c.id)}
             className={`flex h-10 max-w-full items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ${on ? "border-[1.5px] border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]" : "border border-[#E7E3DE] bg-[var(--new-white)]"}`}>
-            {on && <Check size={16} strokeWidth={2.75} />}{c.emoji && <span aria-hidden>{c.emoji}</span>}<span className="truncate">{c.name}</span></button>; })}
+            {on && <Check size={16} strokeWidth={2.75} />}<span className="truncate">{c.name}</span></button>; })}
         </div>
         {p.solo && <p className="mt-3 text-[13px] text-[var(--new-muted)]">Counts toward your personal streak. <Link to="/crews" className="font-bold text-[#7C3AED]">Add a crew</Link> anytime and your streak comes with you.</p>}
         <div className="my-4 h-px bg-[#F0EDE9]" />

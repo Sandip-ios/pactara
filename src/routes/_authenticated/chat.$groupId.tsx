@@ -324,12 +324,12 @@ export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpe
   const group = data?.group;
   const relation = relationForGroup(groupId, partnerState);
   const displayName = relation?.name ?? group?.name ?? "";
-  const displayEmoji = relation?.emoji ?? group?.emoji ?? "💬";
+  const displayEmoji = version === "new" ? "" : relation?.emoji ?? group?.emoji ?? "💬";
   const messages = data?.messages ?? [];
   // Partner chats address the other person by first name; crews use their own name and emoji.
   const emptyLine = !data ? null : relation?.kind === "partner"
     ? chatEmptyLine(partnerState?.partnership?.partner.name.split(" ")[0], null)
-    : chatEmptyLine(relation?.name ?? group?.name, relation ? relation.emoji : group?.emoji);
+    : chatEmptyLine(relation?.name ?? group?.name, version === "new" ? null : relation ? relation.emoji : group?.emoji);
   const currentUserId = data?.currentUserId;
   const members = data?.members ?? [];
 

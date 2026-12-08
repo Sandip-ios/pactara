@@ -1226,6 +1226,13 @@
       "when": 1796754736786,
       "tag": "0174_document_crew_discovery_prompt_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796767064067,
+      "tag": "0175_crew_cover",
+      "breakpoints": true
     }
   ]
 }

@@ -47,7 +47,7 @@ export function WorkoutSharePanel({
   const { data: partnerState } = usePartnerState();
   const { data, isLoading } = useQuery({
     queryKey: panelKey(workoutId),
-    queryFn: () => panelFn({ data: { workoutId: workoutId! } }),
+    queryFn: () => { if (!workoutId) throw new Error("No workout selected"); return panelFn({ data: { workoutId } }); },
     enabled: open && !!workoutId,
     staleTime: 0,
   });
@@ -180,6 +180,7 @@ export function CrewRow({
   onSend: () => void;
   onOpenChat: () => void;
 }) {
+  const version = useAppVersion();
   const name = display?.name ?? crew.name;
   const emoji = display?.emoji ?? crew.emoji;
   return (
@@ -201,7 +202,7 @@ export function CrewRow({
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[15px] font-bold">
-          {emoji} {name}
+          {version === "new" ? name : `${emoji} ${name}`}
         </span>
         {state === "sent" ? (
           <span className="text-[13px]" style={{ color: W.muted }}>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
+import { useAppVersion } from "@/hooks/use-app-version";
+import { NewAvatarFallback } from "@/components/redesign/NewAvatarFallback";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 
 export type SwitcherGroup = {
@@ -47,6 +49,7 @@ export default function GroupSwitcherSheet({
   /** Adds an "All groups" row that selects the id "all". */
   allowAll?: boolean;
 }) {
+  const version = useAppVersion();
   useHideBottomTabs(open);
   const [mounted, setMounted] = useState(false);
   const [shown, setShown] = useState(false);
@@ -154,7 +157,7 @@ export default function GroupSwitcherSheet({
                   <span
                     className="h-11 w-[64px] shrink-0 rounded-full flex items-center justify-center bg-muted text-[20px]"
                   >
-                    {g.emoji || "👥"}
+                    {version === "new" ? <NewAvatarFallback /> : g.emoji || "👥"}
                   </span>
                 )}
                 <span className="flex-1 min-w-0">
