@@ -8,19 +8,39 @@ export async function pickFromNativeLibrary(limit: number): Promise<{ blob: Blob
   if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("FilePicker")) return null;
   const { FilePicker } = await import("@capawesome/capacitor-file-picker");
   try {
-    const res = await FilePicker.pickMedia({ limit, ordered: true, skipTranscoding: false });
+    const res = await FilePicker.pickMedia({ limit, ordered: true, skipTranscoding: false, ...(limit === 1 ? { readData: true } : {}) });
     const out: { blob: Blob; name: string }[] = [];
     for (const f of res.files) {
+      if (f.data) {
+        const bytes = Uint8Array.from(atob(f.data), char => char.charCodeAt(0));
+        out.push({ blob: new Blob([bytes], { type: f.mimeType || 'image/jpeg' }), name: f.name });
+        continue;
+      }
       if (f.blob) { out.push({ blob: f.blob, name: f.name }); continue; }
-      const src = f.webPath ?? (f.path ? Capacitor.convertFileSrc(f.path) : null);
-      if (!src) continue;
-      const blob = await (await fetch(src)).blob();
+      const sources = [...new Set([f.webPath, f.path ? Capacitor.convertFileSrc(f.path) : null].filter((src): src is string => Boolean(src)))];
+      if (!sources.length) continue;
+      let blob: Blob | undefined;
+      for (const src of sources) {
+        try {
+          const response = await fetch(src);
+          if (!response.ok) throw new Error(`Photo read failed (${response.status})`);
+          blob = await response.blob();
+          break;
+        } catch (error) {
+          if (src === sources.at(-1)) throw error;
+        }
+      }
+      if (!blob) continue;
       out.push({ blob: blob.type ? blob : new Blob([blob], { type: f.mimeType }), name: f.name });
     }
     return out;
   } catch (e) {
     // Cancelled: nothing picked.
     if (/cancel/i.test(String((e as Error)?.message ?? e))) return [];
+    console.error('[media-picker] Failed to read picked media', {
+      message: e instanceof Error ? e.message : typeof e === 'object' && e !== null && 'message' in e ? String(e.message) : String(e),
+      code: typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined,
+    });
     throw e;
   }
 }

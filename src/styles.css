@@ -928,7 +928,6 @@ body [class*="min-h-[100dvh]"] {
 .new-crew-invite, .new-crew-invite:hover, .new-crew-share, .new-crew-share:hover { background:var(--new-control); color:var(--new-ink); }
 .new-crew-checked { display:flex; align-items:center; justify-content:center; color:var(--new-green); background:var(--new-green-soft); }
 .new-crew-checked span { font-size:12px; white-space:normal; line-height:1.15; }
-.new-crew-reminder { margin:10px 0 0; text-align:center; font-size:13px; color:var(--new-muted); }
 .crew-face-tile { display:grid; width:46px; height:46px; flex-shrink:0; border-radius:14px; overflow:hidden; background:var(--new-profile-avatar-bg); grid-template-columns:1fr; grid-template-rows:1fr; }
 .crew-face-tile[data-layout="pair"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .crew-face-tile[data-layout="trio"], .crew-face-tile[data-layout="quad"] { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); }

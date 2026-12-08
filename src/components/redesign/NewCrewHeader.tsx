@@ -70,7 +70,7 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
       toast.error("Couldn't upload your cover. Your old one is still up.", { action: { label: 'Retry', onClick: () => { const photo = pendingPhoto.current; if (photo) void upload(photo); } } });
     } finally { uploading.current = false; setBusy(false); }
   };
-  const pick = async () => { if (busy) return; try { const files = await pickFromNativeLibrary(1); if (files === null) input.current?.click(); else if (files[0]) await upload(files[0].blob); } catch { toast.error("Couldn't open your photos. Try again."); } };
+  const pick = async () => { if (busy) return; const files = await pickFromNativeLibrary(1).catch(() => null); if (files === null) input.current?.click(); else if (files[0]) await upload(files[0].blob); };
   const end = pact ? new Date(`${pactLastDay(pact.start, pact.duration)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
   return <>
     <input ref={input} type="file" accept="image/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} />
