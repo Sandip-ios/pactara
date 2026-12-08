@@ -946,6 +946,7 @@ export type Database = {
       groups: {
         Row: {
           about: string | null
+          cover_path: string | null
           created_at: string
           days_per_week: number
           discoverable: boolean
@@ -970,6 +971,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           about?: string | null
+          cover_path?: string | null
           created_at?: string
           days_per_week?: number
           discoverable?: boolean
@@ -993,6 +995,7 @@ export type Database = {
         }
         Update: {
           about?: string | null
+          cover_path?: string | null
           created_at?: string
           days_per_week?: number
           discoverable?: boolean
@@ -3427,6 +3430,10 @@ export type Database = {
       claim_social_post_tag_pushes: {
         Args: { _post_id: string }
         Returns: string[]
+      }
+      complete_crew_cover_review: {
+        Args: { _expected_path: string; _id: string }
+        Returns: undefined
       }
       complete_crew_join_goal: {
         Args: { _goal?: string; _group_id: string }
