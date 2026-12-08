@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { localHourFor } from "@/lib/daily-posts.functions";
 import { type RiskGroupInput } from "@/lib/streak-risk-plan";
-import { loadRiskInputs } from "@/lib/streak-risk-inputs.server";
-import { STREAK_RISK_HOUR, planEveningPush, sendEveningPush } from "@/lib/evening-push-plan";
+import { loadRiskInputs, loadSoloReminderInputs } from "@/lib/streak-risk-inputs.server";
+import { STREAK_RISK_HOUR, planEveningPush, sendEveningPush, soloReminderEveningPlan } from "@/lib/evening-push-plan";
 import { eveningPushDeps } from "@/lib/evening-push-sends.server";
 
 /** Local hour at which the streak-at-risk warning goes out. */
@@ -15,6 +15,8 @@ const LOOKBACK_DAYS = 400;
  * missed — per group, no check-in today and no rest days left this Mon–Sun
  * week (see streak-risk-plan). One push per member names every group at risk,
  * and only if no 8 PM push reached them tonight (see evening-push-plan).
+ * Members with no counting crew get the solo reminder when they have not
+ * checked in today, using the same one-evening-push claim.
  */
 export const Route = createFileRoute("/api/public/hooks/streak-risk")({
   server: {
@@ -89,7 +91,42 @@ export const Route = createFileRoute("/api/public/hooks/streak-risk")({
           sent += result.delivered;
         }
 
-        return Response.json({ ok: true, due: due.length, atRisk: atRiskUsers, skipped, sent });
+        // Solo work is isolated after the existing crew loop, so a solo lookup
+        // problem can never change or block crew reminders.
+        const soloCandidates = due.filter((userId) => (inputs.get(userId) ?? []).length === 0);
+        let soloReminders = 0;
+        let soloSkipped = 0;
+        if (soloCandidates.length) {
+          try {
+            const soloInputs = await loadSoloReminderInputs(supabaseAdmin, soloCandidates, tzById, now);
+            for (const userId of soloCandidates) {
+              const solo = soloInputs.get(userId);
+              if (!solo) continue;
+              const tz = tzById.get(userId) ?? "UTC";
+              const plan = soloReminderEveningPlan({
+                hour: STREAK_RISK_HOUR,
+                timezone: tz,
+                crews: solo.crews,
+                checkedInToday: solo.checkedInToday,
+                dailyReminderEnabled: true,
+                pushEnabled: true,
+                now,
+              });
+              if (!plan) continue;
+              soloReminders += 1;
+              const result = await sendEveningPush(deps, userId, tz, plan, now).catch((err) => {
+                console.warn("[streak-risk] solo send failed", err);
+                return { claimed: false, delivered: 0 };
+              });
+              if (!result.claimed) soloSkipped += 1;
+              sent += result.delivered;
+            }
+          } catch (err) {
+            console.warn("[streak-risk] couldn't load solo reminders", err);
+          }
+        }
+
+        return Response.json({ ok: true, due: due.length, atRisk: atRiskUsers, skipped, solo: soloReminders, soloSkipped, sent });
       },
     },
   },

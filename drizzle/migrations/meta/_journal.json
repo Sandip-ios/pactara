@@ -1205,6 +1205,13 @@
       "when": 1796725529405,
       "tag": "0171_solo_check_in_counting_pact_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796737186819,
+      "tag": "0172_allow_solo_evening_reminder",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { pactBounds, pactPhase } from "./pact-cycle";
 import { localDateIn } from "./streak-rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RiskGroupInput } from "@/lib/streak-risk-plan";
+import type { hasNoCountingCrew } from "./personal-streak";
 
 const PAGE = 1000;
 
@@ -97,5 +98,54 @@ export async function loadRiskInputs(
     (f.kind === "rest" ? g.rests : g.freezes).add(f.freeze_date);
   }
   for (const [userId, byGroup] of byUser) result.set(userId, [...byGroup.values()]);
+  return result;
+}
+
+export type SoloReminderInput = {
+  crews: Parameters<typeof hasNoCountingCrew>[0];
+  checkedInToday: boolean;
+};
+
+/** Batch loads the crew and solo-check-in facts for the 9 PM solo reminder. */
+export async function loadSoloReminderInputs(
+  admin: SupabaseClient,
+  userIds: string[],
+  timezoneById: Map<string, string>,
+  now: Date,
+): Promise<Map<string, SoloReminderInput>> {
+  const result = new Map<string, SoloReminderInput>();
+  if (!userIds.length) return result;
+  const localDates = [...new Set(userIds.map((id) => localDateIn(timezoneById.get(id) ?? "UTC", now)))];
+  const [memberships, soloCheckIns] = await Promise.all([
+    fetchAll<{ user_id: string; groups: SoloReminderInput["crews"][number] | SoloReminderInput["crews"] }>((from, to) =>
+      admin
+        .from("group_members")
+        .select("user_id, groups!inner(ended_at, start_date, duration_days, created_at)")
+        .in("user_id", userIds)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll<{ user_id: string; checkin_date: string }>((from, to) =>
+      admin
+        .from("check_ins")
+        .select("user_id, checkin_date")
+        .in("user_id", userIds)
+        .is("group_id", null)
+        .in("checkin_date", localDates)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  const checked = new Set(soloCheckIns.map((row) => `${row.user_id}:${row.checkin_date}`));
+  for (const userId of userIds) {
+    result.set(userId, {
+      crews: [],
+      checkedInToday: checked.has(`${userId}:${localDateIn(timezoneById.get(userId) ?? "UTC", now)}`),
+    });
+  }
+  for (const membership of memberships) {
+    const crews = Array.isArray(membership.groups) ? membership.groups : [membership.groups];
+    result.get(membership.user_id)?.crews.push(...crews);
+  }
   return result;
 }

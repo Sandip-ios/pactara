@@ -5,6 +5,7 @@ import {
   isEveningPushHour,
   planEveningPush,
   sendEveningPush,
+  soloReminderEveningPlan,
   type EveningPushDeps,
   type EveningPushRecord,
 } from "../evening-push-plan";
@@ -187,5 +188,75 @@ describe("personal daily reminder set between 8:00 and 9:59 PM", () => {
     const nine = planEveningPush({ hour: 21, timezone: TZ, groups: [atRisk("g1", "Fit Uxers")], hasFreeze: false, now: ninePm })!;
     expect((await sendEveningPush(deps, "u1", TZ, nine, ninePm)).claimed).toBe(false);
     expect(push).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("9 PM solo check-in reminder", () => {
+  const personalReminder = { title: "Time to check in ✅", body: "Time for your check-in.", url: "/check-in" };
+  const eligible = {
+    hour: 21,
+    timezone: TZ,
+    crews: [],
+    checkedInToday: false,
+    dailyReminderEnabled: true,
+    pushEnabled: true,
+    now: ninePm,
+  };
+  const activeCrew = { ended_at: null, start_date: "2026-11-01", duration_days: 30, created_at: "2026-11-01T12:00:00Z" };
+  const finishedCrew = { ended_at: null, start_date: "2026-10-01", duration_days: 30, created_at: "2026-10-01T12:00:00Z" };
+
+  it("an eligible solo member gets the approved wording and check-in destination", () => {
+    expect(soloReminderEveningPlan(eligible)).toEqual({
+      hour: 21,
+      source: "solo_reminder",
+      groupIds: [],
+      message: {
+        title: "Keep your streak going 🔥",
+        body: "You haven't checked in today. Log your workout before midnight.",
+        url: "/check-in",
+      },
+    });
+  });
+
+  it("a member with a counting crew does not get the solo reminder", () => {
+    expect(soloReminderEveningPlan({ ...eligible, crews: [activeCrew] })).toBeNull();
+  });
+
+  it("a pact-over crew does not count, so the member is solo", () => {
+    expect(soloReminderEveningPlan({ ...eligible, crews: [finishedCrew] })?.source).toBe("solo_reminder");
+  });
+
+  it("a solo check-in today suppresses the reminder", () => {
+    expect(soloReminderEveningPlan({ ...eligible, checkedInToday: true })).toBeNull();
+  });
+
+  it("reminders or push turned off suppresses the reminder", () => {
+    expect(soloReminderEveningPlan({ ...eligible, dailyReminderEnabled: false })).toBeNull();
+    expect(soloReminderEveningPlan({ ...eligible, pushEnabled: false })).toBeNull();
+  });
+
+  it("only the member's 9 PM hour is eligible", () => {
+    expect(soloReminderEveningPlan({ ...eligible, hour: 20 })).toBeNull();
+    expect(soloReminderEveningPlan({ ...eligible, hour: 22 })).toBeNull();
+  });
+
+  it.each([{ reminderHour: 20, at: eightPm }, { reminderHour: 21, at: ninePm }])(
+    "a personal $reminderHour PM reminder already claimed tonight, so solo does not send again",
+    async ({ reminderHour, at }) => {
+      const { push, deps } = ledger();
+      const own = dailyReminderEveningPlan(reminderHour, [], personalReminder)!;
+      expect((await sendEveningPush(deps, "u1", TZ, own, at)).claimed).toBe(true);
+      const solo = soloReminderEveningPlan(eligible)!;
+      expect(await sendEveningPush(deps, "u1", TZ, solo, ninePm)).toEqual({ claimed: false, delivered: 0 });
+      expect(push).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("a repeat solo run cannot send twice", async () => {
+    const { push, deps } = ledger();
+    const solo = soloReminderEveningPlan(eligible)!;
+    expect((await sendEveningPush(deps, "u1", TZ, solo, ninePm)).claimed).toBe(true);
+    expect((await sendEveningPush(deps, "u1", TZ, solo, ninePm)).claimed).toBe(false);
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });

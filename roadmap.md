@@ -1,3 +1,8 @@
+# Solo 9 PM check-in reminder
+- [x] Reuse the hourly streak-risk run and shared evening claim for eligible solo members, with exact approved copy and no crew behavior changes.
+- [x] Added focused eligibility and duplicate-send tests; 20 focused tests and typecheck pass. Full suite: 2,271 passed, 14 known blocked-word setup failures. No real pushes sent.
+- [x] Source update is schema-only, with no example data, QA files or publication.
+
 # Solo review fixes
 - [x] Align solo posting eligibility with member-local counting pacts in server and RPC, preserving crew history; schema-only migration, types unchanged.
 - [x] Show all seven celebration days; all seven weekday helper cases pass, Saturday display checked at 390px on the real celebration using a response-date fixture.

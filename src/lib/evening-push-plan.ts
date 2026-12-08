@@ -6,12 +6,13 @@ import {
   type RiskGroupInput,
 } from "@/lib/streak-risk-plan";
 import { localDateIn } from "@/lib/streak-rules";
+import { hasNoCountingCrew } from "@/lib/personal-streak";
 
 /**
  * One evening push per member per local day, across all their groups: the
- * 8 PM "Last call", the 9 PM "streak at risk", or their own daily check-in
- * reminder when it's set between 8:00 and 9:59 PM — never two. The 5 PM
- * reminder and daily reminders at other times aren't part of this.
+ * 8 PM "Last call", the 9 PM "streak at risk" or solo reminder, or their own
+ * daily check-in reminder when it's set between 8:00 and 9:59 PM — never two.
+ * The 5 PM reminder and daily reminders at other times aren't part of this.
  *
  * - 8 PM: one push names every group still waiting, at-risk groups first
  *   with the streak wording. A member whose groups are ALL at risk is left
@@ -28,7 +29,7 @@ export const STREAK_RISK_HOUR = 21;
 export type EveningPushHour = typeof LAST_CALL_HOUR | typeof STREAK_RISK_HOUR;
 
 export type PushPayload = { title: string; body: string; url: string; crewIds?: string[] };
-export type EveningPushSource = "last_call" | "streak_risk" | "daily_reminder";
+export type EveningPushSource = "last_call" | "streak_risk" | "daily_reminder" | "solo_reminder";
 export type EveningPushPlan = {
   hour: EveningPushHour;
   source: EveningPushSource;
@@ -77,6 +78,36 @@ export function planEveningPush(input: {
     source: "last_call",
     groupIds: groups.map((g) => g.groupId),
     message: eveningReminderMessage(LAST_CALL_HOUR, groups),
+  };
+}
+
+/** The 9 PM "Just me" reminder, only when no crew still counts and today is unchecked. */
+export function soloReminderEveningPlan(input: {
+  hour: number;
+  timezone: string;
+  crews: Parameters<typeof hasNoCountingCrew>[0];
+  checkedInToday: boolean;
+  dailyReminderEnabled: boolean;
+  pushEnabled: boolean;
+  now?: Date;
+}): EveningPushPlan | null {
+  const now = input.now ?? new Date();
+  if (
+    input.hour !== STREAK_RISK_HOUR ||
+    !input.dailyReminderEnabled ||
+    !input.pushEnabled ||
+    input.checkedInToday ||
+    !hasNoCountingCrew(input.crews, input.timezone, now)
+  ) return null;
+  return {
+    hour: STREAK_RISK_HOUR,
+    source: "solo_reminder",
+    groupIds: [],
+    message: {
+      title: "Keep your streak going 🔥",
+      body: "You haven't checked in today. Log your workout before midnight.",
+      url: "/check-in",
+    },
   };
 }
 
