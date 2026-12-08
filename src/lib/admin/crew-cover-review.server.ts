@@ -4,7 +4,9 @@ import { isCrewCoverPath } from '../crew-cover';
 
 type ReviewDatabase = Omit<Database, 'public'> & {
   public: Omit<Database['public'], 'Functions'> & {
-    Functions: Database['public']['Functions'] & {
+    Functions: Omit<Database['public']['Functions'], 'complete_crew_cover_review'> & {
+      // The database function takes a nullable text argument and compares it with
+      // IS DISTINCT FROM, so a crew without a cover is a valid expected path.
       complete_crew_cover_review: { Args: { _id: string; _expected_path: string | null }; Returns: undefined };
     };
   };
