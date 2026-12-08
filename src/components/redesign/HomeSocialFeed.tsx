@@ -79,7 +79,7 @@ function HomeEmptyState({ tab }: { tab: HomeTab }) {
         <h2 className="mt-3 text-[20px] font-extrabold">{forYou ? "Nothing public yet" : "Nothing here yet"}</h2>
         <p className="mx-auto mt-2 max-w-[300px] text-[14px] leading-[1.45] text-[var(--new-muted)]">
           {forYou
-            ? "Posts shared with Everyone show up here. Yours could be the first."
+            ? "Public posts from people you don't follow yet show up here."
             : "Follow people and their workouts, meals and plans show up here."}
         </p>
       </div>
