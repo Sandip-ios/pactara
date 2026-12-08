@@ -949,6 +949,7 @@ export type Database = {
           created_at: string
           days_per_week: number
           discoverable: boolean
+          discovery_prompt_seen_at: string | null
           duration_days: number
           emoji: string
           ended_at: string | null
@@ -972,6 +973,7 @@ export type Database = {
           created_at?: string
           days_per_week?: number
           discoverable?: boolean
+          discovery_prompt_seen_at?: string | null
           duration_days?: number
           emoji?: string
           ended_at?: string | null
@@ -994,6 +996,7 @@ export type Database = {
           created_at?: string
           days_per_week?: number
           discoverable?: boolean
+          discovery_prompt_seen_at?: string | null
           duration_days?: number
           emoji?: string
           ended_at?: string | null
@@ -3370,6 +3373,10 @@ export type Database = {
       claim_announcement: {
         Args: { _announcement: string; _user_id: string }
         Returns: boolean
+      }
+      claim_crew_discovery_prompt: {
+        Args: { _group_id: string }
+        Returns: Json
       }
       claim_daily_workout_push: {
         Args: { _local_date: string; _user_id: string }
