@@ -247,14 +247,20 @@ async function recordSoloCheckIn(
   if (data.healthWorkout) throw new Error("Health workouts post to a crew. Check in without it, or join a crew.");
   const { hasNoActiveCrew, soloCheckInDates } = await import("./personal-streak.server");
   if (!(await hasNoActiveCrew(supabase, userId))) throw new Error("Pick a crew to check in to.");
-  const { data: prof } = await supabase.from("profiles").select("timezone, birthday").eq("id", userId).maybeSingle();
+  // Members can't read their own birthday column, so read it like the crew path does (server-side).
+  const { data: prof } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const timezone = (prof?.timezone as string | null) || "UTC";
   const today = localDateFor(timezone);
   const { count: previousCount, error: countError } = await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("user_id", userId);
   const firstCheckIn = !countError && previousCount === 0;
   const { followersChoice } = await import("./new-checkin-form");
   const { isUnder18 } = await import("./redesign-profile");
-  const share = followersChoice(data.shareWithFollowers, !prof || isUnder18((prof as { birthday?: string | null }).birthday ?? null));
+  let share = false;
+  if (data.shareWithFollowers) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: me } = await supabaseAdmin.from("profiles").select("birthday").eq("id", userId).maybeSingle();
+    share = followersChoice(true, !me || isUnder18((me as { birthday?: string | null }).birthday ?? null));
+  }
   const { data: rows, error } = await supabase.rpc("post_solo_check_in_attempt", {
     _attempt: data.attemptId ?? crypto.randomUUID(), _date: today,
     _note: data.note as string, _photo: data.photoUrl, _mood: data.mood as string, _activity: data.activity as string,

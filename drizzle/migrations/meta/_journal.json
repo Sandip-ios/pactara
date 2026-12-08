@@ -1191,6 +1191,13 @@
       "when": 1796707090860,
       "tag": "0169_shared_solo_check_in_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796707889967,
+      "tag": "0170_solo_check_ins_skip_ended_crew_guard",
+      "breakpoints": true
     }
   ]
 }

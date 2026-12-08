@@ -71,6 +71,9 @@ describe.skipIf(!key)('Draft solo upload privacy', () => {
     await admin(`/rest/v1/check_ins?id=eq.${checkInId}`, 'PATCH', { share_with_followers: true });
     expect((await sign(path, follower.token)).ok).toBe(true);
     expect((await sign(`${path}.poster.jpg`, follower.token)).ok).toBe(true);
+    const stranger = await account();
+    expect((await sign(path, stranger.token)).ok).toBe(false);
+    expect((await sign(`${path}.poster.jpg`, stranger.token)).ok).toBe(false);
   });
   it('denies the follower again after sharing is turned off', async () => {
     await admin(`/rest/v1/check_ins?id=eq.${checkInId}`, 'PATCH', { share_with_followers: false });
