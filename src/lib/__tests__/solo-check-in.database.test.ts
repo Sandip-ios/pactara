@@ -3,7 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const base = 'http://127.0.0.1:8001';
 type Account = { id: string; token: string };
-const service = () => process.env['SUPABASE_SERVICE_ROLE_KEY']!;
+const service = () => {
+  const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  if (!key) throw new Error('Draft test key missing');
+  return key;
+};
 async function request<T>(path: string, token: string, method = 'GET', body?: unknown): Promise<T> {
   const r = await fetch(`${base}${path}`, { method, headers: { apikey: service(), Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!r.ok) throw new Error(((await r.json()) as { message?: string }).message ?? `failed ${r.status}`);
@@ -51,9 +55,21 @@ describe.skipIf(!process.env['PGHOST'] || !process.env['SUPABASE_SERVICE_ROLE_KE
   });
 
   it('is refused once the member is in an active crew', async () => {
-    const g = (await admin<{ id: string }[]>('/rest/v1/groups', 'POST', { name: 'Solo test crew', owner_id: other.id }))[0]!.id;
+    const [group] = await admin<{ id: string }[]>('/rest/v1/groups', 'POST', { name: 'Solo test crew', owner_id: other.id });
+    if (!group) throw new Error('Crew was not created');
+    const g = group.id;
     crews.push(g);
     await admin('/rest/v1/group_members', 'POST', [{ group_id: g, user_id: other.id }]);
     await expect(solo(other, randomUUID())).rejects.toThrow();
+  });
+
+  it('allows solo when the only crew has a finished pact but has not ended', async () => {
+    const g = crews[0];
+    if (!g) throw new Error('Missing test crew');
+    await admin(`/rest/v1/groups?id=eq.${g}`, 'PATCH', { start_date: '2026-01-01', duration_days: 30 });
+    const [posted] = await solo(other, randomUUID());
+    expect(posted?.is_new).toBe(true);
+    const [crew] = await admin<{ ended_at: string | null }[]>(`/rest/v1/groups?id=eq.${g}&select=ended_at`);
+    expect(crew?.ended_at).toBeNull();
   });
 });

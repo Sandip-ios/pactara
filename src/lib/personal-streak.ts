@@ -4,7 +4,16 @@
  * week (restAllowance of a daily crew), only the day matters (first check-in
  * counts), local dates only. Pure: callers pass the member's solo check-in dates.
  */
-import { addDaysIso, closeDay, currentStreak, restAllowance, weekStartIso } from "./streak-rules";
+import { addDaysIso, closeDay, currentStreak, localDateIn, restAllowance, weekStartIso } from "./streak-rules";
+import { crewsStillCounting, pactPhase } from "./pact-cycle";
+
+/** Same member-local pact rule as the composer, Home and widget. */
+export function hasNoCountingCrew(crews: { ended_at: string | null; start_date: string | null; duration_days: number | null; created_at: string }[], timezone: string, now = new Date()): boolean {
+  const today = localDateIn(timezone, now);
+  return crewsStillCounting(crews.filter((g) => g.ended_at === null).map((g) => ({
+    pactPhase: pactPhase(today, g.start_date ?? localDateIn(timezone, new Date(g.created_at)), g.duration_days ?? 30),
+  }))).length === 0;
+}
 
 export const PERSONAL_SCHEDULE = { frequency: "daily", days_per_week: 7 } as const;
 
@@ -30,10 +39,10 @@ export function personalStreak(checkInDates: Iterable<string>, today: string): n
   return currentStreak(personalKeptDays(checkInDates, today), today);
 }
 
-/** Mon–Fri row on the solo celebration: the five weekdays of today's week, today flagged. */
+/** Mon–Sun row on the solo celebration, with the member's today flagged. */
 export function soloWeekRow(today: string): { date: string; label: string; today: boolean }[] {
   const start = weekStartIso(today);
-  return ["M", "T", "W", "T", "F"].map((label, i) => {
+  return ["M", "T", "W", "T", "F", "S", "S"].map((label, i) => {
     const date = addDaysIso(start, i);
     return { date, label, today: date === today };
   });

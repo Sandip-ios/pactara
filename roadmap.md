@@ -1,3 +1,8 @@
+# Solo review fixes
+- [x] Align solo posting eligibility with member-local counting pacts in server and RPC, preserving crew history; schema-only migration, types unchanged.
+- [x] Show all seven celebration days; all seven weekday helper cases pass, Saturday display checked at 390px on the real celebration using a response-date fixture.
+- [x] Finished-pact member recorded and posted via fake camera, saw 1-day celebration and Home personal streak beside the unchanged finished-pact card. Widget returned no counting crews and 1-day streak. Regular crew upload/post and crewmate playback passed. 74 focused tests passed; three temporary accounts, two groups, widget tokens and 10 media files removed; no settings changed.
+
 # Solo video uploader fix and E2E check
 - [x] Solo videos/posters upload under the member UUID/solo folder; crew paths unchanged; upload errors distinguish permissions, format, size and network failures. Schema-only storage policies, existing types restored unchanged.
 - [x] Real 390x844 signup with Not now, just me; fake-camera five-second recording; locked Just me chip; enabled Check in; successful solo post and 1-day celebration. Weekday labels share one baseline; Invite a friend opens /new-pactara (Name your group). Home reads the personal streak and own solo card; its capture includes the existing Workout Match introduction.

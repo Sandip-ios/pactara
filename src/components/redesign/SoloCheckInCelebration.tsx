@@ -6,7 +6,7 @@ export function SoloCheckInCelebration(p: { streak: number; today: string; onInv
   const days = soloWeekRow(p.today);
   return <div className="redesign-step3 fixed inset-0 z-50 flex flex-col bg-white text-center text-[var(--new-ink)]">
     <div data-scroll-root className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pt-new-top">
-      <ol className="flex items-end justify-center gap-2.5" aria-label="This week">
+      <ol className="flex items-end justify-center gap-2" aria-label="This week">
         {days.map((d) => <li key={d.date} className="flex flex-col items-center gap-2">
           {d.today
             ? <span className="flex h-16 w-[52px] items-center justify-center rounded-[26px] bg-[#7C3AED] text-[24px]" aria-label="Today, checked in">🔥</span>

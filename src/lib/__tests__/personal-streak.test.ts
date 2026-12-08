@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { personalKeptDays, personalStreak, soloWeekRow, withCarriedOver } from "../personal-streak";
+import { hasNoCountingCrew, personalKeptDays, personalStreak, soloWeekRow, withCarriedOver } from "../personal-streak";
 import { currentStreak } from "../streak-rules";
 
 // 2026-12-07 is a Monday.
@@ -44,9 +44,33 @@ describe("carry-over on joining a crew", () => {
 });
 
 describe("solo celebration week row", () => {
-  it("shows Mon to Fri with today marked", () => {
-    const row = soloWeekRow("2026-12-09");
-    expect(row.map((d) => d.label).join("")).toBe("MTWTF");
-    expect(row.findIndex((d) => d.today)).toBe(2);
+  it.each(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"])("marks today on %s", (today) => {
+    const row = soloWeekRow(today);
+    expect(row.map((d) => d.label).join("")).toBe("MTWTFSS");
+    expect(row.filter((d) => d.today).map((d) => d.date)).toEqual([today]);
+    expect(row[0]?.date).toBe("2026-12-07");
+    expect(row[6]?.date).toBe("2026-12-13");
+  });
+});
+
+describe("solo eligibility uses counting crews", () => {
+  const crew = { ended_at: null, start_date: "2026-11-09", duration_days: 30, created_at: "2026-11-09T00:00:00Z" };
+  it("allows solo after a pact finishes without ending the crew", () => {
+    expect(hasNoCountingCrew([crew], "UTC", new Date("2026-12-09T00:00:00Z"))).toBe(true);
+  });
+  it("keeps the last pact day counting", () => {
+    expect(hasNoCountingCrew([crew], "UTC", new Date("2026-12-08T23:59:00Z"))).toBe(false);
+  });
+  it("uses the member's local date", () => {
+    expect(hasNoCountingCrew([crew], "America/Los_Angeles", new Date("2026-12-09T00:00:00Z"))).toBe(false);
+  });
+  it("keeps a member with another running crew out of solo mode", () => {
+    expect(hasNoCountingCrew([crew, { ...crew, start_date: "2026-12-08" }], "UTC", new Date("2026-12-09T00:00:00Z"))).toBe(false);
+  });
+  it("uses local creation day and 30 days when bounds are absent", () => {
+    expect(hasNoCountingCrew([{ ...crew, start_date: null, duration_days: null }], "UTC", new Date("2026-12-09T00:00:00Z"))).toBe(true);
+  });
+  it("allows members with only ended crews", () => {
+    expect(hasNoCountingCrew([{ ...crew, ended_at: "2026-11-10T00:00:00Z" }], "UTC", new Date("2026-11-11T00:00:00Z"))).toBe(true);
   });
 });

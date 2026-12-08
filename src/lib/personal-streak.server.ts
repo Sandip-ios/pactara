@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { hasNoCountingCrew } from "./personal-streak";
 
 /** Local dates of a member's solo ("Just me") check-ins. */
 export async function soloCheckInDates(client: SupabaseClient, userId: string): Promise<string[]> {
@@ -20,8 +21,14 @@ export async function soloDatesByUser(userIds: string[]): Promise<Map<string, st
   return out;
 }
 
-/** True when the member has no active crew (the "Just me" case). */
+/** True when no crew still counts on the member's local day (the "Just me" case). */
 export async function hasNoActiveCrew(client: SupabaseClient, userId: string): Promise<boolean> {
-  const { count } = await client.from("group_members").select("group_id, groups!inner(ended_at)", { count: "exact", head: true }).is("groups.ended_at", null).eq("user_id", userId);
-  return (count ?? 0) === 0;
+  const [memberships, profile] = await Promise.all([
+    client.from("group_members").select("groups!inner(ended_at, start_date, duration_days, created_at)").eq("user_id", userId),
+    client.from("profiles").select("timezone").eq("id", userId).maybeSingle(),
+  ]);
+  if (memberships.error || profile.error) throw new Error("Couldn't check your crews. Try again.");
+  type Crew = Parameters<typeof hasNoCountingCrew>[0][number];
+  const rows = (memberships.data ?? []) as unknown as { groups: Crew }[];
+  return hasNoCountingCrew(rows.map((m) => m.groups), profile.data?.timezone || "UTC");
 }
