@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, Trash2, CalendarDays, Check, ChevronDown, CircleSlash, Copy, Mail, MessageCircle, MoreHorizontal, Plus, Search, Settings, Share2, Target, UserPlus, Users } from "lucide-react";
+import { Camera, Image, Flag, CalendarDays, Check, ChevronDown, CircleSlash, Copy, Mail, MessageCircle, MoreHorizontal, Plus, Search, Settings, Share2, Target, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GroupToday } from "@/lib/group-today.functions";
 import { crewPageCounts } from "@/lib/group-today-view";
@@ -11,17 +11,20 @@ import { leaveGroup } from "@/lib/groups.functions";
 import { getCrewManagement, leaveOwnedCrew } from "@/lib/crew-management.functions";
 import { inviteLinkFor, CREW_INVITE_TEXT } from "@/components/groups/GroupOverflowMenu";
 import { getMemberGoal, setMemberGoal, GOAL_MAX } from "@/lib/member-goal.functions";
-import { NewSheet, NewSheetAvatars, NewSheetButton, NewSheetChevron, NewSheetRow } from "./NewSheet";
+import { NewSheet, NewSheetAvatars, NewSheetButton, NewSheetChevron, NewSheetRow, NewSheetMenuIcon } from "./NewSheet";
 import { NewConfirm } from "./NewConfirm";
-import { getCrewJoinOverview } from "@/lib/crew-join.functions";
+import { getCrewJoinOverview, reportCrew } from "@/lib/crew-join.functions";
 import { shareLink } from "@/lib/share-link";
 import { newToastApi as toast } from "./new-toast";
+import { crewHeaderActions } from "@/lib/crew-cover";
+import { reportConfirmation } from "@/lib/safety-rules";
+import { NewReportSheet } from "./NewReportSheet";
 import { discoveryAvatars } from "./NewCrewDiscovery";
 
 export function NewCrewControls({ group, groups, tab, name, header = false, render, coverMenu }: {
   group: GroupToday; groups: GroupToday[]; tab: "today" | "posts" | "chat"; name: string; header?: boolean;
   render?: (actions: { switchCrew: () => void; menu: () => void; invite: () => void; share: () => void }) => ReactNode;
-  coverMenu?: { isOwner: boolean; hasCover: boolean; busy: boolean; pick: () => void; remove: () => void };
+  coverMenu?: { isOwner: boolean; hasCover: boolean; kind: string; busy: boolean; pick: () => void; remove: () => void };
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -30,6 +33,9 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [goal, setGoal] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const sendReport = useServerFn(reportCrew);
+  const actions = crewHeaderActions(coverMenu?.isOwner ?? group.isAdmin, coverMenu?.hasCover ?? false, coverMenu?.kind ?? "group");
   const leave = useServerFn(leaveGroup);
   const leaveOwner = useServerFn(leaveOwnedCrew);
   const saveGoal = useServerFn(setMemberGoal);
@@ -83,14 +89,15 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
     </NewSheet>
     <NewSheet open={sheet === "menu"} onOpenChange={(o) => { if (!o) setSheet(null); }} title={name} subtitle="Private. Only members see inside.">
       <div>
-        {coverMenu?.isOwner && <NewSheetRow simple title="Change cover" leading={<Camera size={22} />} onClick={() => go(coverMenu.pick)} disabled={coverMenu.busy} />}
-        {coverMenu?.isOwner && coverMenu.hasCover && <NewSheetRow simple title="Remove cover" leading={<Trash2 size={22} />} onClick={() => go(coverMenu.remove)} disabled={coverMenu.busy} />}
-        {group.isAdmin && <NewSheetRow simple title="Crew settings" leading={<Settings size={22} />} trailing={<NewSheetChevron />} onClick={() => go(() => navigate({ to: "/crews/$groupId/settings", params: { groupId: group.id } }))} />}
-        <NewSheetRow simple title="Invite people" leading={<UserPlus size={22} />} trailing={<NewSheetChevron />} onClick={() => void invite()} />
-        {group.isAdmin && <NewSheetRow simple title="Join requests" leading={<Users size={22} />} trailing={<span className="flex shrink-0 items-center gap-2">{requestCount > 0 && <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--new-purple)] px-1.5 text-[13px] font-bold text-[var(--new-white)]">{requestCount}</span>}<NewSheetChevron /></span>} onClick={() => go(() => navigate({ to: "/crews/$groupId/requests", params: { groupId: group.id } }))} />}
-        <NewSheetRow simple title="Your goal in this crew" leading={<Target size={22} />} trailing={<NewSheetChevron />} onClick={() => void editGoal()} />
-        <NewSheetRow simple title="Schedule and pact" leading={<CalendarDays size={22} />} trailing={<span className="flex shrink-0 items-center gap-2"><span className="text-[14px] font-normal text-[var(--new-muted)]">Day {group.dayNumber} of {group.durationDays}</span><NewSheetChevron /></span>} onClick={() => go(() => navigate({ to: "/pact/$groupId", params: { groupId: group.id } }))} />
-        <NewSheetRow simple destructive title="Leave crew" leading={<CircleSlash size={22} className="text-[var(--new-destructive)]" />} onClick={() => open("leave")} />
+        {group.isAdmin && <NewSheetRow simple title="Crew settings" leading={<NewSheetMenuIcon><Settings /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => go(() => navigate({ to: "/crews/$groupId/settings", params: { groupId: group.id } }))} />}
+        {coverMenu && (actions.addCover || actions.changeCover) && <NewSheetRow simple title={actions.changeCover ? "Change cover" : "Add cover"} leading={<NewSheetMenuIcon><Camera /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => go(coverMenu.pick)} disabled={coverMenu.busy} />}
+        {coverMenu && actions.removeCover && <NewSheetRow simple title="Remove cover" leading={<NewSheetMenuIcon><Image /></NewSheetMenuIcon>} onClick={() => go(coverMenu.remove)} disabled={coverMenu.busy} />}
+        {actions.invite && <NewSheetRow simple title="Invite people" leading={<NewSheetMenuIcon><UserPlus /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => void invite()} />}
+        {group.isAdmin && actions.invite && <NewSheetRow simple title="Join requests" leading={<NewSheetMenuIcon><Users /></NewSheetMenuIcon>} trailing={<span className="flex shrink-0 items-center gap-2">{requestCount > 0 && <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--new-purple)] px-1.5 text-[13px] font-bold text-[var(--new-white)]">{requestCount}</span>}<NewSheetChevron /></span>} onClick={() => go(() => navigate({ to: "/crews/$groupId/requests", params: { groupId: group.id } }))} />}
+        <NewSheetRow simple title="Your goal in this crew" leading={<NewSheetMenuIcon><Target /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => void editGoal()} />
+        <NewSheetRow simple title="Schedule and pact" leading={<NewSheetMenuIcon><CalendarDays /></NewSheetMenuIcon>} trailing={<span className="flex shrink-0 items-center gap-2"><span className="text-[14px] font-normal text-[var(--new-muted)]">Day {group.dayNumber} of {group.durationDays}</span><NewSheetChevron /></span>} onClick={() => go(() => navigate({ to: "/pact/$groupId", params: { groupId: group.id } }))} />
+        {actions.reportCrew && <NewSheetRow simple title="Report crew" leading={<NewSheetMenuIcon><Flag /></NewSheetMenuIcon>} trailing={<NewSheetChevron />} onClick={() => { setSheet(null); setTimeout(() => setReporting(true), 350); }} />}
+        <NewSheetRow simple destructive title="Leave crew" leading={<NewSheetMenuIcon><CircleSlash /></NewSheetMenuIcon>} onClick={() => open("leave")} />
       </div>
     </NewSheet>
     <NewSheet open={sheet === "invite"} onOpenChange={(o) => { if (!o) setSheet(null); }} title={`Invite people to ${name}`} subtitle={CREW_INVITE_TEXT}>
@@ -108,6 +115,10 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
       {error && <p role="alert" className="text-[13px] text-[var(--new-destructive)]">{error}</p>}
       <NewSheetButton disabled={busy || !goal.trim()} onClick={async () => { setBusy(true); try { await saveGoal({ data: { groupId: group.id, goal: goal.trim() } }); await refresh(); setSheet(null); } catch { setError("Couldn't save your goal. Try again."); } finally { setBusy(false); } }}>Save</NewSheetButton>
     </NewSheet>
+    <NewReportSheet open={reporting} onOpenChange={setReporting} title={`Report ${name}`} subtitle="What's going on? The crew won't know who reported it." onSend={async ({ reason, details }) => {
+      try { await sendReport({ data: { groupId: group.id, reason, details } }); setReporting(false); toast.success(reportConfirmation()); }
+      catch { toast.error("Could not send report. Please try again."); }
+    }} />
     <NewConfirm open={sheet === "leave"} onOpenChange={(o) => { if (!o) setSheet(null); }} title={`Leave ${name}?`}
       subtitle={`You'll lose access to the crew's check-ins, posts and chat. Your own streak stays.${group.isAdmin && next ? ` You run ${name}, so ${next.name} will take over.` : ""}`}
       action="Leave crew" busy={busy || (group.isAdmin && !management) || (group.isAdmin && !next)} error={group.isAdmin && management && !next ? "Invite someone before leaving this crew." : error}

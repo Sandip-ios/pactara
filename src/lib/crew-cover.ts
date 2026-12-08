@@ -2,6 +2,17 @@
 export function canManageCrewCover(viewerId: string | null, ownerId: string | null) {
   return Boolean(viewerId && ownerId && viewerId === ownerId);
 }
+/** Presentation rules only; cover writes still recheck the current owner on the server. */
+export function crewHeaderActions(isOwner: boolean, hasCover: boolean, kind: string) {
+  return {
+    addCover: isOwner && !hasCover,
+    changeCover: isOwner && hasCover,
+    removeCover: isOwner && hasCover,
+    reportCrew: !isOwner && kind !== 'solo' && kind !== 'partner',
+    invite: kind !== 'solo',
+    share: kind !== 'solo',
+  };
+}
 export function isCrewCoverPath(groupId: string, path: string) {
   return path.startsWith(`${groupId}/`) && /^[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(path);
 }

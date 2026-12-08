@@ -31,8 +31,9 @@ export const getContentReports = createServerFn({ method: 'POST' })
     const previews = await Promise.all(page.map(async report => {
       if (!report.target_id || report.target_type === 'user') return null;
       if (report.target_type === 'crew') {
-        const { data: crew } = await supabaseAdmin.from('groups').select('name, emoji, about').eq('id', report.target_id).maybeSingle();
-        return crew ? { text: crew.about ?? '', path: null, bucket: 'posts', crew: { name: crew.name, emoji: crew.emoji } } : null;
+        const { data: raw } = await supabaseAdmin.from('groups').select('name, about, cover_path').eq('id', report.target_id).maybeSingle();
+        const crew = raw as unknown as { name: string; about: string | null; cover_path: string | null } | null;
+        return crew ? { text: crew.about ?? '', path: crew.cover_path, bucket: 'crew-covers', crew: { name: crew.name } } : null;
       }
       if (report.target_type === 'comment') {
         const [{ data: comment }, { data: socialComment }] = await Promise.all([
@@ -56,17 +57,19 @@ export const getContentReports = createServerFn({ method: 'POST' })
     }));
     const paths = previews.flatMap(p => p?.path && p.bucket === 'chat-photos' ? [p.path] : []);
     const socialPaths = previews.flatMap(p => p?.path && p.bucket === 'posts' ? [p.path] : []);
-    const [images, posters, socialImages] = await Promise.all([
+    const coverPaths = previews.flatMap(p => p?.path && p.bucket === 'crew-covers' ? [p.path] : []);
+    const [images, posters, socialImages, coverImages] = await Promise.all([
       signFeedMedia(supabaseAdmin, paths.filter(p => !isVideoPath(p))),
       signVideoPosters(supabaseAdmin, paths.filter(isVideoPath)),
       signFeedMedia(supabaseAdmin, socialPaths, 'posts'),
+      signFeedMedia(supabaseAdmin, coverPaths, 'crew-covers'),
     ]);
     const { data: memberships } = ids.length ? await supabaseAdmin.from('group_members').select('group_id,user_id').in('user_id', ids) : { data: [] };
     return {
       reports: page.map((r, i) => {
         const preview = previews[i];
         const path = preview?.path;
-        const image = !path ? null : preview?.bucket === 'posts' ? socialImages.get(path) ?? null : isVideoPath(path) ? posters.get(path) ?? null : path.startsWith('http') ? path : images.get(path) ?? null;
+        const image = !path ? null : preview?.bucket === 'crew-covers' ? coverImages.get(path) ?? null : preview?.bucket === 'posts' ? socialImages.get(path) ?? null : isVideoPath(path) ? posters.get(path) ?? null : path.startsWith('http') ? path : images.get(path) ?? null;
         return { ...r, canRemoveContent: r.target_type !== 'user' && r.target_type !== 'crew' && !!preview, canRemoveMember: r.target_type !== 'crew' && !!r.group_id && !!memberships?.some(m => m.group_id === r.group_id && m.user_id === r.reported_user_id), reporter: people?.find(p => p.id === r.reporter_id)?.name ?? 'Deleted member', reportedMember: people?.find(p => p.id === r.reported_user_id)?.name ?? 'Deleted member', crewName: r.group_id ? groups?.find(g => g.id === r.group_id)?.name ?? 'Crew' : 'No shared crew', preview: preview ? { text: preview.text, image, crew: 'crew' in preview ? preview.crew ?? null : null } : null };
       }),
       nextBefore: (reports?.length ?? 0) > 50 ? page.at(-1)?.created_at ?? null : null,

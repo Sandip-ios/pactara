@@ -26,6 +26,9 @@
   --new-crew-cover-control: rgba(255,255,255,.92);
   --new-crew-cover-shadow: 0 2px 6px rgba(20,18,24,.12);
   --new-crew-cover-pattern: rgba(255,255,255,.09);
+  --new-crew-cover-fade: linear-gradient(to bottom, rgba(0,0,0,.45), rgba(0,0,0,0));
+  --new-crew-cover-upload: rgba(20,18,24,.35);
+  --new-crew-compact-height: calc(max(env(safe-area-inset-top), 44px) + 64px);
   --new-bg: #F5F2EE;
   --new-discover-bg: #F5F2EC;
   --new-white: #FFFFFF;
@@ -941,3 +944,18 @@ body [class*="min-h-[100dvh]"] {
 .crew-find-copy small { display:block; margin-top:2px; font-size:13px; font-weight:700; color:var(--new-green); }
 .crew-find-ask, .crew-find-ask:hover { height:40px; flex-shrink:0; border-radius:22px; padding:0 12px; font-size:14px; font-weight:700; background:var(--new-soft); color:var(--new-purple-text); }
 .crew-find-full { font-size:13px; font-weight:700; color:var(--new-muted); }
+
+.new-crew-expanded { background:var(--new-white); }
+.new-crew-cover-fade { position:absolute; inset:0 0 auto; height:110px; background:var(--new-crew-cover-fade); pointer-events:none; }
+.new-crew-cover-upload { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--new-crew-cover-upload); color:var(--new-white); font-size:15px; font-weight:700; }
+.new-crew-solo-actions { grid-template-columns:minmax(0,1fr); }
+.new-crew-sticky { position:sticky; top:var(--new-crew-compact-height); z-index:20; flex-shrink:0; background:var(--new-white); }
+.new-crew-compact { position:absolute; bottom:100%; left:0; right:0; display:flex; align-items:center; gap:10px; height:var(--new-crew-compact-height); padding-left:12px; padding-right:12px; padding-bottom:12px; background:var(--new-white); visibility:hidden; }
+.new-crew-sticky[data-compact="true"] .new-crew-compact { visibility:visible; }
+.new-crew-chat-header { position:relative; top:auto; }
+.new-crew-chat-header .new-crew-compact { position:relative; bottom:auto; }
+.new-crew-compact-circle, .new-crew-compact-circle:hover { width:40px; height:40px; flex-shrink:0; border-radius:50%; background:var(--new-control); color:var(--new-ink); }
+.new-crew-compact .crew-face-tile { width:32px; height:32px; border-radius:8px; }
+.new-crew-compact-title, .new-crew-compact-title:hover { height:40px; min-width:0; flex:1; justify-content:flex-start; gap:8px; padding:0; background:transparent; color:var(--new-ink); }
+.new-crew-compact-title span { flex:1; min-width:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; font-weight:800; }
+.new-crew-compact-title svg { flex-shrink:0; color:var(--new-muted); }

@@ -173,8 +173,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
       <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: 0, transform: chatViewport.top ? `translateY(${chatViewport.top}px)` : undefined, transition: "height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)" } : {}) }}>
-        <header className="shrink-0 bg-[var(--new-white)]">
-          <NewCrewHeader group={group} groups={data.groups} tab={tab} name={displayName} pact={pact ?? null} viewerDone={viewerDone} reminder={reminder} scrollRef={scrollRef} onCheckIn={checkIn} onBack={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }} />
+          <NewCrewHeader group={group} groups={data.groups} tab={tab} name={displayName} pact={pact ?? null} viewerDone={viewerDone} reminder={reminder} scrollRef={scrollRef} onCheckIn={checkIn} onBack={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }}>
           <div className="grid grid-cols-3 border-b" style={{ borderColor: "#E7E3DE" }} role="tablist" aria-label="Crew sections">
             {(["posts", "today", "chat"] as const).map((item) => (
               <button
@@ -182,7 +181,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
                 type="button"
                 role="tab"
                 aria-selected={tab === item}
-                onClick={() => setTab(item)}
+                onClick={() => { setTab(item); void navigate({ to: "/crews/$groupId", params: { groupId }, search: { crewTab: item }, replace: true }); }}
                 className="relative h-12 text-[15px] capitalize"
                 style={{ color: tab === item ? "#6D28D9" : MUTED, fontWeight: tab === item ? 700 : 600 }}
               >
@@ -191,9 +190,10 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               </button>
             ))}
           </div>
-        </header>
+        </NewCrewHeader>
 
         {tab === "today" && (
+          <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["home-crew", groupId], ["pact-status", groupId], ["crew-cover", groupId]])}>
           <main>
             {pact && <NewPactBanner groupId={groupId} crewName={displayName} ownerName={(group.members.find((m) => m.userId === pact.ownerId)?.name ?? "The owner").trim().split(/\s+/)[0] ?? "The owner"} status={pact} />}
             <section className="m-4 rounded-[20px] bg-white p-4">
@@ -225,6 +225,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               ))}
             </section>
           </main>
+          </PullToRefresh>
         )}
 
         {tab === "posts" && (

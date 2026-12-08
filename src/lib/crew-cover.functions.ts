@@ -10,7 +10,7 @@ type CoverDatabase = Omit<Database, 'public'> & { public: Omit<Database['public'
 const coverClient = (client: SupabaseClient<Database>) => client as unknown as SupabaseClient<CoverDatabase>;
 const input = z.object({ groupId: z.string().uuid() });
 export const getCrewCover = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(v => input.parse(v)).handler(async ({ data, context }) => {
-  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about').eq('id', data.groupId).is('ended_at', null).maybeSingle();
+  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about,kind').eq('id', data.groupId).is('ended_at', null).maybeSingle();
   if (error) throw new Error("Couldn't load this crew.");
   const crew = raw as unknown as CrewCoverRow | null;
   if (!crew) return null;
@@ -19,7 +19,7 @@ export const getCrewCover = createServerFn({ method: 'GET' }).middleware([requir
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { signCrewCovers } = await import('./crew-cover.server');
   const urls = await signCrewCovers(supabaseAdmin, [crew]);
-  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, isOwner: canManageCrewCover(context.userId, crew.owner_id) };
+  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, kind: (raw as unknown as { kind: string }).kind, isOwner: canManageCrewCover(context.userId, crew.owner_id) };
 });
 export const setCrewCover = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: FormData) => {
   const { groupId } = input.parse({ groupId: v.get('groupId') });

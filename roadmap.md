@@ -1,3 +1,8 @@
+# Crew cover follow-up
+- [x] Compact Chat and sticky Posts/Today header, bright-cover fade, solo actions.
+- [x] Owner menu, member report flow, upload overlay and same-photo Retry.
+- [x] 31 focused tests pass; signed-in upload failure/Retry, owner/member menus, solo header, sticky tabs, saved chat and founder name/about/cover report preview verified. Temporary data removed; data/types/classic unchanged; no migration or publishing. Native status-bar and keyboard need device verification.
+
 # Crew cover and header (new version only)
 - [x] Schema-only cover field and private owner-managed storage; example data and generated types unchanged.
 - [x] Cover header, shared photo picker, owner menu, Posts/Today/Chat, cover/face thumbnails and new-only emoji removal.
