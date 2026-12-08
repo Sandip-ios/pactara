@@ -1184,6 +1184,13 @@
       "when": 1796705774419,
       "tag": "0168_solo_check_in_media_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796707090860,
+      "tag": "0169_shared_solo_check_in_visibility",
+      "breakpoints": true
     }
   ]
 }

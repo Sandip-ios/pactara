@@ -1,8 +1,8 @@
 # Solo video uploader fix and E2E check
 - [x] Solo videos/posters upload under the member UUID/solo folder; crew paths unchanged; upload errors distinguish permissions, format, size and network failures. Schema-only storage policies, existing types restored unchanged.
 - [x] Real 390x844 signup with Not now, just me; fake-camera five-second recording; locked Just me chip; enabled Check in; successful solo post and 1-day celebration. Weekday labels share one baseline; Invite a friend opens /new-pactara (Name your group). Home reads the personal streak and own solo card; its capture includes the existing Workout Match introduction.
-- [ ] Follower access is blocked even with sharing on: existing check-in SELECT policies hide crewless rows from followers. Privacy regression test: four pass, one fails. Stopped before another fix as requested; awaits owner authorization.
-- [ ] Join a crew / Not now celebration taps and second-account crew recording: stopped at the follower-access failure as requested, must be rerun after that fix is approved.
+- [ ] Added the shared-solo check-in read rule using the feed's existing visibility decision, but follower video signing still fails: four privacy checks pass, one fails. Stopped before diagnosing or changing the second unexpected blocker, as requested; awaits owner authorization. Generated type churn restored; no temporary accounts remain.
+- [ ] Join a crew / Not now celebration taps, follower playback with sharing on/off, non-follower denial and second-account crew recording: not rerun after the unexpected signing failure; stopped as requested.
 - [x] Temporary signup/privacy accounts, posts, daily rows and storage removed; new-signup setting restored; no example-data changes or publication. Six path/error tests pass; preview build clean.
 
 # Ended pacts: owner-approved fixes
