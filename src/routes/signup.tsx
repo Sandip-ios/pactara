@@ -1103,12 +1103,17 @@ export function GroupStep({
   setGroupName,
   goalLabel,
   goalEmoji,
+  about,
+  setAbout,
 }: {
   groupName: string;
   setGroupName: (v: string) => void;
   firstName: string;
   goalLabel: string;
   goalEmoji: string;
+  /** New crew flow only: optional "What's it about?" field. Classic signup leaves these out. */
+  about?: string;
+  setAbout?: (v: string) => void;
 }) {
   return (
     <div>
@@ -1118,6 +1123,24 @@ export function GroupStep({
       </p>
 
       <GroupNameField groupName={groupName} setGroupName={setGroupName} goalLabel={goalLabel} goalEmoji={goalEmoji} />
+      {setAbout && (
+        <div className="mt-3">
+          <label className="block rounded-2xl px-5 pt-4 pb-4" style={{ background: INPUT_BG }}>
+            <span className="flex items-center justify-between text-[12px] font-semibold tracking-wider" style={{ color: LABEL }}>
+              <span>WHAT'S IT ABOUT?</span>
+              <span className="tracking-normal font-medium text-[13px]">Optional</span>
+            </span>
+            <textarea
+              className={`${inputClass} mt-1 resize-none leading-[1.4]`}
+              rows={3}
+              maxLength={120}
+              value={about ?? ""}
+              onChange={(e) => setAbout(e.target.value)}
+            />
+          </label>
+          <p className="mt-2 px-1 text-[13px]" style={{ color: TEXT_MUTED }}>Shows on your crew card in Find a crew.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -1163,6 +1186,7 @@ export function CommitmentStep({
   setDuration,
   customDays,
   setCustomDays,
+  endDatePicker,
 }: {
   goalLabel: string;
   goalId: string | null;
@@ -1170,6 +1194,8 @@ export function CommitmentStep({
   setDuration: (v: 30 | 60 | 90 | "custom") => void;
   customDays: string;
   setCustomDays: (v: string) => void;
+  /** New crew flow only: replaces "Custom duration" with the end date card. Classic signup leaves it out. */
+  endDatePicker?: ReactNode;
 
 }) {
   const durationOptions: { val: 30 | 60 | 90; sub: string }[] = [
@@ -1236,7 +1262,7 @@ export function CommitmentStep({
         })}
       </div>
 
-      {duration === "custom" ? (
+      {endDatePicker ?? (duration === "custom" ? (
         <div className="mt-3 rounded-2xl px-5 py-4 flex items-center" style={{ background: PURPLE_SOFT, border: `2px solid ${PURPLE}` }}>
           <input
             autoFocus
@@ -1258,7 +1284,7 @@ export function CommitmentStep({
         >
           Custom duration
         </button>
-      )}
+      ))}
     </div>
 
   );

@@ -21,6 +21,8 @@ import { createGroupForUser } from "@/lib/groups.functions";
 import { setMemberGoal } from "@/lib/member-goal.functions";
 import { useWordFilter } from "@/lib/use-word-filter";
 import { BLOCKED_WORDS_MESSAGE, writeErrorMessage } from "@/lib/word-filter";
+import { PactEndDateCard, PactEndDateSheet } from "@/components/redesign/PactEndDate";
+import { deviceToday, pactDaysThrough } from "@/lib/pact-end-date";
 
 export const Route = createFileRoute("/_authenticated/new-pactara")({
   head: () => ({ meta: [{ title: 'Create a crew · Pactara' }, { name: 'description', content: 'Create a Pactara crew and choose its weekly goal.' }, { property: 'og:title', content: 'Create a crew · Pactara' }, { property: 'og:description', content: 'Create a Pactara crew and choose its weekly goal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -89,6 +91,10 @@ function NewPactaraFlow() {
   const [groupName, setGroupName] = useState("");
   const [duration, setDuration] = useState<30 | 60 | 90 | "custom">(30);
   const [customDays, setCustomDays] = useState("");
+  const [about, setAbout] = useState("");
+  const [today] = useState(() => deviceToday());
+  const [endDate, setEndDate] = useState<string | null>(null);
+  const [endSheet, setEndSheet] = useState(false);
   const [invitedFriends, setInvitedFriends] = useState<string[]>([]);
   // Reserved up-front so invite links point at the group's join screen.
   const [pendingGroupId] = useState(() =>
@@ -131,7 +137,7 @@ function NewPactaraFlow() {
 
   const hasBlocked = useWordFilter();
   const next = () => {
-    if ((step === "group" && hasBlocked(groupName)) || (step === "goal" && hasBlocked(personalGoal))) { setFinishError(BLOCKED_WORDS_MESSAGE); return; }
+    if ((step === "group" && (hasBlocked(groupName) || hasBlocked(about))) || (step === "goal" && hasBlocked(personalGoal))) { setFinishError(BLOCKED_WORDS_MESSAGE); return; }
     if (step === "group") ensureGroupName();
     if (step === "invite") {
       openNewCrewOnHome();
@@ -159,16 +165,15 @@ function NewPactaraFlow() {
     setFinishing(true);
     try {
       const finalGroupName = groupName.trim() || `${goalLabel} Crew`;
-      const durationDays =
-        duration === "custom"
-          ? Math.max(1, Math.min(365, parseInt(customDays, 10) || 30))
-          : duration;
+      const durationDays = duration === "custom" && endDate ? pactDaysThrough(today, endDate) : duration === "custom" ? 30 : duration;
       await createGroupForUser({
         data: {
           id: pendingGroupId,
           name: finalGroupName,
           emoji: goalEmoji,
-            durationDays,
+          durationDays,
+          ...(duration === "custom" && endDate ? { endDate } : {}),
+          ...(about.trim() ? { about: about.trim() } : {}),
           frequency: "daily",
           daysPerWeek: 7,
           discoverable: true,
@@ -196,7 +201,7 @@ function NewPactaraFlow() {
       case "group":
         return groupName.trim().length > 0;
       case "commitment":
-        return duration !== "custom" || customDays.trim().length > 0;
+        return duration !== "custom" || endDate !== null;
       case "goal":
         return personalGoal.trim().length > 0;
       case "invite":
@@ -207,7 +212,7 @@ function NewPactaraFlow() {
   })();
 
   if (step === "greeting") {
-    const days = duration === "custom" ? parseInt(customDays, 10) || 30 : duration;
+    const days = duration === "custom" ? (endDate ? pactDaysThrough(today, endDate) : 30) : duration;
     const frequencyLabel = crewRuleLabel({ frequency: "daily", days_per_week: 7 });
     return (
       <>
@@ -275,6 +280,8 @@ function NewPactaraFlow() {
             firstName={firstName}
             goalLabel={goalLabel}
             goalEmoji={goalEmoji}
+            about={about}
+            setAbout={(v: string) => { setAbout(v); setFinishError(null); }}
           />
         )}
         {step === "commitment" && (
@@ -282,9 +289,10 @@ function NewPactaraFlow() {
             goalLabel={goalLabel.toLowerCase()}
             goalId={null}
             duration={duration}
-            setDuration={setDuration}
+            setDuration={(v) => { setDuration(v); if (v !== "custom") setEndDate(null); }}
             customDays={customDays}
             setCustomDays={setCustomDays}
+            endDatePicker={<PactEndDateCard today={today} endDate={duration === "custom" ? endDate : null} onOpen={() => setEndSheet(true)} />}
 
           />
         )}
@@ -296,6 +304,7 @@ function NewPactaraFlow() {
             groupId={pendingGroupId}
           />
         )}
+        <PactEndDateSheet open={endSheet} onOpenChange={setEndSheet} today={today} endDate={duration === "custom" ? endDate : null} onSet={(iso) => { setEndDate(iso); setDuration("custom"); }} />
         {step === "notify" && <NotifyStep onAllow={next} />}
         {step === "goal" && (
           <PersonalGoalStep goal={personalGoal} setGoal={(v: string) => { setPersonalGoal(v); setFinishError(null); }} />
@@ -303,6 +312,7 @@ function NewPactaraFlow() {
       </div>
 
       <div className="flex flex-col items-center gap-3 pt-6">
+        {finishError && <p role="alert" className="w-full text-[14px] font-semibold" style={{ color: "#DC2626" }}>{finishError}</p>}
         {step === "notify" ? null : (
           <PrimaryButton disabled={!canContinue} onClick={next} label="Continue" withArrow />
         )}

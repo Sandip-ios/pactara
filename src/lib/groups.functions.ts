@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateFor } from "@/lib/daily-posts.functions";
+import { durationForEndDate, isIsoDay } from "@/lib/pact-end-date";
 import { addDaysIso, bestStreak, currentStreak, localDateIn } from "@/lib/streak-rules";
 
 async function getUserTimezone(supabase: SupabaseClient, userId: string): Promise<string> {
@@ -402,6 +403,8 @@ export const createGroupForUser = createServerFn({ method: "POST" })
       daysPerWeek?: number;
       kind?: "group" | "solo";
       discoverable?: boolean;
+      about?: string;
+      endDate?: string;
     }) => {
       if (!input || typeof input.name !== "string" || typeof input.emoji !== "string") {
         throw new Error("Invalid input");
@@ -428,7 +431,10 @@ export const createGroupForUser = createServerFn({ method: "POST" })
           ? Math.floor(input.daysPerWeek)
           : 7;
       const kind: "group" | "solo" = input.kind === "solo" ? "solo" : "group";
-      return { id, name, emoji: input.emoji.slice(0, 8) || "🔥", goal, durationDays, frequency, daysPerWeek, kind, discoverable: typeof input.discoverable === "boolean" ? input.discoverable : undefined };
+      const about = typeof input.about === "string" && input.about.trim() ? input.about.trim().slice(0, 120) : null;
+      if (input.endDate !== undefined && !isIsoDay(input.endDate)) throw new Error("Invalid end date");
+      const endDate = input.endDate ?? null;
+      return { id, name, emoji: input.emoji.slice(0, 8) || "🔥", goal, durationDays, frequency, daysPerWeek, kind, discoverable: typeof input.discoverable === "boolean" ? input.discoverable : undefined, about, endDate };
     },
   )
 
@@ -440,7 +446,14 @@ export const createGroupForUser = createServerFn({ method: "POST" })
     const { data: creator } = await supabaseAdmin.from("profiles").select("new_version_enabled,app_version").eq("id", userId).maybeSingle();
     const discoverable = data.kind === "group" && discoverableOnCreate(creator, data.discoverable);
 
-    const today = new Date().toISOString().slice(0, 10);
+    // The creator's local day, so an evening crew west of UTC does not start (and end) a day late.
+    const today = localDateFor(await getUserTimezone(supabaseAdmin as unknown as SupabaseClient, userId));
+    let durationDays = data.durationDays;
+    if (data.endDate) {
+      const d = durationForEndDate(today, data.endDate);
+      if (d === null) throw new Error("Pick an end date after today");
+      durationDays = d;
+    }
     const { data: group, error: gErr } = await supabaseAdmin
       .from("groups")
       .insert({
@@ -449,7 +462,8 @@ export const createGroupForUser = createServerFn({ method: "POST" })
         emoji: data.emoji,
         goal: data.goal,
         owner_id: userId,
-        duration_days: data.durationDays,
+        duration_days: durationDays,
+        ...(data.about ? { about: data.about } : {}),
         frequency: data.frequency,
         days_per_week: data.daysPerWeek,
         start_date: today,
@@ -480,8 +494,10 @@ export const updateGroupCommitment = createServerFn({ method: "POST" })
       durationDays: number;
       frequency: "daily" | "weekly" | "specific";
       daysPerWeek?: number;
+      endDate?: string;
     }) => {
       if (!input?.groupId) throw new Error("Missing group");
+      if (input.endDate !== undefined && !isIsoDay(input.endDate)) throw new Error("Invalid end date");
       const durationDays = Math.min(365, Math.max(1, Math.floor(input.durationDays)));
       const frequency =
         input.frequency === "weekly" || input.frequency === "specific" ? input.frequency : "daily";
@@ -489,15 +505,26 @@ export const updateGroupCommitment = createServerFn({ method: "POST" })
         typeof input.daysPerWeek === "number" && input.daysPerWeek >= 1 && input.daysPerWeek <= 7
           ? Math.floor(input.daysPerWeek)
           : 7;
-      return { groupId: String(input.groupId), durationDays, frequency, daysPerWeek };
+      return { groupId: String(input.groupId), durationDays, frequency, daysPerWeek, endDate: input.endDate ?? null };
     },
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    let durationDays = data.durationDays;
+    if (data.endDate) {
+      const { data: g, error: gErr } = await supabase.from("groups").select("start_date, created_at").eq("id", data.groupId).eq("owner_id", userId).maybeSingle();
+      if (gErr) throw new Error(gErr.message);
+      if (!g) throw new Error("Crew not found");
+      const row = g as { start_date: string | null; created_at: string };
+      const start = row.start_date ?? localDateFor(await getUserTimezone(supabase, userId), new Date(row.created_at));
+      const d = durationForEndDate(start, data.endDate);
+      if (d === null) throw new Error("Pick an end date after the pact starts");
+      durationDays = d;
+    }
     const { error } = await supabase
       .from("groups")
       .update({
-        duration_days: data.durationDays,
+        duration_days: durationDays,
         frequency: data.frequency,
         days_per_week: data.daysPerWeek,
       } as never)

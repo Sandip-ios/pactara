@@ -1,0 +1,24 @@
+/* "Pick an end date" card and sheet, shared by new signup and New crew. */
+.pact-end-card { margin-top: 12px; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; border: 1px solid #ECECEC; background: #FFFFFF; color: #141218; font: inherit; text-align: left; cursor: pointer; }
+.pact-end-card.selected { border: 2px solid #7C3AED; background: #F7F3FF; padding: 17px 19px; }
+.pact-end-tile { width: 48px; height: 48px; border-radius: 12px; background: #EDE7FB; color: #7C3AED; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pact-end-card.selected .pact-end-tile { background: #EDE7FB; }
+.pact-end-copy { min-width: 0; }
+.pact-end-copy strong { display: block; font-size: 17px; font-weight: 800; line-height: 1.25; }
+.pact-end-copy span { display: block; margin-top: 2px; font-size: 15px; color: #6B6660; line-height: 1.35; }
+.pact-end-chevron { color: #A8A29E; }
+.pact-end-change { font-size: 16px; font-weight: 700; color: #6D28D9; padding: 0 4px; }
+.pact-end-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pact-end-head h2 { margin: 0; font-size: 22px; font-weight: 800; color: var(--new-ink); }
+.pact-end-nav { display: flex; gap: 10px; }
+.pact-end-nav button { width: 44px; height: 44px; border-radius: 999px; border: 0; background: #F4F1EC; color: #1C1917; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.pact-end-nav button:disabled { opacity: .4; cursor: default; }
+.pact-end-month { margin-top: 18px; font-size: 17px; font-weight: 700; color: var(--new-ink); }
+.pact-end-grid { margin-top: 14px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; text-align: center; }
+.pact-end-dow { font-size: 13px; font-weight: 600; color: #A8A29E; padding-bottom: 12px; }
+.pact-end-day { justify-self: center; width: 46px; height: 46px; border-radius: 999px; border: 0; background: transparent; font: inherit; font-size: 17px; color: #1C1917; cursor: pointer; }
+.pact-end-day.outside, .pact-end-day:disabled { color: #D6D3D1; cursor: default; }
+.pact-end-day.selected { background: #7C3AED; color: #FFFFFF; font-weight: 700; }
+.pact-end-foot { margin-top: 14px; padding-top: 18px; border-top: 1px solid #F0EDE9; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+.pact-end-foot span { color: #6B6660; }
+.pact-end-foot strong { font-weight: 800; color: var(--new-ink); }

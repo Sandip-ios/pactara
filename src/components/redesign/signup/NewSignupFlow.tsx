@@ -199,13 +199,13 @@ export function NewSignupFlow() {
     setCrew({ ...current, ...d });
     go('pact');
   });
-  const submitPact = (pact: PactChoice, custom: string, days: number) => void run(async () => {
+  const submitPact = (pact: PactChoice, custom: string, days: number, endDate: string | null) => void run(async () => {
     const current = crew ?? newCrew();
     if (current.created) {
-      await updatePact({ data: { groupId: current.id, durationDays: days, frequency: 'daily', daysPerWeek: 7 } });
+      await updatePact({ data: { groupId: current.id, durationDays: days, frequency: 'daily', daysPerWeek: 7, ...(endDate ? { endDate } : {}) } });
     } else {
       // The crew id is fixed for this signup, so a retry after a lost reply cannot make a second crew.
-      try { await createCrew({ data: { id: current.id, name: current.name, emoji: '🔥', durationDays: days, frequency: 'daily', daysPerWeek: 7, kind: 'group' } }); }
+      try { await createCrew({ data: { id: current.id, name: current.name, emoji: '🔥', durationDays: days, frequency: 'daily', daysPerWeek: 7, kind: 'group', ...(endDate ? { endDate } : {}) } }); }
       catch (err) { if (!(err instanceof Error && /duplicate key/i.test(err.message))) throw err; }
       if (current.about || current.goal) await saveCrewDetails({ data: { groupId: current.id, about: current.about, goal: current.goal } }).catch(e => console.error('Crew details save failed', e));
     }

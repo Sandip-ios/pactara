@@ -12,6 +12,8 @@ import { ContinueButton, SignupStep } from './NewSignupScreens';
 import { inviteContinueLabel, pactDays, sampleCheckInName, type PactChoice } from '@/lib/new-signup';
 import { loadContacts, sendInvite, type DeviceContact } from '@/lib/contacts';
 import { shareLink } from '@/lib/share-link';
+import { deviceToday, endDateForDays, pactDaysThrough } from '@/lib/pact-end-date';
+import { PactEndDateCard, PactEndDateSheet } from '../PactEndDate';
 
 export type SignupMethod = 'crew' | 'join' | 'solo';
 
@@ -79,23 +81,26 @@ export function CrewNameScreen({ progress, initial, busy, onBack, onSubmit }: { 
 }
 
 const PACTS = [{ val: 30, sub: '1 month' }, { val: 60, sub: '2 months' }, { val: 90, sub: '3 months' }] as const;
-export function PactScreen({ progress, initial, initialCustom, busy, onBack, onSubmit }: { progress: ProgressOverride; initial: PactChoice; initialCustom: string; busy: boolean; onBack: () => void; onSubmit: (choice: PactChoice, custom: string, days: number) => void }) {
+export function PactScreen({ progress, initial, initialCustom, busy, onBack, onSubmit }: { progress: ProgressOverride; initial: PactChoice; initialCustom: string; busy: boolean; onBack: () => void; onSubmit: (choice: PactChoice, custom: string, days: number, endDate: string | null) => void }) {
+  const [today] = useState(() => deviceToday());
   const [choice, setChoice] = useState<PactChoice>(initial);
-  const [custom, setCustom] = useState(initialCustom);
-  const days = pactDays(choice, custom);
-  return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton disabled={days === null || busy} busy={busy} onClick={() => days !== null && onSubmit(choice, custom, days)} />}>
+  // A saved custom length (signup resume) shows as the matching end date.
+  const [endDate, setEndDate] = useState<string | null>(() => {
+    const d = initial === 'custom' ? pactDays('custom', initialCustom) : null;
+    return d !== null && d > 1 ? endDateForDays(today, d) : null;
+  });
+  const [sheet, setSheet] = useState(false);
+  const days = choice === 'custom' ? (endDate ? pactDaysThrough(today, endDate) : null) : choice;
+  return <SignupStep progress={progress} onBack={onBack} footer={<ContinueButton disabled={days === null || busy} busy={busy} onClick={() => days !== null && onSubmit(choice, String(days), days, choice === 'custom' ? endDate : null)} />}>
     <h1 className="new-signup-wrap">How long is your pact?</h1>
     <p>We recommend 30 days to build a lasting habit.</p>
     <div className="new-signup-pacts" role="radiogroup" aria-label="Pact length">{PACTS.map(p =>
-      <button key={p.val} type="button" role="radio" aria-checked={choice === p.val} className={`new-signup-pact${choice === p.val ? ' selected' : ''}`} onClick={() => setChoice(p.val)}>
+      <button key={p.val} type="button" role="radio" aria-checked={choice === p.val} className={`new-signup-pact${choice === p.val ? ' selected' : ''}`} onClick={() => { setChoice(p.val); setEndDate(null); }}>
         <strong>{p.val} days</strong><small>{p.sub}</small>{p.val === 30 && <em>Recommended</em>}
       </button>)}
     </div>
-    {choice === 'custom'
-      ? <><label className="new-signup-label" htmlFor="signup-pact-days">NUMBER OF DAYS</label>
-        <input id="signup-pact-days" className="new-signup-field" inputMode="numeric" placeholder="e.g. 45" maxLength={3} value={custom} autoFocus onChange={e => setCustom(e.target.value.replace(/\D/g, ''))} />
-        {custom && days === null && <div className="new-signup-short">Pick 1 to 365 days.</div>}</>
-      : <button type="button" className="new-signup-pact-custom" onClick={() => setChoice('custom')}>Custom duration</button>}
+    <PactEndDateCard today={today} endDate={choice === 'custom' ? endDate : null} onOpen={() => setSheet(true)} />
+    <PactEndDateSheet open={sheet} onOpenChange={setSheet} today={today} endDate={choice === 'custom' ? endDate : null} onSet={iso => { setEndDate(iso); setChoice('custom'); }} />
   </SignupStep>;
 }
 
