@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { canManageCrewCover, isCrewCoverPath } from './crew-cover';
+import { canManageCrewCover, crewAccessLabel, isCrewCoverPath } from './crew-cover';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import type { CrewCoverRow } from './crew-cover.server';
@@ -10,16 +10,19 @@ type CoverDatabase = Omit<Database, 'public'> & { public: Omit<Database['public'
 const coverClient = (client: SupabaseClient<Database>) => client as unknown as SupabaseClient<CoverDatabase>;
 const input = z.object({ groupId: z.string().uuid() });
 export const getCrewCover = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(v => input.parse(v)).handler(async ({ data, context }) => {
-  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about,kind').eq('id', data.groupId).is('ended_at', null).maybeSingle();
+  // Fold membership into the existing group read, leaving the second read for
+  // the owner's private version flags (the same flags discovery uses).
+  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about,kind,discoverable,ended_at,group_members!inner(user_id)').eq('id', data.groupId).eq('group_members.user_id', context.userId).is('ended_at', null).maybeSingle();
   if (error) throw new Error("Couldn't load this crew.");
   const crew = raw as unknown as CrewCoverRow | null;
   if (!crew) return null;
-  const { data: member } = await context.supabase.from('group_members').select('user_id').eq('group_id', data.groupId).eq('user_id', context.userId).maybeSingle();
-  if (!member) return null;
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data: owner, error: ownerError } = await supabaseAdmin.from('profiles').select('new_version_enabled,app_version').eq('id', crew.owner_id).maybeSingle();
+  if (ownerError) throw new Error("Couldn't load this crew.");
   const { signCrewCovers } = await import('./crew-cover.server');
   const urls = await signCrewCovers(supabaseAdmin, [crew]);
-  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, kind: (raw as unknown as { kind: string }).kind, isOwner: canManageCrewCover(context.userId, crew.owner_id) };
+  const accessCrew = raw as unknown as { kind: string; discoverable: boolean; ended_at: string | null };
+  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, kind: accessCrew.kind, access: crewAccessLabel(accessCrew, owner), isOwner: canManageCrewCover(context.userId, crew.owner_id) };
 });
 export const setCrewCover = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: FormData) => {
   const { groupId } = input.parse({ groupId: v.get('groupId') });

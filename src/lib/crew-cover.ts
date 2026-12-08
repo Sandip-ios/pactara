@@ -1,3 +1,12 @@
+import { shownInFindACrew, type VersionProfile } from './crew-discovery-rules';
+
+/** Crew-wide discovery eligibility, independent of the viewer's membership. */
+export function crewAccessLabel(crew: { discoverable: boolean; kind: string; ended_at: string | null }, owner: VersionProfile) {
+  return crew.kind === 'group' && crew.ended_at === null && shownInFindACrew(crew.discoverable, owner)
+    ? { label: 'Ask to join', icon: 'user-plus' } as const
+    : { label: 'Invite only', icon: 'lock' } as const;
+}
+
 /** Cover paths are always scoped to the current crew, never a supplied arbitrary path. */
 export function canManageCrewCover(viewerId: string | null, ownerId: string | null) {
   return Boolean(viewerId && ownerId && viewerId === ownerId);

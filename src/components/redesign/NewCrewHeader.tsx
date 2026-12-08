@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Capacitor } from '@capacitor/core';
-import { Camera, CalendarDays, ChevronDown, ChevronLeft, CircleCheck, LoaderCircle, Lock, MoreHorizontal, Plus, Share } from 'lucide-react';
+import { Camera, CalendarDays, ChevronDown, ChevronLeft, CircleCheck, LoaderCircle, Lock, MoreHorizontal, Plus, Share, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getCrewCover, setCrewCover, removeCrewCover } from '@/lib/crew-cover.functions';
 import { crewHeaderActions, resizeCrewCover } from '@/lib/crew-cover';
@@ -28,6 +28,8 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
   const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false), [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false), [coverVisible, setCoverVisible] = useState(tab !== 'chat');
   const kind = cover.data?.kind ?? 'group';
+  const access = cover.data?.access;
+  const AccessIcon = access?.icon === 'user-plus' ? UserPlus : Lock;
   const actions = crewHeaderActions(cover.data?.isOwner ?? false, Boolean(cover.data?.coverUrl), kind);
   const chat = tab === 'chat';
   useEffect(() => {
@@ -85,7 +87,7 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
         </div>
         <div className="new-crew-header-body">
           <Button variant="ghost" className="new-crew-title" aria-label="Switch crew" onClick={controls.switchCrew}><h1>{name}</h1><ChevronDown size={20} /></Button>
-          <div className="new-crew-meta">{kind === 'solo' ? <span><Lock size={15} />Just you</span> : <><span><CrewAvatarOverlap size={18} members={group.members.slice(0, 3).map(m => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />{group.memberCount === 1 ? '1 member' : `${group.memberCount} members`}</span><span><Lock size={15} />Private</span></>}{pact && <span><CalendarDays size={15} />{pact.done ? 'Pact done' : `Ends ${end}`}</span>}</div>
+          <div className="new-crew-meta">{kind === 'solo' ? <span><Lock size={15} />Just you</span> : <><span><CrewAvatarOverlap size={18} members={group.members.slice(0, 3).map(m => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />{group.memberCount === 1 ? '1 member' : `${group.memberCount} members`}</span><span className="font-semibold text-[var(--new-ink)]"><AccessIcon size={15} />{access?.label ?? 'Invite only'}</span></>}{pact && <span><CalendarDays size={15} />{pact.done ? 'Pact done' : `Ends ${end}`}</span>}</div>
           {cover.data?.about && <p className="new-crew-about">{cover.data.about}</p>}
           <div className={`new-crew-header-actions${kind === 'solo' ? ' new-crew-solo-actions' : ''}`}>
             {viewerDone ? <div className="new-crew-checked"><CircleCheck size={19} /><span>Checked in today</span></div> : <Button className="new-crew-check" onClick={onCheckIn}><Camera size={20} />Check in</Button>}
