@@ -38,6 +38,7 @@ import { restoreCrewSelection, shouldConfirmClipDiscard } from "@/lib/new-checki
 import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/NewSheet";
 import { getGroupsToday, type GroupToday } from "@/lib/group-today.functions";
 import { crewsStillCounting } from "@/lib/pact-cycle";
+import { checkInUploadError, checkInUploadPath } from "@/lib/checkin-upload";
 
 const SHARE_HIDE_KEY = "checkin-share-hide";
 const PURPLE = "#7C3AED";
@@ -110,17 +111,17 @@ async function resolveGroupId(userId: string): Promise<string | null> {
   return membership?.group_id ?? null;
 }
 
-async function uploadCheckInPhotoOnce(blob: Blob): Promise<string> {
+async function uploadCheckInPhotoOnce(blob: Blob, solo: boolean): Promise<string> {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id;
   if (!userId) throw new Error("You're signed out. Sign in and try again.");
-  const groupId = await resolveGroupId(userId);
-  if (!groupId) throw new Error("Couldn't find your crew. Try again.");
+  const groupId = solo ? null : await resolveGroupId(userId);
+  if (!solo && !groupId) throw new Error("Couldn't find your crew. Try again.");
   const mime = blob.type || "image/jpeg";
   const ext = mime.startsWith("video/")
     ? (mime.split("/")[1]?.split(";")[0] || "mp4").replace("quicktime", "mov")
     : (mime.split("/")[1]?.split(";")[0] || "jpg").replace("jpeg", "jpg");
-  const path = `${groupId}/${userId}-checkin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = checkInUploadPath(groupId, userId, `${userId}-checkin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`);
   const { error } = await supabase.storage
     .from("chat-photos")
     .upload(path, blob, { contentType: mime, upsert: false });
@@ -156,9 +157,9 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: s
 }
 
 /** Never post a media-less check-in when a weak connection stalls the upload. */
-async function uploadCheckInPhoto(blob: Blob): Promise<string> {
+async function uploadCheckInPhoto(blob: Blob, solo: boolean): Promise<string> {
   return withTimeout(
-    uploadCheckInPhotoOnce(blob),
+    uploadCheckInPhotoOnce(blob, solo),
     MEDIA_UPLOAD_TIMEOUT_MS,
     "Media upload timed out",
   );
@@ -386,17 +387,13 @@ function NotesPage() {
       if (photo && attempt.mediaPath) photoUrl = attempt.mediaPath;
       else if (photo) {
         try {
-          photoUrl = await uploadCheckInPhoto(photo.blob);
+          photoUrl = await uploadCheckInPhoto(photo.blob, solo);
           saveCheckInAttempt({ ...attempt, mediaPath: photoUrl });
         } catch (error) {
           console.error("check-in media upload failed", error);
           // Never post without the media the user captured — keep it and let
           // them retry once they have a better connection.
-          setSubmitError(
-            photo.blob.type.startsWith("video/")
-              ? "Your video couldn't upload — your connection looks weak. Try again, or save it as a draft and share it later."
-              : "Your photo couldn't upload — your connection looks weak. Try again, or save it as a draft and share it later.",
-          );
+          setSubmitError(checkInUploadError(error, photo.blob.type.startsWith("video/")));
           return;
         }
       }

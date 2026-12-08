@@ -1177,6 +1177,13 @@
       "when": 1796700973400,
       "tag": "0167_solo_check_ins_feed_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796705774419,
+      "tag": "0168_solo_check_in_media_permissions",
+      "breakpoints": true
     }
   ]
 }
