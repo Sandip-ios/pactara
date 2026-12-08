@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.claim_crew_discovery_prompt(uuid) IS 'Atomically marks the one-time findability prompt as seen for an eligible new-version crew owner. Claims never change discoverable; only the existing settings save after consent does.';

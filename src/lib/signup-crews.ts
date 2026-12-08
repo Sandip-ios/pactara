@@ -1,0 +1,19 @@
+import type { DiscoveryCrew } from './crew-join';
+import { isOnNewVersion, type VersionProfile } from './crew-discovery-rules';
+
+export type SignupCrew = DiscoveryCrew & { emoji: string; createdAt: string; recentCheckIns: number };
+
+/** Seven rolling days of check-ins, not copies added together across crews. */
+export function recentCrewCheckIns(rows: { group_id: string | null; created_at: string }[], groupId: string, now = Date.now()) {
+  return rows.filter(row => row.group_id === groupId && Date.parse(row.created_at) >= now - 7 * 86400000 && Date.parse(row.created_at) <= now).length;
+}
+
+export function signupCrews(crews: SignupCrew[]) {
+  return crews.filter(crew => crew.memberCount > 1 && crew.memberCount < crew.limit && !crew.isMember)
+    .sort((a, b) => b.recentCheckIns - a.recentCheckIns || Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 3);
+}
+
+export function shouldPromptCrewDiscovery(crew: { ownerId: string; discoverable: boolean; endedAt: string | null; kind: string; memberCount: number; seenAt: string | null }, viewerId: string, owner: VersionProfile) {
+  return crew.ownerId === viewerId && isOnNewVersion(owner) && !crew.discoverable && !crew.endedAt && crew.kind === 'group' && crew.memberCount > 1 && !crew.seenAt;
+}

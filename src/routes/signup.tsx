@@ -130,6 +130,10 @@ export const Route = createFileRoute("/signup")({
     meta: [
       { title: "Create your Pactara account" },
       { name: "description", content: "Set up your group and start your commitment." },
+      { property: "og:title", content: "Create your Pactara account" },
+      { property: "og:description", content: "Set up your group and start your commitment." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   loader: () => getNewSignupEnabled(),

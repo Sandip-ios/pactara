@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, House, Link as LinkIcon, Lock, Search, Share, Star, Users } from 'lucide-react';
+import { Check, Link as LinkIcon, Lock, Share, Star, Users } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { getSignupCrews } from '@/lib/crew-onboarding.functions';
+import { requestCrewJoin } from '@/lib/crew-join.functions';
+import type { SignupCrew } from '@/lib/signup-crews';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { ProgressOverride } from '../FirstOpenProgress';
@@ -8,24 +13,52 @@ import { inviteContinueLabel, pactDays, sampleCheckInName, type PactChoice } fro
 import { loadContacts, sendInvite, type DeviceContact } from '@/lib/contacts';
 import { shareLink } from '@/lib/share-link';
 
-const METHODS = [
-  { key: 'crew', Icon: Users, title: 'Start a crew with my people', text: 'Make a private crew and invite friends. They join right away.' },
-  { key: 'join', Icon: Search, title: 'Join a crew', text: "Find a crew that's already going and ask to join." },
-  { key: 'solo', Icon: House, title: 'Not now, just me', text: 'Follow people and start a plan. Add a crew whenever you\'re ready.' },
-] as const;
-export type SignupMethod = (typeof METHODS)[number]['key'];
+export type SignupMethod = 'crew' | 'join' | 'solo';
 
 export function MethodScreen({ progress, busy, onPick }: { progress: ProgressOverride; busy: boolean; onPick: (m: SignupMethod) => void }) {
-  return <SignupStep progress={progress} footer={null}>
-    <h1 className="new-signup-wrap">How do you want to stay accountable?</h1>
-    <p>Pick one. You can change this any time.</p>
-    <div className="new-signup-methods">{METHODS.map(({ key, Icon, title, text }) =>
-      <button key={key} type="button" className="new-signup-method" disabled={busy} onClick={() => onPick(key)}>
-        <span className={`new-signup-method-icon${key === 'solo' ? ' ink' : ''}`}><Icon size={24} aria-hidden="true" /></span>
-        <span className="new-signup-method-text"><strong>{title}</strong><small>{text}</small></span>
-        <ArrowRight size={20} className="new-signup-method-arrow" aria-hidden="true" />
-      </button>)}
-    </div>
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ['signup-crews'], queryFn: () => getSignupCrews(), staleTime: 30_000 });
+  const ask = useServerFn(requestCrewJoin);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [requested, setRequested] = useState<string[]>([]);
+  const crews = query.data?.crews ?? [];
+  const hasRequest = requested.length > 0 || crews.some(crew => crew.requested);
+  const request = async (crew: SignupCrew) => {
+    if (asking || busy) return;
+    setAsking(crew.id);
+    try {
+      await ask({ data: { groupId: crew.id } });
+      setRequested(ids => [...ids, crew.id]);
+      queryClient.setQueryData<{ crews: SignupCrew[] }>(['signup-crews'], old => old ? { crews: old.crews.map(c => c.id === crew.id ? { ...c, requested: true } : c) } : old);
+      void queryClient.invalidateQueries({ queryKey: ['find-crews'] });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't ask right now. Try again."); }
+    finally { setAsking(null); }
+  };
+  return <JoinCrewSignupScreen progress={progress} busy={busy || asking !== null} crews={crews} loading={query.isPending} error={query.isError} hasRequest={hasRequest} requested={requested} onRequest={crew => void request(crew)} onRetry={() => void query.refetch()} onPick={onPick} />;
+}
+
+export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, error = false, hasRequest, requested = [], onRequest, onRetry, onPick }: {
+  progress: ProgressOverride; busy: boolean; crews: SignupCrew[]; loading?: boolean; error?: boolean; hasRequest: boolean; requested?: string[];
+  onRequest: (crew: SignupCrew) => void; onRetry: () => void; onPick: (method: SignupMethod) => void;
+}) {
+  const empty = !loading && !error && crews.length === 0;
+  return <SignupStep progress={progress} className="new-signup-join" footer={<>
+    <Button variant="ghost" disabled={busy} className={`new-signup-join-main${empty || hasRequest ? ' solid' : ''}`} onClick={() => onPick(hasRequest ? 'join' : 'crew')}>{hasRequest ? 'Continue' : 'Start my own crew'}</Button>
+    <Button variant="ghost" disabled={busy} className="new-signup-text-button" onClick={() => onPick('solo')}>Skip for now</Button>
+  </>}>
+    <h1 className="new-signup-wrap">{empty ? 'Start a crew' : 'Join a crew'}</h1>
+    <p>{empty ? 'People here notice when you skip.' : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
+    {loading ? <div className="new-signup-crew-list" aria-label="Loading crews">{[0, 1, 2].map(n => <div key={n} className="new-signup-crew-card h-[88px] animate-pulse" />)}</div>
+      : error ? <div className="new-signup-crew-empty"><p>Couldn't load crews. Try again.</p><Button variant="ghost" onClick={onRetry}>Try again</Button></div>
+      : empty ? <div className="new-signup-crew-empty">No open crews right now. Start one and invite a friend or two. They join right away.</div>
+      : <div className="new-signup-crew-list">{crews.map(crew => {
+        const done = crew.requested || requested.includes(crew.id);
+        return <div key={crew.id} className="new-signup-crew-card">
+          <span className="new-signup-crew-emoji" aria-hidden>{crew.emoji}</span>
+          <div className="new-signup-crew-copy"><strong title={crew.name}>{crew.name}</strong><span>{crew.memberCount} members · {crew.daysPerWeek === 7 ? 'daily' : `${crew.daysPerWeek}x a week`}</span><small>{crew.recentCheckIns} check-ins this week</small></div>
+          <Button variant="ghost" className="new-signup-crew-ask" disabled={done || busy} onClick={() => onRequest(crew)}>{done ? 'Requested' : 'Ask to join'}</Button>
+        </div>;
+      })}</div>}
   </SignupStep>;
 }
 

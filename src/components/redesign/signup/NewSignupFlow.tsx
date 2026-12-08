@@ -175,13 +175,14 @@ export function NewSignupFlow() {
     setBusy(true);
     try { await avatar.savePending(); } catch { /* photo stays optional */ }
     setBusy(false);
-    // Invitees already joined their crew; everyone else picks how to stay accountable.
+    // Invitees already joined their crew; everyone else sees the crew signup step.
     if (path === 'invited') await leave('/home');
     else go('method');
   };
   const pickMethod = (m: SignupMethod) => {
     if (m === 'crew') { if (!crew) setCrew(newCrew()); go('crew-name'); }
-    else void leave(m === 'join' ? '/crews' : '/home');
+    // A join request does not wait for approval or send signup into discovery.
+    else void leave('/home');
   };
   const run = async (work: () => Promise<void>) => {
     if (busy) return;

@@ -535,3 +535,9 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] 120 focused tests passed, including concrete count/order parity for abs, biceps, glutes, lats and a workout name, pagination, sorts and chip overrides; full suite 1866 passed / 179 skipped with database-writing tests disabled. Preview build OK. No database data added or changed.
 - [ ] Live signed-in Search → See all verification: blocked because this draft has no auth accounts; account/data creation was avoided for this no-database-change fix.
 - [x] Faster Search/Activity taps from Home: Activity loader prefetches without blocking, Activity loading placeholders, header Links with intent preload, idle preload of both routes; unpublished.
+
+## Join a crew signup and owner findability prompt
+- [x] Replace only the new signup method step with up to three active open crews, ranked by last-seven-day check-ins, existing join requests, and existing start/solo destinations. Invite signup still skips it.
+- [x] Add a per-crew one-time owner prompt using an atomic claim; dismissal counts as seen and visibility changes only on explicit consent through the existing settings save.
+- [x] Verified 390px open/empty signup, Requested and Continue, start/skip destinations and owner prompt dismissal with browser-only fixtures. All card lines fit; no browser errors. Full non-writing suite: 2110 passed / 195 skipped; 40 focused tests passed, including four read-only database checks. Preview build and typecheck clean. No accounts, content, discoverable values, example-data files or public/qa folder changed.
+- [ ] Live signed-in request and owner enable readback: requires existing draft accounts/crews; this draft currently has neither and this request forbids example data.

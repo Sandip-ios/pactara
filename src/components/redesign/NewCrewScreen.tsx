@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { newToastApi as toast } from "./new-toast";
 import { ACTIVITY_UNAVAILABLE } from "@/lib/activity-deeplink";
 import { useCrewChatViewport } from "./use-crew-chat-viewport";
+import { NewCrewDiscoveryPrompt } from "./NewCrewDiscoveryPrompt";
 
 const BG = "#F5F2EE";
 const INK = "#1C1917";
@@ -307,6 +308,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
         </div>
       </NewSheet>
       {media && <MediaLightbox src={media.src} kind={media.kind} onClose={() => setMedia(null)} />}
+      {!goalOpen && !streakOpen && !media && !pact?.done && <NewCrewDiscoveryPrompt key={groupId} groupId={groupId} />}
     </FeedContext.Provider>
   );
 }

@@ -1212,6 +1212,20 @@
       "when": 1796737186819,
       "tag": "0172_allow_solo_evening_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796754485288,
+      "tag": "0173_crew_discovery_owner_prompt",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796754736786,
+      "tag": "0174_document_crew_discovery_prompt_claim",
+      "breakpoints": true
     }
   ]
 }
