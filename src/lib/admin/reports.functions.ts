@@ -70,7 +70,7 @@ export const getContentReports = createServerFn({ method: 'POST' })
         const preview = previews[i];
         const path = preview?.path;
         const image = !path ? null : preview?.bucket === 'crew-covers' ? coverImages.get(path) ?? null : preview?.bucket === 'posts' ? socialImages.get(path) ?? null : isVideoPath(path) ? posters.get(path) ?? null : path.startsWith('http') ? path : images.get(path) ?? null;
-        return { ...r, canRemoveContent: r.target_type !== 'user' && r.target_type !== 'crew' && !!preview, canRemoveMember: r.target_type !== 'crew' && !!r.group_id && !!memberships?.some(m => m.group_id === r.group_id && m.user_id === r.reported_user_id), reporter: people?.find(p => p.id === r.reporter_id)?.name ?? 'Deleted member', reportedMember: people?.find(p => p.id === r.reported_user_id)?.name ?? 'Deleted member', crewName: r.group_id ? groups?.find(g => g.id === r.group_id)?.name ?? 'Crew' : 'No shared crew', preview: preview ? { text: preview.text, image, crew: 'crew' in preview ? preview.crew ?? null : null } : null };
+        return { ...r, canRemoveContent: r.target_type !== 'user' && !!preview && (r.target_type !== 'crew' || !!path), canRemoveMember: r.target_type !== 'crew' && !!r.group_id && !!memberships?.some(m => m.group_id === r.group_id && m.user_id === r.reported_user_id), reporter: people?.find(p => p.id === r.reporter_id)?.name ?? 'Deleted member', reportedMember: people?.find(p => p.id === r.reported_user_id)?.name ?? 'Deleted member', crewName: r.group_id ? groups?.find(g => g.id === r.group_id)?.name ?? 'Crew' : 'No shared crew', preview: preview ? { text: preview.text, image, crew: 'crew' in preview ? preview.crew ?? null : null } : null };
       }),
       nextBefore: (reports?.length ?? 0) > 50 ? page.at(-1)?.created_at ?? null : null,
     };
@@ -84,8 +84,12 @@ export const reviewContentReport = createServerFn({ method: 'POST' })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     if (data.action !== 'dismiss') {
       const { data: report } = await supabaseAdmin.from('content_reports').select('group_id,target_type').eq('id', data.reportId).maybeSingle();
-      // Crew reports can only be dismissed: removing the owner or "content" would hit the wrong rows.
-      if (report?.target_type === 'crew') throw new Error('Crew reports can only be dismissed.');
+      if (report?.target_type === 'crew') {
+        if (data.action === 'remove_member') throw new Error('Crew reports cannot remove the owner.');
+        const { removeReportedCrewCover } = await import('./crew-cover-review.server');
+        await removeReportedCrewCover(supabaseAdmin, data.reportId);
+        return { ok: true };
+      }
       if (data.action === 'remove_member' && report && !report.group_id) throw new Error('This report has no shared crew.');
     }
     const { error } = await supabaseAdmin.rpc('review_content_report', { _id: data.reportId, _action: data.action });

@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+import { removeReportedCrewCover } from '../admin/crew-cover-review.server';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const base = 'http://127.0.0.1:8001';
 const accounts: { id: string; token: string }[] = [];
@@ -48,5 +51,41 @@ describe.skipIf(!key)('private owner-only crew covers', () => {
   });
   it('nobody signs storage directly, including the owner', async () => {
     for (const account of accounts) expect((await request(`/storage/v1/object/sign/crew-covers/${path}`, account.token, 'POST', { expiresIn:60 })).ok).toBe(false);
+  });
+  it('service role can clear a cover but cannot install a different one', async () => {
+    const owner = accounts[0]; if (!key || !owner) throw new Error('Missing credentials');
+    expect((await request(`/rest/v1/groups?id=eq.${groupId}`, owner.token, 'PATCH', { cover_path: path })).ok).toBe(true);
+    expect((await request(`/rest/v1/groups?id=eq.${groupId}`, key, 'PATCH', { cover_path: `${groupId}/${randomUUID()}.jpg` })).ok).toBe(false);
+    expect((await request(`/rest/v1/groups?id=eq.${groupId}`, key, 'PATCH', { cover_path: null })).ok).toBe(true);
+    expect((await admin(`/rest/v1/groups?id=eq.${groupId}&select=cover_path`))[0].cover_path).toBeNull();
+  });
+  it('report Remove content clears the cover, deletes its file and preserves the crew and owner', async () => {
+    const owner = accounts[0], member = accounts[1]; if (!key || !owner || !member) throw new Error('Missing credentials');
+    expect((await request(`/rest/v1/groups?id=eq.${groupId}`, owner.token, 'PATCH', { cover_path: path })).ok).toBe(true);
+    const rows = await admin('/rest/v1/content_reports', 'POST', { reporter_id: member.id, reported_user_id: owner.id, target_type: 'crew', target_id: groupId, group_id: groupId, reason: 'inappropriate_media' });
+    const reportId = rows[0]?.id as string | undefined; if (!reportId) throw new Error('Missing report');
+    const db = createClient<Database>(base, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => {
+      const headers = new Headers(init?.headers); headers.set('apikey', key);
+      if (key.startsWith('sb_')) headers.delete('Authorization');
+      return fetch(input, { ...init, headers });
+    } } });
+    try {
+      const denied = await request('/rest/v1/rpc/complete_crew_cover_review', member.token, 'POST', { _id: reportId, _expected_path: path });
+      expect(denied.ok).toBe(false);
+      const changed = await request('/rest/v1/rpc/complete_crew_cover_review', key, 'POST', { _id: reportId, _expected_path: `${groupId}/${randomUUID()}.jpg` });
+      expect(changed.ok).toBe(false);
+      expect((await admin(`/rest/v1/groups?id=eq.${groupId}&select=cover_path`))[0].cover_path).toBe(path);
+      const storage = vi.spyOn(db.storage, 'from').mockReturnValue({ remove: async () => ({ error: { message: 'Temporary storage failure' } }) } as unknown as ReturnType<typeof db.storage.from>);
+      await expect(removeReportedCrewCover(db, reportId)).rejects.toThrow("Couldn't remove the cover file");
+      storage.mockRestore();
+      expect((await admin(`/rest/v1/groups?id=eq.${groupId}&select=cover_path`))[0].cover_path).toBe(path);
+      expect((await admin(`/rest/v1/content_reports?id=eq.${reportId}&select=status`))[0].status).toBe('open');
+      await removeReportedCrewCover(db, reportId);
+      await removeReportedCrewCover(db, reportId);
+      expect((await admin(`/rest/v1/groups?id=eq.${groupId}&select=cover_path,owner_id`))[0]).toEqual({ cover_path: null, owner_id: owner.id });
+      expect(await admin('/storage/v1/object/list/crew-covers', 'POST', { prefix: groupId, limit: 100 })).toEqual([]);
+      expect((await admin(`/rest/v1/content_reports?id=eq.${reportId}&select=status`))[0].status).toBe('removed');
+      expect(await admin(`/rest/v1/group_members?group_id=eq.${groupId}`)).toHaveLength(2);
+    } finally { await admin(`/rest/v1/content_reports?id=eq.${reportId}`, 'DELETE'); }
   });
 });

@@ -1233,6 +1233,13 @@
       "when": 1796767064067,
       "tag": "0175_crew_cover",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796768600509,
+      "tag": "0176_crew_cover_service_removal",
+      "breakpoints": true
     }
   ]
 }

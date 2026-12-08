@@ -1,3 +1,8 @@
+# Crew cover release fixes
+- [x] Production-safe private bucket provisioning through Storage API before first owner upload; leave 0175 untouched. Bucket SQL is prohibited by the migration tool.
+- [x] 0176 schema-only service-role clear guard and atomic crew report review, file deletion and retry safety.
+- [x] 38 focused tests pass; real owner upload → founder Remove content → crew no-cover read verified; file deleted, crew/owner/members preserved. Storage-failure and concurrent-path rejection checks pass. Temp data removed; no UI source, example data or generated-type changes; not published.
+
 # Crew cover follow-up
 - [x] Compact Chat and sticky Posts/Today header, bright-cover fade, solo actions.
 - [x] Owner menu, member report flow, upload overlay and same-photo Retry.

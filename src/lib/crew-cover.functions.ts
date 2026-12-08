@@ -33,6 +33,8 @@ export const setCrewCover = createServerFn({ method: 'POST' }).middleware([requi
   const bytes = new Uint8Array(await data.file.arrayBuffer());
   if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('Choose a JPEG photo.');
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { ensureCrewCoverBucket } = await import('./crew-cover.server');
+  await ensureCrewCoverBucket(supabaseAdmin);
   const storage = supabaseAdmin.storage.from('crew-covers');
   const path = `${crew.id}/${crypto.randomUUID()}.jpg`;
   const { error: upload } = await storage.upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
