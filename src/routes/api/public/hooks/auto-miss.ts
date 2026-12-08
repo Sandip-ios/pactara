@@ -93,15 +93,16 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
           return out;
         }
 
-        let checkInRows: { user_id: string; group_id: string; checkin_date: string }[];
+        let checkInRows: { user_id: string; group_id: string | null; checkin_date: string }[];
         let freezeRows: { user_id: string; group_id: string; freeze_date: string; kind: string }[];
-        let postRows: { id: string; user_id: string; group_id: string; local_date: string; check_in_id: string | null; check_in_missed: boolean }[];
+        let postRows: { id: string; user_id: string; group_id: string | null; local_date: string; check_in_id: string | null; check_in_missed: boolean }[];
         try {
           [checkInRows, freezeRows, postRows] = await Promise.all([
             fetchAll((from, to) =>
               supabaseAdmin
                 .from("check_ins")
                 .select("user_id, group_id, checkin_date")
+                .not("group_id", "is", null) // solo check-ins have no crew day to close
                 .gte("checkin_date", rangeStart)
                 .lte("checkin_date", rangeEnd)
                 .order("id")
@@ -120,6 +121,7 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
               supabaseAdmin
                 .from("daily_posts")
                 .select("id, user_id, group_id, local_date, check_in_id, check_in_missed")
+                .not("group_id", "is", null)
                 .gte("local_date", rangeStart)
                 .lte("local_date", rangeEnd)
                 .order("id")
@@ -130,7 +132,7 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
           return Response.json({ error: (err as Error).message }, { status: 500 });
         }
 
-        const checkIns = new Set(checkInRows.map((r) => key(r.user_id, r.group_id, r.checkin_date)));
+        const checkIns = new Set(checkInRows.flatMap((r) => (r.group_id ? [key(r.user_id, r.group_id, r.checkin_date)] : [])));
         const protectedDays = new Set(freezeRows.map((r) => key(r.user_id, r.group_id, r.freeze_date)));
         const restDates = new Map<string, Set<string>>();
         for (const r of freezeRows) {
@@ -140,10 +142,10 @@ export const Route = createFileRoute("/api/public/hooks/auto-miss")({
           restDates.get(k)!.add(r.freeze_date);
         }
         const posts = new Map<string, PlanPost>(
-          postRows.map((p) => [
+          postRows.flatMap((p): [string, PlanPost][] => (p.group_id ? [[
             key(p.user_id, p.group_id, p.local_date),
             { id: p.id, checkInId: p.check_in_id, missed: p.check_in_missed },
-          ]),
+          ]] : [])),
         );
 
         const plan = planAutoMiss({ memberships: planMemberships, now, checkIns, protectedDays, restDates, posts });

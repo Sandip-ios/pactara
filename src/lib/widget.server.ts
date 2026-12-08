@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { localDayBounds } from "@/lib/local-day-bounds";
 import { addDaysIso, bestStreak, currentStreak, groupStreak, localDateIn } from "@/lib/streak-rules";
+import { personalKeptDays, withCarriedOver } from "@/lib/personal-streak";
 import { trainingDaysOrDefault, weekdayIndex } from "@/lib/new-plan-view";
 import { signAvatarThumbs } from "@/lib/media-urls";
 import { canSeeNutrition } from "@/lib/meals";
@@ -161,9 +162,13 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
 
   const crew = crews.find((c) => c.id === selectedCrewId) ?? crews[0] ?? null;
   const mineIn = (gid: string) => new Set([...(checks.get(key(gid, userId)) ?? []), ...(covers.get(key(gid, userId)) ?? [])]);
-  const keptForStreak = crew ? mineIn(crew.id) : new Set<string>();
+  // Personal ("Just me") streak: shown with no crew, and carried over into the crew's number.
+  const { data: soloRows } = await admin.from("check_ins").select("checkin_date").eq("user_id", userId).is("group_id", null).limit(5000);
+  const soloDates = ((soloRows ?? []) as { checkin_date: string }[]).map((r) => r.checkin_date);
+  const keptForStreak = crew ? withCarriedOver(mineIn(crew.id), soloDates, today) : personalKeptDays(soloDates, today);
   const allMine = new Set<string>();
   for (const id of activeIds) for (const d of checks.get(key(id, userId)) ?? []) allMine.add(d);
+  if (!crew) for (const d of soloDates) allMine.add(d);
   const checkedInToday = allMine.has(today);
   const todayTimes = activeIds.map((id) => firstAt.get(`${key(id, userId)}:${today}`)).filter((t): t is string => !!t).sort();
 

@@ -204,7 +204,7 @@ export type Database = {
           attempt_id: string | null
           checkin_date: string
           created_at: string
-          group_id: string
+          group_id: string | null
           health_workout: Json | null
           id: string
           meal_id: string | null
@@ -220,7 +220,7 @@ export type Database = {
           attempt_id?: string | null
           checkin_date?: string
           created_at?: string
-          group_id: string
+          group_id?: string | null
           health_workout?: Json | null
           id?: string
           meal_id?: string | null
@@ -235,7 +235,7 @@ export type Database = {
           attempt_id?: string | null
           checkin_date?: string
           created_at?: string
-          group_id?: string
+          group_id?: string | null
           health_workout?: Json | null
           id?: string
           meal_id?: string | null
@@ -367,7 +367,7 @@ export type Database = {
           check_in_id: string | null
           check_in_missed: boolean
           created_at: string
-          group_id: string
+          group_id: string | null
           id: string
           local_date: string
           morning_missed: boolean
@@ -381,7 +381,7 @@ export type Database = {
           check_in_id?: string | null
           check_in_missed?: boolean
           created_at?: string
-          group_id: string
+          group_id?: string | null
           id?: string
           local_date: string
           morning_missed?: boolean
@@ -394,7 +394,7 @@ export type Database = {
           check_in_id?: string | null
           check_in_missed?: boolean
           created_at?: string
-          group_id?: string
+          group_id?: string | null
           id?: string
           local_date?: string
           morning_missed?: boolean
@@ -3758,6 +3758,23 @@ export type Database = {
           plan_name: string
           plan_slug: string
           week: number
+        }[]
+      }
+      post_solo_check_in_attempt: {
+        Args: {
+          _activity: string
+          _attempt: string
+          _date: string
+          _meal: string
+          _mood: string
+          _note: string
+          _photo: string
+          _share: boolean
+        }
+        Returns: {
+          check_in_id: string
+          counted: boolean
+          is_new: boolean
         }[]
       }
       post_check_in_attempt: {

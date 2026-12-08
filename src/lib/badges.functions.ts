@@ -37,7 +37,12 @@ export async function keptDaysInGroup(
   ]);
   const checkIns = new Set(((rows ?? []) as { checkin_date: string }[]).map((r) => r.checkin_date));
   const covered = new Set(((freezeRows ?? []) as { freeze_date: string }[]).map((r) => r.freeze_date));
-  return { checkIns, covered, kept: new Set([...checkIns, ...covered]) };
+  // A personal ("Just me") streak carries over into the crew: solo kept days count too.
+  const { soloCheckInDates } = await import("./personal-streak.server");
+  const { withCarriedOver } = await import("./personal-streak");
+  const solo = await soloCheckInDates(supabase, userId);
+  const today = [...checkIns].sort().at(-1) ?? new Date().toISOString().slice(0, 10);
+  return { checkIns, covered, kept: withCarriedOver(new Set([...checkIns, ...covered]), solo, today) };
 }
 
 /**

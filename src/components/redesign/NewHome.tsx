@@ -1,3 +1,4 @@
+import { getPersonalStreak } from "@/lib/personal-streak.functions";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useState } from "react";
@@ -64,6 +65,8 @@ export function NewHome() {
   const starter = useStartWorkout();
   const cancelRest = useServerFn(cancelNewHomeRest);
   const [tab, setTab] = useState<HomeTab>(HOME_INITIAL_TAB);
+  const noCrews = !!crewsQuery.data && crewsStillCounting(crewsQuery.data.groups ?? []).length === 0;
+  const personal = useQuery({ queryKey: ["personal-streak"], queryFn: () => getPersonalStreak(), staleTime: 30_000, enabled: noCrews });
 
   const allCrews = crewsQuery.data?.groups ?? [];
   const finishedPacts = crewsPactOver(allCrews);
@@ -175,6 +178,7 @@ export function NewHome() {
           onCheckIn={openCheckIn}
           onCheckInAnyway={(ids) => void checkInAnyway(ids)}
           onStartCrew={() => void navigate({ to: "/new-pactara" })}
+          {...(personal.data?.streak ? { personalStreak: personal.data.streak } : {})}
           onStartPlan={startPlan}
           onResumePlan={() => void navigate({ to: "/workout/log" })}
           top={finishedPacts.length ? finishedPacts.map((crew) => <PactCompleteCard key={crew.id} crew={crew} />) : null}

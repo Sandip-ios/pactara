@@ -21,6 +21,7 @@ export function NewTodayCard({
   onCheckIn,
   onCheckInAnyway,
   onStartCrew,
+  personalStreak,
   onStartPlan,
   onResumePlan,
   top = null,
@@ -35,6 +36,8 @@ export function NewTodayCard({
   onCheckIn: (ids: string[]) => void;
   onCheckInAnyway: (ids: string[]) => void;
   onStartCrew: () => void;
+  /** Personal ("Just me") streak, shown when there is no crew. */
+  personalStreak?: number;
   onStartPlan: () => Promise<void>;
   onResumePlan: () => void;
   /** Pact-complete cards shown at the top of the card. */
@@ -134,7 +137,7 @@ export function NewTodayCard({
         <div className="flex items-center gap-3 p-3.5">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-extrabold leading-[1.3]">Start or join a crew</p>
-            <p className="mt-0.5 text-[13px] text-[#6B6660]">Friends notice when you show up</p>
+            <p className="mt-0.5 text-[13px] text-[#6B6660]">{personalStreak ? `🔥 ${personalStreak}-day personal streak. It comes with you.` : "Friends notice when you show up"}</p>
           </div>
           <button type="button" className="h-9 shrink-0 rounded-full bg-[#EDE4FF] px-4 text-[13px] font-bold text-[#7C3AED]" onClick={onStartCrew}>Find a crew</button>
         </div>

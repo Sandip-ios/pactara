@@ -58,11 +58,13 @@ export const Route = createFileRoute("/api/public/hooks/daily-workout")({
             const pref = prefs.get(p.id);
             const groups = risk.get(p.id) ?? [];
             const { count } = await supabaseAdmin.from("workout_set_logs").select("id", { count: "exact", head: true }).eq("user_id", p.id).eq("local_date", today);
+            // A "Just me" check-in (no crew) counts as checked in too.
+            const { count: soloToday } = groups.length ? { count: 0 } : await supabaseAdmin.from("check_ins").select("id", { count: "exact", head: true }).eq("user_id", p.id).is("group_id", null).eq("checkin_date", today);
             const ok = shouldSendDailyWorkoutPush({
               localHour: localHourFor(tz, now),
               pushEnabled: pref?.push_enabled !== false,
               settingEnabled: pref?.daily_workout_enabled !== false,
-              checkedInToday: groups.some((g) => g.checkIns.has(today)),
+              checkedInToday: groups.some((g) => g.checkIns.has(today)) || (soloToday ?? 0) > 0,
               loggedToday: (count ?? 0) > 0,
               restToday: groups.some((g) => g.rests.has(today)),
             });

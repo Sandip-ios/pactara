@@ -207,6 +207,10 @@ export const getHomeCrew = createServerFn({ method: "GET" })
       days_per_week: group.days_per_week as number | null,
     };
 
+    // Personal ("Just me") streaks carry over into the crew streak number.
+    const { soloDatesByUser } = await import("./personal-streak.server");
+    const { withCarriedOver } = await import("./personal-streak");
+    const soloByUser = await soloDatesByUser(memberIds);
     const members: HomeCrewMember[] = memberIds.map((uid) => {
       const prof = profiles.get(uid);
       const memberToday = localDateIn(prof?.tz ?? viewerTz);
@@ -222,7 +226,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         },
         schedule,
       );
-      const kept = new Set([...ci, ...cov]);
+      const kept = withCarriedOver(new Set([...ci, ...cov]), soloByUser.get(uid) ?? [], memberToday);
       const name = prof?.name ?? "Member";
       return {
         userId: uid,

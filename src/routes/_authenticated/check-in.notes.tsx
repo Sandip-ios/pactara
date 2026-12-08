@@ -28,6 +28,7 @@ import { HealthPostedStats } from '@/components/health/HealthUI';
 import { HealthPrompt } from '@/components/health/HealthPrompt';
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewCheckInPosted } from "@/components/redesign/NewCheckInPosted";
+import { SoloCheckInCelebration } from "@/components/redesign/SoloCheckInCelebration";
 import { reloadWidgets } from "@/lib/widget-bridge";
 import { markWidgetPromptDue } from "@/lib/widget-prompt";
 import { postedCrew } from "@/lib/new-posted";
@@ -206,6 +207,9 @@ function NotesPage() {
     writeNewCheckIn({ groupIds: ids, returnCrewId: session?.returnCrewId ?? null, ...(session?.returnToActivity ? { returnToActivity: true } : {}) });
   };
   const picked = selected ?? [];
+  // No active crews: the check-in goes to "Just me" (personal streak).
+  const solo = version === "new" && !!todayData && composeCrews.length === 0;
+  const [soloDone, setSoloDone] = useState<{ streak: number; today: string } | null>(null);
   const activeGroupName = (() => {
     const id = getActiveGroupId();
     const g = myGroups.find((x) => (x.id as string) === id) ?? myGroups[0];
@@ -354,6 +358,8 @@ function NotesPage() {
       healthWorkout?: HealthWorkout | null;
       shareWithFollowers?: boolean;
       mealId?: string | null;
+      solo?: boolean;
+      attemptId?: string | null;
     }) =>
       recordCheckInFn({ data: vars }),
   });
@@ -364,7 +370,7 @@ function NotesPage() {
     setSubmitting(true);
     try {
       const newSelection = version === "new" ? picked : null;
-      if (version === "new") {
+      if (version === "new" && !solo) {
         if (!picked.length) return;
         try { localStorage.setItem("active-group-id", picked[0]!); } catch { /* private mode */ }
       }
@@ -406,6 +412,7 @@ function NotesPage() {
           ...(version === "new" && followers ? { shareWithFollowers: true } : {}),
           ...(version === "new" && mealId ? { mealId } : {}),
           attemptId: attempt.id,
+          ...(solo ? { solo: true, groupIds: null } : {}),
         };
       const post = () => withTimeout(mutation.mutateAsync(vars), POST_TIMEOUT_MS, "Posting timed out. Please try again.");
       // On a timeout, ask again with the same attempt: the server returns what it already saved.
@@ -426,6 +433,13 @@ function NotesPage() {
         queryClient.invalidateQueries({ queryKey: ["my-plans"] });
       }
 
+      if (result.solo) {
+        void clearCheckInDraft();
+        queryClient.invalidateQueries({ queryKey: ["personal-streak"] });
+        queryClient.invalidateQueries({ queryKey: ["home-social-posts"] });
+        setSoloDone({ streak: result.soloStreak, today: result.today });
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["pending-checkins"] });
       queryClient.invalidateQueries({ queryKey: ["group-feed"] });
       queryClient.invalidateQueries({ queryKey: ["rest-day-info"] });
@@ -564,7 +578,7 @@ function NotesPage() {
   const discarding = useRef(false);
   const blocker = useBlocker({
     disabled: version !== "new",
-    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && !discarding.current && shouldConfirmClipDiscard(version, !!photoPreview, !!shareData, savingDraft),
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && !discarding.current && shouldConfirmClipDiscard(version, !!photoPreview, !!shareData || !!soloDone, savingDraft),
     withResolver: true,
     enableBeforeUnload: false,
   });
@@ -591,13 +605,17 @@ function NotesPage() {
       style={{ fontFamily: "Inter, system-ui, sans-serif" }}
     >
       {version === "new" && <MealPicker open={mealPicker} onClose={()=>setMealPicker(false)} onPick={setMealId} forPost={false} />}
-      {version === "new" ? (!shareData ? <NewCheckInCompose
+      {soloDone && <SoloCheckInCelebration streak={soloDone.streak} today={soloDone.today}
+        onInvite={() => { clearCheckInPhoto(); void navigate({ to: "/new-pactara" }); }}
+        onJoin={() => { clearCheckInPhoto(); void navigate({ to: "/crews" }); }}
+        onClose={() => { clearCheckInPhoto(); void navigate({ to: "/home" }); }} />}
+      {version === "new" ? (!shareData && !soloDone ? <NewCheckInCompose
         src={photoPreview} isVideo={!!getCheckInPhoto()?.blob.type.startsWith("video/")}
         note={note} onNote={setNote} tags={ACTIVITIES} tag={activity} onTag={setActivity}
         hasHealth={!!healthWorkout}
         meal={meal.data ?? null} onMeal={()=>setMealPicker(true)} onRemoveMeal={()=>setMealId(null)}
         attached={workout ? { title: workout.title, line: workout.line } : planDay ? { title: planDay.planName, line: `Week ${planDay.week} · Day ${planDay.day}` } : healthWorkout ? { title: healthWorkoutName(healthWorkout.type), line: healthStats(healthWorkout) } : null}
-        crews={composeCrews} selected={picked} onSelected={setSelected}
+        crews={composeCrews} selected={picked} onSelected={setSelected} solo={solo}
         followers={followers} onFollowers={setFollowers}
         posting={isBusy} error={submitError ? submitError.replaceAll(" — your", ". Your").replaceAll("—", ",") : null}
         draftRestored={draftRestored} savingDraft={savingDraft}

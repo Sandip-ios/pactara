@@ -237,6 +237,51 @@ export const postThought = createServerFn({ method: "POST" })
 
 export const HEALTH_REUSED_MESSAGE = "You already posted this Health workout. Pick another one or check in without it.";
 
+/** "Just me" check-in for a member with no active crew: counts toward the personal streak, never reaches a crew. */
+async function recordSoloCheckIn(
+  supabase: SupabaseClient,
+  userId: string,
+  data: { note: string | null; photoUrl: string | null; mood: string | null; activity: string | null; planDay: { userPlanId: string; week: number; day: number } | null; workoutSessionId: string | null; healthWorkout: HealthWorkout | null; shareWithFollowers: boolean; mealId: string | null; attemptId: string | null },
+) {
+  if (!data.photoUrl) throw new Error("Record a video to check in.");
+  if (data.healthWorkout) throw new Error("Health workouts post to a crew. Check in without it, or join a crew.");
+  const { hasNoActiveCrew, soloCheckInDates } = await import("./personal-streak.server");
+  if (!(await hasNoActiveCrew(supabase, userId))) throw new Error("Pick a crew to check in to.");
+  const { data: prof } = await supabase.from("profiles").select("timezone, birthday").eq("id", userId).maybeSingle();
+  const timezone = (prof?.timezone as string | null) || "UTC";
+  const today = localDateFor(timezone);
+  const { count: previousCount, error: countError } = await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  const firstCheckIn = !countError && previousCount === 0;
+  const { followersChoice } = await import("./new-checkin-form");
+  const { isUnder18 } = await import("./redesign-profile");
+  const share = followersChoice(data.shareWithFollowers, !prof || isUnder18((prof as { birthday?: string | null }).birthday ?? null));
+  const { data: rows, error } = await supabase.rpc("post_solo_check_in_attempt", {
+    _attempt: data.attemptId ?? crypto.randomUUID(), _date: today,
+    _note: data.note as string, _photo: data.photoUrl, _mood: data.mood as string, _activity: data.activity as string,
+    _share: share, _meal: data.mealId as string,
+  });
+  if (error) throw new Error(error.message);
+  const row = (rows ?? [])[0];
+  if (!row) throw new Error("Could not save your check-in");
+  const ids = [row.check_in_id];
+  let plan: import("./workout-plans").PlanDayResult | null = null;
+  if (data.planDay) {
+    try {
+      const { logPlanWorkout } = await import("./plan-progress.server");
+      plan = await logPlanWorkout(supabase, userId, data.planDay, ids, today, timezone);
+    } catch (err) { console.error("[check-in] plan log failed", err); }
+  }
+  if (data.workoutSessionId) {
+    try {
+      const { linkWorkoutToCheckIns } = await import("./lifts.server");
+      await linkWorkoutToCheckIns(supabase, userId, data.workoutSessionId, ids);
+    } catch (err) { console.error("[check-in] workout link failed", err); }
+  }
+  const { personalStreak } = await import("./personal-streak");
+  const streak = Math.max(1, personalStreak(await soloCheckInDates(supabase, userId), today));
+  return { ok: true as const, solo: true as const, checkInId: row.check_in_id, userId, firstCheckIn, newBadges: [] as number[], streakByGroup: {} as Record<string, number>, badgesByGroup: {} as Record<string, number[]>, countedByGroup: {} as Record<string, boolean>, groupCount: 0, plan, soloStreak: streak, today };
+}
+
 export const recordCheckIn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -253,6 +298,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       shareWithFollowers?: boolean;
       mealId?: string | null;
       attemptId?: string | null;
+      solo?: boolean;
     }) => ({
       note: input?.note?.slice(0, 500) ?? null,
       photoUrl: input?.photoUrl?.slice(0, 2000) ?? null,
@@ -270,10 +316,12 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       shareWithFollowers: input?.shareWithFollowers === true,
       mealId: typeof input?.mealId === "string" && /^[0-9a-f-]{36}$/i.test(input.mealId) ? input.mealId : null,
       attemptId: typeof input?.attemptId === "string" && /^[0-9a-f-]{36}$/i.test(input.attemptId) ? input.attemptId : null,
+      solo: input?.solo === true,
     }),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    if (data.solo) return recordSoloCheckIn(supabase as SupabaseClient, userId, data);
     const { groupIds, timezone } = await getMyTargetGroupsAndTz(
       supabase,
       userId,
@@ -415,7 +463,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
       }
     }
 
-    return { ok: true, userId, firstCheckIn, newBadges: Array.from(newBadgeSet), streakByGroup, badgesByGroup, countedByGroup, groupCount: groupIds.length, plan };
+    return { ok: true as const, solo: false as const, checkInId: null as string | null, userId, firstCheckIn, newBadges: Array.from(newBadgeSet), streakByGroup, badgesByGroup, countedByGroup, groupCount: groupIds.length, plan, soloStreak: 0, today };
 
   });
 
