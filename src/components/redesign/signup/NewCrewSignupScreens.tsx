@@ -44,7 +44,7 @@ export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, e
   const empty = !loading && !error && crews.length === 0;
   return <SignupStep progress={progress} className="new-signup-join" footer={<>
     <Button variant="ghost" disabled={busy} className={`new-signup-join-main${empty || hasRequest ? ' solid' : ''}`} onClick={() => onPick(hasRequest ? 'join' : 'crew')}>{hasRequest ? 'Continue' : 'Start my own crew'}</Button>
-    <Button variant="ghost" disabled={busy} className="new-signup-text-button" onClick={() => onPick('solo')}>Skip for now</Button>
+    {hasRequest ? null : <Button variant="ghost" disabled={busy} className="new-signup-text-button" onClick={() => onPick('solo')}>Skip for now</Button>}
   </>}>
     <h1 className="new-signup-wrap">{empty ? 'Start a crew' : 'Join a crew'}</h1>
     <p>{empty ? 'People here notice when you skip.' : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
