@@ -16,8 +16,8 @@ import { NewCrewControls } from './NewCrewControls';
 import { NewConfirm } from './NewConfirm';
 import { newToastApi as toast } from './new-toast';
 
-export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, reminder, scrollRef, onBack, onCheckIn, children }: {
-  group: GroupToday; groups: GroupToday[]; tab: 'posts' | 'today' | 'chat'; name: string; pact: PactStatus | null; viewerDone: boolean; reminder: string | null; scrollRef: RefObject<HTMLDivElement | null>; onBack: () => void; onCheckIn: () => void; children: ReactNode;
+export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scrollRef, onBack, onCheckIn, children }: {
+  group: GroupToday; groups: GroupToday[]; tab: 'posts' | 'today' | 'chat'; name: string; pact: PactStatus | null; viewerDone: boolean; scrollRef: RefObject<HTMLDivElement | null>; onBack: () => void; onCheckIn: () => void; children: ReactNode;
 }) {
   const qc = useQueryClient();
   const cover = useQuery({ queryKey: ['crew-cover', group.id], queryFn: () => getCrewCover({ data: { groupId: group.id } }), staleTime: 30_000 });
@@ -85,14 +85,13 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, remi
         </div>
         <div className="new-crew-header-body">
           <Button variant="ghost" className="new-crew-title" aria-label="Switch crew" onClick={controls.switchCrew}><h1>{name}</h1><ChevronDown size={20} /></Button>
-          <div className="new-crew-meta">{kind === 'solo' ? <span><Lock size={15} />Just you</span> : <><span><CrewAvatarOverlap size={18} members={group.members.slice(0, 3).map(m => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />{group.memberCount} members</span><span><Lock size={15} />Private</span></>}{pact && <span><CalendarDays size={15} />{pact.done ? 'Pact done' : `Ends ${end}`}</span>}</div>
+          <div className="new-crew-meta">{kind === 'solo' ? <span><Lock size={15} />Just you</span> : <><span><CrewAvatarOverlap size={18} members={group.members.slice(0, 3).map(m => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />{group.memberCount === 1 ? '1 member' : `${group.memberCount} members`}</span><span><Lock size={15} />Private</span></>}{pact && <span><CalendarDays size={15} />{pact.done ? 'Pact done' : `Ends ${end}`}</span>}</div>
           {cover.data?.about && <p className="new-crew-about">{cover.data.about}</p>}
           <div className={`new-crew-header-actions${kind === 'solo' ? ' new-crew-solo-actions' : ''}`}>
             {viewerDone ? <div className="new-crew-checked"><CircleCheck size={19} /><span>Checked in today</span></div> : <Button className="new-crew-check" onClick={onCheckIn}><Camera size={20} />Check in</Button>}
             {actions.invite && <Button variant="ghost" className="new-crew-invite" onClick={controls.invite}><Plus size={22} />Invite</Button>}
             {actions.share && <Button variant="ghost" size="icon" className="new-crew-share" aria-label="Share crew" onClick={controls.share}><Share size={21} /></Button>}
           </div>
-          {!viewerDone && reminder && <p className="new-crew-reminder">You said you'd be in by {reminder}</p>}
         </div>
       </div>}
       <header className={`new-crew-sticky${chat ? ' new-crew-chat-header' : ''}`} data-compact={chat || collapsed}>
