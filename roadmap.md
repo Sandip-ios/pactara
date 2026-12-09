@@ -569,3 +569,8 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Replace public-crew joining so it stores an empty goal, creates no synthetic approval, and never opens a goal sheet or goal route; invite and signup paths included.
 - [x] Hide goal and pact controls on public crews, use the public menu subtitle, and omit the profile goal and setup step while leaving private crews unchanged.
 - [x] Typecheck and preview build clean; 45 focused tests passed, including real join/empty-goal/no-request/pending-goal checks. Signed-in 390px join and menu verified; temporary member and crew removed. Full suite: 2365 passed, with 14 unrelated existing word-filter failures reproduced alone. No data backfill or example-data changes.
+
+## Carnival crew covers, one-time founder action
+- [x] Bundle the 17 original JPEGs; add Apply carnival covers in Admin → Groups using the Reports founder gate, exact public/active/Pactara-owner matching and null-only writes with unused-upload cleanup. Rio and existing covers stay unchanged.
+- [x] Add pure matching/skip tests. No migrations, example-data changes, generated type changes or public/qa files. Live application is intentionally left to the founder after publishing.
+- [x] 13 matching/skip tests passed; full non-writing suite 2197 passed / 190 skipped. Preview typecheck/build clean. At 390px the founder button is visible, the no-key view is locked, and no browser errors occurred. All 17 JPEGs match their uploaded originals byte for byte. Upload action deliberately not run; no data or storage changes made.

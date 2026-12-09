@@ -2,11 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useAdmin } from "@/lib/admin/context";
 import { BarList, EmptyNote, PageHeader, Panel, StatTile } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
+import { ApplyCarnivalCovers } from '@/components/admin/ApplyCarnivalCovers';
 
 export const Route = createFileRoute("/admin/groups")({
   head: () => ({
     meta: [
       { title: "Groups · Pactara Founder Analytics" },
+      { name: 'description', content: 'Private Pactara crew analytics and Carnival cover management.' },
+      { property: 'og:title', content: 'Groups · Pactara Founder Analytics' },
+      { property: 'og:description', content: 'Private Pactara crew analytics and Carnival cover management.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
@@ -26,6 +32,7 @@ function GroupsPage() {
   return (
     <div className="space-y-8">
       <PageHeader title="Groups" subtitle="Whether the social layer is actually alive." />
+      <ApplyCarnivalCovers />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Groups" value={data.totals.groups.toLocaleString()} />
