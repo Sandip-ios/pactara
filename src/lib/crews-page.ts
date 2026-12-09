@@ -7,10 +7,15 @@ export function crewsTab(value: unknown, memberCount: number): CrewsTab {
 export function crewIsFull(crew: Pick<DiscoveryCrew, 'limit' | 'memberCount'>) {
   return crew.limit !== null && crew.memberCount >= crew.limit;
 }
+export const PUBLIC_STACK_LIMIT = 30;
+export const crewMemberLabel = (count: number) => `${count} ${count === 1 ? 'member' : 'members'}`;
 export function discoverySections(crews: DiscoveryCrew[]) {
   const other = crews.filter(c => !c.isMember);
+  const publicCrews = other.filter(c => c.isPublic);
   return {
-    publicCrews: other.filter(c => c.isPublic),
+    publicCrews,
+    publicStack: publicCrews.slice(0, PUBLIC_STACK_LIMIT),
+    showAllPublic: publicCrews.length > PUBLIC_STACK_LIMIT,
     privateCrews: other.filter(c => !c.isPublic).sort((a, b) => Number(crewIsFull(a)) - Number(crewIsFull(b))),
   };
 }

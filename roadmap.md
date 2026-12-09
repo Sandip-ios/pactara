@@ -574,3 +574,8 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Bundle the 17 original JPEGs; add Apply carnival covers in Admin → Groups using the Reports founder gate, exact public/active/Pactara-owner matching and null-only writes with unused-upload cleanup. Rio and existing covers stay unchanged.
 - [x] Add pure matching/skip tests. No migrations, example-data changes, generated type changes or public/qa files. Live application is intentionally left to the founder after publishing.
 - [x] 13 matching/skip tests passed; full non-writing suite 2197 passed / 190 skipped. Preview typecheck/build clean. At 390px the founder button is visible, the no-key view is locked, and no browser errors occurred. All 17 JPEGs match their uploaded originals byte for byte. Upload action deliberately not run; no data or storage changes made.
+
+## Find a crew: public stack
+- [x] Reuse the existing full-width public card in a vertical stack with its 12px gap and side margins; keep order, private section and Your crews unchanged.
+- [x] Put PUBLIC_STACK_LIMIT = 30 in discoverySections, cap only the Find stack, and show See all only above 30; preserve both full-list routes.
+- [x] Share singular/plural member wording across public cards and private rows, including both full-list pages. All 22 crew-page tests passed, including 18/30/31 public crews and 1/2/0 member counts; preview build clean. No database, example-data or generated type changes.

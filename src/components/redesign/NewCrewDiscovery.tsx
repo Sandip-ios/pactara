@@ -7,7 +7,7 @@ import { newToastApi as toast } from './new-toast';
 import { getFindCrews, joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
 import type { DiscoveryCrew } from '@/lib/crew-join';
 import { getGroupsToday } from '@/lib/group-today.functions';
-import { crewEndLabel, crewFrequency, crewIsFull, discoverySections } from '@/lib/crews-page';
+import { crewEndLabel, crewFrequency, crewIsFull, crewMemberLabel, discoverySections } from '@/lib/crews-page';
 import type { RedesignCrewAvatarMember } from './CrewAvatars';
 import { CrewFaceTile } from './CrewFaceTile';
 import { Button } from '@/components/ui/button';
@@ -67,7 +67,7 @@ function PublicCrewCard({ crew, compact = false, busy, act }: Actions & { crew: 
     </Link>
     <div className="new-crews-public-copy">
       <Link className="new-crews-public-name" to="/crews/$groupId/preview" params={{ groupId: crew.id }}>{crew.name}</Link>
-      <div className="new-crews-public-meta"><strong><Globe size={13} aria-hidden />Public</strong> · {crew.memberCount} members{!compact && <> · {crewFrequency(crew.daysPerWeek)}{end && <> · Ends {end}</>}</>}</div>
+      <div className="new-crews-public-meta"><strong><Globe size={13} aria-hidden />Public</strong> · {crewMemberLabel(crew.memberCount)}{!compact && <> · {crewFrequency(crew.daysPerWeek)}{end && <> · Ends {end}</>}</>}</div>
       {compact ? <div className="new-crews-public-meta">{end && <>Ends {end} · </>}<span className="new-crews-checkins">{checks}</span></div> : <div className="new-crews-checkins">{checks}</div>}
       <Button variant="ghost" className="new-crews-public-join" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Join ${crew.name}`}><Plus size={18} aria-hidden />{busy === crew.id ? 'Joining…' : 'Join'}</Button>
     </div>
@@ -77,7 +77,7 @@ function PrivateCrewRow({ crew, busy, act }: Actions & { crew: DiscoveryCrew }) 
   return <article className="new-crews-private-row">
     <Link className="new-crews-private-preview" to="/crews/$groupId/preview" params={{ groupId: crew.id }} aria-label={`Preview ${crew.name}`}>
       <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
-      <span className="new-crews-private-copy"><strong className="new-crews-name">{crew.name}</strong><span className="new-crews-sub block">{crew.memberCount} members · {crewFrequency(crew.daysPerWeek)}</span><small className="new-crews-checkins">{crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week</small></span>
+      <span className="new-crews-private-copy"><strong className="new-crews-name">{crew.name}</strong><span className="new-crews-sub block">{crewMemberLabel(crew.memberCount)} · {crewFrequency(crew.daysPerWeek)}</span><small className="new-crews-checkins">{crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week</small></span>
     </Link>
     {crewIsFull(crew) ? <span className="new-crews-full">Full</span> : crew.requested ? <span className="new-crews-full">Requested</span> : <Button variant="ghost" className="new-crews-ask" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Ask to join ${crew.name}`}>{busy === crew.id ? 'Asking…' : 'Ask to join'}</Button>}
   </article>;
@@ -96,8 +96,8 @@ export function NewCrewFindSection() {
   return <section className="new-crews-discovery" aria-label="Find a crew">
     {discovery.isPending || discovery.isError ? <DiscoveryStatus loading={discovery.isPending} error={discovery.isError} retry={() => void discovery.refetch()} /> : <>
       {publicCrews.length > 0 && <section className="new-crews-section">
-        <div className="new-crews-section-heading"><h2>PUBLIC CREWS</h2>{publicCrews.length > 1 && <Link className="new-crews-see-all" to="/crews/public">See all {publicCrews.length}</Link>}</div>
-        <div className={publicCrews.length === 1 ? 'new-crews-public-list' : 'new-crews-carousel'}>{publicCrews.map(crew => <PublicCrewCard key={crew.id} crew={crew} compact={publicCrews.length > 1} {...discovery} />)}</div>
+        <div className="new-crews-section-heading"><h2>PUBLIC CREWS</h2>{discovery.showAllPublic && <Link className="new-crews-see-all" to="/crews/public">See all {publicCrews.length}</Link>}</div>
+        <div className="new-crews-public-list">{discovery.publicStack.map(crew => <PublicCrewCard key={crew.id} crew={crew} {...discovery} />)}</div>
       </section>}
       {privateCrews.length > 0 && <section className="new-crews-section">
         <div className="new-crews-section-heading"><h2>PRIVATE CREWS</h2>{privateCrews.length > 5 && <Link className="new-crews-see-all" to="/crews/private">See all {privateCrews.length}</Link>}</div>
