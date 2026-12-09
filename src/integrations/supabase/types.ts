@@ -3367,6 +3367,7 @@ export type Database = {
       }
       can_use_home_checkin: { Args: { _id: string }; Returns: boolean }
       can_view_new_shared_checkin: { Args: { _id: string }; Returns: boolean }
+      can_view_solo_daily_post: { Args: { _post: string }; Returns: boolean }
       cancel_crew_join_request: {
         Args: { _request_id: string }
         Returns: string
