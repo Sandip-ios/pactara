@@ -60,7 +60,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
     admin.from("profiles").select("timezone, created_at, birthday").eq("id", userId).maybeSingle(),
     admin.from("notification_preferences").select("daily_reminder_enabled, daily_reminder_time").eq("user_id", userId).maybeSingle(),
     admin.from("subscriptions").select("is_active, expires_at").eq("user_id", userId).maybeSingle(),
-    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, ended_at, start_date, duration_days, created_at, frequency, days_per_week, is_public)").eq("user_id", userId),
+    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, ended_at, start_date, duration_days, created_at, frequency, days_per_week, is_public, kind)").eq("user_id", userId),
     admin.from("workout_sessions").select("started_at, title").eq("user_id", userId).eq("status", "active")
       .gte("started_at", new Date(now.getTime() - RUNNING_TTL_MS).toISOString()).order("started_at", { ascending: false }).limit(1),
     admin.from("user_plans").select("id, plan_id, status, current_week, next_day, paused_at, completed_at, training_days, starts_on, plans(slug, name, weeks, days_per_week, minutes)")
@@ -157,6 +157,8 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       name: partner ? firstName(byId.get(partner)?.name as string | null) : group.name,
       members,
       groupStreak: streak,
+      kind: (group as { kind?: string | null }).kind ?? null,
+      isPublic: (group as { is_public?: boolean }).is_public === true,
     };
   });
 

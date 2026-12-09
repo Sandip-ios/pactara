@@ -103,7 +103,22 @@ export type WidgetCrew = {
   name: string;
   members: WidgetMember[];
   groupStreak: number;
+  /** groups.kind; only "solo" gets the Just you view (member count never decides it). */
+  kind?: string | null;
+  /** Public crews: no crew streak, no "x of y", just "{n} checked in today". */
+  isPublic?: boolean;
 };
+
+/** Solo-by-kind, same rule as crewIsSolo: no crew or a "solo" crew. */
+export function widgetCrewIsSolo(crew: WidgetCrew | null): boolean {
+  return !crew || crew.kind === "solo";
+}
+
+/** Crew count line: "{n} checked in today" on public crews, else "x of y in". */
+export function widgetCountText(crew: WidgetCrew): string {
+  const c = crewCounts(crew);
+  return crew.isPublic ? `${c.inCount} checked in today` : `${c.inCount} of ${c.due || crew.members.length} in`;
+}
 
 export type WidgetInputs = {
   now: Date;
@@ -308,7 +323,7 @@ function streakRight(i: WidgetInputs): MediumHeadRight {
 
 function circular(i: WidgetInputs, crew: WidgetCrew | null, rest: boolean): CircularCard {
   if (rest) return { label: "🌙", sub: "REST", progress: null };
-  if (crew && crew.members.length > 1) {
+  if (crew && !widgetCrewIsSolo(crew) && !crew.isPublic) {
     const c = crewCounts(crew);
     return { label: `${c.inCount}/${c.due || crew.members.length}`, sub: "CREW", progress: c.due ? c.inCount / c.due : 0 };
   }
@@ -344,10 +359,10 @@ function mediumToday(i: WidgetInputs, crew: WidgetCrew | null, solo: boolean, cr
   const plan = i.plan && !i.plan.paused ? i.plan : null;
   const checkIn = btn("Check in", "p", "cam", open(links.checkIn(crew?.id ?? null)));
   const c = crew ? crewCounts(crew) : null;
-  const countText = c ? `${c.inCount} of ${c.due || crew!.members.length} in` : "";
+  const countText = crew ? widgetCountText(crew) : "";
 
   // Everyone else is in and you're the last one: the crew moment wins.
-  if (crew && c && !solo && c.othersDue > 0 && c.othersIn.length === c.othersDue) {
+  if (crew && c && !solo && !crew.isPublic && c.othersDue > 0 && c.othersIn.length === c.othersDue) {
     const names = joinNames(c.othersIn.map((m) => m.firstName));
     return {
       bg: W.white,
@@ -360,7 +375,7 @@ function mediumToday(i: WidgetInputs, crew: WidgetCrew | null, solo: boolean, cr
   const head = (left: string, color: string = W.purple): MediumCard["head"] => ({ left, color, chevron: false, right: streakRight(i) });
   const mealBlock = mealRowFor(i, 0);
   if (plan && i.meal) {
-    const right: MediumHeadRight = crew && !solo && c ? { type: "faces", faces: facesYouLast(crew), text: `${c.inCount}/${c.due || crew.members.length}` } : streakRight(i);
+    const right: MediumHeadRight = crew && !solo && !crew.isPublic && c ? { type: "faces", faces: facesYouLast(crew), text: `${c.inCount}/${c.due || crew.members.length}` } : streakRight(i);
     return {
       bg: W.white,
       head: { left: `TODAY · WEEK ${plan.week} DAY ${plan.day}`, color: W.purple, chevron: false, right },
@@ -390,11 +405,10 @@ function mediumToday(i: WidgetInputs, crew: WidgetCrew | null, solo: boolean, cr
     const others = crews.filter((x) => x.id !== crew.id);
     if (others.length) {
       const o = others[0]!;
-      const oc = crewCounts(o);
       return {
         bg: W.white,
         head: { left: crewName(crew), color: W.purple, chevron: true, right: streakRight(i) },
-        blocks: [{ type: "crew", faces: facesYouLast(crew), count: countText, sub: `Also: ${o.name}, ${oc.inCount} of ${oc.due || o.members.length} in` }],
+        blocks: [{ type: "crew", faces: facesYouLast(crew), count: countText, sub: `Also: ${o.name}, ${widgetCountText(o)}` }],
         footer: { type: "bar", left: { type: "text", text: "Pick the crew in Edit Widget" }, button: checkIn },
       };
     }
@@ -444,7 +458,7 @@ function smallToday(i: WidgetInputs, crewId: string | null): SmallCard {
 /** The view for the current moment. `atRisk` forces the evening countdown variant. */
 export function widgetView(i: WidgetInputs, opts: { atRisk?: boolean } = {}): WidgetView {
   const crew = pickCrew(i.crews, i.selectedCrewId);
-  const solo = !crew || crew.members.length < 2;
+  const solo = widgetCrewIsSolo(crew);
   const crewId = crew?.id ?? null;
   const home = links.home(crewId);
   const checkInUrl = links.checkIn(crewId);
@@ -479,7 +493,8 @@ export function widgetView(i: WidgetInputs, opts: { atRisk?: boolean } = {}): Wi
   }
 
   // 4. Checked in.
-  if (i.checkedInToday) return checkedInView(i, crew, solo);
+  // Public crews have no "whole crew" or waiting-on state: show your own day.
+  if (i.checkedInToday) return checkedInView(i, crew, solo || !!crew?.isPublic);
 
   // 5. Workout logged, not checked in yet.
   if (i.workoutDoneNotCheckedIn) {

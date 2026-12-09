@@ -145,7 +145,7 @@ describe("what's next today", () => {
     expect(widgetView(inputs({ meal })).medium.head.left).toBe("TODAY · CLASSIC LEAN");
     expect(widgetView(inputs()).medium.blocks[0]).toMatchObject({ type: "crew", count: "0 of 3 in" });
     expect(widgetView(inputs({ crews: [] })).medium.head.left).toBe("WELCOME TO PACTARA");
-    const solo = widgetView(inputs({ crews: [crewOf([you()])], plan, meal })).medium;
+    const solo = widgetView(inputs({ crews: [crewOf([you()], { kind: "solo" })], plan, meal })).medium;
     expect(solo.head.right).toEqual({ type: "text", text: "12 🔥" });
   });
 
@@ -236,5 +236,28 @@ describe("helpers", () => {
   it("counts due members without the covered ones", () => {
     const c = crewCounts(crewOf([you({ in: true }), member({ userId: "j", covered: true }), member({ userId: "r" })]));
     expect(c).toMatchObject({ inCount: 1, due: 2, othersDue: 1 });
+  });
+});
+
+describe("widget solo by kind and public crews", () => {
+  const pub = (members: WidgetMember[]) => crewOf(members, { kind: "group", isPublic: true, groupStreak: 0 });
+  it("a one-member group crew is not solo; only kind solo is", () => {
+    const one = widgetView(inputs({ crews: [crewOf([you()], { kind: "group" })] }));
+    expect(one.medium.head.left).toBe("MORNING CREW");
+    const solo = widgetView(inputs({ crews: [crewOf([you()], { kind: "solo" })] }));
+    expect(solo.medium.head.left).toBe("WELCOME TO PACTARA");
+  });
+  it("public crews show '{n} checked in today', never 'x of y' or a crew streak", () => {
+    const v = widgetView(inputs({ crews: [pub([you(), member({ userId: "jade", firstName: "Jade", in: true })])] }));
+    const json = JSON.stringify(v);
+    expect(json).toContain("1 checked in today");
+    expect(json).not.toMatch(/\d+ of \d+|Crew streak|\d+\/\d+/);
+  });
+  it("public crews skip the 'your turn, crew streak' moment and the waiting-on state", () => {
+    const others = [member({ userId: "jade", firstName: "Jade", in: true })];
+    expect(JSON.stringify(widgetView(inputs({ crews: [pub([you(), ...others])] })))).not.toContain("Crew streak");
+    const done = widgetView(inputs({ checkedInToday: true, crews: [pub([you({ in: true }), member({ userId: "ravi", firstName: "Ravi" })])] }));
+    expect(done.state).not.toBe("in_waiting");
+    expect(JSON.stringify(done)).not.toContain("Whole crew");
   });
 });

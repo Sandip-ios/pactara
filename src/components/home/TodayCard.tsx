@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Camera, Check, Dumbbell, Moon } from "lucide-react";
+import { Camera, Check, Dumbbell, Flame, Moon } from "lucide-react";
 import { getActiveWorkout } from "@/lib/active-workout";
 import { WorkoutCard } from "@/components/WorkoutCard";
 import { ShareCheckInScreen } from "@/components/share/ShareCheckInScreen";
+import { publicTodayLine } from "@/lib/public-crew";
 import { todayCheckedInSubtitle, todayHeadline, weekFooterNote } from "@/lib/crew-today";
 import { HealthToday } from '@/components/health/HealthToday';
 import { clearHealthWorkout } from '@/lib/apple-health';
@@ -20,6 +21,7 @@ export function TodayCard({
   inCount,
   dueCount,
   solo,
+  isPublic = false,
   week,
   myCheckIn,
 }: {
@@ -30,6 +32,8 @@ export function TodayCard({
   /** Crew members due today (resting members left out). */
   dueCount: number;
   solo: boolean;
+  /** Public crew: count of who's in plus your own line and streak; no crew streak, no "x of y". */
+  isPublic?: boolean;
   week: { workouts: number; target: number; restLeft: number } | null;
   /** Today's own check-in with a video or photo, for Share your win. */
   myCheckIn: { id: string } | null;
@@ -83,10 +87,10 @@ export function TodayCard({
           </span>
           <div className="min-w-0">
             <h2 className="text-[20px] font-extrabold leading-tight text-neutral-900">
-              {todayHeadline({ inCount, dueCount, solo, checkedIn: true })}
+              {todayHeadline({ inCount, dueCount, solo, checkedIn: true, isPublic })}
             </h2>
             <p className="mt-0.5 text-[14px] text-neutral-500">
-              {todayCheckedInSubtitle({ inCount, dueCount, solo })}
+              {isPublic ? publicTodayLine(true, streak) : todayCheckedInSubtitle({ inCount, dueCount, solo })}
             </p>
           </div>
         </div>
@@ -105,8 +109,9 @@ export function TodayCard({
       <div className="flex flex-col gap-[14px] px-[18px] pt-[18px]">
         {label}
         <h2 className="text-pretty text-[20px] font-extrabold leading-tight text-neutral-900">
-          {todayHeadline({ inCount, dueCount, solo, checkedIn: false })}
+          {todayHeadline({ inCount, dueCount, solo, checkedIn: false, isPublic })}
         </h2>
+        {isPublic && <p className="-mt-2 text-[14px] text-neutral-500">{publicTodayLine(false, streak)}</p>}
         <button
           type="button"
           onClick={goToCheckIn}
@@ -137,7 +142,12 @@ export function TodayCard({
     <section className="mx-4 mt-4 overflow-hidden rounded-[20px] bg-white shadow-sm">
       {state === "rest" ? body : <WorkoutCard groupId={groupId} streak={streak} embedded fallback={body} />}
       <div className="mx-[18px] mt-[14px] border-t pb-[18px] pt-[14px] text-[13px]" style={{ borderColor: "#F0EDE9" }}>
-        {week && note ? (
+        {isPublic ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
+            <Flame size={14} style={{ color: "#EA580C" }} fill="#EA580C" aria-hidden />
+            {streak > 0 ? `Your ${streak}-day streak` : "Your streak starts with your first check-in"}
+          </span>
+        ) : week && note ? (
           <span className="whitespace-nowrap font-semibold text-neutral-700">
             {week.workouts} of {week.target} check-ins this week{" "}
             <span className={note.tone === "green" ? "font-bold" : "font-normal text-neutral-500"} style={note.tone === "green" ? { color: "#15803D" } : undefined}>

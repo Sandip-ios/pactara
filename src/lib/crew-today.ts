@@ -120,7 +120,10 @@ export function todayHeadline(input: {
   dueCount: number;
   solo: boolean;
   checkedIn: boolean;
+  /** Public crews: "{n} checked in today", never "x of y" or "due". */
+  isPublic?: boolean;
 }): string {
+  if (input.isPublic && !input.solo) return `${input.inCount} checked in today`;
   if (input.checkedIn) return "You're in for today.";
   if (input.solo) return "Check in with proof and keep your streak alive.";
   if (input.dueCount <= 1) return "You're the only one due today.";

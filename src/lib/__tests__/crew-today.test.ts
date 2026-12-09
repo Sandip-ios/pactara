@@ -177,3 +177,10 @@ describe("crew order and copy", () => {
     expect(streakChipLabel(4, true)).toBe("Your streak: 4 days");
   });
 });
+
+describe("todayHeadline on public crews", () => {
+  it("shows '{n} checked in today' with no 'due' or 'x of y'", () => {
+    expect(todayHeadline({ inCount: 0, dueCount: 1, solo: false, checkedIn: false, isPublic: true })).toBe("0 checked in today");
+    expect(todayHeadline({ inCount: 3, dueCount: 1, solo: false, checkedIn: true, isPublic: true })).toBe("3 checked in today");
+  });
+});

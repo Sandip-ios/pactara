@@ -607,8 +607,8 @@ function ClassicHomePage() {
               onOpenSwitcher={() => setSwitcherOpen(true)}
               dayNumber={crew.dayNumber}
               durationDays={crew.durationDays}
-              streak={solo ? crew.myStreak : crew.groupStreak}
-              solo={solo}
+              streak={solo || crew.isPublic ? crew.myStreak : crew.groupStreak}
+              solo={solo || crew.isPublic}
               weeklyTarget={crew.weeklyTarget}
             />
             <TodayCard
@@ -618,6 +618,7 @@ function ClassicHomePage() {
               inCount={crew.inCount}
               dueCount={crew.dueCount}
               solo={solo}
+              isPublic={!solo && crew.isPublic}
               week={weekInfo ? { workouts: weekInfo.workouts, target: weekInfo.target, restLeft: weekInfo.restLeft } : null}
               myCheckIn={crew.myCheckIn}
             />
