@@ -8,6 +8,7 @@ import { useExerciseMap } from "@/lib/exercise-library";
 import { getDailyWorkoutInputs, setDailyWorkoutFocus } from "@/lib/daily-workout.functions";
 import type { DailyInputs } from "@/lib/daily-workout.server";
 import { DAILY_CHIPS, buildDailyWorkout, dailyMoves, dailyPostWorkout, dailyWorkoutSeed, pickDailyFocus } from "@/lib/daily-workout";
+import { DAILY_WORKOUT_COVER_FALLBACK, pickDailyWorkoutCoverColor, type CoverPixel } from "@/lib/daily-workout-cover";
 import { FOCUSES, type FocusKey } from "@/lib/workout-match";
 import { PostWorkoutCard } from "../post/PostSections";
 import { localDay, useUserId } from "../match/useMatchData";
@@ -89,25 +90,41 @@ export function DailyWorkoutCard() {
   const currentSlideKey = current ? `${current.exerciseId}-${fade.idx}` : "";
   const startRef = useRef<HTMLImageElement | null>(null);
   const [sampledBg, setSampledBg] = useState<{ key: string; color: string } | null>(null);
-  const sampleStart = useCallback((key: string) => {
+  const sampleStart = useCallback(async (key: string) => {
     const img = startRef.current;
-    if (!img || !img.naturalWidth) return;
+    if (!img?.complete || !img.naturalWidth || !img.naturalHeight) return;
     try {
+      await img.decode();
+    } catch {
+      return;
+    }
+    if (startRef.current !== img || !img.complete || !img.naturalWidth || !img.naturalHeight) return;
+    try {
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+      const points = [
+        [Math.min(2, width - 1), Math.min(2, height - 1)],
+        [Math.max(0, width - 3), Math.min(2, height - 1)],
+        [Math.min(2, width - 1), Math.floor(height / 2)],
+        [Math.max(0, width - 3), Math.floor(height / 2)],
+      ] as const;
       const canvas = document.createElement("canvas");
-      canvas.width = 1;
+      canvas.width = points.length;
       canvas.height = 1;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      ctx.drawImage(img, 2, 2, 1, 1, 0, 0, 1, 1);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      setSampledBg({ key, color: `rgb(${r}, ${g}, ${b})` });
+      points.forEach(([x, y], i) => ctx.drawImage(img, x, y, 1, 1, i, 0, 1, 1));
+      const data = ctx.getImageData(0, 0, points.length, 1).data;
+      const pixels = points.map((_, i) => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!, data[i * 4 + 3]!] as CoverPixel);
+      if (startRef.current === img) setSampledBg({ key, color: pickDailyWorkoutCoverColor(pixels) });
     } catch {
       /* Keep the fallback tint when the image cannot be sampled. */
     }
   }, []);
   useEffect(() => {
+    setSampledBg(null);
     if (!currentSlideKey || currentExercise?.imageBg) return;
-    if (startRef.current?.complete) sampleStart(currentSlideKey);
+    if (startRef.current?.complete) void sampleStart(currentSlideKey);
   }, [currentExercise?.imageBg, currentSlideKey, sampleStart]);
 
   const next = slides.length > 1 ? slides[(fade.idx + 1) % slides.length] : undefined;
@@ -122,7 +139,7 @@ export function DailyWorkoutCard() {
     }
   }, [nextStart, nextPeak]);
 
-  const coverBg = currentExercise?.imageBg ?? (sampledBg?.key === currentSlideKey ? sampledBg.color : null) ?? "#D8F1FD";
+  const coverBg = currentExercise?.imageBg ?? (sampledBg?.key === currentSlideKey ? sampledBg.color : null) ?? DAILY_WORKOUT_COVER_FALLBACK;
 
   // A tap on the daily push opens Home here.
   const scrolled = useRef(false);
@@ -180,7 +197,7 @@ export function DailyWorkoutCard() {
                   alt=""
                   loading={i === 0 ? "eager" : "lazy"}
                   onLoad={() => {
-                    if (active && !ex?.imageBg) sampleStart(slideKey);
+                    if (active && !ex?.imageBg) void sampleStart(slideKey);
                   }}
                   className="absolute inset-y-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain"
                   style={{ maskImage: mask, WebkitMaskImage: mask }}
