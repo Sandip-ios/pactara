@@ -72,7 +72,7 @@ export const sendPlanToCrew = createServerFn({ method: "POST" })
         title: full,
         body: planSharePushText(firstNameOf(full), plan.name as string),
         url: `/chat/${data.groupId}`,
-      });
+      }, "chat");
     } catch (err) {
       console.warn("[plan-share] chat push failed", err);
     }

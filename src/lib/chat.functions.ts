@@ -218,7 +218,7 @@ export const sendGroupMessage = createServerFn({ method: "POST" })
         title: name,
         body: data.body || "Sent a photo 📷",
         url: `/chat/${data.groupId}`,
-      });
+      }, "chat");
     } catch (err) {
       console.warn("[chat] push failed", err);
     }

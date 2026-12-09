@@ -1,3 +1,4 @@
+import { crewPushAllowed, type CrewPushKind } from "@/lib/public-crew";
 // Server-only push fan-out helpers. Sends both Web Push (VAPID) and FCM
 // (native iOS/Android) to a set of users, honouring their notification
 // preferences, and prunes dead subscriptions/tokens.
@@ -225,6 +226,13 @@ export async function notifyUsers(
  * Workout-complete pushes are opt-in, so they default off for users who have
  * never touched their notification settings.
  */
+/** One rule for crew-wide pushes: public crews mute them (see crewPushAllowed). */
+async function groupPushAllowed(groupId: string, kind: CrewPushKind): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("groups").select("is_public").eq("id", groupId).maybeSingle();
+  return crewPushAllowed(kind, data?.is_public === true);
+}
+
 export async function notifyGroupWorkout(
   groupId: string,
   actorUserId: string,
@@ -232,6 +240,7 @@ export async function notifyGroupWorkout(
   pref: "workout_start_enabled" | "workout_complete_enabled",
 ): Promise<void> {
   try {
+    if (!(await groupPushAllowed(groupId, "workout"))) return;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: members } = await supabaseAdmin
       .from("group_members")
@@ -255,8 +264,10 @@ export async function notifyGroupActivity(
   groupId: string,
   actorUserId: string,
   payload: PushPayload,
+  kind: CrewPushKind,
 ): Promise<void> {
   try {
+    if (!(await groupPushAllowed(groupId, kind))) return;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: members } = await supabaseAdmin
       .from("group_members")

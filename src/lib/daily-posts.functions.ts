@@ -226,7 +226,7 @@ export const postThought = createServerFn({ method: "POST" })
         title: `${name} shared a thought`,
         body: data.text ? data.text.slice(0, 120) : "Tap to see it 💭",
         url: "/home",
-      });
+      }, "thought");
     } catch (err) {
       console.warn("[thought] push failed", err);
     }
@@ -444,7 +444,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
           sender: { id: userId, name: name.trim().split(/\s+/)[0] || name, avatarUrl: media.avatarUrl },
           imageUrl: media.imageUrl,
           threadId: groupId,
-        });
+        }, "check_in");
       } catch (err) {
         if (!(err instanceof PublicCrewMuted)) console.warn("[check-in] push failed", err);
       }

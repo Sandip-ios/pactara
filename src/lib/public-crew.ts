@@ -3,7 +3,9 @@
  * no crew streak. Crew-wide pushes are muted there; direct interactions still notify.
  */
 export type CrewPushKind = "check_in" | "crew_progress" | "nudge" | "crew_streak" | "pact" | "cheer" | "comment" | "reply" | "mention" | "chat" | "thought" | "workout";
-const MUTED_IN_PUBLIC: ReadonlySet<CrewPushKind> = new Set(["check_in", "crew_progress", "nudge", "crew_streak", "pact"]);
+const MUTED_IN_PUBLIC: ReadonlySet<CrewPushKind> = new Set([
+  "check_in", "crew_progress", "nudge", "crew_streak", "pact", "chat", "thought", "workout",
+]);
 
 export function crewPushAllowed(kind: CrewPushKind, isPublic: boolean) {
   return !isPublic || !MUTED_IN_PUBLIC.has(kind);

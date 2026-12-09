@@ -134,7 +134,7 @@ export const sendWorkoutToCrew = createServerFn({ method: "POST" })
         title: full,
         body: chatSharePushText(firstNameOf(full), name),
         url: `/chat/${data.groupId}`,
-      });
+      }, "chat");
     } catch (err) {
       console.warn("[share] chat push failed", err);
     }

@@ -61,6 +61,12 @@ describe('public crew notifications', () => {
       expect(crewPushAllowed(kind, false)).toBe(true);
     }
   });
+  it('mute workout started/finished, thoughts and chat messages', () => {
+    for (const kind of ['workout', 'thought', 'chat'] as const) {
+      expect(crewPushAllowed(kind, true)).toBe(false);
+      expect(crewPushAllowed(kind, false)).toBe(true);
+    }
+  });
   it('keep direct interactions', () => {
     for (const kind of ['cheer', 'comment', 'reply', 'mention'] as const) expect(crewPushAllowed(kind, true)).toBe(true);
   });
