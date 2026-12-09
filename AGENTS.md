@@ -46,4 +46,3 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
-- Public crews (`groups.is_public`, service-role only via `guard_crew_public`): join through `join_public_crew` (pact pre-signed, approved request row so the new-version goal sheet shows); member cap via `crewMemberLimit`/`crewHasRoom` in invite-resolver; push muting, Today wording and recent list in pure `src/lib/public-crew.ts`; no crew streak is computed for them. Why: Pactara-run crews must stay open and quiet while private crews keep every existing rule.
