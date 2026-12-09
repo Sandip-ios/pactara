@@ -1240,6 +1240,20 @@
       "when": 1796768600509,
       "tag": "0176_crew_cover_service_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796774567359,
+      "tag": "0177_public_crews",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796774685596,
+      "tag": "0178_public_crew_goal_prompt",
+      "breakpoints": true
     }
   ]
 }

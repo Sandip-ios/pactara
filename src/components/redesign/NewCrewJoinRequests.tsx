@@ -29,8 +29,8 @@ export function NewCrewJoinRequests({ groupId, fromActivity = false }: { groupId
   const decide = useServerFn(decideCrewJoinRequest);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const full = data.memberCount >= data.limit;
-  const spotsLeft = Math.max(0, data.limit - data.memberCount);
+  const full = data.limit !== null && data.memberCount >= data.limit;
+  const spotsLeft = data.limit === null ? Infinity : Math.max(0, data.limit - data.memberCount);
 
   const act = async (requestId: string, decision: "approved" | "declined") => {
     setBusy(requestId);
@@ -65,7 +65,7 @@ export function NewCrewJoinRequests({ groupId, fromActivity = false }: { groupId
           </div>
         ) : (
           <div className="bg-[var(--new-control)] px-4 py-3 text-[14px] leading-[1.45] text-[var(--new-muted)]">
-            You run {data.name}, so you decide who joins. {spotsLeft} {spotsLeft === 1 ? "spot" : "spots"} left.
+            You run {data.name}, so you decide who joins.{data.limit === null ? "" : ` ${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left.`}
           </div>
         )}
 

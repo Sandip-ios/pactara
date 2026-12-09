@@ -60,6 +60,7 @@ export type HomeCrew = {
   /** Members not covered by a rest/freeze row today. */
   dueCount: number;
   groupStreak: number;
+  isPublic: boolean;
   myStreak: number;
   members: HomeCrewMember[];
   /** Today's own newest check-in that has a video or photo, for "Share your check-in". */
@@ -103,7 +104,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const [{ data: group }, { data: roster }, { data: me }] = await Promise.all([
       supabase
         .from("groups")
-        .select("id, created_at, duration_days, start_date, frequency, days_per_week").is("ended_at", null)
+        .select("id, created_at, duration_days, start_date, frequency, days_per_week, is_public").is("ended_at", null)
         .eq("id", groupId)
         .maybeSingle(),
       supabase
@@ -253,7 +254,8 @@ export const getHomeCrew = createServerFn({ method: "GET" })
 
     // Same group-streak rule as the Groups tab: every member who had joined
     // either checked in or had a rest/freeze row, in their own timezone.
-    const groupStreak = computeGroupStreak(
+    const isPublic = (group as { is_public?: boolean } | null)?.is_public === true;
+    const groupStreak = isPublic ? 0 : computeGroupStreak(
       (roster ?? []).map((m) => {
         const uid = m.user_id as string;
         return {
@@ -288,6 +290,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
       inCount: members.filter((m) => m.status === "done").length,
       dueCount: crewDueToday(members.map((m) => m.status)),
       groupStreak,
+      isPublic,
       myStreak: mine?.streak ?? 0,
       members: orderCrew(members),
       myCheckIn,

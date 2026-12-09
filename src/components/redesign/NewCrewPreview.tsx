@@ -2,9 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, Copy, Flag, Lock, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, Copy, Flag, Globe, Lock, MoreHorizontal, Plus, Share } from "lucide-react";
 import { newToastApi as toast } from "./new-toast";
-import { cancelCrewJoinRequest, getCrewPreview, reportCrew, requestCrewJoin } from "@/lib/crew-join.functions";
+import { cancelCrewJoinRequest, getCrewPreview, joinPublicCrew, reportCrew, requestCrewJoin } from "@/lib/crew-join.functions";
+import { joinInstantLine } from "@/lib/public-crew";
+import { shareLink } from "@/lib/share-link";
+import type { DiscoveryCrew } from "@/lib/crew-join";
 import { reportConfirmation } from "@/lib/safety-rules";
 import { NewReportSheet } from "./NewReportSheet";
 import { Button } from "@/components/ui/button";
@@ -34,7 +37,8 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
   const ask = useServerFn(requestCrewJoin);
   const cancel = useServerFn(cancelCrewJoinRequest);
   const crew = data?.crew ?? null;
-  const full = crew ? crew.memberCount >= crew.limit : false;
+  const full = crew && crew.limit !== null ? crew.memberCount >= crew.limit : false;
+  const joinNow = useServerFn(joinPublicCrew);
   const link = typeof window === "undefined" ? "" : `${window.location.origin}/crews/${groupId}/preview`;
 
   const refresh = async () => {
@@ -57,6 +61,19 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
     }
   };
 
+  const joinPublic = async () => {
+    if (!crew) return;
+    setBusy(true);
+    try {
+      await joinNow({ data: { groupId: crew.id } });
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ["groups-today"] }), queryClient.invalidateQueries({ queryKey: ["crew-join-goal", crew.id] })]);
+      navigate({ to: "/crews/$groupId", params: { groupId: crew.id }, replace: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't join right now. Try again.");
+      setBusy(false);
+    }
+  };
+
   const drop = async () => {
     if (!crew?.requestId) return;
     setBusy(true);
@@ -74,6 +91,9 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
   return (
     <div className="redesign-step3 fixed inset-0 bg-[var(--new-bg)] text-[var(--new-ink)]">
       <div ref={scrollRef} data-scroll-root className="h-full overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
+        {crew?.isPublic ? (
+          <PublicCrewNotJoined crew={crew} busy={busy} onBack={() => navigate({ to: "/crews" })} onMenu={() => { setCopied(false); setMenu(true); }} onJoin={() => void joinPublic()} onShare={() => { void shareLink({ title: crew.name, text: `Join ${crew.name} on Pactara`, url: link }).then((result) => { if (result === "copied") toast.success("Crew link copied"); if (result === "failed") toast.error("Could not share the crew link"); }); }} />
+        ) : <>
         <header className="flex items-center justify-between bg-[var(--new-white)] px-4 pb-3 pt-new-top">
           <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={() => navigate({ to: "/crews" })}>
             <ChevronLeft className="!size-[22px]" />
@@ -140,6 +160,7 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
             </div>
           </main>
         )}
+        </>}
       </div>
 
       <NewSheet open={menu} onOpenChange={setMenu} title={crew?.name ?? "Crew"} subtitle="You're not in this crew yet.">
@@ -176,5 +197,46 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
         }}
       />
     </div>
+  );
+}
+
+/** Not-joined view of a public crew: same header members see, no tabs, nothing private loaded. */
+function PublicCrewNotJoined({ crew, busy, onBack, onMenu, onJoin, onShare }: { crew: DiscoveryCrew; busy: boolean; onBack: () => void; onMenu: () => void; onJoin: () => void; onShare: () => void }) {
+  return (
+    <main>
+      <div className="new-crew-cover-panel">
+        {crew.coverUrl ? <img className="new-crew-cover-image" src={crew.coverUrl} alt={`${crew.name} cover`} /> : <div className="new-crew-cover-pattern" aria-hidden>{Array.from({ length: 24 }, (_, i) => <span key={i}>P</span>)}</div>}
+        <div className="new-crew-cover-fade" aria-hidden />
+        <div className="new-crew-cover-nav pt-new-top">
+          <Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Back" onClick={onBack}><ChevronLeft size={23} /></Button>
+          <Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Crew options" onClick={onMenu}><MoreHorizontal size={23} /></Button>
+        </div>
+      </div>
+      <div className="new-crew-header-body">
+        <h1 className="text-[28px] font-extrabold leading-tight">{crew.name}</h1>
+        <div className="new-crew-meta">
+          <span><CrewAvatarOverlap size={18} members={discoveryAvatars({ ...crew, members: crew.members.slice(0, 3) })} />{crew.memberCount === 1 ? "1 member" : `${crew.memberCount} members`}</span>
+          <span className="font-semibold text-[var(--new-ink)]"><Globe size={15} />Public</span>
+        </div>
+        {crew.about ? <p className="new-crew-about">{crew.about}</p> : null}
+        <div className="new-crew-header-actions new-crew-join-actions">
+          <Button className="new-crew-check" disabled={busy} onClick={onJoin}><Plus size={20} />{busy ? "Joining…" : "Join crew"}</Button>
+          <Button variant="ghost" size="icon" className="new-crew-share" aria-label="Share crew" onClick={onShare}><Share size={21} /></Button>
+        </div>
+      </div>
+      <section className="mx-4 mt-4 rounded-[20px] bg-white p-5">
+        <h2 className="text-[20px] font-extrabold">Join to see posts and chat</h2>
+        <p className="mt-1.5 text-[15px] leading-[1.45] text-[var(--new-muted)]">{joinInstantLine(crew.memberCount)}</p>
+      </section>
+      <div className="pointer-events-none mx-4 mt-6 select-none blur-[10px]" aria-hidden inert>
+        <div className="h-5 w-2/3 rounded-full bg-[#E7E3DE]" />
+        <div className="mt-4 rounded-[20px] bg-white p-4">
+          <div className="flex items-center gap-3"><span className="h-11 w-11 rounded-full bg-[#D6D3D1]" /><span className="h-4 w-1/3 rounded-full bg-[#E7E3DE]" /></div>
+          <div className="mt-4 h-3 w-5/6 rounded-full bg-[#EFEAE4]" />
+          <div className="mt-2 h-3 w-1/2 rounded-full bg-[#EFEAE4]" />
+        </div>
+        <div className="mt-3 h-40 rounded-[20px] bg-[#A8A29E]" />
+      </div>
+    </main>
   );
 }

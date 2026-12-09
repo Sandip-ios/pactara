@@ -3,7 +3,9 @@ import { Check, Link as LinkIcon, Lock, Share, Star, Users } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { getSignupCrews } from '@/lib/crew-onboarding.functions';
-import { requestCrewJoin } from '@/lib/crew-join.functions';
+import { joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
+import { FIND_CREW_LEAD_PUBLIC } from '@/lib/crew-join';
+import { publicCrewMeta } from '@/lib/public-crew';
 import { CrewFaceTile } from '../CrewFaceTile';
 import type { SignupCrew } from '@/lib/signup-crews';
 import { toast } from 'sonner';
@@ -18,10 +20,11 @@ import { PactEndDateCard, PactEndDateSheet } from '../PactEndDate';
 
 export type SignupMethod = 'crew' | 'join' | 'solo';
 
-export function MethodScreen({ progress, busy, onPick }: { progress: ProgressOverride; busy: boolean; onPick: (m: SignupMethod) => void }) {
+export function MethodScreen({ progress, busy, onPick, onJoined }: { progress: ProgressOverride; busy: boolean; onPick: (m: SignupMethod) => void; onJoined: (groupId: string) => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['signup-crews'], queryFn: () => getSignupCrews(), staleTime: 30_000 });
   const ask = useServerFn(requestCrewJoin);
+  const joinNow = useServerFn(joinPublicCrew);
   const [asking, setAsking] = useState<string | null>(null);
   const [requested, setRequested] = useState<string[]>([]);
   const crews = query.data?.crews ?? [];
@@ -30,6 +33,12 @@ export function MethodScreen({ progress, busy, onPick }: { progress: ProgressOve
     if (asking || busy) return;
     setAsking(crew.id);
     try {
+      if (crew.isPublic) {
+        await joinNow({ data: { groupId: crew.id } });
+        void queryClient.invalidateQueries({ queryKey: ['find-crews'] });
+        onJoined(crew.id);
+        return;
+      }
       await ask({ data: { groupId: crew.id } });
       setRequested(ids => [...ids, crew.id]);
       queryClient.setQueryData<{ crews: SignupCrew[] }>(['signup-crews'], old => old ? { crews: old.crews.map(c => c.id === crew.id ? { ...c, requested: true } : c) } : old);
@@ -50,7 +59,7 @@ export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, e
     {hasRequest ? null : <Button variant="ghost" disabled={busy} className="new-signup-text-button" onClick={() => onPick('solo')}>Skip for now</Button>}
   </>}>
     <h1 className="new-signup-wrap">{empty ? 'Start a crew' : 'Join a crew'}</h1>
-    <p>{empty ? 'People here notice when you skip.' : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
+    <p>{empty ? 'People here notice when you skip.' : crews.some(crew => crew.isPublic) ? FIND_CREW_LEAD_PUBLIC : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
     {loading ? <div className="new-signup-crew-list" aria-label="Loading crews">{[0, 1, 2].map(n => <div key={n} className="new-signup-crew-card h-[88px] animate-pulse" />)}</div>
       : error ? <div className="new-signup-crew-empty"><p>Couldn't load crews. Try again.</p><Button variant="ghost" onClick={onRetry}>Try again</Button></div>
       : empty ? <div className="new-signup-crew-empty">No open crews right now. Start one and invite a friend or two. They join right away.</div>
@@ -58,8 +67,10 @@ export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, e
         const done = crew.requested || requested.includes(crew.id);
         return <div key={crew.id} className="new-signup-crew-card">
           <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
-          <div className="new-signup-crew-copy"><strong title={crew.name}>{crew.name}</strong><span>{crew.memberCount} members · {crew.daysPerWeek === 7 ? 'daily' : `${crew.daysPerWeek}x a week`}</span><small>{crew.recentCheckIns} check-ins this week</small></div>
-          <Button variant="ghost" className="new-signup-crew-ask" disabled={done || busy} onClick={() => onRequest(crew)}>{done ? 'Requested' : 'Ask to join'}</Button>
+          <div className="new-signup-crew-copy"><strong title={crew.name}>{crew.name}</strong><span>{crew.isPublic ? publicCrewMeta(crew.memberCount) : `${crew.memberCount} members · ${crew.daysPerWeek === 7 ? 'daily' : `${crew.daysPerWeek}x a week`}`}</span><small>{crew.recentCheckIns} check-ins this week</small></div>
+          {crew.isPublic
+            ? <Button variant="ghost" className="new-signup-crew-ask new-signup-crew-join" disabled={busy} onClick={() => onRequest(crew)}>Join</Button>
+            : <Button variant="ghost" className="new-signup-crew-ask" disabled={done || busy} onClick={() => onRequest(crew)}>{done ? 'Requested' : 'Ask to join'}</Button>}
         </div>;
       })}</div>}
   </SignupStep>;

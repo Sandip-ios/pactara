@@ -3,7 +3,7 @@ import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Flame, Lock, Moon, Snowflake } from "lucide-react";
+import { Check, ChevronRight, Flame, Lock, Moon, Snowflake } from "lucide-react";
 import { getGroupsToday, type GroupToday, type MemberToday } from "@/lib/group-today.functions";
 import { getHomeCrew, type HomeCrewMember } from "@/lib/home-crew.functions";
 import { crewPageCanNudge, crewPageCounts, crewPageStatus } from "@/lib/group-today-view";
@@ -39,6 +39,7 @@ import { newToastApi as toast } from "./new-toast";
 import { ACTIVITY_UNAVAILABLE } from "@/lib/activity-deeplink";
 import { useCrewChatViewport } from "./use-crew-chat-viewport";
 import { NewCrewDiscoveryPrompt } from "./NewCrewDiscoveryPrompt";
+import { publicTodayLine, recentCheckIns } from "@/lib/public-crew";
 
 const BG = "#F5F2EE";
 const INK = "#1C1917";
@@ -156,16 +157,9 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   }
 
   if (!group) {
-    return (
-      <div className="fixed inset-0 overflow-y-auto" style={{ background: BG, fontFamily: "Inter, system-ui, sans-serif" }}>
-        <header className="bg-white px-4 pb-4 pt-new-top">
-          <button type="button" aria-label="Back" onClick={() => navigate({ to: "/crews" })} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}><ChevronLeft size={22} /></button>
-        </header>
-        <div className="m-4 rounded-[20px] bg-white p-6 text-center text-[16px] font-bold">This crew is no longer available</div>
-      </div>
-    );
+    // Not a member: the not-joined view decides what this crew can show.
+    return <NotMemberRedirect groupId={groupId} />;
   }
-
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
       <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(104px+env(safe-area-inset-bottom))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: 0, transform: chatViewport.top ? `translateY(${chatViewport.top}px)` : undefined, transition: "height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)" } : {}) }}>
@@ -190,6 +184,12 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
 
         {tab === "today" && (
           <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["home-crew", groupId], ["pact-status", groupId], ["crew-cover", groupId]])}>
+          {group.isPublic ? (
+          <main>
+            {pact && <NewPactBanner groupId={groupId} crewName={displayName} ownerName={(group.members.find((m) => m.userId === pact.ownerId)?.name ?? "The owner").trim().split(/\s+/)[0] ?? "The owner"} status={pact} />}
+            <PublicToday group={group} home={homeCrew?.members} items={groupFeed.feed?.items ?? []} onOpenMedia={setMedia} />
+          </main>
+          ) : (
           <main>
             {pact && <NewPactBanner groupId={groupId} crewName={displayName} ownerName={(group.members.find((m) => m.userId === pact.ownerId)?.name ?? "The owner").trim().split(/\s+/)[0] ?? "The owner"} status={pact} />}
             <section className="m-4 rounded-[20px] bg-white p-4">
@@ -221,6 +221,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               ))}
             </section>
           </main>
+          )}
           </PullToRefresh>
         )}
 
@@ -240,6 +241,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               loadMoreFailed={groupFeed.loadMoreFailed}
               onLoadMore={groupFeed.loadMore}
               todayCounts={{ inCount: counts.done, dueCount: counts.due }}
+              publicCrew={group.isPublic}
               variant="redesign"
               socialPosts={crewPosts.data}
               deepLinkPost={deepLink?.post}
@@ -280,8 +282,91 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
         </div>
       </NewSheet>
       {media && <MediaLightbox src={media.src} kind={media.kind} onClose={() => setMedia(null)} />}
-      {!goalOpen && !streakOpen && !media && !pact?.done && <NewCrewDiscoveryPrompt key={groupId} groupId={groupId} />}
+      {!group.isPublic && !goalOpen && !streakOpen && !media && !pact?.done && <NewCrewDiscoveryPrompt key={groupId} groupId={groupId} />}
     </FeedContext.Provider>
+  );
+}
+
+function NotMemberRedirect({ groupId }: { groupId: string }) {
+  const navigate = useNavigate();
+  useEffect(() => { void navigate({ to: "/crews/$groupId/preview", params: { groupId }, replace: true }); }, [groupId, navigate]);
+  return <div className="fixed inset-0" style={{ background: BG }} aria-label="Loading crew" />;
+}
+
+type PublicRow = { member: MemberToday; item: FeedItem | undefined; checkIn: CheckInNode | undefined; createdAt: string };
+
+/** Public crews: who's in today, newest first. No crew streak, no nudges. */
+function PublicToday({ group, home, items, onOpenMedia }: { group: GroupToday; home: HomeCrewMember[] | undefined; items: FeedItem[]; onOpenMedia: (media: MediaState) => void }) {
+  const [all, setAll] = useState(false);
+  const me = group.members.find((m) => m.isYou);
+  const meDone = !!me && crewPageStatus(me) === "done";
+  const rows: PublicRow[] = group.members.filter((m) => crewPageStatus(m) === "done").map((member) => {
+    const today = home?.find((h) => h.userId === member.userId)?.today;
+    const item = today ? items.find((i) => i.userId === member.userId && i.localDate === today) : undefined;
+    const checkIn = item?.nodes.filter((n): n is CheckInNode => n.kind === "check_in").sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    return { member, item, checkIn, createdAt: checkIn?.at ?? "1970-01-01T00:00:00Z" };
+  });
+  const ordered = recentCheckIns(rows, rows.length);
+  const faces = ordered.slice(0, 4);
+  const extra = ordered.length - faces.length;
+  return (
+    <>
+      <section className="m-4 rounded-[20px] bg-white p-4">
+        <h2 className="text-[28px] font-extrabold leading-tight">{rows.length} checked in today</h2>
+        {faces.length > 0 && (
+          <div className="mt-3 flex items-center">
+            <CrewAvatarOverlap members={faces.map((r) => avatarMember(r.member))} size={32} limit={4} />
+            {extra > 0 && <span className="-ml-2.5 flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-white px-1.5 text-[13px] font-extrabold" style={{ background: "#EDE4FF", color: "#6D28D9" }}>+{extra}</span>}
+          </div>
+        )}
+        <p className="mt-3 text-[15px] leading-[1.45]" style={{ color: MUTED }}>{publicTodayLine(meDone, me?.streak ?? 0)}</p>
+        {(me?.streak ?? 0) > 0 && (
+          <span className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-extrabold" style={{ background: "#FFEDE0", color: "#9A3412" }}>
+            <Flame size={16} style={{ color: "#EA580C" }} fill="#EA580C" aria-hidden />
+            Your {me?.streak}-day streak
+          </span>
+        )}
+      </section>
+      {ordered.length > 0 && (
+        <>
+          <SectionLabel>RECENTLY CHECKED IN</SectionLabel>
+          <section className="mx-4 overflow-hidden rounded-[20px] bg-white">
+            {ordered.slice(0, 5).map((row, index) => <PublicRowView key={row.member.userId} row={row} divider={index > 0} onOpenMedia={onOpenMedia} />)}
+          </section>
+          {ordered.length > 5 && (
+            <button type="button" onClick={() => setAll(true)} className="mx-auto mt-2 flex min-h-10 items-center px-4 text-[14px] font-bold" style={{ color: "#6D28D9" }}>See all {ordered.length}</button>
+          )}
+        </>
+      )}
+      <NewSheet open={all} onOpenChange={setAll} title={`${ordered.length} checked in today`}>
+        <div className="-mx-4 max-h-[70vh] overflow-y-auto">
+          {ordered.map((row, index) => <PublicRowView key={row.member.userId} row={row} divider={index > 0} onOpenMedia={(m) => { setAll(false); onOpenMedia(m); }} />)}
+        </div>
+      </NewSheet>
+    </>
+  );
+}
+
+function PublicRowView({ row, divider, onOpenMedia }: { row: PublicRow; divider: boolean; onOpenMedia: (media: MediaState) => void }) {
+  const { member, item, checkIn } = row;
+  const video = checkIn?.photoUrl ? isVideoUrl(checkIn.photoUrl) : false;
+  return (
+    <div className="flex items-center gap-3 px-4 py-3" style={{ borderTop: divider ? "1px solid #F0EDE9" : undefined }}>
+      <MemberProfileLink userId={member.userId} isYou={member.isYou} className="shrink-0">
+        <span className="sr-only">{member.isYou ? "Your profile" : `${member.firstName}'s profile`}</span>
+        <CrewAvatar member={avatarMember(member)} size={44} />
+      </MemberProfileLink>
+      <div className="min-w-0 flex-1">
+        <MemberProfileLink userId={member.userId} isYou={member.isYou} className="block truncate text-[16px] font-extrabold">{member.isYou ? "You" : member.firstName}</MemberProfileLink>
+        <div className="mt-0.5 text-[14px] font-bold" style={{ color: GREEN }}>{checkIn ? `In at ${clock(checkIn.at)}` : "In today"}</div>
+      </div>
+      {!member.isYou && item && checkIn && <CrewCheerButton item={item} />}
+      {checkIn?.photoUrl && (
+        <button type="button" aria-label={`Open ${member.isYou ? "your" : `${member.firstName}'s`} check-in ${video ? "video" : "photo"}`} onClick={() => onOpenMedia({ src: checkIn.photoUrl!, kind: video ? "video" : "image" })} className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-neutral-100">
+          {video && !checkIn.posterUrl ? <video src={checkIn.photoUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" /> : <img src={checkIn.posterUrl ?? checkIn.photoUrl} alt="" className="h-full w-full object-cover" />}
+        </button>
+      )}
+    </div>
   );
 }
 

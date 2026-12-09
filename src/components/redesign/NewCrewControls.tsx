@@ -73,7 +73,7 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
     <NewSheet open={sheet === "switch"} onOpenChange={(o) => { if (!o) setSheet(null); }} title="Your crews">
       <div>{[...groups.filter((crew) => crew.id === group.id), ...groups.filter((crew) => crew.id !== group.id)].map((crew) => {
         const counts = crewPageCounts(crew.members), current = crew.id === group.id, count = unread?.counts[crew.id] ?? 0;
-        return <NewSheetRow key={crew.id} title={crew.name} subtitle={`${counts.done} of ${counts.due} in · ${crew.groupStreak ? `${crew.groupStreak}-day streak` : "Crew streak starts today"}`}
+        return <NewSheetRow key={crew.id} title={crew.name} subtitle={crew.isPublic ? `${counts.done} in today` : `${counts.done} of ${counts.due} in · ${crew.groupStreak ? `${crew.groupStreak}-day streak` : "Crew streak starts today"}`}
           leading={<NewSheetAvatars members={crew.members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, avatarColor: m.avatarColor }))} />}
                     className={current ? "rounded-[16px] border-0 bg-[var(--new-lavender)] px-3 py-[10px] hover:bg-[var(--new-lavender)]" : "border-b-0"}
           trailing={current ? <Check size={22} className="!size-[22px] text-[var(--new-purple)]" /> : count > 0 ? <span className="flex h-6 shrink-0 items-center rounded-full bg-[var(--new-purple)] px-2 text-[13px] font-bold text-[var(--new-white)]">{count} new</span> : undefined}

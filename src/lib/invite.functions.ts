@@ -12,7 +12,7 @@ async function loadGroupSummary(groupId: string): Promise<InviteGroupSummary | n
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: group, error } = await supabaseAdmin
     .from("groups")
-    .select("id, name, emoji").is("ended_at", null)
+    .select("id, name, emoji, is_public").is("ended_at", null)
     .eq("id", groupId)
     .maybeSingle();
   // A transient/backend error must NOT be reported as "group no longer active" —
@@ -31,6 +31,7 @@ async function loadGroupSummary(groupId: string): Promise<InviteGroupSummary | n
     emoji: (group.emoji as string) ?? "🔥",
     memberCount: count ?? 0,
     active: true,
+    isPublic: group.is_public === true,
   };
 }
 

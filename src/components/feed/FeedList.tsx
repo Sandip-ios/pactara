@@ -151,6 +151,7 @@ export function FeedList({
   onRetry,
   groupId,
   todayCounts,
+  publicCrew = false,
   deepLinkPost,
   deepLinkComments,
   deepLinkComment,
@@ -173,6 +174,8 @@ export function FeedList({
   groupId: string | null;
   /** Today's "{k} of {n} in", the same numbers as the Today card. */
   todayCounts?: { inCount: number; dueCount: number } | null;
+  /** Public crews: "{n} in today" and no crew-streak lines. */
+  publicCrew?: boolean;
   deepLinkPost?: string;
   deepLinkComments?: boolean;
   deepLinkComment?: string | null;
@@ -347,10 +350,12 @@ export function FeedList({
                   </h2>
                   <span className="h-px flex-1" style={{ background: "#E7E3DE" }} aria-hidden />
                   {isToday
-                    ? counts && counts.due > 0 && (
+                    ? publicCrew
+                      ? counts && <span className="shrink-0 text-[13px] font-bold" style={{ color: MUTED }}>{counts.in} in today</span>
+                      : counts && counts.due > 0 && (
                         <span className="shrink-0 text-[13px] font-bold" style={{ color: MUTED }}>{Math.min(counts.in, counts.due)} of {counts.due} in</span>
                       )
-                    : crewStreakKept(day.stat) && <span className="shrink-0 text-[13px] font-bold" style={{ color: "#15803D" }}>Crew streak kept</span>}
+                    : !publicCrew && crewStreakKept(day.stat) && <span className="shrink-0 text-[13px] font-bold" style={{ color: "#15803D" }}>Crew streak kept</span>}
                 </div>
               ) : (
               <div

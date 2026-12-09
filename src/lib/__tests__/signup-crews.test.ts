@@ -3,7 +3,7 @@ import { recentCrewCheckIns, shouldPromptCrewDiscovery, signupCrews, type Signup
 import { signupProgress, signupSteps } from '../new-signup';
 
 const crew = (id: string, changes: Partial<SignupCrew> = {}): SignupCrew => ({
-  id, name: id, about: null, memberCount: 3, limit: 8, daysPerWeek: 5, crewStreak: 0,
+  id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 5, crewStreak: 0,
   ownerFirstName: 'Maya', members: [], requestId: null, requested: false, isMember: false,
   emoji: '🔥', createdAt: '2026-12-01T00:00:00Z', recentCheckIns: 0, ...changes,
 });

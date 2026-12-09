@@ -34,9 +34,11 @@ export async function sendNudge(supabase: SupabaseClient, userId: string, groupI
     if (!theirs) throw new Error("That member is not in this group");
 
     const [{ data: group }, { data: people }] = await Promise.all([
-      supabase.from("groups").select("name").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
+      supabase.from("groups").select("name, is_public").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
       supabase.from("profiles").select("id, name, timezone").in("id", [userId, data.userId]),
     ]);
+    const { crewPushAllowed } = await import("./public-crew");
+    if (!crewPushAllowed("nudge", group?.is_public === true)) throw new Error("Nudges are off in public crews");
     const me = (people ?? []).find((p) => p.id === userId);
     const them = (people ?? []).find((p) => p.id === data.userId);
     const actor = ((me?.name as string) ?? "").split(" ")[0] || "Someone";

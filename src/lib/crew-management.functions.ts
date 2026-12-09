@@ -2,7 +2,7 @@ import { BLOCKED_WORDS_MESSAGE, isBlockedWordsError } from "./word-filter";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signAvatarThumbs } from "@/lib/media-urls";
-import { MAX_GROUP_MEMBERS } from "@/lib/invite-resolver";
+import { crewMemberLimit } from "@/lib/invite-resolver";
 import { crewSettingsInput, crewMemberActionInput, requireCrewOwner } from "./crew-management";
 
 export const getCrewManagement = createServerFn({ method: "GET" })
@@ -10,14 +10,14 @@ export const getCrewManagement = createServerFn({ method: "GET" })
   .inputValidator((input: { groupId: string }) => ({ groupId: crewSettingsInput.shape.groupId.parse(input.groupId) }))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: group, error } = await supabase.from("groups").select("id,name,about,owner_id,discoverable").is("ended_at", null).eq("id", data.groupId).maybeSingle();
+    const { data: group, error } = await supabase.from("groups").select("id,name,about,owner_id,discoverable,is_public").is("ended_at", null).eq("id", data.groupId).maybeSingle();
     if (error || !group) throw new Error("This crew is no longer available");
     const { data: rows, error: memberError } = await supabase.from("group_members").select("user_id,joined_at, groups!inner(ended_at)").is("groups.ended_at", null).eq("group_id", group.id).order("joined_at").order("user_id");
     if (memberError || !rows?.some((row) => row.user_id === userId)) throw new Error("You are not in this crew");
     const { data: profiles, error: profileError } = await supabase.from("profiles").select("id,name,avatar_url,avatar_color").in("id", rows.map((row) => row.user_id));
     if (profileError) throw new Error("Could not load crew members");
     const urls = await signAvatarThumbs(supabase, (profiles ?? []).map((p) => p.avatar_url));
-    return { ...group, viewerId: userId, memberLimit: MAX_GROUP_MEMBERS, members: rows.map((row) => {
+    return { ...group, viewerId: userId, memberLimit: crewMemberLimit(group.is_public), members: rows.map((row) => {
       const p = profiles?.find((profile) => profile.id === row.user_id);
       return { id: row.user_id, name: p?.name ?? "Member", joinedAt: row.joined_at, avatarColor: p?.avatar_color ?? "", avatarUrl: p?.avatar_url ? urls.get(p.avatar_url) ?? null : null };
     }) };

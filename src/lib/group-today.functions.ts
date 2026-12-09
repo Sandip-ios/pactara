@@ -60,6 +60,8 @@ export type GroupToday = {
   memberCount: number;
   doneCount: number;
   groupStreak: number;
+  /** Pactara-run crew: no cap, no pact, no crew streak. */
+  isPublic: boolean;
   members: MemberToday[];
   /** Viewer-local position in the pact; "over" crews leave Today, the composer and reminders. */
   pactPhase: PactPhase;
@@ -114,7 +116,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
     const [groupsRes, membersRes] = await Promise.all([
       supabase
         .from("groups")
-        .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week").is("ended_at", null)
+        .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week, is_public").is("ended_at", null)
         .in("id", groupIds),
       supabase
         .from("group_members")
@@ -298,7 +300,9 @@ export const getGroupsToday = createServerFn({ method: "GET" })
       // Group streak: consecutive days (ending today or yesterday) where every
       // member who had already joined checked in or had a rest/freeze row.
       // Join dates and kept days are in each member's own timezone.
-      const groupStreak = computeGroupStreak(
+      const isPublic = (g as { is_public?: boolean }).is_public === true;
+      // Public crews have no crew streak at all.
+      const groupStreak = isPublic ? 0 : computeGroupStreak(
         roster.map((m) => {
           const uid = m.user_id as string;
           return {
@@ -325,6 +329,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         memberCount: members.length,
         doneCount: members.filter((m) => m.status === "done").length,
         groupStreak,
+        isPublic,
         members,
         pactPhase: phase,
         pactStart: start,

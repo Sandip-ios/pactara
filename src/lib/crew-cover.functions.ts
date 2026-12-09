@@ -12,7 +12,7 @@ const input = z.object({ groupId: z.string().uuid() });
 export const getCrewCover = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(v => input.parse(v)).handler(async ({ data, context }) => {
   // Fold membership into the existing group read, leaving the second read for
   // the owner's private version flags (the same flags discovery uses).
-  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about,kind,discoverable,ended_at,group_members!inner(user_id)').eq('id', data.groupId).eq('group_members.user_id', context.userId).is('ended_at', null).maybeSingle();
+  const { data: raw, error } = await context.supabase.from('groups').select('id,owner_id,cover_path,about,kind,discoverable,is_public,ended_at,group_members!inner(user_id)').eq('id', data.groupId).eq('group_members.user_id', context.userId).is('ended_at', null).maybeSingle();
   if (error) throw new Error("Couldn't load this crew.");
   const crew = raw as unknown as CrewCoverRow | null;
   if (!crew) return null;
@@ -21,8 +21,8 @@ export const getCrewCover = createServerFn({ method: 'GET' }).middleware([requir
   if (ownerError) throw new Error("Couldn't load this crew.");
   const { signCrewCovers } = await import('./crew-cover.server');
   const urls = await signCrewCovers(supabaseAdmin, [crew]);
-  const accessCrew = raw as unknown as { kind: string; discoverable: boolean; ended_at: string | null };
-  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, kind: accessCrew.kind, access: crewAccessLabel(accessCrew, owner), isOwner: canManageCrewCover(context.userId, crew.owner_id) };
+  const accessCrew = raw as unknown as { kind: string; discoverable: boolean; ended_at: string | null; is_public: boolean };
+  return { coverUrl: crew.cover_path ? urls.get(crew.cover_path) ?? null : null, about: crew.about, kind: accessCrew.kind, access: crewAccessLabel(accessCrew, owner), isPublic: accessCrew.is_public === true, isOwner: canManageCrewCover(context.userId, crew.owner_id) };
 });
 export const setCrewCover = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: FormData) => {
   const { groupId } = input.parse({ groupId: v.get('groupId') });

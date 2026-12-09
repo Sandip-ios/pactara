@@ -78,6 +78,7 @@ body:has(.new-signup-photo-sheet) [data-vaul-overlay] { z-index: 99; }
 .new-signup-crew-copy small { margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--new-green); }
 .new-signup-crew-card .new-signup-crew-ask { height: 36px; padding: 0 12px; border-radius: 18px; font-size: 12px; font-weight: 700; background: var(--new-soft); color: var(--new-purple-text); box-shadow: none; }
 .new-signup-crew-card .new-signup-crew-ask:disabled { opacity: 1; }
+.new-signup-crew-card .new-signup-crew-join { padding: 0 18px; background: #7C3AED; color: #FFFFFF; }
 .new-signup-crew-empty { margin-top: 24px; padding: 24px 18px; border: 1px dashed var(--new-handle); border-radius: 20px; font-size: 16px; color: var(--username-muted); line-height: 1.5; }
 .new-signup-join .new-signup-join-main { width: 100%; height: 56px; border-radius: 28px; border: 1px solid var(--new-handle); background: var(--new-white); color: var(--new-ink); font-size: 17px; font-weight: 700; box-shadow: none; }
 .new-signup-join .new-signup-join-main.solid { border-color: var(--new-purple); background: var(--new-purple); color: var(--new-white); }

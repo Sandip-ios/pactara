@@ -82,14 +82,14 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
           <textarea id="crew-about" placeholder="What's this crew about?" value={about} maxLength={120} aria-invalid={blocked.about || undefined} onChange={(e) => { setAbout(e.target.value); setBlocked((b) => ({ ...b, about: false })); }} rows={3} className={`${blocked.about ? "new-field-blocked " : ""}mt-2 min-h-14 w-full resize-none rounded-[14px] border border-[var(--new-handle)] bg-[var(--new-white)] px-3 py-3 text-[17px] outline-none placeholder:text-[var(--new-chevron)] focus:border-[var(--new-purple)]`} />
           <BlockedWordsNote show={Boolean(blocked.about)} className="mt-1.5" />
         </section>
-        <section className="mx-4 mt-3 flex items-center gap-3 rounded-[20px] bg-[var(--new-white)] p-4">
+        {!data.is_public && <section className="mx-4 mt-3 flex items-center gap-3 rounded-[20px] bg-[var(--new-white)] p-4">
           <div className="min-w-0 flex-1">
             <p className="text-[16px] font-bold">Let people find this crew</p>
             <p className="mt-0.5 text-[13px] leading-[1.45] text-[var(--new-muted)]">They can see the name, about and first names, then ask to join.</p>
           </div>
           <Switch checked={discoverable} disabled={busy} onCheckedChange={(v) => void toggleDiscover(Boolean(v))} className="shrink-0 data-[state=checked]:bg-[var(--new-purple)]" aria-label="Let people find this crew" />
-        </section>
-        <h2 className="px-4 pb-2 pt-2 text-[12px] font-extrabold tracking-[.6px] text-[var(--new-muted)]">MEMBERS · {data.members.length} OF {data.memberLimit}</h2>
+        </section>}
+        <h2 className="px-4 pb-2 pt-2 text-[12px] font-extrabold tracking-[.6px] text-[var(--new-muted)]">MEMBERS · {data.members.length}{data.memberLimit === null ? "" : ` OF ${data.memberLimit}`}</h2>
         <section className="mx-4 overflow-hidden rounded-[20px] bg-[var(--new-white)] px-4">
           {data.members.map((m) => <div key={m.id} className="flex items-center gap-3 border-b border-[var(--new-divider)] py-3 last:border-b-0">
             <CrewAvatar member={m} size={44} />

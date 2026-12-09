@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { crewIdInput, requestIdInput, decisionInput, joinGoalInput, effectiveRequestStatus, type RequestStatus } from "./crew-join";
-import { MAX_GROUP_MEMBERS } from "./invite-resolver";
+import { crewMemberLimit } from "./invite-resolver";
 
 export const getFindCrews = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -26,7 +26,7 @@ export const getCrewJoinOverview = createServerFn({ method: "GET" }).middleware(
   return { pending: await discoveryCrews(supabaseAdmin, context.userId, "pending"), counts };
 });
 export const getCrewJoinRequests = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async ({ data, context }) => {
-  const { data: group } = await context.supabase.from("groups").select("id,name,owner_id").eq("id",data.groupId).is("ended_at",null).maybeSingle();
+  const { data: group } = await context.supabase.from("groups").select("id,name,owner_id,is_public").eq("id",data.groupId).is("ended_at",null).maybeSingle();
   if (!group || group.owner_id !== context.userId) throw new Error("Only the person who runs this crew can see requests");
   const [{ data: rows, error }, { count }] = await Promise.all([
     context.supabase.from("crew_join_requests").select("id,requester_id,created_at,status").eq("group_id",group.id).eq("status","pending").gt("created_at",new Date(Date.now()-14*86400000).toISOString()).order("created_at"),
@@ -36,7 +36,14 @@ export const getCrewJoinRequests = createServerFn({ method: "GET" }).middleware(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { requesterProfiles } = await import("./crew-join.server");
   const profiles = await requesterProfiles(supabaseAdmin,(rows ?? []).map(r => r.requester_id));
-  return { groupId:group.id, name:group.name, memberCount:count ?? 0, limit:MAX_GROUP_MEMBERS, requests:(rows ?? []).map(r => ({ id:r.id, name:profiles.get(r.requester_id)?.name ?? "Member", avatarUrl:profiles.get(r.requester_id)?.avatarUrl ?? null, streak:profiles.get(r.requester_id)?.streak ?? 0, createdAt:r.created_at })) };
+  return { groupId:group.id, name:group.name, memberCount:count ?? 0, limit:crewMemberLimit(group.is_public), requests:(rows ?? []).map(r => ({ id:r.id, name:profiles.get(r.requester_id)?.name ?? "Member", avatarUrl:profiles.get(r.requester_id)?.avatarUrl ?? null, streak:profiles.get(r.requester_id)?.streak ?? 0, createdAt:r.created_at })) };
+});
+/** Public crews: instant join, no pact, no approval. Opens the in-crew goal sheet afterwards. */
+export const joinPublicCrew = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async({data,context})=>{
+  const {data:result,error}=await context.supabase.rpc("join_public_crew",{_group_id:data.groupId});
+  if(error)throw new Error(error.message);
+  const row=result as {group_id:string;changed:boolean};
+  return {groupId:row.group_id,joined:row.changed};
 });
 export const requestCrewJoin = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async({data,context})=>{
   const {data:result,error}=await context.supabase.rpc("request_crew_join",{_group_id:data.groupId});

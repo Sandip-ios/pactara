@@ -958,6 +958,7 @@ export type Database = {
           frequency: string
           goal: string | null
           id: string
+          is_public: boolean
           kind: string
           name: string
           owner_id: string
@@ -983,6 +984,7 @@ export type Database = {
           frequency?: string
           goal?: string | null
           id?: string
+          is_public?: boolean
           kind?: string
           name: string
           owner_id: string
@@ -1007,6 +1009,7 @@ export type Database = {
           frequency?: string
           goal?: string | null
           id?: string
+          is_public?: boolean
           kind?: string
           name?: string
           owner_id?: string
@@ -3724,6 +3727,7 @@ export type Database = {
         Returns: boolean
       }
       is_new_version_user: { Args: { _user_id: string }; Returns: boolean }
+      join_public_crew: { Args: { _group_id: string }; Returns: Json }
       is_profile_username_available: {
         Args: { candidate: string }
         Returns: boolean

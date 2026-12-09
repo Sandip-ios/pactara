@@ -250,7 +250,7 @@ export function NewSignupFlow() {
       <input ref={avatar.input} type="file" accept="image/*" hidden onChange={avatar.onChange} />
       <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={avatar.onChange} />
     </>);
-    case 'method': return shell(<MethodScreen progress={progress('method')} busy={busy} onPick={pickMethod} />);
+    case 'method': return shell(<MethodScreen progress={progress('method')} busy={busy} onPick={pickMethod} onJoined={groupId => void leave('/home', groupId)} />);
     case 'crew-name': return shell(<CrewNameScreen progress={progress('crew-name')} busy={busy} initial={{ name: crew?.name ?? '', about: crew?.about ?? '', goal: crew?.goal ?? '' }} onBack={back} onSubmit={submitCrewName} />);
     case 'pact': return shell(<PactScreen progress={progress('pact')} busy={busy} initial={crew?.pact ?? 30} initialCustom={crew?.custom ?? ''} onBack={back} onSubmit={submitPact} />);
     case 'members': return shell(<MembersSayScreen progress={progress('members')} onBack={back} onContinue={() => go('invite')} />);

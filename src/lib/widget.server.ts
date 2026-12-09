@@ -60,7 +60,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
     admin.from("profiles").select("timezone, created_at, birthday").eq("id", userId).maybeSingle(),
     admin.from("notification_preferences").select("daily_reminder_enabled, daily_reminder_time").eq("user_id", userId).maybeSingle(),
     admin.from("subscriptions").select("is_active, expires_at").eq("user_id", userId).maybeSingle(),
-    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, ended_at, start_date, duration_days, created_at, frequency, days_per_week)").eq("user_id", userId),
+    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, ended_at, start_date, duration_days, created_at, frequency, days_per_week, is_public)").eq("user_id", userId),
     admin.from("workout_sessions").select("started_at, title").eq("user_id", userId).eq("status", "active")
       .gte("started_at", new Date(now.getTime() - RUNNING_TTL_MS).toISOString()).order("started_at", { ascending: false }).limit(1),
     admin.from("user_plans").select("id, plan_id, status, current_week, next_day, paused_at, completed_at, training_days, starts_on, plans(slug, name, weeks, days_per_week, minutes)")
@@ -146,7 +146,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       };
     }).sort((a, b) => Number(b.isYou) - Number(a.isYou));
     const partner = partnerOf.get(group.id);
-    const streak = groupStreak(rows.map((r) => {
+    const streak = (group as { is_public?: boolean }).is_public ? 0 : groupStreak(rows.map((r) => {
       const uid = r.user_id as string;
       const tz = (byId.get(uid)?.timezone as string | null) || timezone;
       const k = key(group.id, uid);

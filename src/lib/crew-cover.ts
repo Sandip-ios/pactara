@@ -1,7 +1,9 @@
 import { shownInFindACrew, type VersionProfile } from './crew-discovery-rules';
 
 /** Crew-wide discovery eligibility, independent of the viewer's membership. */
-export function crewAccessLabel(crew: { discoverable: boolean; kind: string; ended_at: string | null }, owner: VersionProfile) {
+export function crewAccessLabel(crew: { discoverable: boolean; kind: string; ended_at: string | null; is_public?: boolean }, owner: VersionProfile) {
+  // Public crews are always findable, so "Public" wins over discoverable.
+  if (crew.is_public && crew.kind === 'group' && crew.ended_at === null) return { label: 'Public', icon: 'globe' } as const;
   return crew.kind === 'group' && crew.ended_at === null && shownInFindACrew(crew.discoverable, owner)
     ? { label: 'Ask to join', icon: 'user-plus' } as const
     : { label: 'Invite only', icon: 'lock' } as const;

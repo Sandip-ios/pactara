@@ -109,7 +109,7 @@ export const joinGroupById = createServerFn({ method: "POST" })
 
     const { data: group, error: gErr } = await supabaseAdmin
       .from("groups")
-      .select("id").is("ended_at", null)
+      .select("id, is_public").is("ended_at", null)
       .eq("id", data.groupId)
       .maybeSingle();
     if (gErr) throw new Error(gErr.message);
@@ -139,7 +139,8 @@ export const joinGroupById = createServerFn({ method: "POST" })
 
     const { data: inserted, error } = await supabaseAdmin
       .from("group_members")
-      .insert({ group_id: data.groupId, user_id: userId })
+      // Public crews have no pact: the membership starts signed.
+      .insert({ group_id: data.groupId, user_id: userId, ...(group.is_public ? { pact_signed_at: new Date().toISOString() } : {}) })
       .select("id")
       .maybeSingle();
 

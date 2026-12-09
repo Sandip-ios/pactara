@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Capacitor } from '@capacitor/core';
-import { Camera, CalendarDays, ChevronDown, ChevronLeft, CircleCheck, LoaderCircle, Lock, MoreHorizontal, Plus, Share, UserPlus } from 'lucide-react';
+import { Camera, CalendarDays, ChevronDown, ChevronLeft, CircleCheck, Globe, LoaderCircle, Lock, MoreHorizontal, Plus, Share, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getCrewCover, setCrewCover, removeCrewCover } from '@/lib/crew-cover.functions';
 import { crewHeaderActions, resizeCrewCover } from '@/lib/crew-cover';
@@ -29,7 +29,7 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
   const [collapsed, setCollapsed] = useState(false), [coverVisible, setCoverVisible] = useState(tab !== 'chat');
   const kind = cover.data?.kind ?? 'group';
   const access = cover.data?.access;
-  const AccessIcon = access?.icon === 'user-plus' ? UserPlus : Lock;
+  const AccessIcon = access?.icon === 'globe' ? Globe : access?.icon === 'user-plus' ? UserPlus : Lock;
   const actions = crewHeaderActions(cover.data?.isOwner ?? false, Boolean(cover.data?.coverUrl), kind);
   const chat = tab === 'chat';
   useEffect(() => {

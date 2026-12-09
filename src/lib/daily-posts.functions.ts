@@ -431,9 +431,11 @@ export const recordCheckIn = createServerFn({ method: "POST" })
         pushMedia ??= checkInPushMedia(supabase as SupabaseClient, userId, data.photoUrl);
         const [name, { data: crew }, media] = await Promise.all([
           displayName(userId),
-          supabase.from("groups").select("name").eq("id", groupId).maybeSingle(),
+          supabase.from("groups").select("name, is_public").eq("id", groupId).maybeSingle(),
           pushMedia,
         ]);
+        const { crewPushAllowed } = await import("@/lib/public-crew");
+        if (!crewPushAllowed("check_in", crew?.is_public === true)) throw new PublicCrewMuted();
         const text = checkInPushText(name, crew?.name as string | null | undefined, data.activity);
         await notifyGroupActivity(groupId, userId, {
           ...text,
@@ -444,7 +446,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
           threadId: groupId,
         });
       } catch (err) {
-        console.warn("[check-in] push failed", err);
+        if (!(err instanceof PublicCrewMuted)) console.warn("[check-in] push failed", err);
       }
     }
 
@@ -1756,3 +1758,6 @@ export const getCheckInShareData = createServerFn({ method: "GET" })
       media,
     };
   });
+
+/** Check-in pushes are muted in public crews (see public-crew.ts). */
+class PublicCrewMuted extends Error {}

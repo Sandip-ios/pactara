@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Lock } from "lucide-react";
 import { newToastApi as toast } from "./new-toast";
-import { getFindCrews, requestCrewJoin } from "@/lib/crew-join.functions";
-import { filterDiscovery, type CrewWeekFilter, type DiscoveryCrew } from "@/lib/crew-join";
+import { getFindCrews, joinPublicCrew, requestCrewJoin } from "@/lib/crew-join.functions";
+import { publicCrewMeta } from "@/lib/public-crew";
+import { FIND_CREW_LEAD_PUBLIC, filterDiscovery, type CrewWeekFilter, type DiscoveryCrew } from "@/lib/crew-join";
 import { CrewAvatarOverlap, type RedesignCrewAvatarMember } from "./CrewAvatars";
 import { CrewFaceTile } from "./CrewFaceTile";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,23 @@ export function NewCrewFindSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ["find-crews"], queryFn: () => getFindCrews(), staleTime: 30_000 });
   const ask = useServerFn(requestCrewJoin);
+  const joinNow = useServerFn(joinPublicCrew);
+  const hasPublic = (data?.crews ?? []).some((c) => c.isPublic);
+
+  const joinPublic = async (crew: DiscoveryCrew) => {
+    setBusy(crew.id);
+    try {
+      await joinNow({ data: { groupId: crew.id } });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["find-crews"] }),
+        queryClient.invalidateQueries({ queryKey: ["crew-join-goal", crew.id] }),
+      ]);
+      navigate({ to: "/crews/$groupId", params: { groupId: crew.id } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't join right now. Try again.");
+      setBusy(null);
+    }
+  };
   const crews = filterDiscovery(data?.crews ?? [], week, open);
 
   const join = async (crew: DiscoveryCrew) => {
@@ -59,7 +77,7 @@ export function NewCrewFindSection() {
     <section className="mt-8">
       <h2 className="px-4 text-[20px] font-extrabold" style={{ color: INK }}>Find a crew</h2>
       <p className="mt-1 px-4 text-[14px] leading-[1.45]" style={{ color: MUTED }}>
-        Anyone can find a crew. Only members see its check-ins, posts and chat.
+        {hasPublic ? FIND_CREW_LEAD_PUBLIC : "Anyone can find a crew. Only members see its check-ins, posts and chat."}
       </p>
 
       <div className="mt-3 flex gap-2 px-4">
@@ -90,14 +108,14 @@ export function NewCrewFindSection() {
       ) : crews.length ? (
         <div className="mt-3">
           {crews.map((crew) => {
-            const full = crew.memberCount >= crew.limit;
+            const full = crew.limit !== null && crew.memberCount >= crew.limit;
             return (
               <div key={crew.id} className="crew-find-card">
                 <Button variant="ghost" className="crew-find-preview" onClick={() => navigate({ to: "/crews/$groupId/preview", params: { groupId: crew.id } })} aria-label={`Preview ${crew.name}`}>
                   <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
-                  <span className="crew-find-copy"><strong>{crew.name}</strong><span>{crew.memberCount} members · {crew.daysPerWeek === 7 ? "daily" : `${crew.daysPerWeek}x a week`}</span><small>{crew.recentCheckIns ?? 0} check-ins this week</small></span>
+                  <span className="crew-find-copy"><strong>{crew.name}</strong><span>{crew.isPublic ? publicCrewMeta(crew.memberCount) : `${crew.memberCount} members · ${crew.daysPerWeek === 7 ? "daily" : `${crew.daysPerWeek}x a week`}`}</span><small>{crew.recentCheckIns ?? 0} check-ins this week</small></span>
                 </Button>
-                {full ? <span className="crew-find-full">Full</span> : crew.requested ? <span className="crew-find-full">Requested</span> : <Button variant="ghost" disabled={busy === crew.id} onClick={() => void join(crew)} className="crew-find-ask">{busy === crew.id ? "Asking…" : "Ask to join"}</Button>}
+                {crew.isPublic ? <Button variant="ghost" disabled={busy === crew.id} onClick={() => void joinPublic(crew)} className="crew-find-join">{busy === crew.id ? "Joining…" : "Join"}</Button> : full ? <span className="crew-find-full">Full</span> : crew.requested ? <span className="crew-find-full">Requested</span> : <Button variant="ghost" disabled={busy === crew.id} onClick={() => void join(crew)} className="crew-find-ask">{busy === crew.id ? "Asking…" : "Ask to join"}</Button>}
               </div>
             );
           })}

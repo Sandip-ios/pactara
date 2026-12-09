@@ -9,6 +9,15 @@
 
 export const MAX_GROUP_MEMBERS = 8;
 
+/** Public crews have no member cap; every other crew keeps MAX_GROUP_MEMBERS. */
+export function crewMemberLimit(isPublic: boolean): number | null {
+  return isPublic ? null : MAX_GROUP_MEMBERS;
+}
+export function crewHasRoom(count: number, isPublic: boolean) {
+  const limit = crewMemberLimit(isPublic);
+  return limit === null || count < limit;
+}
+
 export type InviteResolution =
   | "JOIN_REQUIRED"
   | "ALREADY_MEMBER"
@@ -25,6 +34,7 @@ export type InviteGroupSummary = {
   emoji: string;
   memberCount: number;
   active: boolean;
+  isPublic?: boolean;
 };
 
 export type InviteResolverInput = {
@@ -52,7 +62,7 @@ export function decideInviteResolution(input: InviteResolverInput): InviteResolu
   }
 
   if (!isAuthenticated) return "AUTH_REQUIRED";
-  if (group.memberCount >= MAX_GROUP_MEMBERS) return "GROUP_FULL";
+  if (!crewHasRoom(group.memberCount, group.isPublic === true)) return "GROUP_FULL";
   // A new user with an incomplete profile still joins first; onboarding runs
   // after the membership exists.
   return "JOIN_REQUIRED";
