@@ -33,4 +33,9 @@ describe("partner matching is retired", () => {
     expect(steps).toContain("group");
     expect(steps).not.toContain("method" as never);
   });
+  it("only public-crew invite signup skips the personal goal", () => {
+    expect(stepsFor(true, true)).not.toContain("personalGoal");
+    expect(stepsFor(true, false)).toContain("personalGoal");
+    expect(stepsFor(false, true)).toContain("personalGoal");
+  });
 });

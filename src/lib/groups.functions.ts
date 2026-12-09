@@ -36,7 +36,7 @@ export const getGroupPreview = createServerFn({ method: "GET" })
 
     const { data: group, error: gErr } = await supabaseAdmin
       .from("groups")
-      .select("id, name, emoji, goal, duration_days, frequency, days_per_week, owner_id, created_at").is("ended_at", null)
+      .select("id, name, emoji, goal, duration_days, frequency, days_per_week, owner_id, created_at, is_public").is("ended_at", null)
       .eq("id", data.groupId)
       .maybeSingle();
     if (gErr) throw new Error(gErr.message);
@@ -86,6 +86,7 @@ export const getGroupPreview = createServerFn({ method: "GET" })
       durationDays: ((group as { duration_days?: number | null }).duration_days ?? 30) as number,
       frequency: ((group as { frequency?: string | null }).frequency ?? "daily") as string,
       daysPerWeek: ((group as { days_per_week?: number | null }).days_per_week ?? 7) as number,
+      isPublic: group.is_public === true,
       memberCount: signed.length,
       members: signed,
       inviter,
@@ -133,14 +134,15 @@ export const joinGroupById = createServerFn({ method: "POST" })
         ok: true,
         status: "already_member" as const,
         groupId: data.groupId,
+        isPublic: group.is_public === true,
         membershipId: existingId,
       };
     }
 
     const { data: inserted, error } = await supabaseAdmin
       .from("group_members")
-      // Public crews have no pact: the membership starts signed.
-      .insert({ group_id: data.groupId, user_id: userId, ...(group.is_public ? { pact_signed_at: new Date().toISOString() } : {}) })
+      // Public crews have no pact or personal goal.
+      .insert({ group_id: data.groupId, user_id: userId, ...(group.is_public ? { pact_signed_at: new Date().toISOString(), personal_goal: "" } : {}) })
       .select("id")
       .maybeSingle();
 
@@ -152,6 +154,7 @@ export const joinGroupById = createServerFn({ method: "POST" })
         ok: true,
         status: "already_member" as const,
         groupId: data.groupId,
+        isPublic: group.is_public === true,
         membershipId: raced,
       };
     }
@@ -160,6 +163,7 @@ export const joinGroupById = createServerFn({ method: "POST" })
       ok: true,
       status: "joined" as const,
       groupId: data.groupId,
+      isPublic: group.is_public === true,
       membershipId: inserted?.id ?? (await findMembership()),
     };
   });

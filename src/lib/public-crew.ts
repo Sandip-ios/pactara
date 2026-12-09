@@ -39,3 +39,12 @@ export function publicTodayLine(checkedIn: boolean, streak: number) {
 export function recentCheckIns<T extends { createdAt: string }>(rows: T[], max = 5): T[] {
   return [...rows].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, max);
 }
+
+/** Public crews have no personal goal or pact; private crews keep both rows. */
+export function crewMenuRules(isPublic: boolean) {
+  return {
+    subtitle: isPublic ? "Public. Anyone can join." : "Private. Only members see inside.",
+    showGoal: !isPublic,
+    showPact: !isPublic,
+  };
+}

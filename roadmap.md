@@ -564,3 +564,8 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Add a per-crew one-time owner prompt using an atomic claim; dismissal counts as seen and visibility changes only on explicit consent through the existing settings save.
 - [x] Verified 390px open/empty signup, Requested and Continue, start/skip destinations and owner prompt dismissal with browser-only fixtures. All card lines fit; no browser errors. Full non-writing suite: 2110 passed / 195 skipped; 40 focused tests passed, including four read-only database checks. Preview build and typecheck clean. No accounts, content, discoverable values, example-data files or public/qa folder changed.
 - [ ] Live signed-in request and owner enable readback: requires existing draft accounts/crews; this draft currently has neither and this request forbids example data.
+
+## Public crews: no personal goal
+- [x] Replace public-crew joining so it stores an empty goal, creates no synthetic approval, and never opens a goal sheet or goal route; invite and signup paths included.
+- [x] Hide goal and pact controls on public crews, use the public menu subtitle, and omit the profile goal and setup step while leaving private crews unchanged.
+- [x] Typecheck and preview build clean; 45 focused tests passed, including real join/empty-goal/no-request/pending-goal checks. Signed-in 390px join and menu verified; temporary member and crew removed. Full suite: 2365 passed, with 14 unrelated existing word-filter failures reproduced alone. No data backfill or example-data changes.

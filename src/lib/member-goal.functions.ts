@@ -29,7 +29,7 @@ export const getMemberGoal = createServerFn({ method: "GET" })
         .eq("group_id", data.groupId)
         .eq("user_id", userId)
         .maybeSingle(),
-      supabaseAdmin.from("groups").select("id, name, emoji").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
+      supabaseAdmin.from("groups").select("id, name, emoji, is_public").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
     ]);
     if (mErr) throw new Error(mErr.message);
     if (!member) throw new Error("You're not a member of this group");
@@ -38,6 +38,7 @@ export const getMemberGoal = createServerFn({ method: "GET" })
       groupId: data.groupId,
       groupName: (group?.name as string) ?? "your group",
       emoji: (group?.emoji as string) ?? "🔥",
+      isPublic: group?.is_public === true,
       goal: ((member as { personal_goal?: string | null }).personal_goal ?? null) as string | null,
     };
   });
@@ -93,8 +94,22 @@ export const getLatestMemberGoal = createServerFn({ method: "GET" })
     return { goal: ((data ?? [])[0]?.personal_goal as string | undefined) ?? null };
   });
 
+type PendingGoalRow = {
+  group_id: string;
+  groups: { is_public?: boolean } | { is_public?: boolean }[] | null;
+};
+
+/** Public crews never gate the app on a personal goal, including legacy rows. */
+export function pendingGoalGroup(rows: PendingGoalRow[]) {
+  const row = rows.find((candidate) => {
+    const group = Array.isArray(candidate.groups) ? candidate.groups[0] : candidate.groups;
+    return group?.is_public !== true;
+  });
+  return row?.group_id ?? null;
+}
+
 /**
- * First group the current user has joined without writing a personal goal.
+ * First private group the current user has joined without writing a personal goal.
  * Used to gate the app the same way the pact does.
  */
 export const getPendingGoal = createServerFn({ method: "GET" })
@@ -105,13 +120,13 @@ export const getPendingGoal = createServerFn({ method: "GET" })
 
     const { data, error } = await supabaseAdmin
       .from("group_members")
-      .select("group_id, joined_at, personal_goal, groups!inner(ended_at)").is("groups.ended_at", null)
+      .select("group_id, joined_at, personal_goal, groups!inner(ended_at,is_public)").is("groups.ended_at", null)
       .eq("user_id", userId)
       .is("personal_goal", null)
+      .eq("groups.is_public", false)
       .order("joined_at", { ascending: true })
       .limit(1);
     if (error) throw new Error(error.message);
 
-    const row = (data ?? [])[0];
-    return { groupId: row ? (row.group_id as string) : null };
+    return { groupId: pendingGoalGroup((data ?? []) as PendingGoalRow[]) };
   });

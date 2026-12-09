@@ -1254,6 +1254,13 @@
       "when": 1796774685596,
       "tag": "0178_public_crew_goal_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796780596875,
+      "tag": "0179_public_crews_skip_personal_goal",
+      "breakpoints": true
     }
   ]
 }

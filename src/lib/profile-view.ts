@@ -12,10 +12,11 @@ export function memberSince(createdAt: string | null | undefined) {
   if (!createdAt || !Number.isFinite(Date.parse(createdAt))) return null;
   return `Member since ${new Date(createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
 }
-export function profileSetup(input: { joined: boolean; photo: boolean; goal: boolean; checkIns: number }) {
-  const rows = [input.joined, input.photo, input.goal, input.checkIns > 0];
+export function profileSetup(input: { joined: boolean; photo: boolean; goal: boolean; checkIns: number; isPublic?: boolean }) {
+  const rows = [input.joined, input.photo, ...(input.isPublic ? [] : [input.goal]), input.checkIns > 0];
   const done = rows.filter(Boolean).length;
-  return { rows, done, percent: done * 25, visible: done < 4 };
+  const percent = done * (100 / rows.length);
+  return { rows, done, percent, visible: done < rows.length };
 }
 export function profileNudge(input: { blocked: boolean; covered: boolean; sent: boolean }) {
   return input.blocked ? 'hidden' : input.covered ? 'covered' : input.sent ? 'nudged' : 'allowed';

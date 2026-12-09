@@ -24,8 +24,8 @@ export type StepKey =
 // Shared by everyone: who you are and what you're working toward.
 export const SHARED_STEPS: StepKey[] = ["name", "email", "photo", "consistency", "personalGoal"];
 
-export function stepsFor(isInvited: boolean): StepKey[] {
-  // Invite-link arrivals are joining an existing group, so they skip all group setup.
-  if (isInvited) return [...SHARED_STEPS, "company", "password", "notify", "greeting"];
+export function stepsFor(isInvited: boolean, isPublic = false): StepKey[] {
+  // Public-crew invitees skip the personal goal; private invitees keep it.
+  if (isInvited) return [...SHARED_STEPS.filter((step) => !isPublic || step !== "personalGoal"), "company", "password", "notify", "greeting"];
   return [...SHARED_STEPS, "commitment", "group", "company", "password", "invite", "notify", "greeting"];
 }

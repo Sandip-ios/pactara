@@ -38,7 +38,7 @@ export const getCrewJoinRequests = createServerFn({ method: "GET" }).middleware(
   const profiles = await requesterProfiles(supabaseAdmin,(rows ?? []).map(r => r.requester_id));
   return { groupId:group.id, name:group.name, memberCount:count ?? 0, limit:crewMemberLimit(group.is_public), requests:(rows ?? []).map(r => ({ id:r.id, name:profiles.get(r.requester_id)?.name ?? "Member", avatarUrl:profiles.get(r.requester_id)?.avatarUrl ?? null, streak:profiles.get(r.requester_id)?.streak ?? 0, createdAt:r.created_at })) };
 });
-/** Public crews: instant join, no pact, no approval. Opens the in-crew goal sheet afterwards. */
+/** Public crews: instant join with no pact, approval or personal-goal prompt. */
 export const joinPublicCrew = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async({data,context})=>{
   const {data:result,error}=await context.supabase.rpc("join_public_crew",{_group_id:data.groupId});
   if(error)throw new Error(error.message);
@@ -72,6 +72,8 @@ export const cancelCrewJoinRequest = createServerFn({method:"POST"}).middleware(
   return {ok:true};
 });
 export const getCrewJoinGoal = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(input=>crewIdInput.parse(input)).handler(async({data,context})=>{
+  const {data:group}=await context.supabase.from("groups").select("is_public").eq("id",data.groupId).maybeSingle();
+  if(group?.is_public)return {show:false};
   const {data:rows,error}=await context.supabase.from("crew_join_requests").select("id,status,created_at").eq("group_id",data.groupId).eq("requester_id",context.userId).eq("status","approved").is("goal_prompt_seen_at",null).limit(1);
   if(error)throw new Error("Couldn't load your crew goal");
   return {show:Boolean(rows?.some(r=>effectiveRequestStatus(r.status as RequestStatus,r.created_at)==="approved"))};
@@ -81,10 +83,11 @@ export const completeCrewJoinGoal = createServerFn({method:"POST"}).middleware([
   if(error)throw new Error(error.message);
   return {ok:true};
 });
-// True when this member was approved into the crew through a join request. The
-// new version's own goal sheet covers those crews, so the classic goal screen
-// must not take over the screen for them.
+// True only for private crews approved through a join request. Public crews
+// never use either the new version's goal sheet or the classic goal screen.
 export const wasApprovedIntoCrew = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(input=>crewIdInput.parse(input)).handler(async({data,context})=>{
+  const {data:group}=await context.supabase.from("groups").select("is_public").eq("id",data.groupId).maybeSingle();
+  if(group?.is_public)return {approved:false};
   const {data:rows}=await context.supabase.from("crew_join_requests").select("id").eq("group_id",data.groupId).eq("requester_id",context.userId).eq("status","approved").limit(1);
   return {approved:Boolean(rows?.length)};
 });

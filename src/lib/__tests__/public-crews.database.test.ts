@@ -40,7 +40,7 @@ describe.skipIf(!process.env['SUPABASE_SERVICE_ROLE_KEY'])('join_public_crew', (
     }
   });
 
-  it('joins a public crew once, skips the pact, and refuses private crews and blocked members', async () => {
+  it('joins a public crew once without a pact or goal gate, and refuses private crews and blocked members', async () => {
     const owner = await account(), joiner = await account(), blocked = await account();
     const pub = await crew(owner.id, true), priv = await crew(owner.id, false);
 
@@ -50,9 +50,14 @@ describe.skipIf(!process.env['SUPABASE_SERVICE_ROLE_KEY'])('join_public_crew', (
     const again = await join(joiner.token, pub);
     expect(again.ok).toBe(true);
     expect(again.data.changed).toBe(false);
-    const rows = await admin(`/rest/v1/group_members?group_id=eq.${pub}&user_id=eq.${joiner.id}&select=pact_signed_at`);
+    const rows = await admin(`/rest/v1/group_members?group_id=eq.${pub}&user_id=eq.${joiner.id}&select=pact_signed_at,personal_goal`);
     expect(rows.data).toHaveLength(1);
     expect(rows.data[0].pact_signed_at).not.toBeNull();
+    expect(rows.data[0].personal_goal).toBe('');
+    const requests = await admin(`/rest/v1/crew_join_requests?group_id=eq.${pub}&requester_id=eq.${joiner.id}&select=id`);
+    expect(requests.data).toEqual([]);
+    const pendingGoals = await call(`/rest/v1/group_members?user_id=eq.${joiner.id}&personal_goal=is.null&groups.is_public=eq.false&groups.ended_at=is.null&select=group_id,groups!inner(ended_at,is_public)`, joiner.token);
+    expect(pendingGoals.data).toEqual([]);
 
     expect((await join(joiner.token, priv)).ok).toBe(false);
 

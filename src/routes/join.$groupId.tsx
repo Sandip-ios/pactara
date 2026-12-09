@@ -283,7 +283,7 @@ function JoinPage() {
       router.invalidate();
       // "joined" and "already_member" are both success — both open the group.
       navigate(
-        res?.status === "already_member"
+        res?.status === "already_member" || res?.isPublic
           ? { to: "/groups/$groupId", params: { groupId }, replace: true }
           : { to: "/goal/$groupId", params: { groupId } },
       );

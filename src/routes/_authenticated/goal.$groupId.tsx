@@ -60,6 +60,10 @@ function GoalPage() {
   }, [isEdit, recordOnboardingStep]);
 
   useEffect(() => {
+    if (data?.isPublic) navigate({ to: "/groups/$groupId", params: { groupId }, replace: true });
+  }, [data?.isPublic, groupId, navigate]);
+
+  useEffect(() => {
     if (data?.goal) setText((t) => (t ? t : data.goal ?? ""));
   }, [data?.goal]);
 
@@ -81,6 +85,8 @@ function GoalPage() {
       setSaving(false);
     }
   };
+
+  if (data?.isPublic) return null;
 
   return (
     <div

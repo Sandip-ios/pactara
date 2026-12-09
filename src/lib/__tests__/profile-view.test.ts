@@ -26,6 +26,10 @@ describe('member since and setup', () => {
     expect(profileSetup({ joined: true, photo: true, goal: true, checkIns: 0 }).done).toBe(3);
     expect(profileSetup({ joined: true, photo: true, goal: true, checkIns: 1 })).toEqual({ rows: [true, true, true, true], done: 4, percent: 100, visible: false });
   });
+  it('removes the goal step for a public crew without changing the other steps', () => {
+    expect(profileSetup({ joined: true, photo: false, goal: false, checkIns: 0, isPublic: true })).toEqual({ rows: [true, false, false], done: 1, percent: 100 / 3, visible: true });
+    expect(profileSetup({ joined: true, photo: true, goal: false, checkIns: 1, isPublic: true }).visible).toBe(false);
+  });
 });
 describe('profile nudge state', () => {
   it('allowed', () => expect(profileNudge({ blocked: false, covered: false, sent: false })).toBe('allowed'));

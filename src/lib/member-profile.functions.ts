@@ -75,7 +75,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
 
     const { data: group } = await supabase
       .from("groups")
-      .select("id, name, emoji, duration_days, start_date, frequency, days_per_week, ended_at")
+      .select("id, name, emoji, duration_days, start_date, frequency, days_per_week, ended_at, is_public")
       .eq("id", groupId)
       .maybeSingle();
 
@@ -262,7 +262,8 @@ export const getMemberProfile = createServerFn({ method: "GET" })
       groupEmoji: (group as { emoji?: string } | null)?.emoji ?? null,
       durationDays: (group as { duration_days?: number } | null)?.duration_days ?? null,
       startDate: (group as { start_date?: string } | null)?.start_date ?? null,
-      personalGoal,
+      personalGoal: group?.is_public ? null : personalGoal,
+      isPublic: group?.is_public === true,
       sharedGroups: (sharedGroups ?? [])
         .map(
           (g: {

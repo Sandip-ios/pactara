@@ -3,7 +3,8 @@ import { crewHasRoom, crewMemberLimit, decideInviteResolution, MAX_GROUP_MEMBERS
 import { filterDiscovery, listedInDiscovery, publicFirst, requestCanApprove, type DiscoveryCrew } from '../crew-join';
 import { shownInFindACrew } from '../crew-discovery-rules';
 import { crewAccessLabel } from '../crew-cover';
-import { crewPushAllowed, dayInLabel, publicTodayLine, recentCheckIns } from '../public-crew';
+import { crewMenuRules, crewPushAllowed, dayInLabel, publicTodayLine, recentCheckIns } from '../public-crew';
+import { pendingGoalGroup } from '../member-goal.functions';
 import { signupCrews, type SignupCrew } from '../signup-crews';
 
 const crew = (id: string, over: Partial<DiscoveryCrew> = {}): DiscoveryCrew => ({ id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 5, crewStreak: 0, ownerFirstName: 'A', members: [], requestId: null, requested: false, isMember: false, ...over });
@@ -81,5 +82,21 @@ describe('public crew Today wording', () => {
   it('recent list is newest first and capped', () => {
     const rows = ['07:15', '07:42', '06:00', '08:00', '05:00', '09:00'].map(t => ({ createdAt: `2026-12-08T${t}:00Z`, t }));
     expect(recentCheckIns(rows).map(r => r.t)).toEqual(['09:00', '08:00', '07:42', '07:15', '06:00']);
+  });
+});
+
+describe('public crew goals and menu', () => {
+  it('hides goal and pact rows and uses public wording', () => {
+    expect(crewMenuRules(true)).toEqual({ subtitle: 'Public. Anyone can join.', showGoal: false, showPact: false });
+  });
+  it('keeps both rows and private wording for private crews', () => {
+    expect(crewMenuRules(false)).toEqual({ subtitle: 'Private. Only members see inside.', showGoal: true, showPact: true });
+  });
+  it('never returns a public crew from the pending-goal selection', () => {
+    expect(pendingGoalGroup([{ group_id: 'public', groups: { is_public: true } }])).toBeNull();
+    expect(pendingGoalGroup([
+      { group_id: 'public', groups: { is_public: true } },
+      { group_id: 'private', groups: { is_public: false } },
+    ])).toBe('private');
   });
 });

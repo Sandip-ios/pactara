@@ -229,11 +229,6 @@ function SignupFlow() {
   const [invitedGroupId] = useState<string | null>(() => getPendingInvite());
   const isInvited = Boolean(invitedGroupId);
   const onboardingPath = isInvited ? "invitee" : "creator";
-  const STEPS = useMemo(() => stepsFor(isInvited), [isInvited]);
-
-  const step = STEPS[stepIdx];
-  const progress = ((stepIdx + 1) / STEPS.length) * 100;
-
 
   // Invited users join an existing group, so the summary screen must reflect
   // that group's real goal/duration rather than the creation-flow defaults.
@@ -245,6 +240,10 @@ function SignupFlow() {
     enabled: Boolean(invitedGroupId),
     staleTime: 60_000,
   });
+
+  const STEPS = useMemo(() => stepsFor(isInvited, invitedGroup?.isPublic === true), [isInvited, invitedGroup?.isPublic]);
+  const step = STEPS[stepIdx];
+  const progress = ((stepIdx + 1) / STEPS.length) * 100;
 
 
   // The group is just the accountability container now — goals are personal,
@@ -517,7 +516,8 @@ function SignupFlow() {
           // flash before the gate redirected.
           const goalGroupId = invitedGroupId ?? pendingGroupId;
           if (goalGroupId) {
-            navigate({ to: "/goal/$groupId", params: { groupId: goalGroupId }, replace: true });
+            if (invitedGroup?.isPublic) navigate({ to: "/groups/$groupId", params: { groupId: goalGroupId }, replace: true });
+            else navigate({ to: "/goal/$groupId", params: { groupId: goalGroupId }, replace: true });
           } else {
             navigate({ to: "/home", replace: true });
           }
