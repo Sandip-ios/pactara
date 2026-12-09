@@ -6,6 +6,7 @@ import { signAvatarThumbs } from "./media-urls";
 import { shownInFindACrew } from "./crew-discovery-rules";
 import { signCrewCovers } from "./crew-cover.server";
 import { recentCrewCheckIns } from "./signup-crews";
+import { pactLastDay } from "./pact-cycle";
 
 type DB = SupabaseClient<Database>;
 async function all<T>(query: { range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }> }): Promise<T[]> {
@@ -26,7 +27,7 @@ export async function discoveryCrews(db: DB, viewerId: string, mode: "find" | "p
   const mine = new Set((memberships ?? []).map(m => m.group_id));
   const blocked = new Set((blocks ?? []).map(b => b.blocker_id === viewerId ? b.blocked_id : b.blocker_id));
   const pending = (requests ?? []).filter(r => effectiveRequestStatus(r.status as "pending", r.created_at) === "pending");
-  let query = db.from("groups").select("id,name,about,owner_id,frequency,days_per_week,discoverable,is_public,emoji,created_at").is("ended_at", null).eq("kind", "group").order("is_public", { ascending: false }).order("created_at", { ascending: false });
+  let query = db.from("groups").select("id,name,about,owner_id,frequency,days_per_week,discoverable,is_public,emoji,created_at,start_date,duration_days").is("ended_at", null).eq("kind", "group").order("is_public", { ascending: false }).order("created_at", { ascending: false });
   if (mode === "preview") {
     if (!groupId) return [];
     query = query.eq("id", groupId);
@@ -74,7 +75,7 @@ export async function discoveryCrews(db: DB, viewerId: string, mode: "find" | "p
     const members = roster.filter(r => r.group_id === g.id);
     const requested = pending.find(r => r.group_id === g.id);
     const streakMembers = members.map(m => ({ joinedOn: localDateIn(byId.get(m.user_id)?.timezone ?? "UTC", new Date(m.joined_at)), kept: new Set([...checks.filter(c => c.group_id === g.id && c.user_id === m.user_id).map(c => c.checkin_date), ...freezes.filter(f => f.group_id === g.id && f.user_id === m.user_id).map(f => f.freeze_date)]) }));
-    return { ...(mode === "signup" ? { emoji: g.emoji, createdAt: g.created_at } : {}), recentCheckIns: recentCrewCheckIns(checks, g.id), id: g.id, coverUrl: coverById.get(g.id) ?? null, name: g.name, about: g.about, memberCount: members.length, limit: crewMemberLimit(g.is_public), isPublic: g.is_public, checkInsThisWeek: recentCrewCheckIns(checks, g.id), daysPerWeek: weeklyTarget(g), crewStreak: g.is_public ? 0 : groupStreak(streakMembers, today), ownerFirstName: first(g.owner_id), members: members.sort((a,b) => Number(b.user_id === g.owner_id) - Number(a.user_id === g.owner_id)).slice(0,4).map(m => ({ firstName: first(m.user_id), avatarUrl: avatar(m.user_id), isOwner: m.user_id === g.owner_id })), requestId: requested?.id ?? null, requested: Boolean(requested), isMember: mine.has(g.id) };
+    return { ...(mode === "signup" ? { emoji: g.emoji, createdAt: g.created_at } : {}), lastDay: pactLastDay(g.start_date ?? localDateIn(viewer.data?.timezone ?? "UTC", new Date(g.created_at)), g.duration_days ?? 30), recentCheckIns: recentCrewCheckIns(checks, g.id), id: g.id, coverUrl: coverById.get(g.id) ?? null, name: g.name, about: g.about, memberCount: members.length, limit: crewMemberLimit(g.is_public), isPublic: g.is_public, checkInsThisWeek: recentCrewCheckIns(checks, g.id), daysPerWeek: weeklyTarget(g), crewStreak: g.is_public ? 0 : groupStreak(streakMembers, today), ownerFirstName: first(g.owner_id), members: members.sort((a,b) => Number(b.user_id === g.owner_id) - Number(a.user_id === g.owner_id)).slice(0,4).map(m => ({ firstName: first(m.user_id), avatarUrl: avatar(m.user_id), isOwner: m.user_id === g.owner_id })), requestId: requested?.id ?? null, requested: Boolean(requested), isMember: mine.has(g.id) };
   });
 }
 export async function requesterProfiles(db: DB, ids: string[]) {

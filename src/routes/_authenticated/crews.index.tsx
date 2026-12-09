@@ -3,6 +3,7 @@ import { NewCrewsScreen } from "@/components/redesign/NewCrewsScreen";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 
 export const Route = createFileRoute("/_authenticated/crews/")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => typeof search["tab"] === "string" ? { tab: search["tab"] } : {},
   head: () => ({ meta: [
     { title: "Crews · Pactara" },
     { name: "description", content: "See your Pactara crews and who has checked in today." },
@@ -15,8 +16,9 @@ export const Route = createFileRoute("/_authenticated/crews/")({
 });
 
 function CrewsRoute() {
+  const { tab } = Route.useSearch();
   const version = useAppVersion();
   const prefs = useAppPrefs();
   if (!prefs.isSuccess) return null;
-  return version === "new" ? <NewCrewsScreen /> : <Navigate to="/groups" replace />;
+  return version === "new" ? <NewCrewsScreen {...(tab ? { requestedTab: tab } : {})} /> : <Navigate to="/groups" replace />;
 }

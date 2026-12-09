@@ -1,3 +1,7 @@
+# Crews tabs redesign (new version only)
+- [x] Build session tabs, cover/face rows, public carousel, private rows and both See all pages.
+- [x] Real signed-in 390px single/multiple public, five-private cap, See all, Full last, private Requested, public Join and own-list readback, session return and member exclusion verified; 500px has no page overflow. Temporary crews/members/requests cleaned. Full suite: 2360 pass, 14 pre-existing word-filter failures with no configured blocked terms; preview validation clean. Post unread line omitted: only chat unread exists. No migrations, seed/type changes or publishing.
+
 # New-version Make the pact
 - [x] Shared pact data, signature and entry flow; new-only signing/confirmation and ref-driven accessible swipe.
 - [x] 3 swipe-rule tests pass; full suite: 2339 pass, 14 existing unconfigured word-filter failures. Preview typecheck/build clean. Real 390px short swipe/reset, signing, explicit entry, signed reload, error/retry, keyboard activation and reduced motion verified; classic branch unchanged. Temporary crew/member removed. No migrations, example-data or generated-type changes; not published. Physical iPhone haptics/VoiceOver remain device-only checks.

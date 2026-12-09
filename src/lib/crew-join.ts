@@ -25,7 +25,7 @@ export function publicFirst<T extends { isPublic: boolean }>(crews: T[]): T[] {
 export const FIND_CREW_LEAD_PUBLIC = "People here notice when you skip. Join a public crew right away, or ask to join a private one.";
 export type DiscoveryMember = { firstName: string; avatarUrl: string | null; isOwner: boolean };
 export type DiscoveryCrew = {
-  coverUrl?: string | null; emoji?: string; createdAt?: string; recentCheckIns?: number;
+  lastDay?: string | null; coverUrl?: string | null; emoji?: string; createdAt?: string; recentCheckIns?: number;
   id: string; name: string; about: string | null; memberCount: number; limit: number | null; isPublic: boolean; checkInsThisWeek?: number; daysPerWeek: number;
   crewStreak: number; ownerFirstName: string; members: DiscoveryMember[]; requestId: string | null; requested: boolean; isMember: boolean;
 };

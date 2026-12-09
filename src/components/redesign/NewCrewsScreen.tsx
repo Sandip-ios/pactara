@@ -1,112 +1,66 @@
-import { PullToRefresh } from "@/components/PullToRefresh";
-import { refetchKeys } from "@/lib/pull-to-refresh";
-import { useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Plus } from "lucide-react";
-import { getGroupsToday } from "@/lib/group-today.functions";
-import { getUnreadChatCounts } from "@/lib/chat.functions";
-import { crewPageCounts } from "@/lib/group-today-view";
-import { inTodayLine } from "@/lib/your-crews";
-import { usePartnerState } from "@/hooks/use-partner-state";
-import { relationForGroup } from "@/lib/group-display";
-import { CrewAvatarOverlap } from "./CrewAvatars";
-import { NewCrewFindSection } from "./NewCrewDiscovery";
-import { useOpenAtTop } from "@/lib/use-open-at-top";
-import { unreadBadgeLabel } from "@/lib/crew-badge";
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Globe, Lock, Plus, UserPlus } from 'lucide-react';
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { Button } from '@/components/ui/button';
+import { refetchKeys } from '@/lib/pull-to-refresh';
+import { getGroupsToday, type GroupToday } from '@/lib/group-today.functions';
+import { getCrewCover } from '@/lib/crew-cover.functions';
+import { usePartnerState } from '@/hooks/use-partner-state';
+import { relationForGroup } from '@/lib/group-display';
+import { useOpenAtTop } from '@/lib/use-open-at-top';
+import { crewsTab, type CrewsTab } from '@/lib/crews-page';
+import { CrewFaceTile } from './CrewFaceTile';
+import { NewCrewFindSection } from './NewCrewDiscovery';
+import './crews-page.css';
 
-const BG = "#F5F2EE";
-const INK = "#1C1917";
-const MUTED = "#57534E";
-const PURPLE = "#7C3AED";
-
-export function NewCrewsScreen() {
+const TAB_KEY = 'pactara:crews-tab';
+function CrewRow({ group, name }: { group: GroupToday; name: string }) {
+  const { data: cover } = useQuery({ queryKey: ['crew-cover', group.id], queryFn: () => getCrewCover({ data: { groupId: group.id } }), staleTime: 30_000 });
+  const access = cover?.access;
+  const Icon = access?.icon === 'user-plus' ? UserPlus : group.isPublic || access?.icon === 'globe' ? Globe : Lock;
+  const label = access?.label ?? (group.isPublic ? 'Public' : null);
+  const solo = cover?.kind === 'solo' || group.memberCount === 1;
+  return <Link className="new-crews-row" to="/crews/$groupId" params={{ groupId: group.id }} aria-label={`Open ${name}`}>
+    <CrewFaceTile coverUrl={cover?.coverUrl} members={group.members} />
+    <span className="min-w-0 flex-1"><strong className="new-crews-name truncate">{name}</strong><span className="new-crews-sub block">
+      {solo ? 'Just you' : <>{label && <><span className="new-crews-access"><Icon size={13} aria-hidden />{label}</span> · </>}{group.isPublic ? `${group.doneCount} in today` : `${group.doneCount} of ${group.memberCount} in today`}</>}
+    </span></span>
+    <ChevronRight size={20} className="new-crews-chevron" aria-hidden />
+  </Link>;
+}
+export function NewCrewsScreen({ requestedTab }: { requestedTab?: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const scrollRef = useOpenAtTop<HTMLDivElement>();
-  const { data, isLoading } = useQuery({
-    queryKey: ["groups-today"],
-    queryFn: () => getGroupsToday(),
-    staleTime: 30_000,
-  });
-  const { data: unread } = useQuery({
-    queryKey: ["unread-chat-counts"],
-    queryFn: () => getUnreadChatCounts(),
-    staleTime: 15_000,
-  });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['groups-today'], queryFn: () => getGroupsToday(), staleTime: 30_000 });
   const { data: partnerState } = usePartnerState();
+  const [chosen, setChosen] = useState<CrewsTab | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  useEffect(() => {
+    try { const saved = sessionStorage.getItem(TAB_KEY); if (saved === 'find' || saved === 'yours') setChosen(saved); } catch { /* memory-only fallback */ }
+    setSessionReady(true);
+  }, []);
+  useEffect(() => {
+    if (requestedTab !== 'find' && requestedTab !== 'yours') return;
+    setChosen(requestedTab);
+    try { sessionStorage.setItem(TAB_KEY, requestedTab); } catch { /* memory-only fallback */ }
+  }, [requestedTab]);
   const groups = data?.groups ?? [];
-  const startCrew = () => navigate({ to: "/new-pactara" });
-
-  return (
-    <div ref={scrollRef} data-scroll-root className="redesign-step3 fixed inset-0 w-full overflow-y-auto overscroll-none pb-28" style={{ background: BG, fontFamily: "Inter, system-ui, sans-serif", color: INK }}>
-      <header className="flex items-center justify-between bg-white px-4 pb-4 pt-new-top">
-        <h1 className="flex h-11 items-center text-[26px] font-extrabold">Crews</h1>
-        <button
-          type="button"
-          onClick={startCrew}
-          className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[15px] font-bold"
-          style={{ background: "#EDE4FF", color: "#6D28D9" }}
-        >
-          <Plus size={17} strokeWidth={2.5} aria-hidden />
-          New crew
-        </button>
-      </header>
-
-      <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["unread-chat-counts"], ["partner-state"]])}>
-      <div className="text-[13px] font-extrabold" style={{ color: MUTED, letterSpacing: "0.6px", padding: "18px 16px 8px" }}>YOUR CREWS</div>
-
-      {isLoading && !data ? (
-        <div className="mx-4 h-[92px] animate-pulse rounded-[20px] bg-white" aria-label="Loading crews" />
-      ) : groups.length ? (
-        <div>
-          {groups.map((group) => {
-            const counts = crewPageCounts(group.members);
-            const unreadCount = unread?.counts[group.id] ?? 0;
-            const relation = relationForGroup(group.id, partnerState);
-            const name = relation?.name ?? group.name;
-            const members = group.members.map((member) => ({
-              id: member.userId,
-              name: member.name,
-              avatarUrl: member.avatarUrl,
-              avatarColor: member.avatarColor,
-            }));
-            return (
-              <button
-                type="button"
-                key={group.id}
-                onClick={() => navigate({ to: "/crews/$groupId", params: { groupId: group.id } })}
-                className="flex w-full items-center gap-3 bg-white px-4 py-3.5 text-left"
-                style={{ borderRadius: 20, margin: "0 16px 10px", width: "calc(100% - 32px)" }}
-                aria-label={`Open ${name}`}
-              >
-                <CrewAvatarOverlap members={members} size={36} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[17px] font-extrabold">{name}</span>
-                  <span className="mt-0.5 block text-[13px] leading-[1.35]" style={{ color: MUTED }}>
-                    {group.isPublic ? `${counts.done} in today` : `${inTodayLine(counts)} · ${group.groupStreak > 0 ? `${group.groupStreak}-day crew streak` : "Crew streak starts today"}`}
-                  </span>
-                </span>
-                {unreadBadgeLabel(unreadCount) && (
-                  <span className="flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-[11px] px-2 text-[11px] font-extrabold text-white" style={{ background: PURPLE }} aria-label={`${unreadCount} unread chat messages`}>
-                    {unreadBadgeLabel(unreadCount)}
-                  </span>
-                )}
-                <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mx-4 rounded-[20px] bg-white p-5">
-          <h2 className="text-[17px] font-bold">You're not in a crew yet</h2>
-          <p className="mt-1.5 text-[14px] leading-[1.45]" style={{ color: MUTED }}>Start one with friends or join with an invite link.</p>
-          <button type="button" onClick={startCrew} className="mt-5 h-12 w-full rounded-full text-[16px] font-bold text-white" style={{ background: PURPLE }}>Start a crew</button>
-        </div>
-      )}
-
-
-      <NewCrewFindSection />
-      </PullToRefresh>
-    </div>
-  );
+  const tab = crewsTab(chosen, groups.length);
+  const choose = (value: CrewsTab) => {
+    setChosen(value);
+    try { sessionStorage.setItem(TAB_KEY, value); } catch { /* memory-only fallback */ }
+    void navigate({ to: '/crews', search: { tab: value }, replace: true, resetScroll: false });
+  };
+  return <div ref={scrollRef} data-scroll-root className="new-crews-page redesign-step3 fixed inset-0 w-full overflow-y-auto overscroll-none">
+    <header className="new-crews-header pt-new-top flex items-center justify-between"><h1 className="flex h-11 items-center text-[26px] font-extrabold">Crews</h1><Button variant="ghost" className="new-crews-new" asChild><Link to="/new-pactara"><Plus size={17} aria-hidden />New crew</Link></Button></header>
+    <div className="new-crews-tabs" role="tablist" aria-label="Crews sections">{(['yours', 'find'] as const).map(value => <Button variant="ghost" className="new-crews-tab" key={value} role="tab" id={`crews-tab-${value}`} aria-selected={tab === value} aria-controls={`crews-panel-${value}`} onClick={() => choose(value)}>{value === 'yours' ? 'Your crews' : 'Find a crew'}</Button>)}</div>
+    <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [['groups-today'], ['find-crews'], ['crew-cover'], ['partner-state']])}>
+      {!sessionReady || (isLoading && !data) ? <div className="new-crews-list"><div className="h-[80px] animate-pulse rounded-[20px] bg-[var(--new-white)]" aria-label="Loading crews" /></div> : <div role="tabpanel" id={`crews-panel-${tab}`} aria-labelledby={`crews-tab-${tab}`}>
+        {tab === 'find' ? <NewCrewFindSection /> : isError ? <div className="new-crews-empty mt-4"><strong>Couldn't load crews.</strong><Button variant="ghost" className="new-crews-ask mt-3" onClick={() => void refetch()}>Try again</Button></div> : groups.length ? <div className="new-crews-list">{groups.map(group => <CrewRow key={group.id} group={group} name={relationForGroup(group.id, partnerState)?.name ?? group.name} />)}</div> : <div className="new-crews-empty mt-4"><strong>You're not in a crew yet</strong><p>Start one with friends or join with an invite link.</p><Button variant="ghost" className="new-crews-public-join" asChild><Link to="/new-pactara">Start a crew</Link></Button></div>}
+      </div>}
+    </PullToRefresh>
+  </div>;
 }

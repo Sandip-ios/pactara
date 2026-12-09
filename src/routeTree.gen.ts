@@ -70,6 +70,8 @@ import { Route as AuthenticatedCheckInNotesRouteImport } from './routes/_authent
 import { Route as AuthenticatedCheckInsCheckInIdRouteImport } from './routes/_authenticated/check-ins.$checkInId'
 import { Route as AuthenticatedCrewsIndexRouteImport } from './routes/_authenticated/crews.index'
 import { Route as AuthenticatedCrewsGroupIdRouteImport } from './routes/_authenticated/crews.$groupId'
+import { Route as AuthenticatedCrewsPrivateRouteImport } from './routes/_authenticated/crews.private'
+import { Route as AuthenticatedCrewsPublicRouteImport } from './routes/_authenticated/crews.public'
 import { Route as AuthenticatedDiscoverIndexRouteImport } from './routes/_authenticated/discover.index'
 import { Route as AuthenticatedDiscoverMealPlansRouteImport } from './routes/_authenticated/discover.meal-plans'
 import { Route as AuthenticatedDiscoverMealsRouteImport } from './routes/_authenticated/discover.meals'
@@ -454,6 +456,18 @@ const AuthenticatedCrewsGroupIdRoute =
   AuthenticatedCrewsGroupIdRouteImport.update({
     id: '/crews/$groupId',
     path: '/crews/$groupId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCrewsPrivateRoute =
+  AuthenticatedCrewsPrivateRouteImport.update({
+    id: '/crews/private',
+    path: '/crews/private',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCrewsPublicRoute =
+  AuthenticatedCrewsPublicRouteImport.update({
+    id: '/crews/public',
+    path: '/crews/public',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedDiscoverIndexRoute =
@@ -868,6 +882,8 @@ export interface FileRoutesByFullPath {
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/crews/private': typeof AuthenticatedCrewsPrivateRoute
+  '/crews/public': typeof AuthenticatedCrewsPublicRoute
   '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -990,6 +1006,8 @@ export interface FileRoutesByTo {
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/crews/private': typeof AuthenticatedCrewsPrivateRoute
+  '/crews/public': typeof AuthenticatedCrewsPublicRoute
   '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -1116,6 +1134,8 @@ export interface FileRoutesById {
   '/_authenticated/check-in/notes': typeof AuthenticatedCheckInNotesRoute
   '/_authenticated/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/_authenticated/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
+  '/_authenticated/crews/private': typeof AuthenticatedCrewsPrivateRoute
+  '/_authenticated/crews/public': typeof AuthenticatedCrewsPublicRoute
   '/_authenticated/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/_authenticated/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/_authenticated/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -1242,6 +1262,8 @@ export interface FileRouteTypes {
     | '/check-in/notes'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
+    | '/crews/private'
+    | '/crews/public'
     | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
@@ -1364,6 +1386,8 @@ export interface FileRouteTypes {
     | '/check-in/notes'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
+    | '/crews/private'
+    | '/crews/public'
     | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
@@ -1489,6 +1513,8 @@ export interface FileRouteTypes {
     | '/_authenticated/check-in/notes'
     | '/_authenticated/check-ins/$checkInId'
     | '/_authenticated/crews/$groupId'
+    | '/_authenticated/crews/private'
+    | '/_authenticated/crews/public'
     | '/_authenticated/discover/meal-plans'
     | '/_authenticated/discover/meals'
     | '/_authenticated/discover/plans'
@@ -2033,6 +2059,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrewsGroupIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/crews/private': {
+      id: '/_authenticated/crews/private'
+      path: '/crews/private'
+      fullPath: '/crews/private'
+      preLoaderRoute: typeof AuthenticatedCrewsPrivateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/crews/public': {
+      id: '/_authenticated/crews/public'
+      path: '/crews/public'
+      fullPath: '/crews/public'
+      preLoaderRoute: typeof AuthenticatedCrewsPublicRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/discover/': {
       id: '/_authenticated/discover/'
       path: '/'
@@ -2531,6 +2571,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCheckInNotesRoute: typeof AuthenticatedCheckInNotesRoute
   AuthenticatedCheckInsCheckInIdRoute: typeof AuthenticatedCheckInsCheckInIdRoute
   AuthenticatedCrewsGroupIdRoute: typeof AuthenticatedCrewsGroupIdRoute
+  AuthenticatedCrewsPrivateRoute: typeof AuthenticatedCrewsPrivateRoute
+  AuthenticatedCrewsPublicRoute: typeof AuthenticatedCrewsPublicRoute
   AuthenticatedExercisesExerciseIdRoute: typeof AuthenticatedExercisesExerciseIdRoute
   AuthenticatedGoalGroupIdRoute: typeof AuthenticatedGoalGroupIdRoute
   AuthenticatedGroupsGroupIdRoute: typeof AuthenticatedGroupsGroupIdRoute
@@ -2601,6 +2643,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCheckInNotesRoute: AuthenticatedCheckInNotesRoute,
   AuthenticatedCheckInsCheckInIdRoute: AuthenticatedCheckInsCheckInIdRoute,
   AuthenticatedCrewsGroupIdRoute: AuthenticatedCrewsGroupIdRoute,
+  AuthenticatedCrewsPrivateRoute: AuthenticatedCrewsPrivateRoute,
+  AuthenticatedCrewsPublicRoute: AuthenticatedCrewsPublicRoute,
   AuthenticatedExercisesExerciseIdRoute: AuthenticatedExercisesExerciseIdRoute,
   AuthenticatedGoalGroupIdRoute: AuthenticatedGoalGroupIdRoute,
   AuthenticatedGroupsGroupIdRoute: AuthenticatedGroupsGroupIdRoute,
