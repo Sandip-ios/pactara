@@ -3,6 +3,7 @@ import { Moon, Share as ShareIcon, X } from "lucide-react";
 import { BADGE_META } from "@/lib/badges";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { celebrationCounts } from "@/lib/group-today-view";
+import { publicCelebrationLine } from "@/lib/public-crew-today";
 
 /**
  * CheckInCelebrationModal — Pactara
@@ -61,6 +62,8 @@ export type CheckInCelebrationModalProps = {
   onDismiss: () => void;
   onInvite?: () => void;
   open?: boolean;
+  /** Public crew: show "{n} checked in today" and no teammate faces (this card is shareable). */
+  isPublic?: boolean;
 };
 
 function defaultCopyForStreak(n: number) {
@@ -87,6 +90,7 @@ export function CheckInCelebrationModal({
   onShare,
   onDismiss,
   open = true,
+  isPublic = false,
 }: CheckInCelebrationModalProps) {
   useHideBottomTabs(open);
   const reduceMotion = useMemo(prefersReducedMotion, []);
@@ -263,11 +267,13 @@ export function CheckInCelebrationModal({
               {groupName}
             </div>
             <div className="mt-1 text-[14px]" style={{ color: COLORS.inkSoft }}>
-              {checkedInCount} of {counts.due} teammates checked in today
+              {isPublic
+                ? publicCelebrationLine(checkedInCount)
+                : `${checkedInCount} of ${counts.due} teammates checked in today`}
             </div>
 
-            {/* Avatars row */}
-            <div className="mt-3 flex items-center">
+            {/* Avatars row (never on a public crew's shareable card) */}
+            {!isPublic && <div className="mt-3 flex items-center">
               <div className="flex items-center -space-x-2">
                 {teammates.slice(0, 6).map((t, i) => {
                   const rest = !t.checkedIn && !!t.resting;
@@ -332,7 +338,7 @@ export function CheckInCelebrationModal({
 
 
               </div>
-            </div>
+            </div>}
 
             <div
               className="mt-4 border-t pt-4 text-[14px]"

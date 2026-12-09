@@ -67,6 +67,11 @@ export type HomeCrew = {
   members: HomeCrewMember[];
   /** Today's own newest check-in that has a video or photo, for "Share your check-in". */
   myCheckIn: { id: string } | null;
+  /** Public crews only: who else checked in today (newest first, at most 3) and how many in total. */
+  publicToday?: {
+    recent: { userId: string; firstName: string; name: string; avatarUrl: string | null; avatarColor: string; activityLabel: string | null }[];
+    total: number;
+  };
 };
 
 const STREAK_LOOKBACK_DAYS = 120;
@@ -117,6 +122,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
       supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle(),
     ]);
     if (!group) return null;
+    const groupIsPublic = (group as { is_public?: boolean } | null)?.is_public === true;
 
     const viewerTz = (me?.timezone as string | null) || "UTC";
     const today = localDateFor(viewerTz);
@@ -125,7 +131,9 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const windowEnd = addDaysIso(today, 1);
     const weekWindowStart = addDaysIso(weekStartIso(today), -1);
 
-    const memberIds = (roster ?? []).map((m) => m.user_id as string);
+    // Public crews never load every member's week: only you, plus a bounded "today" read below.
+    const rosterIds = (roster ?? []).map((m) => m.user_id as string);
+    const memberIds = groupIsPublic ? rosterIds.filter((id) => id === userId) : rosterIds;
     const safeIds = memberIds.length ? memberIds : ["00000000-0000-0000-0000-000000000000"];
 
     const [profilesRes, checkInsRes, freezesRes, postsRes, workoutsRes, nudgesRes] = await Promise.all([
@@ -134,6 +142,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         .rpc('crew_checkin_status')
         .select("id, user_id, checkin_date, activity, mood, note, photo_url, created_at")
         .eq("group_id", groupId)
+        .in("user_id", safeIds)
         .gte("checkin_date", windowStart)
         .lte("checkin_date", windowEnd)
         .limit(20000),
@@ -141,6 +150,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         .from("streak_freezes_used")
         .select("user_id, freeze_date, kind")
         .eq("group_id", groupId)
+        .in("user_id", safeIds)
         .gte("freeze_date", windowStart)
         .lte("freeze_date", windowEnd)
         .limit(20000),
@@ -148,6 +158,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         .rpc('crew_daily_status')
         .select("user_id, local_date")
         .eq("group_id", groupId)
+        .in("user_id", safeIds)
         .eq("check_in_missed", true)
         .gte("local_date", weekWindowStart)
         .lte("local_date", windowEnd),
@@ -155,6 +166,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         .rpc('crew_workout_status')
         .select("user_id, started_at")
         .eq("group_id", groupId)
+        .in("user_id", safeIds)
         .eq("status", "active")
         .gte("started_at", new Date(Date.now() - WORKOUT_SESSION_TTL_MS).toISOString()),
       supabase
@@ -283,19 +295,63 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const myCheckIn: HomeCrew["myCheckIn"] = myRow ? { id: myRow.id as string } : null;
 
     const mine = members.find((m) => m.isYou);
+
+    let publicToday: HomeCrew["publicToday"];
+    if (groupIsPublic) {
+      const { publicTodayOthers, PUBLIC_TODAY_ROW_LIMIT } = await import("./public-crew-today");
+      const { data: todayRows } = await supabase
+        .rpc("crew_checkin_status")
+        .select("user_id, activity, created_at")
+        .eq("group_id", groupId)
+        .eq("checkin_date", today)
+        .order("created_at", { ascending: false })
+        .limit(PUBLIC_TODAY_ROW_LIMIT);
+      const others = publicTodayOthers(
+        (todayRows ?? []).map((r) => ({
+          user_id: r.user_id as string,
+          activity: (r.activity as string | null) ?? null,
+          created_at: (r.created_at as string | null) ?? null,
+        })),
+        userId,
+        blocked,
+      );
+      const ids = others.recent.map((r) => r.userId);
+      const { data: profs } = ids.length
+        ? await supabase.from("profiles").select("id, name, avatar_color, avatar_url").in("id", ids)
+        : { data: [] as { id: string; name: string | null; avatar_color: string | null; avatar_url: string | null }[] };
+      const byId = new Map((profs ?? []).map((p) => [p.id as string, p]));
+      const urls = await signAvatarThumbs(supabase, (profs ?? []).map((p) => (p.avatar_url as string | null) ?? null));
+      publicToday = {
+        total: others.total,
+        recent: others.recent.map((r) => {
+          const p = byId.get(r.userId);
+          const name = ((p?.name as string | null) ?? "").trim() || "Member";
+          const path = (p?.avatar_url as string | null) ?? null;
+          return {
+            userId: r.userId,
+            name,
+            firstName: name.split(" ")[0] || name,
+            avatarUrl: path ? urls.get(path) ?? null : null,
+            avatarColor: (p?.avatar_color as string | null) ?? "#7C3AED",
+            activityLabel: activityLabel(r.activity),
+          };
+        }),
+      };
+    }
     return {
       groupId,
       dayNumber: Math.min(duration, Math.max(1, daysSinceStart + 1)),
       durationDays: duration,
       weeklyTarget: weeklyTarget(schedule),
-      memberCount: members.length,
-      inCount: members.filter((m) => m.status === "done").length,
-      dueCount: crewDueToday(members.map((m) => m.status)),
+      memberCount: groupIsPublic ? rosterIds.length : members.length,
+      inCount: members.filter((m) => m.status === "done").length + (publicToday?.total ?? 0),
+      dueCount: groupIsPublic ? rosterIds.length : crewDueToday(members.map((m) => m.status)),
       groupStreak,
       isPublic,
       kind: (group as { kind?: string }).kind ?? "group",
       myStreak: mine?.streak ?? 0,
       members: orderCrew(members),
       myCheckIn,
+      ...(publicToday ? { publicToday } : {}),
     };
   });

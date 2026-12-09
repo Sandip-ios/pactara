@@ -626,6 +626,8 @@ function ClassicHomePage() {
               groupId={crew.groupId}
               members={crew.members}
               solo={solo}
+              isPublic={!solo && crew.isPublic}
+              {...(crew.publicToday ? { publicToday: crew.publicToday } : {})}
               onInvite={() => setInviteOpen(true)}
             />
             {inviteOpen && (

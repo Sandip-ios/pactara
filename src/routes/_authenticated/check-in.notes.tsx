@@ -789,6 +789,7 @@ function NotesPage() {
           streakCount={shareData.streak}
           groupName={celebrationGroupName ?? shareData.celebration.groupName}
           teammates={shareData.celebration.teammates}
+          isPublic={shareData.celebration.isPublic === true}
           newBadges={shareData.newBadges}
           {...(shareData.media ? { onShare: handleShareWin } : {})}
           onDismiss={handleShareClose}

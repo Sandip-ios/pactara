@@ -2,7 +2,8 @@ import { Check, Plus } from "lucide-react";
 import { MemberProfileLink } from "@/components/profile/MemberProfileLink";
 import { MemberPhoto } from "@/components/MemberPhoto";
 import { LiveDot, NudgeButton } from "@/components/groups/AccountabilityBits";
-import type { HomeCrewMember } from "@/lib/home-crew.functions";
+import type { HomeCrew, HomeCrewMember } from "@/lib/home-crew.functions";
+import { crewTodayParts, publicMoreCount, PUBLIC_SHOWN_OTHERS } from "@/lib/public-crew-today";
 import type { CrewDayState, CrewTodayStatus } from "@/lib/crew-today";
 
 const PURPLE = "#7C3AED";
@@ -40,14 +41,17 @@ function MemberColumn({
   member,
   groupId,
   compact,
+  isPublic = false,
 }: {
   member: HomeCrewMember;
   groupId: string;
+  isPublic?: boolean;
   /** 5-member crews: smaller avatar and nudge pill so the column fits. */
   compact: boolean;
 }) {
   const name = member.isYou ? "You" : member.firstName;
   const onGoal = member.workouts >= member.target;
+  const parts = crewTodayParts(isPublic);
   return (
     <li className="flex min-w-0 flex-col items-center gap-1.5">
       <MemberProfileLink
@@ -73,14 +77,18 @@ function MemberColumn({
         )}
       </MemberProfileLink>
       <span className="max-w-full truncate text-[13px] font-semibold text-neutral-900">{name}</span>
-      <span className="text-[12px] font-bold" style={{ color: onGoal ? "#15803D" : "#57534E" }}>
-        {member.workouts} of {member.target}
-      </span>
-      <span className="flex items-center gap-[3px]" role="img" aria-label={member.weekLabel}>
-        {member.days.map((d) => (
-          <span key={d.date} className="h-1.5 w-1.5 rounded-full" style={{ background: DOT[d.state] }} />
-        ))}
-      </span>
+      {parts.showTally && (
+        <span className="text-[12px] font-bold" style={{ color: onGoal ? "#15803D" : "#57534E" }}>
+          {member.workouts} of {member.target}
+        </span>
+      )}
+      {parts.showWeekDots && (
+        <span className="flex items-center gap-[3px]" role="img" aria-label={member.weekLabel}>
+          {member.days.map((d) => (
+            <span key={d.date} className="h-1.5 w-1.5 rounded-full" style={{ background: DOT[d.state] }} />
+          ))}
+        </span>
+      )}
       <div className="flex h-8 items-center justify-center">
         {member.status === "done" ? (
           <span className="flex items-center gap-1 text-[12px] font-semibold" style={{ color: "#15803D" }}>
@@ -98,7 +106,7 @@ function MemberColumn({
           </span>
         ) : member.isYou ? (
           <span className="text-[12px] font-semibold text-neutral-500">Your turn</span>
-        ) : member.nudgeAllowed !== false ? (
+        ) : parts.showNudges && member.nudgeAllowed !== false ? (
           <NudgeButton
             groupId={groupId}
             member={{ userId: member.userId, firstName: member.firstName }}
@@ -121,18 +129,83 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
+/** Public crew column for another member who checked in today: green ring, name, "✓ activity". Not a nudge target. */
+function PublicCheckedInColumn({ m }: { m: NonNullable<HomeCrew["publicToday"]>["recent"][number] }) {
+  return (
+    <li className="flex min-w-0 flex-col items-center gap-1.5">
+      <MemberProfileLink userId={m.userId} isYou={false} className="relative block rounded-full p-[3px] active:opacity-80">
+        <span className="sr-only">{`${m.firstName}'s profile, checked in today`}</span>
+        <span className="absolute inset-0 rounded-full" style={{ border: `3px solid ${GREEN}` }} aria-hidden />
+        <span
+          className="relative m-[2px] flex h-16 w-16 items-center justify-center overflow-hidden rounded-full text-[22px] font-bold text-white"
+          style={{ background: m.avatarColor }}
+          aria-hidden
+        >
+          <MemberPhoto src={m.avatarUrl} name={m.name || "U"} />
+        </span>
+      </MemberProfileLink>
+      <span className="max-w-full truncate text-[13px] font-semibold text-neutral-900">{m.firstName}</span>
+      <div className="flex h-8 items-center justify-center">
+        <span className="flex max-w-full items-center gap-1 truncate text-[12px] font-semibold" style={{ color: "#15803D" }}>
+          <Check size={14} strokeWidth={3} className="shrink-0" />
+          <span className="truncate">{m.activityLabel ?? "Done"}</span>
+        </span>
+      </div>
+    </li>
+  );
+}
+
 /** "Crew today": everyone's ring, weekly tally and Mon–Sun dots, with nudges. */
 export function CrewToday({
   groupId,
   members,
   solo,
   onInvite,
+  isPublic = false,
+  publicToday,
 }: {
   groupId: string;
   members: HomeCrewMember[];
   solo: boolean;
   onInvite: () => void;
+  isPublic?: boolean;
+  publicToday?: HomeCrew["publicToday"];
 }) {
+  if (isPublic) {
+    const me = members.find((m) => m.isYou);
+    const recent = (publicToday?.recent ?? []).slice(0, PUBLIC_SHOWN_OTHERS);
+    const more = publicMoreCount(publicToday?.total ?? 0, recent.length);
+    const title = crewTodayParts(true).title;
+    return (
+      <section className="mx-4 mt-4 rounded-[20px] bg-white p-4 shadow-sm" aria-label={title}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[16px] font-bold text-neutral-900">{title}</h2>
+          <span className="text-[13px] text-neutral-500">Day closes 11:59 pm your time</span>
+        </div>
+        <ul className="mt-4 grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+          {me && <MemberColumn member={me} groupId={groupId} compact={false} isPublic />}
+          {recent.map((m) => (
+            <PublicCheckedInColumn key={m.userId} m={m} />
+          ))}
+          {more > 0 && (
+            <li className="flex min-w-0 flex-col items-center gap-1.5">
+              <span
+                className="flex h-[76px] w-[76px] items-center justify-center rounded-full text-[17px] font-bold"
+                style={{ background: "#F4F2EF", color: "#57534E" }}
+                aria-label={`${more} more checked in today`}
+              >
+                +{more}
+              </span>
+              <span className="text-[13px] font-semibold text-neutral-900">more</span>
+            </li>
+          )}
+          {recent.length === 0 && (
+            <li className="col-span-3 flex items-center pl-2 text-[13px] text-neutral-500">No one yet. Be the first.</li>
+          )}
+        </ul>
+      </section>
+    );
+  }
   const shown = solo ? members.filter((m) => m.isYou) : members;
   const columns = shown.length + (solo ? 1 : 0);
   const compact = shown.length >= 5;

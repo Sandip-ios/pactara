@@ -1525,6 +1525,8 @@ export type CelebrationData = {
   /** This Mon–Sun week in the member's timezone, for the share card. */
   week?: { done: number; target: number; days: WeekDayState[] } | null;
   workout?: CelebrationWorkout | null;
+  /** The crew is public (groups.is_public): the card shows a count, no faces. */
+  isPublic?: boolean;
 };
 
 export const getCheckInCelebrationData = createServerFn({ method: "GET" })
@@ -1579,7 +1581,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
     const dayBefore = addDaysIso(today, -2);
     const dayAfter = addDaysIso(today, 2);
     const [{ data: group }, { data: members }, { data: nearCheckIns }, { data: nearCovered }] = await Promise.all([
-      supabase.from("groups").select("name, frequency, days_per_week").eq("id", groupId).maybeSingle(),
+      supabase.from("groups").select("name, frequency, days_per_week, is_public").eq("id", groupId).maybeSingle(),
       supabase.from("group_members").select("user_id, groups!inner(ended_at)").is("groups.ended_at", null).eq("group_id", groupId),
       supabase
         .rpc('crew_checkin_status')
@@ -1652,6 +1654,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
       teammates,
       week,
       workout,
+      isPublic: (group as { is_public?: boolean } | null)?.is_public === true,
     };
   });
 
