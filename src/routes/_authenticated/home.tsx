@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { loadCheckInDraft, clearCheckInDraft, type CheckInDraft } from "@/lib/checkin-draft-store";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { relationForGroup } from "@/lib/group-display";
+import { crewIsSolo } from "@/lib/crews-page";
 import { isNewMember as isNewAccount } from "@/lib/new-member";
 import { getPartnerState } from "@/lib/partners.functions";
 import { useServerFn as usePartnerServerFn } from "@tanstack/react-start";
@@ -592,7 +593,7 @@ function ClassicHomePage() {
         const rel = relationFor(activeGroup.id);
         const label = rel?.name ?? activeGroup.name ?? "Crew";
         const icon = rel?.emoji ?? activeGroup.emoji;
-        const solo = crew.memberCount <= 1;
+        const solo = crewIsSolo(crew) || rel?.kind === "solo";
         const me = crew.members.find((m) => m.isYou);
         const todayState: TodayState =
           me?.status === "done" ? "done" : me?.status === "rest" ? "rest" : "check-in";
@@ -782,7 +783,7 @@ function ClassicHomePage() {
         onInvite={crew ? () => setInviteOpen(true) : undefined}
         solo={
           relationFor(crew?.groupId ?? selectedGroupId)?.kind === "solo" ||
-          Boolean(crew && crew.groupId === (selectedGroupId ?? crew.groupId) && crew.memberCount <= 1)
+          Boolean(crew && crew.groupId === (selectedGroupId ?? crew.groupId) && crewIsSolo(crew))
         }
       />
 

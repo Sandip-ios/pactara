@@ -10,6 +10,7 @@ import { crewPageCanNudge, crewPageCounts, crewPageStatus } from "@/lib/group-to
 import { checkedInSubline, crewShowedUpLine, redesignWeekCell } from "@/lib/redesign-crew-view";
 import { usePartnerState } from "@/hooks/use-partner-state";
 import { relationForGroup } from "@/lib/group-display";
+import { crewIsSolo } from "@/lib/crews-page";
 import { elapsedLabel, NudgeButton } from "@/components/groups/AccountabilityBits";
 import { FeedList } from "@/components/feed/FeedList";
 import { getCrewSocialPosts } from "@/lib/posts.functions";
@@ -235,7 +236,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
               refreshFailed={groupFeed.refreshFailed}
               onRetry={() => void groupFeed.refetch()}
               groupId={group.id}
-              solo={relation?.kind === "solo" || group.memberCount <= 1}
+              solo={crewIsSolo(group) || relation?.kind === "solo"}
               hasMore={groupFeed.hasMore}
               loadingMore={groupFeed.loadingMore}
               loadMoreFailed={groupFeed.loadMoreFailed}

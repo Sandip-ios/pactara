@@ -60,3 +60,4 @@
 
 - Public crews (`groups.is_public`, service-role only): `join_public_crew` pre-signs the pact, stores an empty personal goal and creates no approved request; goal/pact UI stays hidden, cap via `crewMemberLimit`, push muting and Today rules in pure `public-crew.ts`, and no crew streak. Why: open Pactara-run crews have no personal-goal gate while private crews keep every rule.
 - Crews-tab row line: pure `crewRowSubtitle` (`crews-page.ts`) uses the crew's `kind` — "Just you" only for solo crews, never `memberCount === 1`; `getGroupsToday` carries `groups.kind`. Why: new one-member crews read as solo.
+- Solo view: one pure rule `crewIsSolo` (`crews-page.ts`) decides it from `groups.kind` only, so Home's Today card and feed (`getHomeCrew` carries `kind`), the classic crew page's Activity tab and the redesign crew page all agree; member count never stands in for kind. Why: a one-member group crew must read as a crew everywhere, not just in the crews list.

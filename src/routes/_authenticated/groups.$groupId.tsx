@@ -26,6 +26,7 @@ import {
 import { WorkoutCheerSheet } from "@/components/groups/WorkoutCheerSheet";
 import { usePartnerState } from "@/hooks/use-partner-state";
 import { relationForGroup } from "@/lib/group-display";
+import { crewIsSolo } from "@/lib/crews-page";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId")({
   head: () => ({ meta: [{ title: 'Crew activity · Pactara' }, { name: 'description', content: 'See check-ins, streaks and activity in your Pactara crew.' }, { property: 'og:title', content: 'Crew activity · Pactara' }, { property: 'og:description', content: 'See check-ins, streaks and activity in your Pactara crew.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -169,7 +170,7 @@ function GroupDetailPage() {
         {tab === "today" ? (
            <TodayTab group={group} displayName={displayName} onCheer={setCheerSessionId} />
         ) : (
-          <ActivityTab groupId={group.id} solo={relation?.kind === "solo" || group.memberCount <= 1} />
+          <ActivityTab groupId={group.id} solo={crewIsSolo(group) || relation?.kind === "solo"} />
         )}
       </PullToRefresh>
 

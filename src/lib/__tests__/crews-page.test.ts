@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crewsTab, crewIsFull, crewRowSubtitle, discoverySections } from '../crews-page';
+import { crewsTab, crewIsFull, crewIsSolo, crewRowSubtitle, discoverySections } from '../crews-page';
 import type { DiscoveryCrew } from '../crew-join';
 type CrewRowInput = Parameters<typeof crewRowSubtitle>[0];
 const row = (overrides: Partial<CrewRowInput> = {}) => crewRowSubtitle({ kind: 'group', accessLabel: 'Invite only', isPublic: false, memberCount: 3, doneCount: 1, ...overrides });
@@ -28,5 +28,31 @@ describe('new Crews row line', () => {
   it('counts public crews without a cap and private crews against their members', () => {
     expect(row({ kind: 'group', accessLabel: 'Public', isPublic: true, memberCount: 142, doneCount: 4 }).count).toBe('4 in today');
     expect(row({ kind: 'group', memberCount: 5, doneCount: 3 }).count).toBe('3 of 5 in today');
+  });
+});
+describe('the one solo rule', () => {
+  it('gives the solo view only to crews whose kind is solo', () => {
+    expect(crewIsSolo({ kind: 'solo' })).toBe(true);
+  });
+  it('treats a one-member group crew as a crew, public or private', () => {
+    expect(crewIsSolo({ kind: 'group' })).toBe(false);
+    expect(crewIsSolo({ kind: 'partner' })).toBe(false);
+  });
+  it('treats a crew whose kind is not known yet as a crew', () => {
+    expect(crewIsSolo({ kind: null })).toBe(false);
+    expect(crewIsSolo({ kind: undefined })).toBe(false);
+  });
+  it('keeps memberCount out of the decision on every surface that asks it', () => {
+    // Home's Today card, Home's feed and the crew page's Activity tab all ask
+    // this helper, so a one-member group crew cannot get the solo view there.
+    const oneMemberGroupCrew = { kind: 'group', memberCount: 1, inCount: 0, dueCount: 1 };
+    expect(crewIsSolo(oneMemberGroupCrew)).toBe(false);
+    expect(crewIsSolo({ ...oneMemberGroupCrew, kind: 'solo' })).toBe(true);
+  });
+  it('is the same rule the crews-list row line uses', () => {
+    for (const kind of ['solo', 'group', 'partner', null, undefined] as const) {
+      const crew = { kind, accessLabel: 'Invite only', isPublic: false, memberCount: 1, doneCount: 0 };
+      expect(crewRowSubtitle(crew).solo).toBe(crewIsSolo(crew));
+    }
   });
 });

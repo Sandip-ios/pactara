@@ -16,6 +16,15 @@ export function discoverySections(crews: DiscoveryCrew[]) {
 }
 export type CrewRowSubtitle = { solo: boolean; access: string | null; count: string };
 /**
+ * The one solo rule for the whole app: a crew gets the solo view only when its
+ * stored kind is 'solo'. A group crew with one member (a new public crew, or a
+ * private one before anyone joins) is a crew, so every screen that decides
+ * "solo or crew" asks this instead of counting members.
+ */
+export function crewIsSolo(crew: { kind: string | null | undefined }): boolean {
+  return crew.kind === 'solo';
+}
+/**
  * The crews-list row line. "Just you" belongs to solo crews only: a group crew
  * with one member (a new public crew, or a private one before anyone joins)
  * reads like any other crew, with its access label and today count.
@@ -27,7 +36,7 @@ export function crewRowSubtitle(crew: {
   memberCount: number;
   doneCount: number;
 }): CrewRowSubtitle {
-  if (crew.kind === 'solo') return { solo: true, access: null, count: '' };
+  if (crewIsSolo(crew)) return { solo: true, access: null, count: '' };
   return {
     solo: false,
     access: crew.accessLabel,

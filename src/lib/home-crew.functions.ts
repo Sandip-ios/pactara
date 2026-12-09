@@ -61,6 +61,8 @@ export type HomeCrew = {
   dueCount: number;
   groupStreak: number;
   isPublic: boolean;
+  /** "group" | "solo" | "partner" — only a solo crew is one person by design. */
+  kind: string;
   myStreak: number;
   members: HomeCrewMember[];
   /** Today's own newest check-in that has a video or photo, for "Share your check-in". */
@@ -104,7 +106,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const [{ data: group }, { data: roster }, { data: me }] = await Promise.all([
       supabase
         .from("groups")
-        .select("id, created_at, duration_days, start_date, frequency, days_per_week, is_public").is("ended_at", null)
+        .select("id, created_at, duration_days, start_date, frequency, days_per_week, is_public, kind").is("ended_at", null)
         .eq("id", groupId)
         .maybeSingle(),
       supabase
@@ -291,6 +293,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
       dueCount: crewDueToday(members.map((m) => m.status)),
       groupStreak,
       isPublic,
+      kind: (group as { kind?: string }).kind ?? "group",
       myStreak: mine?.streak ?? 0,
       members: orderCrew(members),
       myCheckIn,
