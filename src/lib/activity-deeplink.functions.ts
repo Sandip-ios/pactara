@@ -55,7 +55,26 @@ export const resolveActivityDeepLink = createServerFn({ method: "GET" })
       const crewHref = (groupId: string) => `/crews/${groupId}`;
 
       if (["comment", "reply", "comment_like", "reaction", "checkin"].includes(data.kind)) {
-        if (!data.groupId || !data.postId) return none;
+        if (!data.postId) return none;
+        if (!data.groupId) {
+          // Solo ("Just me") post: no crew, so open its check-in page. RLS decides visibility.
+          const { data: solo, error: soloError } = await supabase.from("daily_posts")
+            .select("id, user_id, check_in_id").eq("id", data.postId).is("group_id", null).maybeSingle();
+          if (soloError || !solo || await blockedPairs(solo.user_id)) return none;
+          if (["comment", "reply", "comment_like"].includes(data.kind)) {
+            if (!data.commentId) return none;
+            const { data: comment, error: commentError } = await supabase.from("post_comments")
+              .select("id, user_id").eq("id", data.commentId).eq("post_id", data.postId).maybeSingle();
+            if (commentError || !comment || await blockedPairs(comment.user_id)) return none;
+          }
+          let target: string | null = (solo.check_in_id as string | null) ?? null;
+          if (data.checkInId) {
+            // A later solo check-in that day opens its own card when the viewer may see it.
+            const { data: visible } = await supabase.rpc("can_use_home_checkin", { _id: data.checkInId });
+            if (visible === true) target = data.checkInId;
+          }
+          return target ? { href: `/check-ins/${target}`, checkInGroupId: null } : none;
+        }
         const { data: post, error } = await supabase.from("daily_posts")
           .select("id, group_id, user_id, groups!inner(id)").eq("id", data.postId)
           .eq("group_id", data.groupId).is("groups.ended_at", null).maybeSingle();

@@ -96,4 +96,26 @@ describe.skipIf(!key)('Solo check-in interactions', () => {
     expect(await readPost(crewPost, author)).toBe(true);
     expect(await readPost(soloPost, follower)).toBe(true);
   });
+  it('lets a non-follower who sees it in For You read, cheer and comment', async () => {
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`, 'PATCH', { is_private: false, birthday: '1990-01-01' });
+    const viewer = await account();
+    expect(await readPost(soloPost, viewer)).toBe(true);
+    expect((await react(soloPost, viewer)).ok).toBe(true);
+    expect((await comment(soloPost, viewer)).ok).toBe(true);
+    expect(await readPost(soloPost, blocked)).toBe(false);
+    expect((await comment(soloPost, blocked)).ok).toBe(false);
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`, 'PATCH', { is_private: true });
+    expect(await readPost(soloPost, viewer)).toBe(false);
+    expect((await comment(soloPost, viewer)).ok).toBe(false);
+    const teenBirthday = new Date(Date.now() - 16 * 365 * 864e5).toISOString().slice(0, 10);
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`, 'PATCH', { is_private: false, birthday: teenBirthday });
+    expect(await readPost(soloPost, viewer)).toBe(false);
+    expect((await react(soloPost, viewer)).ok).toBe(false);
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`, 'PATCH', { is_private: false, birthday: '1990-01-01' });
+    expect(await readPost(soloPost, viewer)).toBe(true);
+    await admin(`/rest/v1/check_ins?user_id=eq.${author.id}&group_id=is.null`, 'PATCH', { share_with_followers: false });
+    expect(await readPost(soloPost, viewer)).toBe(false);
+    expect((await comment(soloPost, viewer)).ok).toBe(false);
+    await admin(`/rest/v1/profiles?id=eq.${author.id}`, 'PATCH', { is_private: true });
+  });
 });

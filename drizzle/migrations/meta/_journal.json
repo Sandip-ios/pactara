@@ -1275,6 +1275,13 @@
       "when": 1796834391950,
       "tag": "0181_solo_post_interactions",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796834792317,
+      "tag": "0182_solo_post_for_you_visibility",
+      "breakpoints": true
     }
   ]
 }
