@@ -3727,12 +3727,12 @@ export type Database = {
         Returns: boolean
       }
       is_new_version_user: { Args: { _user_id: string }; Returns: boolean }
-      join_public_crew: { Args: { _group_id: string }; Returns: Json }
       is_profile_username_available: {
         Args: { candidate: string }
         Returns: boolean
       }
       is_under_18: { Args: { _user: string }; Returns: boolean }
+      join_public_crew: { Args: { _group_id: string }; Returns: Json }
       leave_crew: { Args: { _group_id: string }; Returns: undefined }
       list_profile_follows: {
         Args: {
