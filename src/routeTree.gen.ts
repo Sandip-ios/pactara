@@ -111,6 +111,7 @@ import { Route as AuthenticatedMUserIdFollowsRouteImport } from './routes/_authe
 import { Route as AuthenticatedMealsMealIdEditRouteImport } from './routes/_authenticated/meals.$mealId.edit'
 import { Route as AuthenticatedPlansSlugDayRouteImport } from './routes/_authenticated/plans.$slug_.day'
 import { Route as AuthenticatedWorkoutsWorkoutIdEditRouteImport } from './routes/_authenticated/workouts_.$workoutId_.edit'
+import { Route as ApiPublicFounderUsersRouteImport } from './routes/api/public/founder/users'
 import { Route as ApiPublicHooksAutoMissRouteImport } from './routes/api/public/hooks/auto-miss'
 import { Route as ApiPublicHooksDailyReminderRouteImport } from './routes/api/public/hooks/daily-reminder'
 import { Route as ApiPublicHooksDailyWorkoutRouteImport } from './routes/api/public/hooks/daily-workout'
@@ -696,6 +697,11 @@ const AuthenticatedWorkoutsWorkoutIdEditRoute =
     path: '/workouts/$workoutId/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicFounderUsersRoute = ApiPublicFounderUsersRouteImport.update({
+  id: '/api/public/founder/users',
+  path: '/api/public/founder/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksAutoMissRoute = ApiPublicHooksAutoMissRouteImport.update({
   id: '/api/public/hooks/auto-miss',
   path: '/api/public/hooks/auto-miss',
@@ -927,6 +933,7 @@ export interface FileRoutesByFullPath {
   '/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/plans/$slug/day': typeof AuthenticatedPlansSlugDayRoute
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
+  '/api/public/founder/users': typeof ApiPublicFounderUsersRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
@@ -1051,6 +1058,7 @@ export interface FileRoutesByTo {
   '/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/plans/$slug/day': typeof AuthenticatedPlansSlugDayRoute
   '/workouts/$workoutId/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
+  '/api/public/founder/users': typeof ApiPublicFounderUsersRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
@@ -1179,6 +1187,7 @@ export interface FileRoutesById {
   '/_authenticated/meals/$mealId/edit': typeof AuthenticatedMealsMealIdEditRoute
   '/_authenticated/plans/$slug_/day': typeof AuthenticatedPlansSlugDayRoute
   '/_authenticated/workouts_/$workoutId_/edit': typeof AuthenticatedWorkoutsWorkoutIdEditRoute
+  '/api/public/founder/users': typeof ApiPublicFounderUsersRoute
   '/api/public/hooks/auto-miss': typeof ApiPublicHooksAutoMissRoute
   '/api/public/hooks/daily-reminder': typeof ApiPublicHooksDailyReminderRoute
   '/api/public/hooks/daily-workout': typeof ApiPublicHooksDailyWorkoutRoute
@@ -1307,6 +1316,7 @@ export interface FileRouteTypes {
     | '/meals/$mealId/edit'
     | '/plans/$slug/day'
     | '/workouts/$workoutId/edit'
+    | '/api/public/founder/users'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/daily-workout'
@@ -1431,6 +1441,7 @@ export interface FileRouteTypes {
     | '/meals/$mealId/edit'
     | '/plans/$slug/day'
     | '/workouts/$workoutId/edit'
+    | '/api/public/founder/users'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/daily-workout'
@@ -1558,6 +1569,7 @@ export interface FileRouteTypes {
     | '/_authenticated/meals/$mealId/edit'
     | '/_authenticated/plans/$slug_/day'
     | '/_authenticated/workouts_/$workoutId_/edit'
+    | '/api/public/founder/users'
     | '/api/public/hooks/auto-miss'
     | '/api/public/hooks/daily-reminder'
     | '/api/public/hooks/daily-workout'
@@ -1605,6 +1617,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   WCodeRoute: typeof WCodeRoute
   UHandleFollowsRoute: typeof UHandleFollowsRoute
+  ApiPublicFounderUsersRoute: typeof ApiPublicFounderUsersRoute
   ApiPublicHooksAutoMissRoute: typeof ApiPublicHooksAutoMissRoute
   ApiPublicHooksDailyReminderRoute: typeof ApiPublicHooksDailyReminderRoute
   ApiPublicHooksDailyWorkoutRoute: typeof ApiPublicHooksDailyWorkoutRoute
@@ -2346,6 +2359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkoutsWorkoutIdEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/founder/users': {
+      id: '/api/public/founder/users'
+      path: '/api/public/founder/users'
+      fullPath: '/api/public/founder/users'
+      preLoaderRoute: typeof ApiPublicFounderUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/auto-miss': {
       id: '/api/public/hooks/auto-miss'
       path: '/api/public/hooks/auto-miss'
@@ -2747,6 +2767,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   WCodeRoute: WCodeRoute,
   UHandleFollowsRoute: UHandleFollowsRoute,
+  ApiPublicFounderUsersRoute: ApiPublicFounderUsersRoute,
   ApiPublicHooksAutoMissRoute: ApiPublicHooksAutoMissRoute,
   ApiPublicHooksDailyReminderRoute: ApiPublicHooksDailyReminderRoute,
   ApiPublicHooksDailyWorkoutRoute: ApiPublicHooksDailyWorkoutRoute,
