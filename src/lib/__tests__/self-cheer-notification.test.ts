@@ -12,7 +12,7 @@ describe("reaction notification recipients", () => {
         select: () => query,
         is: () => query,
         eq: () => query,
-        maybeSingle: async () => ({ data: table === "daily_posts" ? { user_id: "owner", group_id: "crew" } : { name: "Primrose" } }),
+        maybeSingle: async () => ({ data: table === "daily_posts" ? { user_id: "owner", group_id: "crew", groups: { ended_at: null } } : { name: "Primrose" } }),
         in: async () => ({ data: [{ user_id: "owner", push_enabled: false }] }),
       };
       return query;

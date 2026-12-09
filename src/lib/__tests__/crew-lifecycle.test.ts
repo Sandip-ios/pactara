@@ -16,13 +16,18 @@ describe("ended crew rules", () => {
         maybeSingle: async () => ({ data: null, error: null }),
       };
       await expect(guard({ from: () => query } as unknown as SupabaseClient, "ended-crew-post")).rejects.toThrow("This crew has ended");
-      expect(filters).toEqual([guard === requireActiveCrew ? "ended_at" : "groups.ended_at"]);
+      if (guard === requireActiveCrew) expect(filters).toEqual(["ended_at"]);
     });
     it(`keeps active ${label} available`, async () => {
-      const query = { select: () => query, eq: () => query, is: () => query, maybeSingle: async () => ({ data: { id: "active" }, error: null }) };
+      const query = { select: () => query, eq: () => query, is: () => query, maybeSingle: async () => ({ data: { id: "active", group_id: "crew", groups: { ended_at: null } }, error: null }) };
       await expect(guard({ from: () => query } as unknown as SupabaseClient, "active")).resolves.toBeUndefined();
     });
   }
+  it("rejects a post whose crew has ended and keeps solo posts available", async () => {
+    const post = (data: unknown) => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data, error: null }) }; return { from: () => q } as unknown as SupabaseClient; };
+    await expect(requireActivePost(post({ id: "p", group_id: "crew", groups: { ended_at: "2026-11-26T02:12:00Z" } }), "p")).rejects.toThrow("This crew has ended");
+    await expect(requireActivePost(post({ id: "p", group_id: null, groups: null }), "p")).resolves.toBeUndefined();
+  });
   it("keeps every existing crew with a null ending active", () => {
     expect(crewIsActive({ ended_at: null })).toBe(true);
   });

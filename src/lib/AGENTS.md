@@ -63,3 +63,5 @@
 - Solo view: one pure rule `crewIsSolo` (`crews-page.ts`) decides it from `groups.kind` only, so Home's Today card and feed (`getHomeCrew` carries `kind`), the classic crew page's Activity tab and the redesign crew page all agree; member count never stands in for kind. Why: a one-member group crew must read as a crew everywhere, not just in the crews list.
 
 - Public crews (is_public): Home "Checked in today" and the celebration card follow pure `src/lib/public-crew-today.ts`; getHomeCrew loads only the viewer plus a bounded today read (3 newest others + count), never every member week. Why: public crews can have hundreds of members and the shareable card must show no faces.
+
+- Solo ("Just me") daily posts: who may read/cheer/comment is `can_view_solo_daily_post` (author, or an accepted follower when one of that day's solo check-ins passes `can_view_new_shared_checkin`, i.e. the Following feed rule); crew-liveness checks go through `postCrewIsLive` (`src/lib/post-crew-live.ts`), where no crew means live. Why: solo posts have no crew, and interaction must never reach further than the feed shows.

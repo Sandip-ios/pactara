@@ -1,3 +1,4 @@
+import { postCrewIsLive } from "./post-crew-live";
 import { crewPushAllowed, type CrewPushKind } from "@/lib/public-crew";
 // Server-only push fan-out helpers. Sends both Web Push (VAPID) and FCM
 // (native iOS/Android) to a set of users, honouring their notification
@@ -317,9 +318,10 @@ export async function notifyPostAuthor(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: post } = await supabaseAdmin
       .from("daily_posts")
-      .select("user_id, group_id, groups!inner(ended_at)").is("groups.ended_at", null)
+      .select("user_id, group_id, groups(ended_at)")
       .eq("id", postId)
-      .maybeSingle();
+      .maybeSingle()
+      .then((r) => ({ data: postCrewIsLive(r.data as never) ? r.data : null }));
     const authorId = post?.user_id as string | undefined;
     if (!authorId || !reactionNotifiesAuthor(actorUserId, authorId)) return;
     const name = await displayName(actorUserId);
@@ -348,7 +350,7 @@ export async function notifyPostComment(
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: post }, { data: commenters }] = await Promise.all([
-      supabaseAdmin.from("daily_posts").select("user_id, group_id, groups!inner(ended_at)").is("groups.ended_at", null).eq("id", postId).maybeSingle(),
+      supabaseAdmin.from("daily_posts").select("user_id, group_id, groups(ended_at)").eq("id", postId).maybeSingle().then((r) => ({ data: postCrewIsLive(r.data as never) ? r.data : null })),
       supabaseAdmin.from("post_comments").select("user_id").eq("post_id", postId),
     ]);
     if (!post) return;

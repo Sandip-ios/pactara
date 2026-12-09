@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { postCrewIsLive } from "./post-crew-live";
 
 /** Membership alone is not permission to use an ended crew. */
 export async function requireActiveCrew(supabase: SupabaseClient, groupId: string): Promise<void> {
@@ -7,11 +8,10 @@ export async function requireActiveCrew(supabase: SupabaseClient, groupId: strin
   if (!data) throw new Error("This crew has ended or is no longer available");
 }
 
-/** Check the parent before reading or signing comment media by a post ID. */
+/** Check the parent before reading or signing comment media by a post ID. Solo posts have no crew to end. */
 export async function requireActivePost(supabase: SupabaseClient, postId: string): Promise<void> {
   const { data, error } = await supabase.from("daily_posts")
-    .select("id, groups!inner(ended_at)").eq("id", postId)
-    .is("groups.ended_at", null).maybeSingle();
+    .select("id, group_id, groups(ended_at)").eq("id", postId).maybeSingle();
   if (error) throw new Error("Could not check crew availability");
-  if (!data) throw new Error("This crew has ended or is no longer available");
+  if (!postCrewIsLive(data as never)) throw new Error("This crew has ended or is no longer available");
 }

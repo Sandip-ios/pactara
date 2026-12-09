@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { postCrewIsLive } from "./post-crew-live";
 
 const key = (postId: string) => `post-comments:${postId}`;
 
@@ -22,8 +23,7 @@ export const getUnreadCommentCounts = createServerFn({ method: "GET" })
         .like("item_key", "post-comments:%"),
       supabase
         .from("post_comments")
-        .select("post_id, user_id, created_at, daily_posts!inner(groups!inner(ended_at))")
-        .is("daily_posts.groups.ended_at", null)
+        .select("post_id, user_id, created_at, daily_posts!inner(group_id, groups(ended_at))")
         .gt("created_at", since)
         .order("created_at", { ascending: false })
         .limit(3000),
@@ -39,8 +39,10 @@ export const getUnreadCommentCounts = createServerFn({ method: "GET" })
       post_id: string;
       user_id: string;
       created_at: string;
+      daily_posts?: { group_id: string | null; groups?: { ended_at: string | null } | null } | null;
     }>) {
       if (c.user_id === userId) continue;
+      if (!postCrewIsLive(c.daily_posts ?? null)) continue;
       const seen = readAt.get(c.post_id);
       if (seen !== undefined && new Date(c.created_at).getTime() <= seen) continue;
       counts[c.post_id] = (counts[c.post_id] ?? 0) + 1;
