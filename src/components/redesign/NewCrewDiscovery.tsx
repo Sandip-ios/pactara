@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ChevronLeft, Globe, Plus } from 'lucide-react';
+import { ChevronLeft, Globe, Plus, Search, X } from 'lucide-react';
 import { newToastApi as toast } from './new-toast';
 import { getFindCrews, joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
 import type { DiscoveryCrew } from '@/lib/crew-join';
 import { getGroupsToday } from '@/lib/group-today.functions';
-import { crewEndLabel, crewFrequency, crewIsFull, crewMemberLabel, discoverySections } from '@/lib/crews-page';
+import { crewEndLabel, crewFrequency, crewIsFull, crewMemberLabel, discoverySections, searchDiscovery, splitCrewName } from '@/lib/crews-page';
 import type { RedesignCrewAvatarMember } from './CrewAvatars';
 import { CrewFaceTile } from './CrewFaceTile';
 import { Button } from '@/components/ui/button';
@@ -58,7 +58,11 @@ function useCrewDiscovery() {
 }
 
 type Actions = { busy: string | null; act: (crew: DiscoveryCrew) => Promise<void> };
-function PublicCrewCard({ crew, compact = false, busy, act }: Actions & { crew: DiscoveryCrew; compact?: boolean }) {
+function CrewName({ name, query }: { name: string; query?: string | undefined }) {
+  if (!query) return <>{name}</>;
+  return <>{splitCrewName(name, query).map((part, index) => part.matched ? <mark className="new-crews-name-match" key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}</>;
+}
+function PublicCrewCard({ crew, compact = false, busy, act, query }: Actions & { crew: DiscoveryCrew; compact?: boolean; query?: string | undefined }) {
   const end = crewEndLabel(crew.lastDay);
   const checks = `${crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week`;
   return <article className="new-crews-public-card" data-compact={compact}>
@@ -66,18 +70,18 @@ function PublicCrewCard({ crew, compact = false, busy, act }: Actions & { crew: 
       {crew.coverUrl ? <img className="new-crews-cover" src={crew.coverUrl} alt="" /> : <div className="new-crews-cover-fallback"><CrewFaceTile members={crew.members} /></div>}
     </Link>
     <div className="new-crews-public-copy">
-      <Link className="new-crews-public-name" to="/crews/$groupId/preview" params={{ groupId: crew.id }}>{crew.name}</Link>
+      <Link className="new-crews-public-name" to="/crews/$groupId/preview" params={{ groupId: crew.id }}><CrewName name={crew.name} query={query} /></Link>
       <div className="new-crews-public-meta"><strong><Globe size={13} aria-hidden />Public</strong> · {crewMemberLabel(crew.memberCount)}{!compact && <> · {crewFrequency(crew.daysPerWeek)}{end && <> · Ends {end}</>}</>}</div>
       {compact ? <div className="new-crews-public-meta">{end && <>Ends {end} · </>}<span className="new-crews-checkins">{checks}</span></div> : <div className="new-crews-checkins">{checks}</div>}
       <Button variant="ghost" className="new-crews-public-join" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Join ${crew.name}`}><Plus size={18} aria-hidden />{busy === crew.id ? 'Joining…' : 'Join'}</Button>
     </div>
   </article>;
 }
-function PrivateCrewRow({ crew, busy, act }: Actions & { crew: DiscoveryCrew }) {
+function PrivateCrewRow({ crew, busy, act, query }: Actions & { crew: DiscoveryCrew; query?: string | undefined }) {
   return <article className="new-crews-private-row">
     <Link className="new-crews-private-preview" to="/crews/$groupId/preview" params={{ groupId: crew.id }} aria-label={`Preview ${crew.name}`}>
       <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
-      <span className="new-crews-private-copy"><strong className="new-crews-name">{crew.name}</strong><span className="new-crews-sub block">{crewMemberLabel(crew.memberCount)} · {crewFrequency(crew.daysPerWeek)}</span><small className="new-crews-checkins">{crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week</small></span>
+      <span className="new-crews-private-copy"><strong className="new-crews-name"><CrewName name={crew.name} query={query} /></strong><span className="new-crews-sub block">{crewMemberLabel(crew.memberCount)} · {crewFrequency(crew.daysPerWeek)}</span><small className="new-crews-checkins">{crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week</small></span>
     </Link>
     {crewIsFull(crew) ? <span className="new-crews-full">Full</span> : crew.requested ? <span className="new-crews-full">Requested</span> : <Button variant="ghost" className="new-crews-ask" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Ask to join ${crew.name}`}>{busy === crew.id ? 'Asking…' : 'Ask to join'}</Button>}
   </article>;
@@ -93,8 +97,47 @@ function DiscoveryStatus({ loading, error, retry }: { loading: boolean; error: b
 export function NewCrewFindSection() {
   const discovery = useCrewDiscovery();
   const { publicCrews, privateCrews } = discovery;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(input.trim()), 150);
+    return () => window.clearTimeout(timer);
+  }, [input]);
+  const results = useMemo(() => searchDiscovery([...publicCrews, ...privateCrews], query), [publicCrews, privateCrews, query]);
+  const clear = () => {
+    setInput('');
+    setQuery('');
+    inputRef.current?.focus();
+  };
+  const cancel = () => {
+    setInput('');
+    setQuery('');
+    setFocused(false);
+    inputRef.current?.blur();
+  };
   return <section className="new-crews-discovery" aria-label="Find a crew">
-    {discovery.isPending || discovery.isError ? <DiscoveryStatus loading={discovery.isPending} error={discovery.isError} retry={() => void discovery.refetch()} /> : <>
+    <div className="new-crews-search-row">
+      <div className="new-crews-search-field">
+        <Search size={18} aria-hidden />
+        <input ref={inputRef} type="search" enterKeyHint="search" aria-label="Search crews" placeholder="Search crews" value={input} onChange={event => setInput(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
+        {input && <button type="button" className="new-crews-search-clear" aria-label="Clear search" onPointerDown={event => event.preventDefault()} onClick={clear}><X size={14} aria-hidden /></button>}
+      </div>
+      {(focused || input) && <button type="button" className="new-crews-search-cancel" onPointerDown={event => event.preventDefault()} onClick={cancel}>Cancel</button>}
+    </div>
+    {discovery.isPending || discovery.isError ? <DiscoveryStatus loading={discovery.isPending} error={discovery.isError} retry={() => void discovery.refetch()} /> : results ? results.count ? <section className="new-crews-section new-crews-search-results">
+      <div className="new-crews-section-heading"><h2>{results.countLabel}</h2></div>
+      <div className="new-crews-search-result-groups">
+        {results.publicCrews.length > 0 && <div className="new-crews-public-list">{results.publicCrews.map(crew => <PublicCrewCard key={crew.id} crew={crew} query={results.query} {...discovery} />)}</div>}
+        {results.privateCrews.length > 0 && <div className="new-crews-private-list">{results.privateCrews.map(crew => <PrivateCrewRow key={crew.id} crew={crew} query={results.query} {...discovery} />)}</div>}
+      </div>
+    </section> : <div className="new-crews-search-empty">
+      <div className="new-crews-search-empty-icon"><Search size={22} aria-hidden /></div>
+      <h2>No crews match “{results.query}”</h2>
+      <p>Try another word, or start your own crew and invite people.</p>
+      <Button variant="ghost" className="new-crews-search-new" asChild><Link to="/new-pactara"><Plus size={17} aria-hidden />New crew</Link></Button>
+    </div> : <>
       {publicCrews.length > 0 && <section className="new-crews-section">
         <div className="new-crews-section-heading"><h2>PUBLIC CREWS</h2>{discovery.showAllPublic && <Link className="new-crews-see-all" to="/crews/public">See all {publicCrews.length}</Link>}</div>
         <div className="new-crews-public-list">{discovery.publicStack.map(crew => <PublicCrewCard key={crew.id} crew={crew} {...discovery} />)}</div>

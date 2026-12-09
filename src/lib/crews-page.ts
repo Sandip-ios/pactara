@@ -19,6 +19,52 @@ export function discoverySections(crews: DiscoveryCrew[]) {
     privateCrews: other.filter(c => !c.isPublic).sort((a, b) => Number(crewIsFull(a)) - Number(crewIsFull(b))),
   };
 }
+
+export type CrewSearchCrew = DiscoveryCrew & { discoverable?: boolean };
+export type CrewNamePart = { text: string; matched: boolean };
+
+export function normalizeCrewSearch(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
+export function crewSearchCountLabel(count: number) {
+  return `${count} ${count === 1 ? 'CREW' : 'CREWS'}`;
+}
+
+/** Search only the discovery list the server already allowed this member to see. */
+export function searchDiscovery(crews: CrewSearchCrew[], query: string) {
+  const normalized = normalizeCrewSearch(query);
+  if (!normalized) return null;
+  const eligible = crews.filter(crew => !crew.isMember && (crew.isPublic || crew.discoverable !== false));
+  const matches = eligible.filter(crew =>
+    normalizeCrewSearch(crew.name).includes(normalized)
+    || normalizeCrewSearch(crew.about ?? '').includes(normalized),
+  );
+  const { publicCrews, privateCrews } = discoverySections(matches);
+  const count = publicCrews.length + privateCrews.length;
+  return { query: query.trim(), publicCrews, privateCrews, count, countLabel: crewSearchCountLabel(count) };
+}
+
+/** Split at the first name match while retaining the original spelling and accents. */
+export function splitCrewName(name: string, query: string): CrewNamePart[] {
+  const needle = normalizeCrewSearch(query);
+  if (!needle) return [{ text: name, matched: false }];
+  const characters = Array.from(name);
+  const foldCharacter = (character: string) => character.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const offsets = [0];
+  for (const character of characters) offsets.push((offsets.at(-1) ?? 0) + foldCharacter(character).length);
+  const normalizedName = characters.map(foldCharacter).join('');
+  const matchAt = normalizedName.indexOf(needle);
+  if (matchAt < 0) return [{ text: name, matched: false }];
+  const start = offsets.findIndex((offset, index) => index < characters.length && offset <= matchAt && matchAt < (offsets[index + 1] ?? offset));
+  const end = offsets.findIndex(offset => offset >= matchAt + needle.length);
+  if (start < 0 || end < 0) return [{ text: name, matched: false }];
+  return [
+    { text: characters.slice(0, start).join(''), matched: false },
+    { text: characters.slice(start, end).join(''), matched: true },
+    { text: characters.slice(end).join(''), matched: false },
+  ].filter(part => part.text.length > 0);
+}
 export type CrewRowSubtitle = { solo: boolean; access: string | null; count: string };
 /**
  * The one solo rule for the whole app: a crew gets the solo view only when its

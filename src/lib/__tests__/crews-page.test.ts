@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { crewsTab, crewIsFull, crewIsSolo, crewMemberLabel, crewRowSubtitle, discoverySections, PUBLIC_STACK_LIMIT } from '../crews-page';
-import type { DiscoveryCrew } from '../crew-join';
+import { crewsTab, crewIsFull, crewIsSolo, crewMemberLabel, crewRowSubtitle, crewSearchCountLabel, discoverySections, PUBLIC_STACK_LIMIT, searchDiscovery, splitCrewName } from '../crews-page';
+import type { CrewSearchCrew } from '../crews-page';
 type CrewRowInput = Parameters<typeof crewRowSubtitle>[0];
 const row = (overrides: Partial<CrewRowInput> = {}) => crewRowSubtitle({ kind: 'group', accessLabel: 'Invite only', isPublic: false, memberCount: 3, doneCount: 1, ...overrides });
-const crew = (id: string, overrides: Partial<DiscoveryCrew> = {}): DiscoveryCrew => ({ id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 3, crewStreak: 0, ownerFirstName: 'Maya', members: [], requestId: null, requested: false, isMember: false, ...overrides });
+const crew = (id: string, overrides: Partial<CrewSearchCrew> = {}): CrewSearchCrew => ({ id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 3, crewStreak: 0, ownerFirstName: 'Maya', members: [], requestId: null, requested: false, isMember: false, ...overrides });
 describe('new Crews tabs and sections', () => {
   it('shows all 18 public crews without See all, in their current order', () => {
     const crews = Array.from({ length: 18 }, (_, i) => crew(`public-${i}`, { isPublic: true }));
@@ -30,6 +30,48 @@ describe('new Crews tabs and sections', () => {
   it('never lists crews the viewer already belongs to', () => { const result = discoverySections([crew('mine', { isMember: true }), crew('public-mine', { isMember: true, isPublic: true }), crew('other')]); expect(result.publicCrews).toEqual([]); expect(result.privateCrews.map(c => c.id)).toEqual(['other']); });
   it('puts full private crews last while keeping each group in its original order', () => { const result = discoverySections([crew('full', { memberCount: 8 }), crew('open1'), crew('public', { isPublic: true, limit: null }), crew('open2'), crew('full2', { memberCount: 9 })]); expect(result.privateCrews.map(c => c.id)).toEqual(['open1', 'open2', 'full', 'full2']); expect(result.publicCrews.map(c => c.id)).toEqual(['public']); });
   it('uses the existing cap, with no cap for public crews', () => { expect(crewIsFull(crew('at-cap', { limit: 8, memberCount: 8 }))).toBe(true); expect(crewIsFull(crew('below', { limit: 8, memberCount: 7 }))).toBe(false); expect(crewIsFull(crew('public', { limit: null, memberCount: 142 }))).toBe(false); });
+});
+describe('Find a crew keyword search', () => {
+  it('matches names case-insensitively and accent-insensitively', () => {
+    const result = searchDiscovery([crew('curacao', { name: 'Curaçao runners', isPublic: true })], 'curacao');
+    expect(result?.publicCrews.map(c => c.id)).toEqual(['curacao']);
+    expect(splitCrewName('Curaçao runners', 'CURACAO')).toEqual([
+      { text: 'Curaçao', matched: true },
+      { text: ' runners', matched: false },
+    ]);
+  });
+  it('matches the about text without highlighting an unmatched name', () => {
+    const result = searchDiscovery([crew('about', { name: 'Sunday crew', about: 'Curaçao training together', isPublic: true })], 'curacao');
+    expect(result?.count).toBe(1);
+    expect(splitCrewName('Sunday crew', 'curacao')).toEqual([{ text: 'Sunday crew', matched: false }]);
+  });
+  it('excludes joined and hidden private crews', () => {
+    const result = searchDiscovery([
+      crew('mine', { name: 'Running mine', isMember: true }),
+      crew('hidden', { name: 'Running hidden', discoverable: false }),
+      crew('shown', { name: 'Running shown', discoverable: true }),
+    ], 'running');
+    expect(result?.privateCrews.map(c => c.id)).toEqual(['shown']);
+  });
+  it('keeps public crews first and full private crews last without the normal card cap', () => {
+    const publicCrews = Array.from({ length: 31 }, (_, i) => crew(`public-${i}`, { name: `Run ${i}`, isPublic: true }));
+    const result = searchDiscovery([
+      crew('full-private', { name: 'Run full', memberCount: 8 }),
+      ...publicCrews,
+      crew('open-private', { name: 'Run open' }),
+    ], 'run');
+    expect(result?.publicCrews).toHaveLength(31);
+    expect(result?.privateCrews.map(c => c.id)).toEqual(['open-private', 'full-private']);
+  });
+  it('uses singular and plural count labels', () => {
+    expect(crewSearchCountLabel(1)).toBe('1 CREW');
+    expect(crewSearchCountLabel(2)).toBe('2 CREWS');
+    expect(searchDiscovery([crew('one', { name: 'Runner', isPublic: true })], 'runner')?.countLabel).toBe('1 CREW');
+  });
+  it('returns to normal sections for an empty or whitespace query', () => {
+    expect(searchDiscovery([crew('one')], '')).toBeNull();
+    expect(searchDiscovery([crew('one')], '   ')).toBeNull();
+  });
 });
 describe('discovery member counts shared by public cards and private rows', () => {
   it('uses singular for one member', () => { expect(crewMemberLabel(1)).toBe('1 member'); });
