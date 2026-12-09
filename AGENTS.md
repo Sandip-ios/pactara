@@ -46,5 +46,3 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
-
-- Public crews (is_public): Home "Checked in today" and the celebration card follow pure `src/lib/public-crew-today.ts`; getHomeCrew loads only the viewer plus a bounded today read (3 newest others + count), never every member week. Why: public crews can have hundreds of members and the shareable card must show no faces.
