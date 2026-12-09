@@ -62,6 +62,8 @@ export type GroupToday = {
   groupStreak: number;
   /** Pactara-run crew: no cap, no pact, no crew streak. */
   isPublic: boolean;
+  /** "group" | "solo" | "partner" — only a solo crew is one person by design. */
+  kind: string;
   members: MemberToday[];
   /** Viewer-local position in the pact; "over" crews leave Today, the composer and reminders. */
   pactPhase: PactPhase;
@@ -116,7 +118,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
     const [groupsRes, membersRes] = await Promise.all([
       supabase
         .from("groups")
-        .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week, is_public").is("ended_at", null)
+        .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week, is_public, kind").is("ended_at", null)
         .in("id", groupIds),
       supabase
         .from("group_members")
@@ -330,6 +332,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         doneCount: members.filter((m) => m.status === "done").length,
         groupStreak,
         isPublic,
+        kind: (g as { kind?: string }).kind ?? "group",
         members,
         pactPhase: phase,
         pactStart: start,

@@ -59,3 +59,4 @@
 - Read `profiles.birthday` only with the service client (members can't select it); never with the member's client. Why: a failed read made the solo path treat adults as under 18 and drop follower sharing.
 
 - Public crews (`groups.is_public`, service-role only): `join_public_crew` pre-signs the pact, stores an empty personal goal and creates no approved request; goal/pact UI stays hidden, cap via `crewMemberLimit`, push muting and Today rules in pure `public-crew.ts`, and no crew streak. Why: open Pactara-run crews have no personal-goal gate while private crews keep every rule.
+- Crews-tab row line: pure `crewRowSubtitle` (`crews-page.ts`) uses the crew's `kind` — "Just you" only for solo crews, never `memberCount === 1`; `getGroupsToday` carries `groups.kind`. Why: new one-member crews read as solo.

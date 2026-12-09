@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { crewsTab, crewIsFull, discoverySections } from '../crews-page';
+import { crewsTab, crewIsFull, crewRowSubtitle, discoverySections } from '../crews-page';
 import type { DiscoveryCrew } from '../crew-join';
+type CrewRowInput = Parameters<typeof crewRowSubtitle>[0];
+const row = (overrides: Partial<CrewRowInput> = {}) => crewRowSubtitle({ kind: 'group', accessLabel: 'Invite only', isPublic: false, memberCount: 3, doneCount: 1, ...overrides });
 const crew = (id: string, overrides: Partial<DiscoveryCrew> = {}): DiscoveryCrew => ({ id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 3, crewStreak: 0, ownerFirstName: 'Maya', members: [], requestId: null, requested: false, isMember: false, ...overrides });
 describe('new Crews tabs and sections', () => {
   it('defaults to Your crews with at least one membership', () => { expect(crewsTab(null, 1)).toBe('yours'); });
@@ -9,4 +11,22 @@ describe('new Crews tabs and sections', () => {
   it('never lists crews the viewer already belongs to', () => { const result = discoverySections([crew('mine', { isMember: true }), crew('public-mine', { isMember: true, isPublic: true }), crew('other')]); expect(result.publicCrews).toEqual([]); expect(result.privateCrews.map(c => c.id)).toEqual(['other']); });
   it('puts full private crews last while keeping each group in its original order', () => { const result = discoverySections([crew('full', { memberCount: 8 }), crew('open1'), crew('public', { isPublic: true, limit: null }), crew('open2'), crew('full2', { memberCount: 9 })]); expect(result.privateCrews.map(c => c.id)).toEqual(['open1', 'open2', 'full', 'full2']); expect(result.publicCrews.map(c => c.id)).toEqual(['public']); });
   it('uses the existing cap, with no cap for public crews', () => { expect(crewIsFull(crew('at-cap', { limit: 8, memberCount: 8 }))).toBe(true); expect(crewIsFull(crew('below', { limit: 8, memberCount: 7 }))).toBe(false); expect(crewIsFull(crew('public', { limit: null, memberCount: 142 }))).toBe(false); });
+});
+describe('new Crews row line', () => {
+  it('says "Just you" only for solo crews', () => {
+    expect(row({ kind: 'solo', accessLabel: null, memberCount: 1, doneCount: 0 })).toEqual({ solo: true, access: null, count: '' });
+  });
+  it('shows a one-member public crew its access label and today count', () => {
+    expect(row({ kind: 'group', accessLabel: 'Public', isPublic: true, memberCount: 1, doneCount: 0 })).toEqual({ solo: false, access: 'Public', count: '0 in today' });
+  });
+  it('shows a one-member private crew its access label and today count', () => {
+    expect(row({ kind: 'group', accessLabel: 'Invite only', memberCount: 1, doneCount: 0 })).toEqual({ solo: false, access: 'Invite only', count: '0 of 1 in today' });
+  });
+  it('leaves the access label off the line until the crew access is known', () => {
+    expect(row({ kind: 'group', accessLabel: null, memberCount: 1, doneCount: 0 })).toEqual({ solo: false, access: null, count: '0 of 1 in today' });
+  });
+  it('counts public crews without a cap and private crews against their members', () => {
+    expect(row({ kind: 'group', accessLabel: 'Public', isPublic: true, memberCount: 142, doneCount: 4 }).count).toBe('4 in today');
+    expect(row({ kind: 'group', memberCount: 5, doneCount: 3 }).count).toBe('3 of 5 in today');
+  });
 });

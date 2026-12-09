@@ -14,6 +14,28 @@ export function discoverySections(crews: DiscoveryCrew[]) {
     privateCrews: other.filter(c => !c.isPublic).sort((a, b) => Number(crewIsFull(a)) - Number(crewIsFull(b))),
   };
 }
+export type CrewRowSubtitle = { solo: boolean; access: string | null; count: string };
+/**
+ * The crews-list row line. "Just you" belongs to solo crews only: a group crew
+ * with one member (a new public crew, or a private one before anyone joins)
+ * reads like any other crew, with its access label and today count.
+ */
+export function crewRowSubtitle(crew: {
+  kind: string | null | undefined;
+  accessLabel: string | null;
+  isPublic: boolean;
+  memberCount: number;
+  doneCount: number;
+}): CrewRowSubtitle {
+  if (crew.kind === 'solo') return { solo: true, access: null, count: '' };
+  return {
+    solo: false,
+    access: crew.accessLabel,
+    count: crew.isPublic
+      ? `${crew.doneCount} in today`
+      : `${crew.doneCount} of ${crew.memberCount} in today`,
+  };
+}
 export const crewFrequency = (days: number) => days === 7 ? 'daily' : `${days}x a week`;
 export function crewEndLabel(lastDay: string | null | undefined) {
   if (!lastDay) return null;

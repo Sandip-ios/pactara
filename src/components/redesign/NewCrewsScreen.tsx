@@ -10,7 +10,7 @@ import { getCrewCover } from '@/lib/crew-cover.functions';
 import { usePartnerState } from '@/hooks/use-partner-state';
 import { relationForGroup } from '@/lib/group-display';
 import { useOpenAtTop } from '@/lib/use-open-at-top';
-import { crewsTab, type CrewsTab } from '@/lib/crews-page';
+import { crewsTab, crewRowSubtitle, type CrewsTab } from '@/lib/crews-page';
 import { CrewFaceTile } from './CrewFaceTile';
 import { NewCrewFindSection } from './NewCrewDiscovery';
 import './crews-page.css';
@@ -21,11 +21,11 @@ function CrewRow({ group, name }: { group: GroupToday; name: string }) {
   const access = cover?.access;
   const Icon = access?.icon === 'user-plus' ? UserPlus : group.isPublic || access?.icon === 'globe' ? Globe : Lock;
   const label = access?.label ?? (group.isPublic ? 'Public' : null);
-  const solo = cover?.kind === 'solo' || group.memberCount === 1;
+  const subtitle = crewRowSubtitle({ kind: group.kind, accessLabel: label, isPublic: group.isPublic, memberCount: group.memberCount, doneCount: group.doneCount });
   return <Link className="new-crews-row" to="/crews/$groupId" params={{ groupId: group.id }} aria-label={`Open ${name}`}>
     <CrewFaceTile coverUrl={cover?.coverUrl} members={group.members} />
     <span className="min-w-0 flex-1"><strong className="new-crews-name truncate">{name}</strong><span className="new-crews-sub block">
-      {solo ? 'Just you' : <>{label && <><span className="new-crews-access"><Icon size={13} aria-hidden />{label}</span> · </>}{group.isPublic ? `${group.doneCount} in today` : `${group.doneCount} of ${group.memberCount} in today`}</>}
+      {subtitle.solo ? 'Just you' : <>{subtitle.access && <><span className="new-crews-access"><Icon size={13} aria-hidden />{subtitle.access}</span> · </>}{subtitle.count}</>}
     </span></span>
     <ChevronRight size={20} className="new-crews-chevron" aria-hidden />
   </Link>;
