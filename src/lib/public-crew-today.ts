@@ -1,3 +1,5 @@
+import { localDateIn } from "./streak-rules";
+
 /**
  * Public crews (groups.is_public): Home shows only who checked in today and the
  * celebration card shows a count, never other members' faces or weekly tallies.
@@ -31,6 +33,31 @@ export function crewTodayParts(isPublic: boolean) {
 }
 
 export type TodayRow = { user_id: string; activity: string | null; created_at: string | null };
+export type DatedTodayRow = TodayRow & { checkin_date: string };
+
+/**
+ * Keep only rows dated each member's OWN local today (same rule as private crews:
+ * a member ahead of you may already be on your tomorrow). Members with no known
+ * timezone fall back to the viewer's; you always use your own timezone.
+ */
+export function ownTodayRows<R extends DatedTodayRow>(
+  rows: R[],
+  tzByUser: Map<string, string | null | undefined>,
+  viewerId: string,
+  viewerTz: string,
+  now: Date = new Date(),
+): R[] {
+  const todayFor = new Map<string, string>();
+  return rows.filter((r) => {
+    let d = todayFor.get(r.user_id);
+    if (!d) {
+      const tz = r.user_id === viewerId ? viewerTz : tzByUser.get(r.user_id) || viewerTz;
+      d = localDateIn(tz, now);
+      todayFor.set(r.user_id, d);
+    }
+    return r.checkin_date === d;
+  });
+}
 
 /**
  * Today's check-ins for a public crew → distinct other members, newest first.

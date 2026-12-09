@@ -42,3 +42,23 @@ describe("public crew today card", () => {
     expect(publicMoreCount(r.total)).toBe(1);
   });
 });
+
+import { ownTodayRows } from "../public-crew-today";
+
+describe("public crew: each member's own today", () => {
+  // 2026-12-09 03:00 UTC: New York is still Dec 8, Tokyo is Dec 9.
+  const now = new Date("2026-12-09T03:00:00Z");
+  const row = (user_id: string, checkin_date: string) => ({ user_id, checkin_date, activity: null, created_at: null });
+  const tz = new Map([["ahead", "Asia/Tokyo"], ["late", "Asia/Tokyo"]]);
+
+  it("counts a member ahead of the viewer (their today = viewer's tomorrow)", () => {
+    expect(ownTodayRows([row("ahead", "2026-12-09")], tz, "me", "America/New_York", now)).toHaveLength(1);
+  });
+  it("does not count a row dated the member's yesterday", () => {
+    expect(ownTodayRows([row("late", "2026-12-08")], tz, "me", "America/New_York", now)).toHaveLength(0);
+  });
+  it("uses the viewer's today for the viewer's own row", () => {
+    const rows = [row("me", "2026-12-08"), row("me", "2026-12-09")];
+    expect(ownTodayRows(rows, new Map([["me", "Asia/Tokyo"]]), "me", "America/New_York", now).map((r) => r.checkin_date)).toEqual(["2026-12-08"]);
+  });
+});

@@ -298,23 +298,28 @@ export const getHomeCrew = createServerFn({ method: "GET" })
 
     let publicToday: HomeCrew["publicToday"];
     if (groupIsPublic) {
-      const { publicTodayOthers, PUBLIC_TODAY_ROW_LIMIT } = await import("./public-crew-today");
+      const { publicTodayOthers, ownTodayRows, PUBLIC_TODAY_ROW_LIMIT } = await import("./public-crew-today");
+      // Candidates around the viewer's today; each member is then judged by their own today.
       const { data: todayRows } = await supabase
         .rpc("crew_checkin_status")
-        .select("user_id, activity, created_at")
+        .select("user_id, activity, created_at, checkin_date")
         .eq("group_id", groupId)
-        .eq("checkin_date", today)
+        .gte("checkin_date", addDaysIso(today, -1))
+        .lte("checkin_date", addDaysIso(today, 1))
         .order("created_at", { ascending: false })
         .limit(PUBLIC_TODAY_ROW_LIMIT);
-      const others = publicTodayOthers(
-        (todayRows ?? []).map((r) => ({
-          user_id: r.user_id as string,
-          activity: (r.activity as string | null) ?? null,
-          created_at: (r.created_at as string | null) ?? null,
-        })),
-        userId,
-        blocked,
-      );
+      const candidates = (todayRows ?? []).map((r) => ({
+        user_id: r.user_id as string,
+        activity: (r.activity as string | null) ?? null,
+        created_at: (r.created_at as string | null) ?? null,
+        checkin_date: r.checkin_date as string,
+      }));
+      const candidateIds = [...new Set(candidates.map((r) => r.user_id))];
+      const { data: tzRows } = candidateIds.length
+        ? await supabase.from("profiles").select("id, timezone").in("id", candidateIds)
+        : { data: [] as { id: string; timezone: string | null }[] };
+      const tzByUser = new Map((tzRows ?? []).map((p) => [p.id as string, (p.timezone as string | null) ?? null]));
+      const others = publicTodayOthers(ownTodayRows(candidates, tzByUser, userId, viewerTz), userId, blocked);
       const ids = others.recent.map((r) => r.userId);
       const { data: profs } = ids.length
         ? await supabase.from("profiles").select("id, name, avatar_color, avatar_url").in("id", ids)
