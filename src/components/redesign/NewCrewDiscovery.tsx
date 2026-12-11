@@ -6,7 +6,7 @@ import { ChevronLeft, Globe, Plus, Search, X } from 'lucide-react';
 import { newToastApi as toast } from './new-toast';
 import { getFindCrews, joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
 import type { DiscoveryCrew } from '@/lib/crew-join';
-import { getGroupsToday } from '@/lib/group-today.functions';
+import { usePublicCrewJoined } from './use-public-crew-joined';
 import { crewEndLabel, crewFrequency, crewIsFull, crewMemberLabel, discoverySections, searchDiscovery, splitCrewName } from '@/lib/crews-page';
 import type { RedesignCrewAvatarMember } from './CrewAvatars';
 import { CrewFaceTile } from './CrewFaceTile';
@@ -26,21 +26,14 @@ function useCrewDiscovery() {
   const query = useQuery({ queryKey: ['find-crews'], queryFn: () => getFindCrews(), staleTime: 30_000 });
   const ask = useServerFn(requestCrewJoin);
   const joinNow = useServerFn(joinPublicCrew);
+  const joined = usePublicCrewJoined();
   const act = async (crew: DiscoveryCrew) => {
     if (busy) return;
     setBusy(crew.id);
     try {
       if (crew.isPublic) {
         await joinNow({ data: { groupId: crew.id } });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['find-crews'] }),
-          queryClient.invalidateQueries({ queryKey: ['crew-join-goal', crew.id] }),
-          queryClient.invalidateQueries({ queryKey: ['groups-today'] }),
-          queryClient.invalidateQueries({ queryKey: ['home-crew'] }),
-          queryClient.invalidateQueries({ queryKey: ['partner-state'] }),
-        ]);
-        // An inactive list cache must refresh before the crew screen checks membership.
-        await queryClient.fetchQuery({ queryKey: ['groups-today'], queryFn: () => getGroupsToday(), staleTime: 0 });
+        await joined(crew);
         await navigate({ to: '/crews/$groupId', params: { groupId: crew.id } });
       } else {
         await ask({ data: { groupId: crew.id } });
@@ -73,7 +66,7 @@ function PublicCrewCard({ crew, compact = false, busy, act, query }: Actions & {
       <Link className="new-crews-public-name" to="/crews/$groupId/preview" params={{ groupId: crew.id }}><CrewName name={crew.name} query={query} /></Link>
       <div className="new-crews-public-meta"><strong><Globe size={13} aria-hidden />Public</strong> · {crewMemberLabel(crew.memberCount)}{!compact && <> · {crewFrequency(crew.daysPerWeek)}{end && <> · Ends {end}</>}</>}</div>
       {compact ? <div className="new-crews-public-meta">{end && <>Ends {end} · </>}<span className="new-crews-checkins">{checks}</span></div> : <div className="new-crews-checkins">{checks}</div>}
-      <Button variant="ghost" className="new-crews-public-join" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Join ${crew.name}`}><Plus size={18} aria-hidden />{busy === crew.id ? 'Joining…' : 'Join'}</Button>
+      <Button variant="ghost" className="new-crews-public-join" aria-busy={busy === crew.id} onClick={() => void act(crew)} aria-label={`Join ${crew.name}`}><Plus size={18} aria-hidden />{busy === crew.id ? 'Joining…' : 'Join'}</Button>
     </div>
   </article>;
 }
@@ -83,7 +76,7 @@ function PrivateCrewRow({ crew, busy, act, query }: Actions & { crew: DiscoveryC
       <CrewFaceTile coverUrl={crew.coverUrl} members={crew.members} />
       <span className="new-crews-private-copy"><strong className="new-crews-name"><CrewName name={crew.name} query={query} /></strong><span className="new-crews-sub block">{crewMemberLabel(crew.memberCount)} · {crewFrequency(crew.daysPerWeek)}</span><small className="new-crews-checkins">{crew.recentCheckIns ?? crew.checkInsThisWeek ?? 0} check-ins this week</small></span>
     </Link>
-    {crewIsFull(crew) ? <span className="new-crews-full">Full</span> : crew.requested ? <span className="new-crews-full">Requested</span> : <Button variant="ghost" className="new-crews-ask" disabled={busy !== null} onClick={() => void act(crew)} aria-label={`Ask to join ${crew.name}`}>{busy === crew.id ? 'Asking…' : 'Ask to join'}</Button>}
+    {crewIsFull(crew) ? <span className="new-crews-full">Full</span> : crew.requested ? <span className="new-crews-full">Requested</span> : <Button variant="ghost" className="new-crews-ask" aria-busy={busy === crew.id} onClick={() => void act(crew)} aria-label={`Ask to join ${crew.name}`}>{busy === crew.id ? 'Asking…' : 'Ask to join'}</Button>}
   </article>;
 }
 function EmptyCrews() {

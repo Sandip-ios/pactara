@@ -3,6 +3,7 @@ import { Check, Link as LinkIcon, Lock, Share, Star, Users } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { getSignupCrews } from '@/lib/crew-onboarding.functions';
+import { withoutCrew } from '@/lib/public-crew-join-cache';
 import { joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
 import { FIND_CREW_LEAD_PUBLIC } from '@/lib/crew-join';
 import { publicCrewMeta } from '@/lib/public-crew';
@@ -35,6 +36,7 @@ export function MethodScreen({ progress, busy, onPick, onJoined }: { progress: P
     try {
       if (crew.isPublic) {
         await joinNow({ data: { groupId: crew.id } });
+        queryClient.setQueryData<{ crews: { id: string }[] }>(['find-crews'], old => withoutCrew(old, crew.id));
         void queryClient.invalidateQueries({ queryKey: ['find-crews'] });
         void queryClient.invalidateQueries({ queryKey: ['groups-today'] });
         onJoined(crew.id);

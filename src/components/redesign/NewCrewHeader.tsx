@@ -10,6 +10,8 @@ import { pickFromNativeLibrary } from '@/lib/media-picker';
 import type { GroupToday } from '@/lib/group-today.functions';
 import type { PactStatus } from '@/lib/pact-cycle.functions';
 import { pactLastDay } from '@/lib/pact-cycle';
+import { pendingAccessLabel } from '@/lib/public-crew-join-cache';
+import type { DiscoveryCrew } from '@/lib/crew-join';
 import { CrewAvatarOverlap } from './CrewAvatars';
 import { CrewFaceTile } from './CrewFaceTile';
 import { NewCrewControls } from './NewCrewControls';
@@ -28,7 +30,9 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
   const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false), [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false), [coverVisible, setCoverVisible] = useState(tab !== 'chat');
   const kind = cover.data?.kind ?? 'group';
-  const access = cover.data?.access;
+  const access = cover.data?.access ?? pendingAccessLabel(group.isPublic);
+  // While the cover loads, reuse a cover we already have from Find a crew or the preview.
+  const knownCoverUrl = cover.data ? cover.data.coverUrl : knownCrewCover(qc, group.id);
   const AccessIcon = access?.icon === 'globe' ? Globe : access?.icon === 'user-plus' ? UserPlus : Lock;
   const actions = crewHeaderActions(cover.data?.isOwner ?? false, Boolean(cover.data?.coverUrl), kind);
   const chat = tab === 'chat';
@@ -79,7 +83,7 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
     <NewCrewControls group={group} groups={groups} tab={tab} name={name} coverMenu={{ isOwner: cover.data?.isOwner ?? false, hasCover: Boolean(cover.data?.coverUrl), kind, busy, pick: () => void pick(), remove: () => { setError(null); setConfirm(true); } }} render={controls => <>
       {!chat && <div ref={expanded} className="new-crew-expanded">
         <div ref={panel} className="new-crew-cover-panel">
-          {cover.data?.coverUrl ? <img className="new-crew-cover-image" src={cover.data.coverUrl} alt={`${name} cover`} /> : <div className="new-crew-cover-pattern" aria-hidden>{Array.from({ length: 24 }, (_, i) => <span key={i}>P</span>)}</div>}
+          {knownCoverUrl ? <img className="new-crew-cover-image" src={knownCoverUrl} alt={`${name} cover`} /> : cover.isPending ? <div className="new-crew-cover-image bg-[var(--new-control)]" aria-hidden /> : <div className="new-crew-cover-pattern" aria-hidden>{Array.from({ length: 24 }, (_, i) => <span key={i}>P</span>)}</div>}
           <div className="new-crew-cover-fade" aria-hidden />
           {busy && uploading.current && <div className="new-crew-cover-upload" role="status"><LoaderCircle size={20} className="motion-safe:animate-spin" /><span>Uploading cover…</span></div>}
           <div className="new-crew-cover-nav pt-new-top"><Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Back" onClick={onBack}><ChevronLeft size={23} /></Button><Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Crew options" onClick={controls.menu}><MoreHorizontal size={23} /></Button></div>
@@ -99,7 +103,7 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
       <header className={`new-crew-sticky${chat ? ' new-crew-chat-header' : ''}`} data-compact={chat || collapsed}>
         <div ref={compactBar} className="new-crew-compact pt-new-top" aria-hidden={!chat && !collapsed} inert={!chat && !collapsed}>
           <Button variant="ghost" size="icon" className="new-crew-compact-circle" aria-label="Back" onClick={onBack}><ChevronLeft size={23} /></Button>
-          <CrewFaceTile coverUrl={cover.data?.coverUrl} members={group.members} />
+          <CrewFaceTile coverUrl={knownCoverUrl} members={group.members} />
           <Button variant="ghost" className="new-crew-compact-title" aria-label="Switch crew" onClick={controls.switchCrew}><span>{name}</span><ChevronDown size={20} /></Button>
           <Button variant="ghost" size="icon" className="new-crew-compact-circle" aria-label="Crew options" onClick={controls.menu}><MoreHorizontal size={23} /></Button>
         </div>
@@ -108,4 +112,14 @@ export function NewCrewHeader({ group, groups, tab, name, pact, viewerDone, scro
     </>} />
     <NewConfirm open={confirm} onOpenChange={setConfirm} title="Remove crew cover?" subtitle="Your crew will use the purple cover instead." action="Remove cover" busy={busy} error={error} onConfirm={async () => { if (!cover.data?.isOwner) return; setBusy(true); try { await remove({ data: { groupId: group.id } }); await refresh(); setConfirm(false); toast.success('Crew cover removed'); } catch { setError("Couldn't remove the cover. Try again."); } finally { setBusy(false); } }} />
   </>;
+}
+
+function knownCrewCover(qc: ReturnType<typeof useQueryClient>, groupId: string): string | null | undefined {
+  const preview = qc.getQueryData<{ crew: DiscoveryCrew | null }>(['crew-preview', groupId])?.crew?.coverUrl;
+  if (preview) return preview;
+  for (const [, data] of qc.getQueriesData<{ crews: DiscoveryCrew[] }>({ queryKey: ['find-crews'] })) {
+    const hit = data?.crews?.find(c => c.id === groupId)?.coverUrl;
+    if (hit) return hit;
+  }
+  return undefined;
 }
