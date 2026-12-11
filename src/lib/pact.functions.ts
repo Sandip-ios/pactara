@@ -154,8 +154,10 @@ export const signPact = createServerFn({ method: "POST" })
           .from("group_members")
           .select("user_id, pact_signed_at, groups!inner(ended_at)").is("groups.ended_at", null)
           .eq("group_id", data.groupId),
-        supabaseAdmin.from("groups").select("name").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
+        supabaseAdmin.from("groups").select("name, is_public").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
       ]);
+      // Public crews have no pact: never announce it.
+      if (group?.is_public === true) return { ok: true, signedAt: now };
       const rows2 = (members ?? []) as Array<{ user_id: string; pact_signed_at: string | null }>;
       const others = rows2.map((m) => m.user_id).filter((id) => id !== userId);
       const groupName = (group?.name as string) ?? "your group";

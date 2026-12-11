@@ -827,13 +827,13 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       (data.before
         ? supabase
             .from("earned_badges")
-            .select("id, user_id, streak_days, earned_at")
+            .select("id, user_id, streak_days, earned_at, announced")
             .eq("group_id", groupId)
             .gte("earned_at", `${addDaysIso(windowStart, -1)}T00:00:00Z`)
             .lt("earned_at", `${addDaysIso(data.before, 1)}T12:00:00Z`)
         : supabase
             .from("earned_badges")
-            .select("id, user_id, streak_days, earned_at")
+            .select("id, user_id, streak_days, earned_at, announced")
             .eq("group_id", groupId)
             .gte("earned_at", `${addDaysIso(windowStart, -1)}T00:00:00Z`)),
       supabase
@@ -1173,8 +1173,8 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       : crew.filter((m) => !m.checkIns.has(m.today) && m.covered.has(m.today)).map((m) => m.userId);
 
     // Streak badges (3 days and up); the 1-day badge is every first check-in.
-    const milestones = ((badgesRes.data ?? []) as { id: string; user_id: string; streak_days: number; earned_at: string }[])
-      .filter((b) => b.streak_days >= 3 && !blocked.has(b.user_id))
+    const milestones = ((badgesRes.data ?? []) as { id: string; user_id: string; streak_days: number; earned_at: string; announced: boolean }[])
+      .filter((b) => b.announced !== false && b.streak_days >= 3 && !blocked.has(b.user_id))
       .map((b) => {
         const localDate = localDateIn(tzMap.get(b.user_id) ?? "UTC", new Date(b.earned_at));
         const post = (posts ?? []).find((p) => p.user_id === b.user_id && p.local_date === localDate);

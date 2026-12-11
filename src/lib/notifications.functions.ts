@@ -381,7 +381,11 @@ async function collect(
     });
   }
 
-  for (const j of (joins ?? []) as Array<{ user_id: string; joined_at: string }>) {
+  // Public crews: no pact, and joins are not activity (they can have hundreds of members).
+  const { data: crewRow } = await supabase.from("groups").select("is_public").eq("id", groupId).maybeSingle();
+  const { publicCrewActivityKindHidden } = await import("./public-crew");
+  const isPublicCrew = crewRow?.is_public === true;
+  for (const j of isPublicCrew ? [] : (joins ?? []) as Array<{ user_id: string; joined_at: string }>) {
     items.push({
       key: `join:${groupId}:${j.user_id}`,
       kind: "join",
@@ -397,7 +401,7 @@ async function collect(
 
   // Pact signatures: "X made the pact", plus one celebratory item when the
   // last member makes it.
-  const { data: pactRows } = await supabase
+  const { data: pactRows } = isPublicCrew ? { data: [] } : await supabase
     .from("group_members")
     .select("user_id, pact_signed_at")
     .eq("group_id", groupId);
@@ -440,7 +444,7 @@ async function collect(
   }
 
   items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  return items.filter(item => !blocked.has(item.actorId)).slice(0, 120);
+  return items.filter(item => !blocked.has(item.actorId) && !publicCrewActivityKindHidden(item.kind, isPublicCrew)).slice(0, 120);
 }
 
 async function readKeys(supabase: SupabaseClient, userId: string): Promise<Set<string>> {

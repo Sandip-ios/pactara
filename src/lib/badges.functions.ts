@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BADGE_MILESTONES, milestonesReached } from "./badges";
+import { BADGE_MILESTONES, announcedMilestone, milestonesReached } from "./badges";
 
 function bestStreakFromDates(dates: string[]): number {
   if (dates.length === 0) return 0;
@@ -73,8 +73,11 @@ export async function awardBadgesForUser(
   );
   if (toInsert.length === 0) return [];
 
+  const { data: crew } = await supabase.from("groups").select("is_public").eq("id", groupId).maybeSingle();
+  const announce = announcedMilestone(toInsert, crew?.is_public === true);
   const now = new Date().toISOString();
   const rowsToInsert = toInsert.map((m) => ({
+    announced: m === announce,
     user_id: userId,
     group_id: groupId,
     streak_days: m,

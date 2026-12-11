@@ -48,3 +48,8 @@ export function crewMenuRules(isPublic: boolean) {
     showPact: !isPublic,
   };
 }
+
+/** Activity kinds public crews never show: joins and every pact item. */
+export function publicCrewActivityKindHidden(kind: string, isPublic: boolean) {
+  return isPublic && (kind === "join" || kind === "pact_signed" || kind === "pact_complete");
+}

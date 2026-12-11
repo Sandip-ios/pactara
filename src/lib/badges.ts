@@ -42,3 +42,14 @@ export function milestonesReached(streak: number, already: Iterable<number>): nu
   const have = new Set(already);
   return BADGE_MILESTONES.filter((m) => m <= streak && !have.has(m));
 }
+
+/**
+ * Of the milestones inserted together, only the highest is announced in Activity
+ * and the feed (a carried-over streak can reach several at once). Public crews
+ * never announce the 1-day badge.
+ */
+export function announcedMilestone(newlyEarned: readonly number[], isPublic: boolean): number | null {
+  const top = newlyEarned.length ? Math.max(...newlyEarned) : null;
+  if (top == null || (isPublic && top < 3)) return null;
+  return top;
+}
