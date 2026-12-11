@@ -1173,7 +1173,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       : crew.filter((m) => !m.checkIns.has(m.today) && m.covered.has(m.today)).map((m) => m.userId);
 
     // Streak badges (3 days and up); the 1-day badge is every first check-in.
-    const milestones = ((badgesRes.data ?? []) as { id: string; user_id: string; streak_days: number; earned_at: string; announced: boolean }[])
+    const milestones = ((badgesRes.data ?? []) as unknown as { id: string; user_id: string; streak_days: number; earned_at: string; announced: boolean }[])
       .filter((b) => b.announced !== false && b.streak_days >= 3 && !blocked.has(b.user_id))
       .map((b) => {
         const localDate = localDateIn(tzMap.get(b.user_id) ?? "UTC", new Date(b.earned_at));
