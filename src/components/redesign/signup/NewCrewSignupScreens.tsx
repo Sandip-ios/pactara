@@ -36,6 +36,7 @@ export function MethodScreen({ progress, busy, onPick, onJoined }: { progress: P
       if (crew.isPublic) {
         await joinNow({ data: { groupId: crew.id } });
         void queryClient.invalidateQueries({ queryKey: ['find-crews'] });
+        void queryClient.invalidateQueries({ queryKey: ['groups-today'] });
         onJoined(crew.id);
         return;
       }

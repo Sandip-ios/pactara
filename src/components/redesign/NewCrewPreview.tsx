@@ -6,6 +6,7 @@ import { ChevronLeft, Copy, Flag, Globe, Lock, MoreHorizontal, Plus, Share } fro
 import { newToastApi as toast } from "./new-toast";
 import { cancelCrewJoinRequest, getCrewPreview, joinPublicCrew, reportCrew, requestCrewJoin } from "@/lib/crew-join.functions";
 import { joinInstantLine } from "@/lib/public-crew";
+import { getGroupsToday } from "@/lib/group-today.functions";
 import { shareLink } from "@/lib/share-link";
 import type { DiscoveryCrew } from "@/lib/crew-join";
 import { reportConfirmation } from "@/lib/safety-rules";
@@ -66,8 +67,9 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
     setBusy(true);
     try {
       await joinNow({ data: { groupId: crew.id } });
-      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ["groups-today"] }), queryClient.invalidateQueries({ queryKey: ["crew-join-goal", crew.id] })]);
-      navigate({ to: "/crews/$groupId", params: { groupId: crew.id }, replace: true });
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ["groups-today"] }), queryClient.invalidateQueries({ queryKey: ["crew-join-goal", crew.id] }), queryClient.invalidateQueries({ queryKey: ["home-crew"] }), queryClient.invalidateQueries({ queryKey: ["partner-state"] })]);
+      await queryClient.fetchQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 0 });
+      await navigate({ to: "/crews/$groupId", params: { groupId: crew.id }, replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't join right now. Try again.");
       setBusy(false);

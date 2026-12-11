@@ -1,6 +1,6 @@
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Flame, Lock, Moon, Snowflake } from "lucide-react";
@@ -97,7 +97,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   const [streakOpen, setStreakOpen] = useState(false);
   const [media, setMedia] = useState<MediaState>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["groups-today"],
     queryFn: () => getGroupsToday(),
     staleTime: 30_000,
@@ -140,6 +140,16 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   }, [groupId]);
 
   const group = data?.groups.find((item) => item.id === groupId);
+  const membershipChecks = useRef(new Set<string>());
+  const [membershipChecked, setMembershipChecked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data || group || isFetching || membershipChecks.current.has(groupId)) return;
+    // A cached nonmember result is not enough to redirect after joining.
+    membershipChecks.current.add(groupId);
+    void refetch({ cancelRefetch: false }).then((result) => {
+      if (result.isSuccess) setMembershipChecked(groupId);
+    });
+  }, [data, group, groupId, isFetching, refetch]);
   const chatViewport = useCrewChatViewport(tab === "chat" && !!group, scrollRef);
   const relation = relationForGroup(groupId, partnerState);
   const displayName = relation?.name ?? group?.name ?? "Crew";
@@ -153,7 +163,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
     navigate({ to: "/check-in" });
   };
 
-  if (isLoading || !data) {
+  if (isLoading || !data || (!group && (isFetching || membershipChecked !== groupId))) {
     return <div className="fixed inset-0" style={{ background: BG }} aria-label="Loading crew" />;
   }
 
