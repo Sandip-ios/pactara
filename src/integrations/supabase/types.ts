@@ -539,6 +539,7 @@ export type Database = {
       }
       earned_badges: {
         Row: {
+          announced: boolean
           earned_at: string
           group_id: string
           id: string
@@ -547,6 +548,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          announced?: boolean
           earned_at?: string
           group_id: string
           id?: string
@@ -554,6 +556,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          announced?: boolean
           earned_at?: string
           group_id?: string
           id?: string
