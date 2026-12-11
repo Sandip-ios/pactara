@@ -146,8 +146,8 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
     if (!data || group || isFetching || membershipChecks.current.has(groupId)) return;
     // A cached nonmember result is not enough to redirect after joining.
     membershipChecks.current.add(groupId);
-    void refetch({ cancelRefetch: false }).then((result) => {
-      if (result.isSuccess) setMembershipChecked(groupId);
+    void refetch({ cancelRefetch: false }).finally(() => {
+      setMembershipChecked(groupId);
     });
   }, [data, group, groupId, isFetching, refetch]);
   const chatViewport = useCrewChatViewport(tab === "chat" && !!group, scrollRef);
