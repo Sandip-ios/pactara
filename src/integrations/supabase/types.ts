@@ -3554,6 +3554,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      crew_participant: {
+        Args: { _is_public: boolean; _owner: string; _user: string }
+        Returns: boolean
+      }
       crew_workout_status: {
         Args: Record<PropertyKey, never>
         Returns: {
