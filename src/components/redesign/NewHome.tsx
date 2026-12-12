@@ -80,6 +80,7 @@ export function NewHome() {
       cover: me?.coverKind ?? null,
       checkedInCount: counts.done,
       dueCount: counts.due,
+      isPublic: group.isPublic,
       ...(group.pactPhase === "last_day" ? { lastDay: true } : {}),
     };
   });

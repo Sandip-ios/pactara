@@ -11,6 +11,20 @@ export function crewPushAllowed(kind: CrewPushKind, isPublic: boolean) {
   return !isPublic || !MUTED_IN_PUBLIC.has(kind);
 }
 
+/** The public crew's owner manages it, but is not a participant. */
+export function crewParticipant(isPublic: boolean, ownerId: string | null | undefined, userId: string) {
+  return !isPublic || userId !== ownerId;
+}
+
+/** Public Posts contains real check-ins and posts, never status-only entries. */
+export function crewFeedEntryAllowed(isPublic: boolean, kind: string) {
+  return !isPublic || kind === "checkins" || kind === "update";
+}
+
+export function crewCheckInCountLabel(isPublic: boolean, checkedIn: number, members: number) {
+  return isPublic ? `${checkedIn} checked in today` : `${checkedIn} of ${members} checked in`;
+}
+
 /** Public crews never compute or show a crew streak. */
 export function crewStreakFor(isPublic: boolean, compute: () => number) {
   return isPublic ? 0 : compute();

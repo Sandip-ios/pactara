@@ -12,6 +12,7 @@ import { dayEntries, planToday, SLOTS } from "@/lib/meal-plans/plan-view";
 import { bearerWidgetToken, hashWidgetToken, newWidgetToken, shouldTouchToken } from "@/lib/widget-token";
 import { WIDGET_DEFAULT_REMINDER, type WidgetCrew, type WidgetInputs } from "@/lib/widget-state";
 import { pactPhase } from "@/lib/pact-cycle";
+import { crewParticipant } from "./public-crew";
 
 /** Same window as Home's crew status; a session older than this was abandoned. */
 const RUNNING_TTL_MS = 4 * 60 * 60 * 1000;
@@ -60,7 +61,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
     admin.from("profiles").select("timezone, created_at, birthday").eq("id", userId).maybeSingle(),
     admin.from("notification_preferences").select("daily_reminder_enabled, daily_reminder_time").eq("user_id", userId).maybeSingle(),
     admin.from("subscriptions").select("is_active, expires_at").eq("user_id", userId).maybeSingle(),
-    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, ended_at, start_date, duration_days, created_at, frequency, days_per_week, is_public, kind)").eq("user_id", userId),
+    admin.from("group_members").select("group_id, joined_at, groups!inner(id, name, owner_id, ended_at, start_date, duration_days, created_at, frequency, days_per_week, is_public, kind)").eq("user_id", userId),
     admin.from("workout_sessions").select("started_at, title").eq("user_id", userId).eq("status", "active")
       .gte("started_at", new Date(now.getTime() - RUNNING_TTL_MS).toISOString()).order("started_at", { ascending: false }).limit(1),
     admin.from("user_plans").select("id, plan_id, status, current_week, next_day, paused_at, completed_at, training_days, starts_on, plans(slug, name, weeks, days_per_week, minutes)")
@@ -78,7 +79,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   const prefs = prefsRes.data;
   const reminderTime = prefs?.daily_reminder_enabled && prefs.daily_reminder_time ? String(prefs.daily_reminder_time).slice(0, 5) : WIDGET_DEFAULT_REMINDER;
 
-  type G = { id: string; name: string; ended_at: string | null; start_date: string | null; duration_days: number | null; created_at: string; frequency: string | null; days_per_week: number | null };
+  type G = { id: string; name: string; is_public: boolean; owner_id: string; ended_at: string | null; start_date: string | null; duration_days: number | null; created_at: string; frequency: string | null; days_per_week: number | null };
   const memberships = (membershipsRes.data ?? []).map((m) => ({ joinedAt: m.joined_at as string, group: (m as unknown as { groups: G }).groups }));
   const active = memberships.filter((m) => {
     if (m.group.ended_at !== null) return false;
@@ -126,7 +127,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   }
 
   const crews: WidgetCrew[] = active.map(({ group }) => {
-    const rows = roster.filter((r) => r.group_id === group.id);
+    const rows = roster.filter((r) => r.group_id === group.id && crewParticipant(group.is_public, group.owner_id, r.user_id));
     const members = rows.map((r) => {
       const uid = r.user_id as string;
       const p = byId.get(uid);

@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signAvatarThumbs } from "@/lib/media-urls";
 import { crewMemberLimit } from "@/lib/invite-resolver";
 import { crewSettingsInput, crewMemberActionInput, requireCrewOwner } from "./crew-management";
+import { crewParticipant } from "./public-crew";
 
 export const getCrewManagement = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -17,7 +18,7 @@ export const getCrewManagement = createServerFn({ method: "GET" })
     const { data: profiles, error: profileError } = await supabase.from("profiles").select("id,name,avatar_url,avatar_color").in("id", rows.map((row) => row.user_id));
     if (profileError) throw new Error("Could not load crew members");
     const urls = await signAvatarThumbs(supabase, (profiles ?? []).map((p) => p.avatar_url));
-    return { ...group, viewerId: userId, memberLimit: crewMemberLimit(group.is_public), members: rows.map((row) => {
+    return { ...group, viewerId: userId, memberLimit: crewMemberLimit(group.is_public), members: rows.filter(row => crewParticipant(group.is_public, group.owner_id, row.user_id)).map((row) => {
       const p = profiles?.find((profile) => profile.id === row.user_id);
       return { id: row.user_id, name: p?.name ?? "Member", joinedAt: row.joined_at, avatarColor: p?.avatar_color ?? "", avatarUrl: p?.avatar_url ? urls.get(p.avatar_url) ?? null : null };
     }) };

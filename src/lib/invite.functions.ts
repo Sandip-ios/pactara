@@ -12,7 +12,7 @@ async function loadGroupSummary(groupId: string): Promise<InviteGroupSummary | n
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: group, error } = await supabaseAdmin
     .from("groups")
-    .select("id, name, emoji, is_public").is("ended_at", null)
+    .select("id, name, emoji, is_public, owner_id").is("ended_at", null)
     .eq("id", groupId)
     .maybeSingle();
   // A transient/backend error must NOT be reported as "group no longer active" —
@@ -20,10 +20,13 @@ async function loadGroupSummary(groupId: string): Promise<InviteGroupSummary | n
   if (error) throw new Error(error.message || "Could not load group");
   if (!group) return null;
 
-  const { count } = await supabaseAdmin
+  let countQuery = supabaseAdmin
     .from("group_members")
     .select("id, groups!inner(ended_at)", { count: "exact", head: true }).is("groups.ended_at", null)
     .eq("group_id", groupId);
+  if (group.is_public) countQuery = countQuery.neq("user_id", group.owner_id);
+  const { count, error: countError } = await countQuery;
+  if (countError) throw new Error(countError.message);
 
   return {
     id: group.id,

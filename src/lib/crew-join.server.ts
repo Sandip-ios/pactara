@@ -7,6 +7,7 @@ import { shownInFindACrew } from "./crew-discovery-rules";
 import { signCrewCovers } from "./crew-cover.server";
 import { recentCrewCheckIns } from "./signup-crews";
 import { pactLastDay } from "./pact-cycle";
+import { crewParticipant } from "./public-crew";
 
 type DB = SupabaseClient<Database>;
 async function all<T>(query: { range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }> }): Promise<T[]> {
@@ -51,14 +52,20 @@ export async function discoveryCrews(db: DB, viewerId: string, mode: "find" | "p
   const coverCrews = (coverRows ?? []) as unknown as { id: string; cover_path: string | null }[];
   const coverUrls = await signCrewCovers(db, coverCrews);
   const coverById = new Map(coverCrews.map(c => [c.id, c.cover_path ? coverUrls.get(c.cover_path) ?? null : null]));
-  const roster = await all(db.from("group_members").select("group_id,user_id,joined_at").in("group_id", ids).order("joined_at").order("user_id"));
+  const crewById = new Map(visible.map(g => [g.id, g]));
+  const participant = (groupId: string | null, userId: string) => {
+    const g = groupId ? crewById.get(groupId) : undefined;
+    return crewParticipant(g?.is_public === true, g?.owner_id, userId);
+  };
+  const roster = (await all(db.from("group_members").select("group_id,user_id,joined_at").in("group_id", ids).order("joined_at").order("user_id"))).filter(r => participant(r.group_id, r.user_id));
   const users = [...new Set([...roster.map(r => r.user_id), ...visible.map(g => g.owner_id)])];
   const { data: profiles } = await db.from("profiles").select("id,name,avatar_url,timezone").in("id", users);
   const byId = new Map((profiles ?? []).map(p => [p.id, p]));
-  const [checks, freezes] = await Promise.all([
+  const [rawChecks, freezes] = await Promise.all([
     all(db.from("check_ins").select("group_id,user_id,checkin_date,created_at").in("group_id", ids)),
     all(db.from("streak_freezes_used").select("group_id,user_id,freeze_date").in("group_id", ids)),
   ]);
+  const checks = rawChecks.filter(c => participant(c.group_id, c.user_id));
   const previewMembers = visible.flatMap(g => roster.filter(r => r.group_id === g.id).sort((a,b) => Number(b.user_id === g.owner_id) - Number(a.user_id === g.owner_id)).slice(0,4));
   const signed = await signAvatarThumbs(db, previewMembers.map(m => byId.get(m.user_id)?.avatar_url), 128);
   const backend = process.env["SUPABASE_URL"] ?? "";

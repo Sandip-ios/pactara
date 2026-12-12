@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { countedCheckInId } from "./counted-check-in";
+import { crewParticipant } from "./public-crew";
 import { commentMediaKind, commentProblem, commentPush } from "@/lib/comment-media";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -722,6 +723,9 @@ export const getGroupFeed = createServerFn({ method: "GET" })
     const viewerToday = localDateIn((viewerProfile?.timezone as string | null) || "UTC", now);
     const windowEnd = data.before ? addDaysIso(data.before, -1) : viewerToday;
     const windowStart = addDaysIso(windowEnd, -(FEED_PAGE_DAYS - 1));
+    const { data: feedGroup, error: feedGroupError } = await supabase.from("groups").select("is_public, owner_id").eq("id", groupId).single();
+    if (feedGroupError) throw new Error(feedGroupError.message);
+    const isPublic = feedGroup.is_public === true;
 
     let postsQuery = supabase
       .from("daily_posts")
@@ -730,20 +734,19 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       )
       .eq("group_id", groupId)
       .gte("local_date", windowStart);
+    if (isPublic) postsQuery = postsQuery.neq("user_id", feedGroup.owner_id);
     if (data.before) postsQuery = postsQuery.lt("local_date", data.before);
+    let olderPostsQuery = supabase.from("daily_posts").select("local_date").eq("group_id", groupId).lt("local_date", windowStart);
+    if (isPublic) olderPostsQuery = olderPostsQuery.neq("user_id", feedGroup.owner_id);
     const [{ data: posts, error }, olderRes, olderRestRes] = await Promise.all([
       postsQuery.order("updated_at", { ascending: false }).limit(1000),
       // The newest older day with anything on it; skips empty stretches.
-      supabase
-        .from("daily_posts")
-        .select("local_date")
-        .eq("group_id", groupId)
-        .lt("local_date", windowStart)
+      olderPostsQuery
         .order("local_date", { ascending: false })
         .limit(1)
         .maybeSingle(),
       // ...or with a rest day or freeze on it, which has no post of its own.
-      supabase
+      isPublic ? Promise.resolve({ data: null }) : supabase
         .from("streak_freezes_used")
         .select("freeze_date")
         .eq("group_id", groupId)
@@ -848,7 +851,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       frequency: (groupRes.data?.frequency as string | null) ?? null,
       days_per_week: (groupRes.data?.days_per_week as number | null) ?? null,
     };
-    const roster = (rosterRes.data ?? []) as { user_id: string; joined_at: string }[];
+    const roster = ((rosterRes.data ?? []) as { user_id: string; joined_at: string }[]).filter(r => crewParticipant(isPublic, feedGroup.owner_id, r.user_id));
     const rawReactions = visibleTo(((reactionsResult as any).data ?? []) as { post_id: string; check_in_id: string | null; user_id: string; emoji: string }[], blocked, r => r.user_id);
     const rawComments = visibleTo(((commentsResult as any).data ?? []) as {
       id: string; post_id: string; check_in_id: string | null; user_id: string; body: string | null;
@@ -1149,7 +1152,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
         rested,
         missed,
         due: joined - rested.length,
-        groupStreak: computeGroupStreak(streakInputs, date, FEED_STREAK_LOOKBACK_DAYS),
+        groupStreak: isPublic ? 0 : computeGroupStreak(streakInputs, date, FEED_STREAK_LOOKBACK_DAYS),
       };
     });
 
@@ -1160,7 +1163,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
     }
     // "Hasn't checked in yet" rows belong to today, so only the first page has them.
     const notYet = crew
-      .filter((m) => !data.before && m.userId !== userId && !blocked.has(m.userId) && !m.checkIns.has(m.today) && !m.covered.has(m.today))
+      .filter((m) => !isPublic && !data.before && m.userId !== userId && !blocked.has(m.userId) && !m.checkIns.has(m.today) && !m.covered.has(m.today))
       .map((m) => ({
         userId: m.userId,
         closesAt: zonedWallTimeToISO(m.tz, addDaysIso(m.today, 1), 0, 0),
@@ -1168,13 +1171,13 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       }));
 
     // Today's own day already covered by a rest day or freeze, check-in or not posted.
-    const restingToday = data.before
+    const restingToday = data.before || isPublic
       ? []
       : crew.filter((m) => !m.checkIns.has(m.today) && m.covered.has(m.today)).map((m) => m.userId);
 
     // Streak badges (3 days and up); the 1-day badge is every first check-in.
     const milestones = ((badgesRes.data ?? []) as unknown as { id: string; user_id: string; streak_days: number; earned_at: string; announced: boolean }[])
-      .filter((b) => b.announced !== false && b.streak_days >= 3 && !blocked.has(b.user_id))
+      .filter((b) => !isPublic && b.announced !== false && b.streak_days >= 3 && !blocked.has(b.user_id))
       .map((b) => {
         const localDate = localDateIn(tzMap.get(b.user_id) ?? "UTC", new Date(b.earned_at));
         const post = (posts ?? []).find((p) => p.user_id === b.user_id && p.local_date === localDate);
@@ -1182,7 +1185,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
       })
       .filter((m) => m.localDate >= windowStart && (!data.before || m.localDate < data.before));
 
-    const members: FeedMember[] = peopleIds.map((uid) => {
+    const members: FeedMember[] = peopleIds.filter(uid => crewParticipant(isPublic, feedGroup.owner_id, uid)).map((uid) => {
       const prof = profileMap.get(uid);
       return {
         userId: uid,
@@ -1200,7 +1203,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
         viewerToday,
         weeklyTarget: weeklyTarget(schedule),
         members,
-        days,
+        days: isPublic ? days.map(d => ({ ...d, missed: [], rested: [] })) : days,
         notYet,
         restingToday,
         milestones,
@@ -1581,7 +1584,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
     const dayBefore = addDaysIso(today, -2);
     const dayAfter = addDaysIso(today, 2);
     const [{ data: group }, { data: members }, { data: nearCheckIns }, { data: nearCovered }] = await Promise.all([
-      supabase.from("groups").select("name, frequency, days_per_week, is_public").eq("id", groupId).maybeSingle(),
+      supabase.from("groups").select("name, frequency, days_per_week, is_public, owner_id").eq("id", groupId).maybeSingle(),
       supabase.from("group_members").select("user_id, groups!inner(ended_at)").is("groups.ended_at", null).eq("group_id", groupId),
       supabase
         .rpc('crew_checkin_status')
@@ -1609,7 +1612,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
       coveredBy.get(u)!.add((f as any).freeze_date as string);
     }
 
-    const memberIds = (members ?? []).map((m: any) => m.user_id as string);
+    const memberIds = (members ?? []).filter(m => crewParticipant(group?.is_public === true, group?.owner_id, m.user_id)).map((m) => m.user_id as string);
     const { data: profs } = memberIds.length
       ? await supabase
           .from("profiles")

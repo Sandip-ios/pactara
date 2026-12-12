@@ -131,6 +131,22 @@ describe("feed days", () => {
     expect(days[2]?.entries.filter((e) => e.kind === "checkins")).toHaveLength(2);
   });
 
+  it("public crew days keep real check-ins and posts while removing all pending and quiet entries", () => {
+    const items = [checkIn("check", "m", today), missed("miss", "g", "2026-11-21"), rested("rest", "b", "2026-11-21"), post("thought", "b", today, [{ kind: "thought", id: "t", text: "Hello", photoUrl: null, at: `${today}T13:00:00Z` }])];
+    const metadata = meta({ notYet: [{ userId: "g", closesAt: "later", nudgedAt: null }], restingToday: ["b"], milestones: [{ id: "badge", userId: "m", streakDays: 3, localDate: today, postId: "check" }] });
+    const publicDays = buildFeedDays(items, metadata, today, { publicCrew: true });
+    expect(publicDays.map(d => d.date)).toEqual([today]);
+    expect(publicDays.flatMap(d => d.entries.map(e => e.kind))).toEqual(["update", "checkins"]);
+    expect(buildFeedDays(items, metadata, today).flatMap(d => d.entries.map(e => e.kind))).toEqual(expect.arrayContaining(["quiet", "not_yet", "rested", "milestone", "checkins", "update"]));
+  });
+
+  it("keeps a public day containing only a real social post after removing its quiet row", () => {
+    const days = buildFeedDays([rested("rest", "b", "2026-11-21")], meta(), today, { publicCrew: true, postDates: ["2026-11-21"] });
+    expect(days.map(d => d.date)).toEqual(["2026-11-21"]);
+    expect(days[0]?.entries).toEqual([]);
+    expect(buildFeedDays([rested("rest", "b", "2026-11-21")], meta(), today, { publicCrew: true })).toEqual([]);
+  });
+
   it("combines a past day's missed and rested people into one row, missed first", () => {
     const days = buildFeedDays(
       [

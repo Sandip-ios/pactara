@@ -59,8 +59,8 @@ function MemberColumn({
         isYou={member.isYou}
         className="relative block rounded-full p-[3px] active:opacity-80"
       >
-        <span className="sr-only">{`${member.isYou ? "Your" : `${member.firstName}'s`} profile, ${ringLabel[member.status]}`}</span>
-        <span className="absolute inset-0 rounded-full" style={ringStyle(member.status)} aria-hidden />
+        <span className="sr-only">{`${member.isYou ? "Your" : `${member.firstName}'s`} profile${isPublic && member.status !== "done" ? "" : `, ${ringLabel[member.status]}`}`}</span>
+        {(!isPublic || member.status === "done") && <span className="absolute inset-0 rounded-full" style={ringStyle(member.status)} aria-hidden />}
         <span
           className={`relative m-[2px] flex items-center justify-center overflow-hidden rounded-full font-bold text-white ${
             compact ? "h-12 w-12 text-[17px]" : "h-16 w-16 text-[22px]"
@@ -70,7 +70,7 @@ function MemberColumn({
         >
           <MemberPhoto src={member.avatarUrl} name={member.name || "U"} />
         </span>
-        {member.status === "working_out" && (
+        {!isPublic && member.status === "working_out" && (
           <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white" aria-hidden>
             <LiveDot size={8} />
           </span>
@@ -89,7 +89,7 @@ function MemberColumn({
           ))}
         </span>
       )}
-      <div className="flex h-8 items-center justify-center">
+      {(!isPublic || member.status === "done") && <div className="flex h-8 items-center justify-center">
         {member.status === "done" ? (
           <span className="flex items-center gap-1 text-[12px] font-semibold" style={{ color: "#15803D" }}>
             <Check size={14} strokeWidth={3} />
@@ -115,7 +115,7 @@ function MemberColumn({
             initialSent={member.nudgedToday}
           />
         ) : null}
-      </div>
+      </div>}
     </li>
   );
 }
@@ -180,7 +180,6 @@ export function CrewToday({
       <section className="mx-4 mt-4 rounded-[20px] bg-white p-4 shadow-sm" aria-label={title}>
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[16px] font-bold text-neutral-900">{title}</h2>
-          <span className="text-[13px] text-neutral-500">Day closes 11:59 pm your time</span>
         </div>
         <ul className="mt-4 grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
           {me && <MemberColumn member={me} groupId={groupId} compact={false} isPublic />}

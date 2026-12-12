@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { durationForEndDate, isIsoDay } from "@/lib/pact-end-date";
 import { addDaysIso, bestStreak, currentStreak, localDateIn } from "@/lib/streak-rules";
+import { crewParticipant } from "@/lib/public-crew";
 
 async function getUserTimezone(supabase: SupabaseClient, userId: string): Promise<string> {
   const { data } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
@@ -50,7 +51,7 @@ export const getGroupPreview = createServerFn({ method: "GET" })
       .order("joined_at", { ascending: true });
     if (mErr) throw new Error(mErr.message);
 
-    const memberIds = (members ?? []).map((m) => m.user_id);
+    const memberIds = (members ?? []).filter(m => crewParticipant(group.is_public === true, group.owner_id, m.user_id)).map((m) => m.user_id);
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
       .select("id, name, avatar_color, avatar_url")
@@ -76,7 +77,7 @@ export const getGroupPreview = createServerFn({ method: "GET" })
       }),
     );
 
-    const inviter = signed.find((s) => s.id === group.owner_id) ?? signed[0] ?? null;
+    const inviter = group.is_public ? null : signed.find((s) => s.id === group.owner_id) ?? signed[0] ?? null;
 
     return {
       id: group.id,
@@ -216,16 +217,18 @@ export const getMyGroupStatus = createServerFn({ method: "GET" })
 
     const { data: group, error: gErr } = await supabase
       .from("groups")
-      .select("id, name, emoji, created_at").is("ended_at", null)
+      .select("id, name, emoji, created_at, is_public, owner_id").is("ended_at", null)
       .eq("id", membership.group_id)
       .maybeSingle();
 
     if (gErr) throw new Error(gErr.message);
 
-    const { count, error: cErr } = await supabase
+    let countQuery = supabase
       .from("group_members")
       .select("id, groups!inner(ended_at)", { count: "exact", head: true }).is("groups.ended_at", null)
       .eq("group_id", membership.group_id);
+    if (group?.is_public) countQuery = countQuery.neq("user_id", group.owner_id);
+    const { count, error: cErr } = await countQuery;
     if (cErr) throw new Error(cErr.message);
 
     return {
@@ -308,7 +311,7 @@ export const listMyGroups = createServerFn({ method: "GET" })
     const groupIds = memberships.map((m) => m.group_id);
     const { data: groups, error: gErr } = await supabase
       .from("groups")
-      .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week").is("ended_at", null)
+      .select("id, name, emoji, goal, owner_id, created_at, duration_days, start_date, frequency, days_per_week, is_public").is("ended_at", null)
       .in("id", groupIds);
     if (gErr) throw new Error(gErr.message);
 
@@ -350,7 +353,7 @@ export const listMyGroups = createServerFn({ method: "GET" })
 
     const out = (groups ?? []).map((g) => {
       const members = (allMembers ?? [])
-        .filter((m) => m.group_id === g.id)
+        .filter((m) => m.group_id === g.id && crewParticipant(g.is_public === true, g.owner_id, m.user_id))
         .sort((a, b) => new Date(a.joined_at as string).getTime() - new Date(b.joined_at as string).getTime())
         .map((m) => {
           const p = profileById.get(m.user_id);
@@ -662,6 +665,8 @@ export const getPendingCheckIns = createServerFn({ method: "GET" })
 
     if (!membership) return { groupId: null, pending: [], iCheckedIn: false };
 
+    const { data: group } = await supabase.from("groups").select("is_public").eq("id", membership.group_id).maybeSingle();
+
 
     const today = localDateFor(await getUserTimezone(supabase, userId));
 
@@ -676,7 +681,7 @@ export const getPendingCheckIns = createServerFn({ method: "GET" })
 
     const checkedInIds = new Set((checkins ?? []).map((c) => c.user_id));
     const memberIds = (members ?? []).map((m) => m.user_id);
-    const pendingIds = memberIds.filter((id) => !checkedInIds.has(id));
+    const pendingIds = group?.is_public ? [] : memberIds.filter((id) => !checkedInIds.has(id));
 
     const { data: profiles } = await supabase
       .from("profiles")
@@ -790,7 +795,8 @@ export const getGroupMemberStreaks = createServerFn({ method: "GET" })
       .select("user_id, joined_at, personal_goal, groups!inner(ended_at)").is("groups.ended_at", null)
       .eq("group_id", groupId)
       .order("joined_at", { ascending: true });
-    const memberIds = (members ?? []).map((m) => m.user_id as string);
+    const { data: group } = await supabase.from("groups").select("is_public, owner_id").eq("id", groupId).maybeSingle();
+    const memberIds = (members ?? []).filter(m => crewParticipant(group?.is_public === true, group?.owner_id, m.user_id)).map((m) => m.user_id as string);
     if (memberIds.length === 0) return { members: [] };
 
     const goalByUser = new Map(

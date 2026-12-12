@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ChatPlanCard } from "@/lib/plan-share";
 import { visibleTo } from './safety-rules';
+import { crewParticipant } from './public-crew';
 
 export const getUnreadChatCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -63,7 +64,7 @@ export const getGroupChat = createServerFn({ method: "GET" })
 
     const { data: group, error: gErr } = await supabase
       .from("groups")
-      .select("id, name, emoji").is("ended_at", null)
+      .select("id, name, emoji, is_public, owner_id").is("ended_at", null)
       .eq("id", data.groupId)
       .maybeSingle();
     if (gErr) throw new Error(gErr.message);
@@ -136,7 +137,7 @@ export const getGroupChat = createServerFn({ method: "GET" })
       .select("user_id, joined_at, groups!inner(ended_at)").is("groups.ended_at", null)
       .eq("group_id", data.groupId)
       .order("joined_at", { ascending: true });
-    const memberIds = (memberRows ?? []).map((m) => m.user_id);
+    const memberIds = (memberRows ?? []).filter(m => crewParticipant(group.is_public === true, group.owner_id, m.user_id)).map((m) => m.user_id);
 
     const userIds = Array.from(
       new Set([...(messages ?? []).map((m) => m.user_id), ...memberIds]),

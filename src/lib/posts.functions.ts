@@ -7,6 +7,7 @@ import type { TaggablePerson } from "./post-tags";
 import { isUnder18 } from "./redesign-profile";
 import { signAvatarThumbs } from "./media-urls";
 import { stabilizeSignedUrls } from "./stable-urls";
+import { crewParticipant } from "./public-crew";
 import type { PostComment } from "./daily-posts.functions";
 import type { PostItemInput, PostWorkout, PostWorkoutChoice, PostWorkoutMove, SocialPostView } from "./social-post-types";
 
@@ -23,11 +24,17 @@ const firstName = (name: string | null | undefined) => (name ?? "").trim().split
 async function myCrews(supabase: SupabaseClient, userId: string) {
   const { data } = await supabase
     .from("group_members")
-    .select("group_id, joined_at, groups!inner(id, name, ended_at, group_members(count))")
+    .select("group_id, joined_at, groups!inner(id, name, ended_at, is_public, owner_id, group_members(count))")
     .eq("user_id", userId)
     .is("groups.ended_at", null)
     .order("joined_at", { ascending: true });
-  return ((data ?? []) as unknown as { group_id: string; groups: { name: string; group_members: { count: number }[] } }[]).map((r) => ({ id: r.group_id, name: r.groups.name, members: r.groups.group_members?.[0]?.count ?? 0 }));
+  const rows = (data ?? []) as unknown as { group_id: string; groups: { name: string; is_public: boolean; owner_id: string; group_members: { count: number }[] } }[];
+  const publicRows = rows.filter(r => r.groups.is_public);
+  const { data: ownerMemberships } = publicRows.length ? await supabase.from("group_members").select("group_id,user_id").in("group_id", publicRows.map(r => r.group_id)).in("user_id", [...new Set(publicRows.map(r => r.groups.owner_id))]) : { data: [] };
+  return rows.map(r => {
+    const ownerPresent = ownerMemberships?.some(m => m.group_id === r.group_id && m.user_id === r.groups.owner_id) === true;
+    return { id: r.group_id, name: r.groups.name, members: Math.max(0, (r.groups.group_members[0]?.count ?? 0) - (ownerPresent && !crewParticipant(r.groups.is_public, r.groups.owner_id, r.groups.owner_id) ? 1 : 0)) };
+  });
 }
 
 async function exerciseMap(supabase: SupabaseClient, ids: string[]) {
@@ -275,10 +282,14 @@ export const getCrewSocialPosts = createServerFn({ method: "GET" })
   .inputValidator((input: { groupId: string; since: string }) => ({ groupId: String(input.groupId), since: String(input.since) }))
   .handler(async ({ context, data }) => {
     const supabase = sb(context.supabase);
+    const { data: group, error: groupError } = await supabase.from("groups").select("is_public, owner_id").eq("id", data.groupId).single();
+    if (groupError) throw new Error(groupError.message);
     const { data: links } = await supabase.from("social_post_crews").select("post_id").eq("group_id", data.groupId).limit(500);
     const ids = ((links ?? []) as Row[]).map((l) => l["post_id"] as string);
     if (!ids.length) return [];
-    const { data: rows } = await supabase.from("social_posts").select("*").in("id", ids).eq("status", "live").neq("audience", "only_me").gte("created_at", data.since).order("created_at", { ascending: false }).limit(100);
+    let query = supabase.from("social_posts").select("*").in("id", ids).eq("status", "live").neq("audience", "only_me").gte("created_at", data.since);
+    if (group.is_public) query = query.neq("user_id", group.owner_id);
+    const { data: rows } = await query.order("created_at", { ascending: false }).limit(100);
     return stabilizeSignedUrls(await (await import("./social-post-load.server")).loadSocialPostsForViewer(supabase, context.userId, (rows ?? []) as Row[]));
   });
 

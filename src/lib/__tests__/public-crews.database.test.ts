@@ -72,4 +72,29 @@ describe.skipIf(!process.env['SUPABASE_SERVICE_ROLE_KEY'])('join_public_crew', (
     const row = await admin(`/rest/v1/groups?id=eq.${priv}&select=is_public`);
     expect(row.data[0].is_public).toBe(false);
   });
+
+  it('public status and Home count only participants, private status still includes the owner and owner management stays writable', async () => {
+    const owner = await account(), member = await account();
+    const pub = await crew(owner.id, true), priv = await crew(owner.id, false);
+    for (const groupId of [pub, priv]) {
+      for (const userId of [owner.id, member.id]) {
+        const existing = await admin(`/rest/v1/group_members?group_id=eq.${groupId}&user_id=eq.${userId}&select=id`);
+        if (!existing.data.length) expect((await admin('/rest/v1/group_members', 'POST', { group_id: groupId, user_id: userId })).ok).toBe(true);
+        expect((await admin('/rest/v1/check_ins', 'POST', { group_id: groupId, user_id: userId, checkin_date: '2026-12-12', activity: 'workout' })).ok).toBe(true);
+      }
+    }
+    const status = await call('/rest/v1/rpc/crew_checkin_status', member.token, 'POST', {});
+    expect(status.ok).toBe(true);
+    expect(status.data.filter((r: { group_id: string }) => r.group_id === pub).map((r: { user_id: string }) => r.user_id)).toEqual([member.id]);
+    expect(status.data.filter((r: { group_id: string }) => r.group_id === priv).map((r: { user_id: string }) => r.user_id).sort()).toEqual([owner.id, member.id].sort());
+    expect((await admin(`/rest/v1/profiles?id=eq.${member.id}`, 'PATCH', { new_version_enabled: true, app_version: 'new' })).ok).toBe(true);
+    const home = await call('/rest/v1/rpc/get_new_home_refs', member.token, 'POST', { _tab: 'following' });
+    expect(home.ok).toBe(true);
+    const publicRefs = home.data.filter((r: { group_id: string }) => r.group_id === pub);
+    expect(publicRefs.length).toBeGreaterThan(0);
+    expect(publicRefs.flatMap((r: { crews: { group_id: string; members: number }[] }) => r.crews).find((r: { group_id: string }) => r.group_id === pub)?.members).toBe(1);
+    const changed = await call(`/rest/v1/groups?id=eq.${pub}`, owner.token, 'PATCH', { name: 'Public owner still manages' });
+    expect(changed.ok).toBe(true);
+    expect(changed.data[0].name).toBe('Public owner still manages');
+  });
 });

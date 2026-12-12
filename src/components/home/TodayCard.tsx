@@ -111,7 +111,6 @@ export function TodayCard({
         <h2 className="text-pretty text-[20px] font-extrabold leading-tight text-neutral-900">
           {todayHeadline({ inCount, dueCount, solo, checkedIn: false, isPublic })}
         </h2>
-        {isPublic && <p className="-mt-2 text-[14px] text-neutral-500">{publicTodayLine(false, streak)}</p>}
         <button
           type="button"
           onClick={goToCheckIn}

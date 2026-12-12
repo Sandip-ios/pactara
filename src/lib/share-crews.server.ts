@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderCrewsForShare, type ShareCrew } from "@/lib/workout-share";
+import { crewParticipant } from "./public-crew";
 
 /**
  * The crews a member can send something to from a Share panel, most recent
@@ -11,7 +12,7 @@ export async function loadShareCrews(supabase: SupabaseClient, userId: string): 
   const groupIds = (mine ?? []).map((m) => m.group_id as string);
   if (!groupIds.length) return [];
   const [{ data: groups }, { data: members }, lastRows] = await Promise.all([
-    supabase.from("groups").select("id, name, emoji").is("ended_at", null).in("id", groupIds),
+    supabase.from("groups").select("id, name, emoji, is_public, owner_id").is("ended_at", null).in("id", groupIds),
     supabase.from("group_members").select("group_id, user_id, joined_at, groups!inner(ended_at)").is("groups.ended_at", null).in("group_id", groupIds).order("joined_at", { ascending: true }),
     Promise.all(
       groupIds.map(async (gid) => {
@@ -50,7 +51,7 @@ export async function loadShareCrews(supabase: SupabaseClient, userId: string): 
   const last = new Map(lastRows);
   const joined = new Map((mine ?? []).map((m) => [m.group_id as string, m.joined_at as string]));
   const rows = (groups ?? []).map((g) => {
-    const inGroup = (members ?? []).filter((m) => m.group_id === g.id);
+    const inGroup = (members ?? []).filter((m) => m.group_id === g.id && crewParticipant(g.is_public === true, g.owner_id, m.user_id));
     const others = inGroup.filter((m) => m.user_id !== userId).flatMap((m) => profile.get(m.user_id as string) ?? []);
     return {
       id: g.id as string,

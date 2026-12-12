@@ -196,9 +196,9 @@ export function FeedList({
   socialPosts?: SocialPostView[];
 }) {
   const redesign = variant === "redesign";
-  const days = useMemo(() => buildFeedDays(items ?? [], meta, localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone), { split: variant === "redesign" }), [items, meta, variant]);
-  const me = meta?.members.find((m) => m.isMe) ?? null;
   const crewPosts = redesign ? socialPosts ?? [] : [];
+  const days = useMemo(() => buildFeedDays(items ?? [], meta, localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone), { split: variant === "redesign", publicCrew, postDates: socialPosts?.map(p => new Date(p.createdAt).toLocaleDateString("en-CA")) }), [items, meta, variant, publicCrew, socialPosts]);
+  const me = meta?.members.find((m) => m.isMe) ?? null;
   const hasPosts = crewPosts.length > 0 || days.some((d) => d.entries.some((e) => e.kind === "checkins" || e.kind === "update"));
   const viewerToday = meta?.viewerToday;
   const feedGroupId = groupId ?? items?.[0]?.groupId ?? "";

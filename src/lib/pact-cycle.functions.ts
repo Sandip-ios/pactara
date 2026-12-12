@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { daysShownUp, isPactDone, longestCrewRun, newPactPush, pactLastDay } from "@/lib/pact-cycle";
 import { activityOpenUrl } from "./activity-deeplink";
+import { crewParticipant } from "./public-crew";
 
 const groupInput = z.object({ groupId: z.string().uuid() });
 
@@ -31,11 +32,12 @@ export const getPactStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<PactStatus | null> => {
     const { supabase, userId } = context;
     const [{ data: g }, { data: profile }, { data: members }] = await Promise.all([
-      supabase.from("groups").select("id, owner_id, start_date, created_at, duration_days, days_per_week, frequency, previous_start_date, previous_duration_days").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
+      supabase.from("groups").select("id, owner_id, is_public, start_date, created_at, duration_days, days_per_week, frequency, previous_start_date, previous_duration_days").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
       supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle(),
       supabase.from("group_members").select("user_id, joined_at").eq("group_id", data.groupId),
     ]);
     if (!g || !(members ?? []).some((m) => m.user_id === userId)) return null;
+    const participants = (members ?? []).filter(m => crewParticipant(g.is_public === true, g.owner_id, m.user_id));
     const tz = (profile?.timezone as string | null) ?? "UTC";
     const today = localDateFor(tz);
     const start = (g.start_date as string | null) ?? localDateFor(tz, new Date(g.created_at as string));
@@ -55,13 +57,13 @@ export const getPactStatus = createServerFn({ method: "GET" })
     }
     const shown: Record<string, number> = {};
     let together = 0;
-    for (const m of members ?? []) {
+    for (const m of participants) {
       const n = daysShownUp(byUser.get(m.user_id as string) ?? [], start, duration);
       shown[m.user_id as string] = n;
       together += n;
     }
     const longest = longestCrewRun(
-      (members ?? []).map((m) => ({ joinedOn: String(m.joined_at).slice(0, 10), days: byUser.get(m.user_id as string) ?? new Set<string>() })),
+      participants.map((m) => ({ joinedOn: String(m.joined_at).slice(0, 10), days: byUser.get(m.user_id as string) ?? new Set<string>() })),
       start,
       duration,
     );

@@ -1,3 +1,8 @@
+# Public crew participant and Posts fixes
+- [x] Hide pending/nudge and quiet status-only feed entries for public crews only, including classic/new Home, crew and profile nudge surfaces. Real social-post-only days remain visible.
+- [x] Exclude the public owner from rosters, counts, discovery/previews, share/chat/settings avatars, Today, celebration, profile switchers and feed reads; preserve stored ownership/membership authorization. Schema-only 0184 aligns status RPCs and Home counts; original generated types restored from origin/main.
+- [x] Real signed-in 390px public Posts contains only the member's check-in, header says 1 member and Today says 0 checked in despite owner's check-in; private Posts retains owner, Nudge and missed/rested summary. All temporary users, crews, content and subscription removed; no seed, production data or QA-file changes. Final related suite: 233 pass across 19 files; full suite: 2450 pass, 14 pre-existing word-filter failures (draft has 0 configured blocked terms). Preview typecheck/build clean; not published.
+
 # Crews tabs redesign (new version only)
 - [x] Build session tabs, cover/face rows, public carousel, private rows and both See all pages.
 - [x] Real signed-in 390px single/multiple public, five-private cap, See all, Full last, private Requested, public Join and own-list readback, session return and member exclusion verified; 500px has no page overflow. Temporary crews/members/requests cleaned. Full suite: 2360 pass, 14 pre-existing word-filter failures with no configured blocked terms; preview validation clean. Post unread line omitted: only chat unread exists. No migrations, seed/type changes or publishing.

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { activityOpenUrl } from "./activity-deeplink";
+import { crewParticipant } from "./public-crew";
 
 export const DEFAULT_PACT_LINES = [
   "I'll tell my group what I'm doing each day.",
@@ -43,7 +44,7 @@ export const getPact = createServerFn({ method: "GET" })
 
     const { data: group, error: gErr } = await supabaseAdmin
       .from("groups")
-      .select("id, name, emoji, goal, duration_days, frequency, days_per_week, owner_id, start_date, pact_promise, kind").is("ended_at", null)
+      .select("id, name, emoji, goal, duration_days, frequency, days_per_week, owner_id, start_date, pact_promise, kind, is_public").is("ended_at", null)
       .eq("id", data.groupId)
       .maybeSingle();
     if (gErr) throw new Error(gErr.message);
@@ -70,7 +71,7 @@ export const getPact = createServerFn({ method: "GET" })
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
 
     const list: PactMember[] = await Promise.all(
-      rows.map(async (m) => {
+      rows.filter(m => crewParticipant(group.is_public === true, group.owner_id, m.user_id)).map(async (m) => {
         const p = byId.get(m.user_id) as
           | { name?: string | null; avatar_color?: string | null; avatar_url?: string | null }
           | undefined;

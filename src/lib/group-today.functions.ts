@@ -8,6 +8,7 @@ import { memberOwnToday } from "@/lib/group-today-view";
 import type { NudgeResult } from "@/lib/nudge-rules";
 import { daysShownUp, pactLastDay, pactPhase, type PactPhase } from "@/lib/pact-cycle";
 import { loadOwnPactWindowCheckIns } from "@/lib/pact-window-checkins.server";
+import { crewParticipant } from "@/lib/public-crew";
 
 /**
  * Daily accountability status for the Groups tab.
@@ -255,7 +256,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
       const dayNumber = Math.min(duration, Math.max(1, daysSinceStart + 1));
 
       const roster = allMembers
-        .filter((m) => m.group_id === gid)
+        .filter((m) => m.group_id === gid && crewParticipant(g.is_public === true, g.owner_id, m.user_id))
         .sort(
           (a, b) =>
             new Date(a.joined_at as string).getTime() - new Date(b.joined_at as string).getTime(),

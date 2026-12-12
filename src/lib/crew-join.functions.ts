@@ -28,9 +28,11 @@ export const getCrewJoinOverview = createServerFn({ method: "GET" }).middleware(
 export const getCrewJoinRequests = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator(input => crewIdInput.parse(input)).handler(async ({ data, context }) => {
   const { data: group } = await context.supabase.from("groups").select("id,name,owner_id,is_public").eq("id",data.groupId).is("ended_at",null).maybeSingle();
   if (!group || group.owner_id !== context.userId) throw new Error("Only the person who runs this crew can see requests");
+  let countQuery = context.supabase.from("group_members").select("id",{count:"exact",head:true}).eq("group_id",group.id);
+  if (group.is_public) countQuery = countQuery.neq("user_id", group.owner_id);
   const [{ data: rows, error }, { count }] = await Promise.all([
     context.supabase.from("crew_join_requests").select("id,requester_id,created_at,status").eq("group_id",group.id).eq("status","pending").gt("created_at",new Date(Date.now()-14*86400000).toISOString()).order("created_at"),
-    context.supabase.from("group_members").select("id",{count:"exact",head:true}).eq("group_id",group.id),
+    countQuery,
   ]);
   if (error) throw new Error("Couldn't load requests");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

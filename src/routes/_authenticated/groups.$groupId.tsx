@@ -170,7 +170,7 @@ function GroupDetailPage() {
         {tab === "today" ? (
            <TodayTab group={group} displayName={displayName} onCheer={setCheerSessionId} />
         ) : (
-          <ActivityTab groupId={group.id} solo={crewIsSolo(group) || relation?.kind === "solo"} />
+          <ActivityTab groupId={group.id} publicCrew={group.isPublic} solo={crewIsSolo(group) || relation?.kind === "solo"} />
         )}
       </PullToRefresh>
 
@@ -212,7 +212,7 @@ function TodayTab({ group, displayName, onCheer }: { group: GroupToday; displayN
 
   // Celebrate once per group per day when the final member checks in.
   useEffect(() => {
-    if (!allDone) return;
+    if (!allDone || group.isPublic) return;
     const key = `group-celebrated:${group.id}:${new Date().toDateString()}`;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -221,13 +221,17 @@ function TodayTab({ group, displayName, onCheer }: { group: GroupToday; displayN
       // storage unavailable — still celebrate
     }
     setConfetti(true);
-  }, [allDone, group.id]);
+  }, [allDone, group.id, group.isPublic]);
 
   return (
     <div className="pt-4">
       {confetti && <ConfettiBurst onDone={() => setConfetti(false)} />}
 
-      {allDone ? (
+      {group.isPublic ? (
+        <div className="mx-4 rounded-3xl bg-white px-5 py-5 shadow-sm">
+          <div className="text-[28px] font-black leading-none">{counts.done} checked in today</div>
+        </div>
+      ) : allDone ? (
         <div
           className="mx-4 rounded-3xl px-6 py-7 text-center text-white"
           style={{
@@ -279,7 +283,7 @@ function TodayTab({ group, displayName, onCheer }: { group: GroupToday; displayN
       </div>
 
       <div className="mx-4 rounded-3xl bg-white shadow-sm divide-y divide-neutral-100 overflow-hidden">
-        {group.members.map((m) => (
+        {group.members.filter(m => !group.isPublic || crewPageStatus(m) === "done").map((m) => (
           <MemberStatusRow key={m.userId} groupId={group.id} member={m} onCheer={onCheer} />
         ))}
       </div>
@@ -365,7 +369,7 @@ function MemberStatusRow({
   );
 }
 
-function ActivityTab({ groupId, solo }: { groupId: string; solo: boolean }) {
+function ActivityTab({ groupId, solo, publicCrew }: { groupId: string; solo: boolean; publicCrew: boolean }) {
   const groupFeed = useGroupFeed(groupId, { staleTime: 30_000 });
 
   // Same day-by-day feed as Home, for this one group.
@@ -378,6 +382,7 @@ function ActivityTab({ groupId, solo }: { groupId: string; solo: boolean }) {
         refreshFailed={groupFeed.refreshFailed}
         onRetry={() => void groupFeed.refetch()}
         groupId={groupId}
+        publicCrew={publicCrew}
         solo={solo}
         hasMore={groupFeed.hasMore}
         loadingMore={groupFeed.loadingMore}

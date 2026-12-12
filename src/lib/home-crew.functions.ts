@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { WORKOUT_SESSION_TTL_MS } from "@/lib/workouts.functions";
 import { signAvatarThumbs } from "@/lib/media-urls";
+import { crewParticipant } from "@/lib/public-crew";
 import {
   addDaysIso,
   currentStreak,
@@ -111,7 +112,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const [{ data: group }, { data: roster }, { data: me }] = await Promise.all([
       supabase
         .from("groups")
-        .select("id, created_at, duration_days, start_date, frequency, days_per_week, is_public, kind").is("ended_at", null)
+        .select("id, owner_id, created_at, duration_days, start_date, frequency, days_per_week, is_public, kind").is("ended_at", null)
         .eq("id", groupId)
         .maybeSingle(),
       supabase
@@ -132,7 +133,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
     const weekWindowStart = addDaysIso(weekStartIso(today), -1);
 
     // Public crews never load every member's week: only you, plus a bounded "today" read below.
-    const rosterIds = (roster ?? []).map((m) => m.user_id as string);
+    const rosterIds = (roster ?? []).map((m) => m.user_id as string).filter(id => crewParticipant(groupIsPublic, group.owner_id, id));
     const memberIds = groupIsPublic ? rosterIds.filter((id) => id === userId) : rosterIds;
     const safeIds = memberIds.length ? memberIds : ["00000000-0000-0000-0000-000000000000"];
 
@@ -262,7 +263,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         weekLabel: weekDotsLabel(week.workouts, week.restDays, week.missedDays),
         streak: currentStreak(kept, memberToday),
         nudgedToday: nudged.has(uid),
-        nudgeAllowed: !blocked.has(uid),
+        nudgeAllowed: !groupIsPublic && !blocked.has(uid),
       };
     });
 
@@ -304,6 +305,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         .rpc("crew_checkin_status")
         .select("user_id, activity, created_at, checkin_date")
         .eq("group_id", groupId)
+        .neq("user_id", group.owner_id)
         .gte("checkin_date", addDaysIso(today, -1))
         .lte("checkin_date", addDaysIso(today, 1))
         .order("created_at", { ascending: false })

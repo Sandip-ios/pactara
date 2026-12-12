@@ -7,6 +7,7 @@
  */
 import type { FeedItem, FeedMember, FeedMeta, GroupFeedPage, TimelineNode } from "@/lib/daily-posts.functions";
 import { dayHeaderLabel, feedDayKey, type DayStat } from "@/lib/feed-view";
+import { crewFeedEntryAllowed } from "@/lib/public-crew";
 
 export type CheckInNode = Extract<TimelineNode, { kind: "check_in" }>;
 export type UpdateNode = Extract<TimelineNode, { kind: "thought" | "ritual" }>;
@@ -53,7 +54,7 @@ const orderPeople = (people: FeedMember[]) =>
   [...people].sort((a, b) => Number(a.isMe) - Number(b.isMe) || a.firstName.localeCompare(b.firstName));
 
 /** `split`: the new version gives every check-in its own card. Classic keeps one card per member per day. */
-export function buildFeedDays(items: FeedItem[], meta: FeedMeta | null | undefined, fallbackToday: string, opts: { split?: boolean } = {}): FeedDay[] {
+export function buildFeedDays(items: FeedItem[], meta: FeedMeta | null | undefined, fallbackToday: string, opts: { split?: boolean; publicCrew?: boolean; postDates?: string[] } = {}): FeedDay[] {
   const viewerToday = meta?.viewerToday ?? fallbackToday;
   const members = new Map((meta?.members ?? []).map((m) => [m.userId, m]));
   // Today's rest rows, one per person, from their post or from the crew's rest days.
@@ -153,8 +154,11 @@ export function buildFeedDays(items: FeedItem[], meta: FeedMeta | null | undefin
     });
   }
 
+  const postDays = new Set(opts.publicCrew ? (opts.postDates ?? []).map(date => feedDayKey(date, viewerToday)) : []);
+  for (const date of postDays) dayFor(date);
   return Array.from(byDay.entries())
-    .filter(([, d]) => d.entries.length > 0)
+    .map(([date, d]) => [date, { ...d, entries: d.entries.filter((e) => crewFeedEntryAllowed(opts.publicCrew === true, e.kind)) }] as const)
+    .filter(([date, d]) => d.entries.length > 0 || postDays.has(date))
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([date, d]) => ({
       date,

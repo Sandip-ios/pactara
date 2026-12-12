@@ -3,6 +3,7 @@ import { setTodayResumeVisible } from "@/lib/today-resume";
 import { ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell, Moon, Snowflake, Users, Utensils } from "lucide-react";
 import type { TodayCrewInput, TodayMealInput, TodayPlanInput, TodaySelection } from "@/lib/home-today";
 import { coverThumb } from "@/lib/plan-filters";
+import { crewCheckInCountLabel } from "@/lib/public-crew";
 
 const PURPLE = "#7C3AED";
 const LIGHT_PURPLE = "#EDE4FF";
@@ -180,10 +181,10 @@ export function NewTodayCard({
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--new-soft)] text-[var(--new-purple)]"><Users size={21} /></span>
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-[14px] font-bold leading-[1.25]">
-              <span>{single ? `${first.name} · ${first.checkedInCount} of ${first.dueCount} checked in${first.lastDay ? " · last day today" : ""}` : `Your ${crews.length} crews`}</span>
+              <span>{single ? `${first.name} · ${crewCheckInCountLabel(first.isPublic === true, first.checkedInCount, first.dueCount)}${first.lastDay ? " · last day today" : ""}` : `Your ${crews.length} crews`}</span>
               {expandable && (open ? <ChevronUp size={16} color={CHEVRON} /> : <ChevronDown size={16} color={CHEVRON} />)}
             </span>
-            <span className="mt-0.5 block text-[12px] text-[var(--new-muted)]">Not checked in yet</span>
+            {crews.some(crew => !crew.isPublic) && <span className="mt-0.5 block text-[12px] text-[var(--new-muted)]">Not checked in yet</span>}
           </span>
         </button>
         {checkInButton()}
@@ -192,7 +193,7 @@ export function NewTodayCard({
   } else {
     let line = "";
     if (planDoneLine) line = "Checked in today · plan done";
-    else if (selection.crew === "single-checked") line = `Checked in today · ${first.name} ${first.checkedInCount} of ${first.dueCount}${first.lastDay ? " · last day today" : ""}`;
+    else if (selection.crew === "single-checked") line = first.isPublic ? `${first.name} · ${crewCheckInCountLabel(true, first.checkedInCount, first.dueCount)}` : `Checked in today · ${first.name} ${first.checkedInCount} of ${first.dueCount}${first.lastDay ? " · last day today" : ""}`;
     else if (selection.crew === "multi-partial") line = `Checked in to ${selection.checkedInCrewIds.length} of ${crews.length} crews`;
     else if (selection.crew === "multi-all-checked") line = `Checked in today · all ${crews.length} crews`;
     else line = selection.cover === "freeze" ? "Freeze used · no check-in needed" : "Rest day · no check-in needed";
@@ -235,13 +236,13 @@ export function NewTodayCard({
         <div className="rounded-[14px] bg-[#F7F5F2] px-3">
           <ul>
             {crews.map((crew) => {
-              const missing = selection.crew === "multi-partial" && selection.missingCrewIds.includes(crew.id);
+              const missing = !crew.isPublic && selection.crew === "multi-partial" && selection.missingCrewIds.includes(crew.id);
               return (
                 <li key={crew.id} className="border-b border-[#EAE6E1] last:border-0">
                   <button type="button" onClick={() => onOpenCrew(crew.id)} className="flex min-h-11 w-full items-center gap-2 py-2 text-left">
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{crew.name}</span>
                     <span className={`shrink-0 text-[12px] ${missing ? "font-semibold" : ""}`} style={{ color: missing ? "#C2410C" : MUTED }}>
-                      {missing ? "Not checked in yet" : `${crew.checkedInCount} of ${crew.dueCount} checked in`}{crew.lastDay ? " · last day today" : ""}
+                      {missing ? "Not checked in yet" : crewCheckInCountLabel(crew.isPublic === true, crew.checkedInCount, crew.dueCount)}{crew.lastDay ? " · last day today" : ""}
                     </span>
                     <ChevronRight size={16} color={CHEVRON} className="shrink-0" />
                   </button>

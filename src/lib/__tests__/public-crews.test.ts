@@ -3,11 +3,33 @@ import { crewHasRoom, crewMemberLimit, decideInviteResolution, MAX_GROUP_MEMBERS
 import { filterDiscovery, listedInDiscovery, publicFirst, requestCanApprove, type DiscoveryCrew } from '../crew-join';
 import { shownInFindACrew } from '../crew-discovery-rules';
 import { crewAccessLabel } from '../crew-cover';
-import { crewMenuRules, crewPushAllowed, dayInLabel, publicTodayLine, recentCheckIns } from '../public-crew';
+import { crewCheckInCountLabel, crewFeedEntryAllowed, crewParticipant, crewMenuRules, crewPushAllowed, dayInLabel, publicTodayLine, recentCheckIns } from '../public-crew';
 import { pendingGoalGroup } from '../member-goal.functions';
 import { signupCrews, type SignupCrew } from '../signup-crews';
 
 const crew = (id: string, over: Partial<DiscoveryCrew> = {}): DiscoveryCrew => ({ id, name: id, about: null, memberCount: 3, limit: 8, isPublic: false, daysPerWeek: 5, crewStreak: 0, ownerFirstName: 'A', members: [], requestId: null, requested: false, isMember: false, ...over });
+
+describe('public crew participants and Posts', () => {
+  it('excludes only the public owner, leaving private owners and participants unchanged', () => {
+    const roster = ['pactara', 'celeste'];
+    expect(roster.filter(id => crewParticipant(true, 'pactara', id))).toEqual(['celeste']);
+    expect(roster.filter(id => crewParticipant(false, 'pactara', id))).toEqual(roster);
+    expect(crewParticipant(true, 'pactara', 'pactara')).toBe(false);
+  });
+  it('never allows a pending or nudge entry in public Posts', () => {
+    expect(crewFeedEntryAllowed(true, 'not_yet')).toBe(false);
+    expect(crewFeedEntryAllowed(false, 'not_yet')).toBe(true);
+  });
+  it('public Today shows attendance, not a due or pending participant count', () => {
+    expect(crewCheckInCountLabel(true, 1, 2)).toBe('1 checked in today');
+    expect(crewCheckInCountLabel(false, 1, 2)).toBe('1 of 2 checked in');
+  });
+  it('public Posts only allows check-ins and posts, preserving private status entries', () => {
+    const kinds = ['checkins', 'update', 'missed', 'rested', 'quiet', 'milestone'];
+    expect(kinds.filter(k => crewFeedEntryAllowed(true, k))).toEqual(['checkins', 'update']);
+    expect(kinds.filter(k => crewFeedEntryAllowed(false, k))).toEqual(kinds);
+  });
+});
 
 describe('member cap only applies to private crews', () => {
   it('private crews stop at the cap, public crews never do', () => {

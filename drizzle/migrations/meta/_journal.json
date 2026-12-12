@@ -1289,6 +1289,13 @@
       "when": 1797030824353,
       "tag": "0183_public_crew_activity_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1797036004455,
+      "tag": "0184_public_crew_participant_reads",
+      "breakpoints": true
     }
   ]
 }

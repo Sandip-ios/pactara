@@ -6,6 +6,7 @@ import { isVideoPath, signFeedMedia } from "./media-urls";
 import { bestStreak, currentStreak, localDateIn, pastDays, weekCounts, weeklyTarget, weeksOnGoal } from "./streak-rules";
 import { profileWeek, profileNudge } from './profile-view';
 import { profileStats } from './profile-tabs';
+import { crewParticipant } from './public-crew';
 
 // Streaks and day grids use the member's own local dates (profiles.timezone).
 export type ProfileMedia = {
@@ -83,7 +84,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const sharedIds = theirMemberships.map((m) => m.group_id as string);
     const { data: sharedGroups } = await supabase
       .from("groups")
-      .select("id, name, emoji, duration_days, start_date, created_at")
+      .select("id, name, emoji, duration_days, start_date, created_at, is_public, owner_id")
       .in("id", sharedIds);
 
     const { data: sharedMemberships } = await supabase
@@ -273,9 +274,11 @@ export const getMemberProfile = createServerFn({ method: "GET" })
             duration_days: number | null;
             start_date: string | null;
             created_at: string | null;
+            is_public: boolean;
+            owner_id: string;
           }) => {
             const groupMemberships = (sharedMemberships ?? []).filter(
-              (row) => row.group_id === g.id,
+              (row) => row.group_id === g.id && crewParticipant(g.is_public, g.owner_id, row.user_id),
             );
             return {
               id: g.id,

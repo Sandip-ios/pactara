@@ -330,7 +330,7 @@ function PublicToday({ group, home, items, onOpenMedia }: { group: GroupToday; h
             {extra > 0 && <span className="-ml-2.5 flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-white px-1.5 text-[13px] font-extrabold" style={{ background: "#EDE4FF", color: "#6D28D9" }}>+{extra}</span>}
           </div>
         )}
-        <p className="mt-3 text-[15px] leading-[1.45]" style={{ color: MUTED }}>{publicTodayLine(meDone, me?.streak ?? 0)}</p>
+        {meDone && <p className="mt-3 text-[15px] leading-[1.45]" style={{ color: MUTED }}>{publicTodayLine(true, me?.streak ?? 0)}</p>}
         {(me?.streak ?? 0) > 0 && (
           <span className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-extrabold" style={{ background: "#FFEDE0", color: "#9A3412" }}>
             <Flame size={16} style={{ color: "#EA580C" }} fill="#EA580C" aria-hidden />

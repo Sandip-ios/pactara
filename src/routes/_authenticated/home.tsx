@@ -780,6 +780,7 @@ function ClassicHomePage() {
         loadMoreFailed={groupFeed.loadMoreFailed}
         onLoadMore={groupFeed.loadMore}
         groupId={selectedGroupId}
+        publicCrew={crew?.isPublic === true}
         todayCounts={crew && crew.groupId === feedData?.items[0]?.groupId ? { inCount: crew.inCount, dueCount: crew.dueCount } : null}
         deepLinkPost={search.post}
         deepLinkComments={Boolean(search.comments)}
