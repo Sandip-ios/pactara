@@ -46,4 +46,3 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
-- Invite links (`/join/$groupId`) choose their screen in pure `src/lib/invite-route.ts`: new version opens `/crews/$groupId` or its preview; only hidden private crews keep the invite join, then goal, pact, crew page. Why: new-version members never land on classic screens.
