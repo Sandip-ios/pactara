@@ -69,3 +69,5 @@
 - Public crews never show join or pact Activity (`publicCrewActivityKindHidden`, read time) and never push pact signings; milestone rows carry `earned_badges.announced`, set by `announcedMilestone` (only the highest of a batch, never 1-day in public crews), and Activity/feed read only announced ones. Why: big open crews would flood Activity, and carried-over streaks emitted several badges at once.
 
 - Invite links (`/join/$groupId`) choose their screen in pure `src/lib/invite-route.ts`: new version opens `/crews/$groupId` or its preview; only hidden private crews keep the invite join, then goal, pact, crew page. Why: new-version members never land on classic screens.
+
+- Invite page "How it works" first row wording comes from pure `invite-copy.ts` (`inviteCrewRow(isPublic)`). Why: public crews have no member limit, so only private crews say "up to 8".

@@ -14,6 +14,7 @@ import { setPendingInvite, clearPendingInvite, rememberSavedInvite } from "@/lib
 import { recordDeferredInvite } from "@/lib/deferred-invite";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { getCrewPreview } from "@/lib/crew-join.functions";
+import { inviteCrewRow } from "@/lib/invite-copy";
 import { afterInviteJoin, inviteDestination, markInviteJoined, type InviteDestination } from "@/lib/invite-route";
 
 
@@ -343,6 +344,10 @@ function JoinPage() {
   const inviterName = data?.inviter?.fullName?.trim() || data?.inviter?.name || "Someone";
   const groupName = data?.name ?? ctx?.group?.name ?? "this crew";
   const emoji = data?.emoji ?? ctx?.group?.emoji ?? "🔥";
+  // Public or private wording; held back until the crew is known so it never flips.
+  const crewIsPublic = data?.isPublic ?? ctx?.group?.isPublic ?? null;
+  const crewRowPending = crewIsPublic === null && (isLoading || (!ctx && !ctxError));
+  const crewRow = inviteCrewRow(crewIsPublic === true);
 
   // Signed in, in the app or on desktop: show nothing until we know which
   // version's screen to open, so new-version members never see the classic page.
@@ -495,20 +500,21 @@ function JoinPage() {
           <HowRow
             icon={<Users size={20} className="text-[#7C3AED]" />}
             bg="#F1E9FF"
-            title="Join a small crew"
-            text="Up to 8 people, all chasing the same fitness goal."
+            title={crewRow.title}
+            text={crewRow.text}
+            pending={crewRowPending}
           />
           <HowRow
             icon={<CheckSquare size={20} className="text-white" />}
             bg="#22C55E"
             title={data ? crewRuleLabel({ frequency: data.frequency, days_per_week: data.daysPerWeek }) : "Check in with your crew"}
-            text="Check in while you're doing it, not after. A photo, a note — whatever feels right. Your crew will notice."
+            text="Check in with a quick 5-second video while you work out. Your crew sees you showed up."
           />
           <HowRow
             icon={<Flame size={20} className="text-[#EA580C]" />}
             bg="#FEE2C7"
-            title={data ? `Build momentum for ${data.durationDays} days` : "Build momentum together"}
-            text="Streaks, reactions, and real accountability."
+            title="Build your streak"
+            text="Streaks, reactions and real accountability."
           />
 
         </div>
@@ -627,7 +633,7 @@ function StatusScreen({
   );
 }
 
-function HowRow({ icon, bg, title, text }: { icon: React.ReactNode; bg: string; title: string; text: string }) {
+function HowRow({ icon, bg, title, text, pending }: { icon: React.ReactNode; bg: string; title: string; text: string; pending?: boolean }) {
   return (
     <div className="flex items-start gap-3 py-2">
       <div
@@ -636,7 +642,7 @@ function HowRow({ icon, bg, title, text }: { icon: React.ReactNode; bg: string; 
       >
         {icon}
       </div>
-      <div className="flex-1 min-w-0">
+      <div className={`flex-1 min-w-0${pending ? " invisible" : ""}`}>
         <div className="text-[15px] font-bold leading-tight">{title}</div>
         <div className="text-[13px] mt-0.5" style={{ color: TEXT_MUTED }}>{text}</div>
       </div>
