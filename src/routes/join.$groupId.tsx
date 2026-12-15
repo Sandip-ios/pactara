@@ -554,7 +554,7 @@ function JoinPage() {
       </section>
 
       {/* Sticky CTA */}
-      <div className="fixed left-0 right-0 bottom-0 px-4 pt-3 pb-6 bg-white border-t border-neutral-100">
+      <div className="fixed z-20 left-0 right-0 bottom-0 px-4 pt-3 pb-6 bg-white border-t border-neutral-100">
         <button
           onClick={handleJoin}
           disabled={joining || (!isMobileWeb && (isLoading || !authReady || !resolution))}
