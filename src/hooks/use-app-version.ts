@@ -17,8 +17,8 @@ async function fetchAppPrefs() {
   return (Array.isArray(data) ? data[0] : data) ?? null;
 }
 
-export function useAppPrefs() {
-  return useQuery({ queryKey: APP_PREFS_KEY, queryFn: fetchAppPrefs, staleTime: 5 * 60_000 });
+export function useAppPrefs(enabled = true) {
+  return useQuery({ queryKey: APP_PREFS_KEY, queryFn: fetchAppPrefs, staleTime: 5 * 60_000, enabled });
 }
 
 function readOverride(): AppVersion | null {
@@ -38,8 +38,8 @@ export function clearVersionOverride() {
 }
 
 /** 'classic' until prefs load, so classic members never see a flash of the new app. */
-export function useAppVersion(): AppVersion {
-  const { data } = useAppPrefs();
+export function useAppVersion(enabled = true): AppVersion {
+  const { data } = useAppPrefs(enabled);
   const [override, setOverride] = useState<AppVersion | null>(null);
   useEffect(() => { setOverride(readOverride()); }, []);
   return resolveAppVersion(data?.new_version_enabled, data?.app_version, override);

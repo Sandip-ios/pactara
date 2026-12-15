@@ -12,6 +12,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { isNative } from "@/lib/native";
 import { setPendingInvite, clearPendingInvite, rememberSavedInvite } from "@/lib/pending-invite";
 import { recordDeferredInvite } from "@/lib/deferred-invite";
+import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
+import { getCrewPreview } from "@/lib/crew-join.functions";
+import { afterInviteJoin, inviteDestination, markInviteJoined, type InviteDestination } from "@/lib/invite-route";
 
 
 
@@ -74,8 +77,10 @@ function JoinPage() {
   // "native" = inside the Pactara app, "ios"/"android" = mobile browser
   // (the app may or may not be installed), "web" = desktop browser.
   const [surface, setSurface] = useState<"native" | "ios" | "android" | "web">("web");
+  const [surfaceReady, setSurfaceReady] = useState(false);
 
   useEffect(() => {
+    setSurfaceReady(true);
     if (isNative()) {
       setSurface("native");
       return;
@@ -135,6 +140,39 @@ function JoinPage() {
       })
     : null;
 
+  // ---- Classic or new screens ------------------------------------------------
+  // Same version check as the rest of the app; only asked once signed in.
+  const prefs = useAppPrefs(authReady && isSignedIn);
+  const version = useAppVersion(authReady && isSignedIn);
+  const versionKnown = authReady && (!isSignedIn || prefs.isSuccess || prefs.isError);
+  const needsJoin = resolution === "JOIN_REQUIRED" || resolution === "GROUP_FULL";
+  const isPublicCrew = ctx?.group?.isPublic === true;
+  // Can the new not-joined view show this private crew to this person?
+  const fetchCrewPreview = useServerFn(getCrewPreview);
+  const findableQuery = useQuery({
+    queryKey: ["crew-preview", groupId],
+    enabled: versionKnown && version === "new" && isSignedIn && needsJoin && !isPublicCrew && surfaceReady && !isMobileWeb,
+    queryFn: () => fetchCrewPreview({ data: { groupId } }),
+    staleTime: 15_000,
+  });
+  const findable = findableQuery.isSuccess ? !!findableQuery.data.crew : findableQuery.isError ? false : null;
+  const dest: InviteDestination | null = resolution && versionKnown && surfaceReady
+    ? inviteDestination({ version, resolution, isSignedIn, isMobileWeb, isPublic: isPublicCrew, findable })
+    : null;
+
+  useEffect(() => {
+    if (!dest) return;
+    if (resolution === "ALREADY_MEMBER") {
+      trackInvite("invite_redirected_to_existing_group", { group_id: groupId });
+      navigate({ to: dest === "crew" ? "/crews/$groupId" : "/groups/$groupId", params: { groupId }, replace: true });
+    } else if (dest === "preview") {
+      // Delivered to the new not-joined view; don't replay the invite on later launches.
+      clearPendingInvite();
+      navigate({ to: "/crews/$groupId/preview", params: { groupId }, replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dest, resolution, groupId]);
+
   useEffect(() => {
     trackInvite("invite_link_opened", { group_id: groupId, app_install_state: surface });
   }, [groupId, surface]);
@@ -154,8 +192,6 @@ function JoinPage() {
       trackInvite("invite_resolution_already_member", { group_id: groupId });
       clearPendingInvite();
       if (typeof localStorage !== "undefined") localStorage.setItem("active-group-id", groupId);
-      trackInvite("invite_redirected_to_existing_group", { group_id: groupId });
-      navigate({ to: "/groups/$groupId", params: { groupId }, replace: true });
     } else if (resolution === "PROFILE_SETUP_REQUIRED") {
       setPendingInvite(groupId);
       navigate({ to: "/signup", replace: true });
@@ -262,7 +298,7 @@ function JoinPage() {
     // safe too (never a dead button).
     if (resolution === "ALREADY_MEMBER" || (ctx?.group?.active && ctx.isMember)) {
       clearPendingInvite();
-      navigate({ to: "/groups/$groupId", params: { groupId }, replace: true });
+      navigate({ to: version === "new" ? "/crews/$groupId" : "/groups/$groupId", params: { groupId }, replace: true });
       return;
     }
 
@@ -282,10 +318,19 @@ function JoinPage() {
 
       router.invalidate();
       // "joined" and "already_member" are both success — both open the group.
+      const next = afterInviteJoin({
+        version,
+        alreadyMember: res?.status === "already_member",
+        isPublic: res?.isPublic === true,
+      });
+      // New version, private crew: goal and pact first, then the new crew page.
+      if (next === "goal" && version === "new") markInviteJoined(groupId);
       navigate(
-        res?.status === "already_member" || res?.isPublic
-          ? { to: "/groups/$groupId", params: { groupId }, replace: true }
-          : { to: "/goal/$groupId", params: { groupId } },
+        next === "crew"
+          ? { to: "/crews/$groupId", params: { groupId }, replace: true }
+          : next === "classic-crew"
+            ? { to: "/groups/$groupId", params: { groupId }, replace: true }
+            : { to: "/goal/$groupId", params: { groupId } },
       );
     } catch (e) {
       const message = e instanceof Error ? e.message : "Couldn't join the crew";
@@ -299,13 +344,20 @@ function JoinPage() {
   const groupName = data?.name ?? ctx?.group?.name ?? "this crew";
   const emoji = data?.emoji ?? ctx?.group?.emoji ?? "🔥";
 
+  // Signed in, in the app or on desktop: show nothing until we know which
+  // version's screen to open, so new-version members never see the classic page.
+  const holding = isSignedIn && !isMobileWeb && !ctxError && (
+    !versionKnown || (version === "new" && (!dest || dest === "wait" || dest === "preview" || dest === "crew"))
+  );
+  if (holding) return <div className="min-h-[100dvh] w-full" style={{ background: BG }} aria-busy="true" />;
+
   if (resolution === "ALREADY_MEMBER") {
     return (
       <StatusScreen
         title="You're already in 🔥"
         text={`You're already a member of ${groupName}.`}
         ctaLabel={`Open ${groupName}`}
-        onCta={() => navigate({ to: "/groups/$groupId", params: { groupId }, replace: true })}
+        onCta={() => navigate({ to: version === "new" ? "/crews/$groupId" : "/groups/$groupId", params: { groupId }, replace: true })}
       />
     );
   }

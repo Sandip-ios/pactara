@@ -11,6 +11,7 @@ import { recordAuthenticatedOnboardingStep } from "@/lib/onboarding-analytics.fu
 import { clearOnboardingJourney, readOnboardingJourney } from "@/lib/onboarding-analytics";
 import { usePartnerState } from "@/hooks/use-partner-state";
 import { useAppVersion } from "@/hooks/use-app-version";
+import { consumeInviteJoined } from "@/lib/invite-route";
 import { useToastAbove } from "@/lib/toast-offset";
 import { relationForGroup } from "@/lib/group-display";
 import { NewPactScreen } from "@/components/redesign/NewPactScreen";
@@ -122,6 +123,11 @@ function PactPage() {
       localStorage.setItem("active-group-id", groupId);
       // Intro offer shows once, right after the pact.
       localStorage.setItem("show-intro-paywall", "1");
+    }
+    // Joined by invite on the new version: open the crew they just joined.
+    if (version === "new" && consumeInviteJoined(groupId)) {
+      navigate({ to: "/crews/$groupId", params: { groupId }, replace: true });
+      return;
     }
     navigate({ to: "/home" });
   };
