@@ -101,7 +101,14 @@ export function showFilterIntro(tips: Pick<FilterTips, "introSeen">): boolean {
   return !tips.introSeen;
 }
 
-/** The word tip: once, the first time a filter (not None) lands, never under the intro sheet. */
+/** Only interacting with a visible word tip acknowledges it; leaving the screen does not. */
+export function acknowledgeWordTip(store: Store | null, showing: boolean, action: "word" | "filter" | "next" | "back"): boolean {
+  if (!showing || (action !== "word" && action !== "filter")) return false;
+  markFilterTip(store, FILTER_WORD_TIP_KEY);
+  return true;
+}
+
+/** The word tip: until acknowledged, when a filter (not None) lands, never under the intro sheet. */
 export function showWordTip(input: { seen: boolean; look: DayLook; introOpen: boolean }): boolean {
   return !input.seen && !input.introOpen && input.look !== "none";
 }

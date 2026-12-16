@@ -10,8 +10,8 @@ import {
   type DayDebug, type DayView,
 } from "@/lib/day-filter";
 import {
-  FILTER_INTRO_KEY, FILTER_TRIED_KEY, FILTER_WORD_TIP_KEY,
-  beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
+  FILTER_INTRO_KEY, FILTER_TRIED_KEY,
+  acknowledgeWordTip, beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
 } from "@/lib/day-filter-ui";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
@@ -132,15 +132,23 @@ export function NewCheckInReview(p: {
     markFilterTip(tipStore(), FILTER_TRIED_KEY);
     setTips((t) => (t ? { ...t, tried: true } : t));
   }, [look, tips]);
-  // The word tip: the first time a filter lands, on that filter only.
+  // Displaying the word tip does not acknowledge it. Next/Back leave it eligible next visit.
   useEffect(() => {
     if (!tips || !showWordTip({ seen: tips.wordTipSeen, look, introOpen: introUp })) return;
-    markFilterTip(tipStore(), FILTER_WORD_TIP_KEY);
-    setTips((t) => (t ? { ...t, wordTipSeen: true } : t));
     setWordTip(index);
   }, [tips, look, introUp, index]);
   const wordTipOn = wordTip === index && look !== "none" && !introUp && !sheet;
-  useEffect(() => { if (wordTip !== null && wordTip !== index) setWordTip(null); }, [wordTip, index]);
+  const dismissWordTip = (action: "word" | "filter") => {
+    if (acknowledgeWordTip(tipStore(), wordTipOn, action)) {
+      setTips((t) => (t ? { ...t, wordTipSeen: true } : t));
+    }
+    setWordTip(null);
+  };
+  const changeFilter = (target: number) => {
+    dismissWordTip("filter");
+    live.current = { ...live.current, index: target };
+    setIndex(target);
+  };
   const reminder = !!tips && showFilterReminder({ ...tips, introOpen: introUp, look });
 
   useEffect(() => { void loadDayFont().then(() => { stillsWanted.current = true; }); }, []);
@@ -337,8 +345,7 @@ export function NewCheckInReview(p: {
     drag.current = null;
     setLine(null);
     if (target === live.current.index) return;
-    live.current = { ...live.current, index: target };
-    setIndex(target);
+    changeFilter(target);
   };
   const begin = (x: number, y: number) => {
     if (baking || sheet || intro) return;
@@ -372,14 +379,14 @@ export function NewCheckInReview(p: {
     const from = live.current.index;
     const target = swipeTarget({ index: from, count: DAY_LOOKS.length, dx: x - d.x, width, velocity: d.v });
     const sp = split.current;
-    if (!sp) { setLine(null); if (target !== from) setIndex(target); return; }
+    if (!sp) { setLine(null); if (target !== from) changeFilter(target); return; }
     const go = target !== from;
     const to = sp.side === "right" ? (go ? 0 : width) : (go ? width : 0);
     const start = sp.x;
     const t0 = performance.now();
     const finish = () => {
       settle.current = null;
-      if (go) { live.current = { ...live.current, index: target }; setIndex(target); }
+      if (go) changeFilter(target);
       setLine(null);
     };
     settle.current = finish;
@@ -460,7 +467,7 @@ export function NewCheckInReview(p: {
       <Button variant="ghost" size="icon" aria-label="Back" disabled={baking} onClick={p.onBack} className="pointer-events-auto h-11 w-11 shrink-0 rounded-full bg-[var(--new-camera-control)] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><ChevronLeft className="!size-6" /></Button>
       <div className="flex min-w-0 flex-1 justify-center px-2">
         {look !== "none" && <div className="relative flex min-w-0 max-w-full">
-          <Button variant="ghost" disabled={baking} onClick={() => { setWordTip(null); setSheet(true); }} aria-label={`Change the word, now ${word || "empty"}`} className={`pointer-events-auto h-9 min-w-0 max-w-full gap-1.5 rounded-full bg-[var(--new-camera-control)] px-3.5 text-[14px] font-bold tracking-[.04em] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)] ${wordTipOn ? "shadow-[0_0_0_3px_#FFFFFF,0_0_0_6px_rgba(124,58,237,.7)]" : ""}`}><Pencil className="!size-[14px] shrink-0" /><span className="truncate">{word || "ADD A WORD"}</span></Button>
+          <Button variant="ghost" disabled={baking} onClick={() => { dismissWordTip("word"); setSheet(true); }} aria-label={`Change the word, now ${word || "empty"}`} className={`pointer-events-auto h-9 min-w-0 max-w-full gap-1.5 rounded-full bg-[var(--new-camera-control)] px-3.5 text-[14px] font-bold tracking-[.04em] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)] ${wordTipOn ? "shadow-[0_0_0_3px_#FFFFFF,0_0_0_6px_rgba(124,58,237,.7)]" : ""}`}><Pencil className="!size-[14px] shrink-0" /><span className="truncate">{word || "ADD A WORD"}</span></Button>
           {wordTipOn && <div role="status" data-testid="word-tip" className="pointer-events-none absolute left-1/2 top-full z-10 mt-[16px] -translate-x-1/2 whitespace-nowrap rounded-[14px] bg-[var(--new-white)] px-3.5 py-2.5 text-[14px] font-bold text-[var(--new-ink)] shadow-[0_6px_20px_rgba(0,0,0,.25)]">
             <span aria-hidden className="absolute left-1/2 top-[-5px] h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--new-white)]" />
             Tap to change the word

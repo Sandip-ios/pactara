@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILTER_INTRO_KEY, FILTER_TRIED_KEY, FILTER_VISITS_KEY, FILTER_WORD_TIP_KEY,
-  beginFilterVisit, markFilterTip, rowDrag, rowOffset, rowSize, rowTarget, showFilterIntro, showFilterReminder, showWordTip, titleWord,
+  acknowledgeWordTip, beginFilterVisit, markFilterTip, rowDrag, rowOffset, rowSize, rowTarget, showFilterIntro, showFilterReminder, showWordTip, titleWord,
 } from "@/lib/day-filter-ui";
 
 function memory(initial: Record<string, string> = {}) {
@@ -58,11 +58,26 @@ describe("the word tip shows once", () => {
     expect(showWordTip({ seen: false, look: "solid", introOpen: false })).toBe(true);
     expect(showWordTip({ seen: false, look: "stack", introOpen: false })).toBe(true);
   });
-  it("never shows again once seen", () => {
+  it.each(["word", "filter"] as const)("never shows again after a visible tip is acknowledged by %s", (action) => {
     const store = memory();
-    markFilterTip(store, FILTER_WORD_TIP_KEY);
+    expect(acknowledgeWordTip(store, true, action)).toBe(true);
     const tips = beginFilterVisit(store);
     expect(showWordTip({ seen: tips.wordTipSeen, look: "solid", introOpen: false })).toBe(false);
+  });
+  it.each(["next", "back"] as const)("shows again next visit after %s without acknowledgment", (action) => {
+    const store = memory();
+    expect(showWordTip({ seen: beginFilterVisit(store).wordTipSeen, look: "solid", introOpen: false })).toBe(true);
+    expect(store.data.has(FILTER_WORD_TIP_KEY)).toBe(false);
+    expect(acknowledgeWordTip(store, true, action)).toBe(false);
+    expect(showWordTip({ seen: beginFilterVisit(store).wordTipSeen, look: "outline", introOpen: false })).toBe(true);
+  });
+  it.each(["word", "filter"] as const)("does not mark a hidden tip when interacting with %s", (action) => {
+    const store = memory();
+    expect(acknowledgeWordTip(store, false, action)).toBe(false);
+    expect(store.data.has(FILTER_WORD_TIP_KEY)).toBe(false);
+  });
+  it("acknowledges for the visit even when storage is blocked", () => {
+    expect(acknowledgeWordTip(broken, true, "word")).toBe(true);
   });
 });
 
