@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CheckInFilterRow } from "@/components/redesign/CheckInFilterRow";
 import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
-  DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, HINT_KEY, WORD_CHIPS, WORD_MAX,
-  cleanWord, createDayRenderer, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget, visibleView, wordColors,
+  DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, WORD_CHIPS, WORD_MAX,
+  cleanWord, createDayRenderer, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, swipeTarget, visibleView, wordColors,
   type DayDebug, type DayView,
 } from "@/lib/day-filter";
+import {
+  FILTER_INTRO_KEY, FILTER_TRIED_KEY, FILTER_WORD_TIP_KEY,
+  beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
+} from "@/lib/day-filter-ui";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
 import { cutoutUsable, loadPersonSegmenter, type CutoutMask, type PersonSegmenter } from "@/lib/person-segmenter";
@@ -18,16 +23,45 @@ const PREVIEW_LONG_SIDE = 960;
 const SNAP_MS = 180;
 /** A cutout that has not loaded by now counts as failed: the word stays in front. */
 const CUTOUT_WAIT_MS = 25_000;
-/** The hidden readout: hold the page dots this long to turn it on or off. */
+/** The hidden readout: hold the selected filter circle this long to turn it on or off. */
 const DEBUG_KEY = "pactara.day-look-debug";
 const DEBUG_HOLD_MS = 2000;
+/** The stills in the filter row and on the intro sheet are drawn from one frame at this long side. */
+const STILL_LONG_SIDE = 480;
+const STILL_CIRCLE = 168;
+const STILL_INSET = 0.76;
+const INTRO_W = 132;
+const INTRO_H = 200;
+/** The intro sheet waits this long for its two previews before opening without them. */
+const INTRO_WAIT_MS = 1500;
+const SOLID_INDEX = Math.max(0, DAY_LOOKS.findIndex((l) => l.key === "solid"));
+type Stills = { row: Record<string, string>; before: string | null; after: string | null };
+
+function tipStore(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+
+/** The middle of `from`, cropped to `w` x `h` (cover), as a small JPEG. */
+function cropStill(from: HTMLCanvasElement, w: number, h: number): string | null {
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const g = out.getContext("2d");
+  if (!g) return null;
+  const cover = Math.max(w / from.width, h / from.height);
+  const sw = w / cover;
+  const sh = h / cover;
+  g.drawImage(from, (from.width - sw) / 2, (from.height - sh) / 2, sw, sh, 0, 0, w, h);
+  try { return out.toDataURL("image/jpeg", 0.82); } catch { return null; }
+}
+
 const percent = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? `${Math.round(n * 100)}%` : "n/a");
 
 function reducedMotion() {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** The post-capture step: swipe through the Day looks on the clip itself, then Next. */
+/** The post-capture step: pick a filter from the row (or swipe the clip itself), then Next. */
 export function NewCheckInReview(p: {
   src: string; blob: Blob; isVideo: boolean;
   /** The word picked from the attached workout, and that workout's title when the word came from it. */
@@ -47,11 +81,15 @@ export function NewCheckInReview(p: {
   const [sheet, setSheet] = useState(false);
   const [baking, setBaking] = useState(false);
   const [flash, setFlash] = useState<{ name: string; on: boolean } | null>(null);
-  const [hint, setHint] = useState(false);
+  const [tips, setTips] = useState<FilterTips | null>(null);
+  const [introWanted, setIntroWanted] = useState(false);
+  const [intro, setIntro] = useState(false);
+  const [wordTip, setWordTip] = useState<number | null>(null);
+  const [stills, setStills] = useState<Stills>({ row: {}, before: null, after: null });
+  const stillsWanted = useRef(true);
   const [debugOn, setDebugOn] = useState(false);
   const [readout, setReadout] = useState<string[]>([]);
   const stats = useRef<{ engine: string | null; drawn: DayDebug | null }>({ engine: null, drawn: null });
-  const dotsHold = useRef(0);
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -67,30 +105,56 @@ export function NewCheckInReview(p: {
   const live = useRef({ index, word, color, colorChosen, cutout });
   live.current = { index, word, color, colorChosen, cutout };
 
-  // The hint: first 3 visits, on None, until the first swipe.
+  // What this phone has already seen: the intro sheet, the word tip and the reminder each show by their own rule.
   useEffect(() => {
-    let seen = 0;
-    try { seen = Number(localStorage.getItem(HINT_KEY) ?? "0") || 0; } catch { /* private mode */ }
-    if (!showSwipeHint(seen)) return;
-    setHint(true);
-    try { localStorage.setItem(HINT_KEY, String(seen + 1)); } catch { /* private mode */ }
+    const seen = beginFilterVisit(tipStore());
+    setTips(seen);
+    if (showFilterIntro(seen)) setIntroWanted(true);
   }, []);
+  // The intro sheet opens once its two previews are drawn (or shortly after, without them).
+  const previewsReady = !!stills.before && !!stills.after;
+  useEffect(() => {
+    if (!introWanted) return;
+    const open = () => {
+      setIntroWanted(false);
+      setIntro(true);
+      markFilterTip(tipStore(), FILTER_INTRO_KEY);
+      setTips((t) => (t ? { ...t, introSeen: true } : t));
+    };
+    if (previewsReady) { open(); return; }
+    const wait = window.setTimeout(open, INTRO_WAIT_MS);
+    return () => window.clearTimeout(wait);
+  }, [introWanted, previewsReady]);
+  const introUp = intro || introWanted;
+  // A filter that lands counts as tried: the reminder and its badge are gone for good.
+  useEffect(() => {
+    if (look === "none" || !tips || tips.tried) return;
+    markFilterTip(tipStore(), FILTER_TRIED_KEY);
+    setTips((t) => (t ? { ...t, tried: true } : t));
+  }, [look, tips]);
+  // The word tip: the first time a filter lands, on that filter only.
+  useEffect(() => {
+    if (!tips || !showWordTip({ seen: tips.wordTipSeen, look, introOpen: introUp })) return;
+    markFilterTip(tipStore(), FILTER_WORD_TIP_KEY);
+    setTips((t) => (t ? { ...t, wordTipSeen: true } : t));
+    setWordTip(index);
+  }, [tips, look, introUp, index]);
+  const wordTipOn = wordTip === index && look !== "none" && !introUp && !sheet;
+  useEffect(() => { if (wordTip !== null && wordTip !== index) setWordTip(null); }, [wordTip, index]);
+  const reminder = !!tips && showFilterReminder({ ...tips, introOpen: introUp, look });
 
-  useEffect(() => { void loadDayFont(); }, []);
+  useEffect(() => { void loadDayFont().then(() => { stillsWanted.current = true; }); }, []);
+  // The stills are drawn again when what they show changes.
+  useEffect(() => { stillsWanted.current = true; }, [word, color, colorChosen, cutout]);
 
-  // The hidden readout (hold the page dots for 2 seconds); remembered on this phone.
+  // The hidden readout (hold the selected filter circle for 2 seconds); remembered on this phone.
   useEffect(() => {
     try { setDebugOn(localStorage.getItem(DEBUG_KEY) === "1"); } catch { /* private mode */ }
-    return () => window.clearTimeout(dotsHold.current);
   }, []);
-  const holdDots = () => {
-    window.clearTimeout(dotsHold.current);
-    dotsHold.current = window.setTimeout(() => setDebugOn((on) => {
-      try { localStorage.setItem(DEBUG_KEY, on ? "0" : "1"); } catch { /* private mode */ }
-      return !on;
-    }), DEBUG_HOLD_MS);
-  };
-  const releaseDots = () => window.clearTimeout(dotsHold.current);
+  const toggleDebug = () => setDebugOn((on) => {
+    try { localStorage.setItem(DEBUG_KEY, on ? "0" : "1"); } catch { /* private mode */ }
+    return !on;
+  });
   useEffect(() => {
     if (!debugOn) return;
     const read = () => {
@@ -122,10 +186,10 @@ export function NewCheckInReview(p: {
     return segmenterLoad.current;
   }, []);
 
-  // The cutout loads the first time a Day look lands.
+  // The cutout loads the first time a filter lands.
   useEffect(() => { if (look !== "none") void ensureCutout(); }, [look, ensureCutout]);
 
-  // The look's name flashes across the middle when it lands.
+  // The filter's name flashes across the middle when it lands.
   const landedOn = useRef(index);
   useEffect(() => {
     if (landedOn.current === index) return;
@@ -147,6 +211,9 @@ export function NewCheckInReview(p: {
     const g = el?.getContext("2d");
     if (!el || !g) return;
     const renderer = createDayRenderer();
+    const stillRenderer = createDayRenderer();
+    const stillCanvas = document.createElement("canvas");
+    let readyTicks = 0;
     let frame = 0;
     let mask: CutoutMask | null = null;
     let maskTime = -1;
@@ -171,7 +238,10 @@ export function NewCheckInReview(p: {
       const current = lookAt(s.index);
       const incoming = sp ? lookAt(sp.other) : null;
       const seg = segmenter.current;
-      if (seg && (current !== "none" || (incoming && incoming !== "none"))) {
+      // The stills wait for a frame a moment into the clip, so they are not drawn from a black first frame.
+      readyTicks++;
+      const still = stillsWanted.current && (!p.isVideo || (v?.currentTime ?? 0) > 0.15 || readyTicks > 45);
+      if (seg && (current !== "none" || (incoming && incoming !== "none") || still)) {
         const time = p.isVideo ? v?.currentTime ?? 0 : 0;
         const now = performance.now();
         // A photo has one frame: when it gives no cutout it is tried again a few times, not on every tick.
@@ -209,6 +279,39 @@ export function NewCheckInReview(p: {
         if (!warned) console.warn("[day-look] a frame could not be drawn", error);
         warned = true;
       }
+      if (!still) return;
+      // The row's round stills and the intro sheet's two previews: this frame, once per filter.
+      stillsWanted.current = false;
+      try {
+        const k = Math.min(1, STILL_LONG_SIDE / Math.max(sw, sh));
+        const tw = Math.max(2, Math.round(sw * k));
+        const th = Math.max(2, Math.round(sh * k));
+        if (stillCanvas.width !== tw || stillCanvas.height !== th) { stillCanvas.width = tw; stillCanvas.height = th; }
+        const sg = stillCanvas.getContext("2d");
+        if (!sg) return;
+        const made: Stills = { row: {}, before: null, after: null };
+        const paint = (l: typeof current, boxW: number, boxH: number, inset = 1) => {
+          // A round still keeps the word inside the circle: it is placed in a slightly smaller box than the crop.
+          const box = visibleView(tw, th, boxW, boxH);
+          const midX = (box.left + box.right) / 2;
+          const midY = (box.top + box.bottom) / 2;
+          const within = { left: midX - (midX - box.left) * inset, right: midX + (box.right - midX) * inset, top: midY - (midY - box.top) * inset, bottom: midY + (box.bottom - midY) * inset };
+          stillRenderer.draw(sg, tw, th, {
+            source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed",
+            view: within,
+          });
+          return cropStill(stillCanvas, boxW, boxH);
+        };
+        for (const l of DAY_LOOKS) {
+          const url = paint(l.key, STILL_CIRCLE, STILL_CIRCLE, STILL_INSET);
+          if (url) made.row[l.key] = url;
+        }
+        made.before = paint("none", INTRO_W * 2, INTRO_H * 2);
+        made.after = paint("solid", INTRO_W * 2, INTRO_H * 2);
+        setStills(made);
+      } catch (error) {
+        console.warn("[day-look] the filter previews could not be drawn", error);
+      }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -225,8 +328,20 @@ export function NewCheckInReview(p: {
     if (s) el.style.transform = `translateX(${s.x - 1}px)`;
   };
   const settle = useRef<(() => void) | null>(null);
+  /** One selection for the clip swipe, the row and its circles. */
+  const select = (to: number) => {
+    if (baking) return;
+    const target = Math.min(DAY_LOOKS.length - 1, Math.max(0, to));
+    cancelAnimationFrame(anim.current);
+    settle.current?.();
+    drag.current = null;
+    setLine(null);
+    if (target === live.current.index) return;
+    live.current = { ...live.current, index: target };
+    setIndex(target);
+  };
   const begin = (x: number, y: number) => {
-    if (baking || sheet) return;
+    if (baking || sheet || intro) return;
     // A new swipe during the snap finishes that snap first, so quick swipes never lose a look.
     cancelAnimationFrame(anim.current);
     settle.current?.();
@@ -240,7 +355,6 @@ export function NewCheckInReview(p: {
       if (Math.abs(dx) < 8 && Math.abs(y - d.y) < 8) return false;
       if (Math.abs(y - d.y) > Math.abs(dx)) { d.dead = true; return false; }
       d.locked = true;
-      setHint(false);
     }
     const now = performance.now();
     if (now > d.lastT) { d.v = (x - d.lastX) / (now - d.lastT); d.lastX = x; d.lastT = now; }
@@ -314,9 +428,9 @@ export function NewCheckInReview(p: {
       const baked = p.isVideo ? await bakeDayVideo(input, audio) : await bakeDayPhoto(input);
       p.onNext(choice(), baked);
     } catch (error) {
-      console.warn("[day-look] the look could not be applied", error);
+      console.warn("[day-look] the filter could not be applied", error);
       void audio?.close().catch(() => undefined);
-      newToastApi("Couldn't apply the look. Try again.");
+      newToastApi("Couldn't apply the filter. Try again.");
       paused.current = false;
       void video.current?.play().catch(() => undefined);
       setBaking(false);
@@ -341,14 +455,17 @@ export function NewCheckInReview(p: {
     </div>
 
     {flash && <div aria-live="polite" className={`pointer-events-none absolute inset-x-0 top-1/2 flex h-10 -translate-y-1/2 items-center justify-center bg-[rgba(0,0,0,.45)] text-[16px] font-bold text-[var(--new-white)] transition-opacity duration-300 motion-reduce:transition-none ${flash.on ? "opacity-100" : "opacity-0"}`}>{flash.name}</div>}
-    {hint && look === "none" && !flash?.on && <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-6">
-      <span className="rounded-[16px] bg-[var(--new-white)] px-4 py-2.5 text-[15px] font-bold text-[var(--new-ink)]">Swipe to try a look ←</span>
-    </div>}
 
     <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center px-3 pt-new-top">
       <Button variant="ghost" size="icon" aria-label="Back" disabled={baking} onClick={p.onBack} className="pointer-events-auto h-11 w-11 shrink-0 rounded-full bg-[var(--new-camera-control)] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><ChevronLeft className="!size-6" /></Button>
       <div className="flex min-w-0 flex-1 justify-center px-2">
-        {look !== "none" && <Button variant="ghost" disabled={baking} onClick={() => setSheet(true)} aria-label={`Change the word, now ${word || "empty"}`} className="pointer-events-auto h-9 min-w-0 max-w-full gap-1.5 rounded-full bg-[var(--new-camera-control)] px-3.5 text-[14px] font-bold tracking-[.04em] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><Pencil className="!size-[14px] shrink-0" /><span className="truncate">{word || "ADD A WORD"}</span></Button>}
+        {look !== "none" && <div className="relative flex min-w-0 max-w-full">
+          <Button variant="ghost" disabled={baking} onClick={() => { setWordTip(null); setSheet(true); }} aria-label={`Change the word, now ${word || "empty"}`} className={`pointer-events-auto h-9 min-w-0 max-w-full gap-1.5 rounded-full bg-[var(--new-camera-control)] px-3.5 text-[14px] font-bold tracking-[.04em] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)] ${wordTipOn ? "shadow-[0_0_0_3px_#FFFFFF,0_0_0_6px_rgba(124,58,237,.7)]" : ""}`}><Pencil className="!size-[14px] shrink-0" /><span className="truncate">{word || "ADD A WORD"}</span></Button>
+          {wordTipOn && <div role="status" data-testid="word-tip" className="pointer-events-none absolute left-1/2 top-full z-10 mt-[16px] -translate-x-1/2 whitespace-nowrap rounded-[14px] bg-[var(--new-white)] px-3.5 py-2.5 text-[14px] font-bold text-[var(--new-ink)] shadow-[0_6px_20px_rgba(0,0,0,.25)]">
+            <span aria-hidden className="absolute left-1/2 top-[-5px] h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--new-white)]" />
+            Tap to change the word
+          </div>}
+        </div>}
       </div>
       <span className="w-11 shrink-0" aria-hidden />
     </div>
@@ -358,12 +475,16 @@ export function NewCheckInReview(p: {
     </div>}
 
     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-[rgba(0,0,0,.6)] to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-24">
-      {look !== "none" && cutout === "loading" && !baking && <p className="text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your look ready…</p>}
-      <div className="mb-1 flex justify-center">
-        <div className="pointer-events-auto flex touch-none select-none items-center justify-center gap-1.5 px-6 py-3" role="img" aria-label={`Look ${index + 1} of ${DAY_LOOKS.length}: ${DAY_LOOKS[index]?.name ?? "None"}`}
-          onPointerDown={holdDots} onPointerUp={releaseDots} onPointerCancel={releaseDots} onPointerLeave={releaseDots} onContextMenu={(e) => e.preventDefault()}>
-          {DAY_LOOKS.map((l, i) => <span key={l.key} className={`h-[7px] rounded-full bg-[var(--new-white)] transition-all motion-reduce:transition-none ${i === index ? "w-5" : "w-[7px] opacity-45"}`} />)}
+      {look !== "none" && cutout === "loading" && !baking && <p className="mb-2 text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your filter ready…</p>}
+      {reminder && <div className="mb-[14px] flex justify-center">
+        <div role="status" data-testid="filter-reminder" className="relative rounded-[14px] bg-[var(--new-white)] px-3.5 py-2.5 text-[14px] font-bold text-[var(--new-ink)] shadow-[0_6px_20px_rgba(0,0,0,.25)]">
+          ← Swipe to try a filter
+          <span aria-hidden className="absolute bottom-[-5px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--new-white)]" />
         </div>
+      </div>}
+      <div className="-mx-4 mb-3">
+        <CheckInFilterRow filters={DAY_LOOKS} index={index} stills={stills.row} disabled={baking} badgeKey={reminder ? "solid" : null}
+          onSelect={select} onHold={toggleDebug} holdMs={DEBUG_HOLD_MS} />
       </div>
       <Button variant="ghost" disabled={baking} onClick={() => void next()} className="pointer-events-auto h-[52px] w-full gap-2 rounded-full bg-[var(--new-purple)] text-[17px] font-bold text-[var(--new-white)] hover:bg-[var(--new-purple)] hover:text-[var(--new-white)] disabled:opacity-100">
         {baking ? <><Loader2 className="!size-5 animate-spin" />Applying…</> : "Next"}</Button>
@@ -388,6 +509,22 @@ export function NewCheckInReview(p: {
           <span className="h-9 w-9 rounded-full border border-[#E7E3DE]" style={{ background: c }} /></button>; })}
       </div>
       <NewSheetButton onClick={() => setSheet(false)}>Done</NewSheetButton>
+    </NewSheet>
+
+    <NewSheet open={intro} onOpenChange={(open) => { if (!open) setIntro(false); }} title="New: Filters" hideTitle
+      description="Put your workout behind you in big letters. Swipe through the circles to try a filter.">
+      <div className="flex flex-col items-center text-center" data-testid="filter-intro">
+        <div className="flex justify-center gap-3">
+          {([["Before", stills.before], [titleWord(word) || "Filter", stills.after]] as const).map(([chip, still], i) => <div key={i} className="relative h-[200px] w-[132px] overflow-hidden rounded-[16px] bg-[#2A2730]">
+            {still && <img src={still} alt="" className="h-full w-full object-cover" />}
+            <span className="absolute left-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[rgba(20,18,24,.72)] px-2.5 py-1 text-[11px] font-bold leading-[14px] text-[var(--new-white)]">{chip}</span>
+          </div>)}
+        </div>
+        <h2 className="mt-5 text-[22px] font-extrabold leading-[1.2] text-[var(--new-ink)]">New: Filters</h2>
+        <p className="mt-2 text-[15px] leading-[1.45] text-[var(--new-muted)]">Put your workout behind you in big letters, like BACK DAY or LEG DAY. Swipe through the circles to try a filter, then tap the word at the top to change it.</p>
+        <NewSheetButton className="mt-5" onClick={() => { setIntro(false); select(SOLID_INDEX); }}>Try a filter</NewSheetButton>
+        <button type="button" onClick={() => setIntro(false)} className="mt-1 h-12 w-full text-[16px] font-bold text-[var(--new-ink)]">Not now</button>
+      </div>
     </NewSheet>
   </div>;
 }

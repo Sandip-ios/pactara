@@ -11,10 +11,10 @@ import { getPlanCheckIn } from "@/lib/plan-checkin";
 
 export const Route = createFileRoute("/_authenticated/check-in/review")({
   head: () => ({ meta: [
-    { title: "Pick a look · Pactara" },
-    { name: "description", content: "Swipe to add a Day look to your check-in clip before you post it." },
-    { property: "og:title", content: "Pick a look · Pactara" },
-    { property: "og:description", content: "Swipe to add a Day look to your check-in clip before you post it." },
+    { title: "Pick a filter · Pactara" },
+    { name: "description", content: "Add a filter to your check-in clip before you post it." },
+    { property: "og:title", content: "Pick a filter · Pactara" },
+    { property: "og:description", content: "Add a filter to your check-in clip before you post it." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

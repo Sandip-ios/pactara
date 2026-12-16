@@ -43,8 +43,6 @@ export function wordColors(sampled: readonly [string, string]) {
   return [...kept, ...FIXED_COLORS];
 }
 export const DAY_FONT = '"Bebas Neue"';
-export const HINT_KEY = "pactara:day-filter-hint";
-export const HINT_TIMES = 3;
 
 // ---------- The word ----------
 
@@ -125,11 +123,6 @@ export function swipeTarget(input: { index: number; count: number; dx: number; w
   const far = Math.abs(dx) >= width * 0.3;
   const flick = Math.abs(velocity) >= 0.5 && Math.abs(dx) >= 24 && Math.sign(velocity) === Math.sign(dx);
   return far || flick ? next : index;
-}
-
-/** The hint shows the first 3 times someone reaches the screen. */
-export function showSwipeHint(timesSeen: number): boolean {
-  return timesSeen < HINT_TIMES;
 }
 
 // ---------- Color from the clip ----------

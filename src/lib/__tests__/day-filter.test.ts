@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import pkg from "../../../package.json";
 import { FOCUSES } from "@/lib/workout-match";
 import {
-  CREAM, DAY_LOOKS, FALLBACK_COLOR, FIXED_COLORS, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
+  CREAM, DAY_LOOKS, FALLBACK_COLOR, FIXED_COLORS, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, swipeTarget, titleFocus,
   visibleView, vividColors, wordColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
@@ -72,9 +72,6 @@ describe("swiping", () => {
   it("stops at None and at Stack", () => {
     expect(swipeTarget({ ...base, index: 0, dx: 300 })).toBe(0);
     expect(swipeTarget({ ...base, index: 4, dx: -300 })).toBe(4);
-  });
-  it("shows the hint the first 3 times only", () => {
-    expect([0, 1, 2, 3].map(showSwipeHint)).toEqual([true, true, true, false]);
   });
 });
 
