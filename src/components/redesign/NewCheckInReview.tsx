@@ -79,7 +79,6 @@ export function NewCheckInReview(p: {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [sheet, setSheet] = useState(false);
   const [baking, setBaking] = useState(false);
-  const [flash, setFlash] = useState<{ name: string; on: boolean } | null>(null);
   const [tips, setTips] = useState<FilterTips | null>(null);
   const [introWanted, setIntroWanted] = useState(false);
   const [intro, setIntro] = useState(false);
@@ -179,16 +178,6 @@ export function NewCheckInReview(p: {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [fallback]);
-
-  // The filter's name flashes across the middle when it lands.
-  const landedOn = useRef(index);
-  useEffect(() => {
-    if (landedOn.current === index) return;
-    landedOn.current = index;
-    setFlash({ name: DAY_LOOKS[index]?.name ?? "None", on: true });
-    const fade = window.setTimeout(() => setFlash((f) => (f ? { ...f, on: false } : f)), 1000);
-    return () => window.clearTimeout(fade);
-  }, [index]);
 
   const sample = useCallback((source: CanvasImageSource) => {
     const colors = sampleColors(source, scratchCanvases().crop);
@@ -482,8 +471,6 @@ export function NewCheckInReview(p: {
       {fallback && <DayLookOverlay look={look} word={word} color={shownColor} clipW={fallback.w} clipH={fallback.h} boxW={box.w} boxH={box.h} />}
       <div ref={line} aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[2px] bg-[var(--new-white)] opacity-0" />
     </div>
-
-    {flash && <div aria-live="polite" className={`pointer-events-none absolute inset-x-0 top-1/2 flex h-10 -translate-y-1/2 items-center justify-center bg-[rgba(0,0,0,.45)] text-[16px] font-bold text-[var(--new-white)] transition-opacity duration-300 motion-reduce:transition-none ${flash.on ? "opacity-100" : "opacity-0"}`}>{flash.name}</div>}
 
     <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center px-3 pt-new-top">
       <Button variant="ghost" size="icon" aria-label="Back" disabled={baking} onClick={p.onBack} className="pointer-events-auto h-11 w-11 shrink-0 rounded-full bg-[var(--new-camera-control)] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><ChevronLeft className="!size-6" /></Button>
