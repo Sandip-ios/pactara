@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DAILY_CHIPS,
+  HOME_STORY_GROUPS,
   WEEKDAY_ROTATION,
   buildDailyWorkout,
   dailyStoryCards,
@@ -125,30 +126,36 @@ describe("story row", () => {
   );
   const base = { setup, recent: [], localDate: day, seed, library };
 
-  it("puts today's pick first, then every other group in DAILY_CHIPS order", () => {
+  it("shows Push, Pull, Legs, Full body, Glutes, Core without touching DAILY_CHIPS", () => {
+    expect(HOME_STORY_GROUPS).toEqual(["push", "pull", "legs", "full", "glutes", "core"]);
+    expect(HOME_STORY_GROUPS.map((k) => focusTitle([k]))).toEqual(["Push", "Pull", "Legs", "Full body", "Glutes", "Core"]);
+    expect(DAILY_CHIPS).toHaveLength(12);
+  });
+
+  it.each(HOME_STORY_GROUPS)("today's pick %s moves to the front and is not repeated: 6 cards", (key) => {
+    const cards = dailyStoryCards({ ...base, override: [key] });
+    expect(cards.map((c) => c.key)).toEqual([key, ...HOME_STORY_GROUPS.filter((k) => k !== key)]);
+    expect(cards.map((c) => c.isToday)).toEqual([true, false, false, false, false, false]);
+  });
+
+  it.each<FocusKey>(["arms", "chest", "back", "shoulders", "biceps", "triceps"])("today's pick %s outside the 6 gets its own card in front: 7 cards", (key) => {
+    const cards = dailyStoryCards({ ...base, override: [key] });
+    expect(cards.map((c) => c.key)).toEqual([key, ...HOME_STORY_GROUPS]);
+    expect(cards.filter((c) => c.isToday).map((c) => c.key)).toEqual([key]);
+  });
+
+  it("a combined pick leads and all 6 groups still follow: 7 cards", () => {
+    const cards = dailyStoryCards({ ...base, override: ["glutes", "core"] });
+    expect(cards[0]).toMatchObject({ key: "glutes,core", focus: ["glutes", "core"], isToday: true });
+    expect(cards.slice(1).map((c) => c.key)).toEqual(HOME_STORY_GROUPS);
+  });
+
+  it("without an override the picked focus leads and each card has its chip title", () => {
     const today = pickDailyFocus({ setup, recent: [], localDate: day, seed, override: null }).focus;
     const cards = dailyStoryCards({ ...base, override: null });
     expect(cards[0]).toMatchObject({ focus: today, isToday: true });
-    expect(cards.slice(1).map((c) => c.key)).toEqual(DAILY_CHIPS.filter((k) => k !== today.join(",")));
-    expect(cards.slice(1).every((c) => !c.isToday)).toBe(true);
-  });
-
-  it("has exactly one card per DAILY_CHIPS group, with its chip title", () => {
-    const cards = dailyStoryCards({ ...base, override: null });
-    expect(cards).toHaveLength(DAILY_CHIPS.length);
-    expect([...cards.map((c) => c.key)].sort()).toEqual([...DAILY_CHIPS].sort());
+    expect(cards.slice(1).map((c) => c.key)).toEqual(HOME_STORY_GROUPS.filter((k) => k !== today.join(",")));
     for (const card of cards) expect(card.daily.title).toBe(focusTitle(card.focus));
-  });
-
-  it("an override leads and is not repeated", () => {
-    const cards = dailyStoryCards({ ...base, override: ["chest"] });
-    expect(cards.map((c) => c.key)).toEqual(["chest", ...DAILY_CHIPS.filter((k) => k !== "chest")]);
-  });
-
-  it("a combined pick leads and all 12 groups still follow", () => {
-    const cards = dailyStoryCards({ ...base, override: ["glutes", "core"] });
-    expect(cards[0]).toMatchObject({ key: "glutes,core", isToday: true });
-    expect(cards.slice(1).map((c) => c.key)).toEqual(DAILY_CHIPS);
   });
 
   it("builds each card's workout with its own focus, same seed and setup", () => {

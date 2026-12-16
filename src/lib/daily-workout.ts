@@ -20,8 +20,10 @@ import type { PostWorkout } from "@/lib/social-post-types";
 
 /** Local hour the daily workout push goes out (never the reminder time). */
 export const DAILY_WORKOUT_PUSH_HOUR = 7;
-/** Home story row: one card per picker card, in the same order. */
+/** The Workout Match picker's cards, in the same order. */
 export const DAILY_CHIPS: FocusKey[] = FOCUSES.map((focus) => focus.key);
+/** The groups on Home's story row, in order; today's pick is added in front when it is not one of them. */
+export const HOME_STORY_GROUPS: FocusKey[] = ["push", "pull", "legs", "full", "glutes", "core"];
 /** Body parts compared for "trained least recently". */
 export const LEAST_RECENT_CANDIDATES: FocusKey[][] = [["push"], ["pull"], ["legs"], ["core"]];
 /** No setup: Mon..Sun. After Friday the cycle starts again. */
@@ -144,12 +146,12 @@ export function shouldSendDailyWorkoutPush(i: {
   return i.localHour === DAILY_WORKOUT_PUSH_HOUR && i.pushEnabled && i.settingEnabled && !i.checkedInToday && !i.loggedToday && !i.restToday;
 }
 
-/** One story card on new Home: today's pick first, then one per DAILY_CHIPS group. */
+/** One story card on new Home: today's pick first, then one per HOME_STORY_GROUPS group. */
 export type DailyStoryCard = { key: string; focus: FocusKey[]; isToday: boolean; daily: DailyWorkout };
 
 /**
- * Home's story row. Today's pick (override respected) leads; every DAILY_CHIPS
- * group follows in order with its own workout from the same seed, setup and
+ * Home's story row. Today's pick (override respected) leads; every HOME_STORY_GROUPS
+ * group follows (6 cards, or 7 when today's pick is outside them or combined) in order with its own workout from the same seed, setup and
  * library, so each one is stable for the day. Groups the library can't fill are left out.
  */
 export function dailyStoryCards(input: {
@@ -162,7 +164,7 @@ export function dailyStoryCards(input: {
 }): DailyStoryCard[] {
   const today = pickDailyFocus(input).focus;
   const todayKey = today.join(",");
-  const groups: FocusKey[][] = [today, ...DAILY_CHIPS.filter((k) => k !== todayKey).map((k) => [k])];
+  const groups: FocusKey[][] = [today, ...HOME_STORY_GROUPS.filter((k) => k !== todayKey).map((k) => [k])];
   const cards: DailyStoryCard[] = [];
   groups.forEach((focus, i) => {
     const daily = buildDailyWorkout({ setup: input.setup, focus, library: input.library, localDate: input.localDate, seed: input.seed });
