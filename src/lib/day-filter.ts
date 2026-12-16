@@ -29,11 +29,17 @@ export const FIXED_COLORS = [
 ] as const;
 
 export function wordColors(sampled: readonly [string, string]) {
-  return [
-    { color: sampled[0], label: "Color 1 from your clip" },
-    { color: sampled[1], label: "Color 2 from your clip" },
-    ...FIXED_COLORS,
-  ];
+  const kept: { color: string; label: string }[] = [];
+  const near = (a: string, b: string) => {
+    const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    const other = rgb(b);
+    return rgb(a).reduce((sum, channel, i) => sum + (channel - (other[i] ?? 0)) ** 2, 0) < 40 ** 2;
+  };
+  sampled.forEach((color, i) => {
+    if ([...FIXED_COLORS, ...kept].some((entry) => near(color, entry.color))) return;
+    kept.push({ color, label: `Color ${i + 1} from your clip` });
+  });
+  return [...kept, ...FIXED_COLORS];
 }
 export const DAY_FONT = '"Bebas Neue"';
 export const HINT_KEY = "pactara:day-filter-hint";

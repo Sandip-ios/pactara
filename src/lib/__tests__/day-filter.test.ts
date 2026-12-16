@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import pkg from "../../../package.json";
 import { FOCUSES } from "@/lib/workout-match";
 import {
-  CREAM, DAY_LOOKS, FALLBACK_COLOR, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
+  CREAM, DAY_LOOKS, FALLBACK_COLOR, FIXED_COLORS, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
   visibleView, vividColors, wordColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
@@ -92,6 +92,31 @@ describe("clip colors", () => {
     ]);
   });
   const pixels = (colors: [number, number, number][], each: number) => colors.flatMap((c) => Array.from({ length: each }, () => [...c, 255]).flat());
+  it("removes the cream-like fallback without changing the fixed colors", () => {
+    expect(wordColors([FALLBACK_COLOR, "#E2D6BA"])).toEqual([
+      { color: FALLBACK_COLOR, label: "Color 1 from your clip" }, ...FIXED_COLORS,
+    ]);
+  });
+  it.each(FIXED_COLORS)("always keeps $label and removes exact or near sampled copies", ({ color }) => {
+    const near = `#${(Number.parseInt(color.slice(1, 3), 16) === 255 ? 254 : Number.parseInt(color.slice(1, 3), 16) + 1).toString(16).padStart(2, "0")}${color.slice(3)}`;
+    expect(wordColors([color.toLowerCase(), near])).toEqual(FIXED_COLORS);
+  });
+  it("keeps only the first of near-identical sampled colors", () => {
+    expect(wordColors(["#123456", "#133557"])).toEqual([
+      { color: "#123456", label: "Color 1 from your clip" }, ...FIXED_COLORS,
+    ]);
+  });
+  it("uses Euclidean distance strictly below 40", () => {
+    expect(wordColors(["#000000", "#270000"])).toHaveLength(7);
+    expect(wordColors(["#000000", "#280000"])).toHaveLength(8);
+    expect(wordColors(["#000000", "#202020"])).toHaveLength(8);
+  });
+  it("does not select a merely similar remaining dot for a removed color", () => {
+    const chosen = "#E2D6BA";
+    const colors = wordColors([chosen, "#EADABD"]);
+    expect(colors.some(({ color }) => color.toUpperCase() === chosen.toUpperCase())).toBe(false);
+    expect(colors.filter(({ color }) => color.toUpperCase() === "#eadabd".toUpperCase())).toEqual([FIXED_COLORS[0]]);
+  });
   it("picks the most vivid bright color first and boosts it", () => {
     const [first, second] = vividColors(pixels([[40, 40, 40], [200, 60, 60], [120, 130, 160], [230, 230, 230]], 200));
     expect(first).toBe("#E60000");

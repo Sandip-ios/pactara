@@ -332,10 +332,10 @@ export function NewCheckInReview(p: {
           className="mt-1.5 h-12 w-full rounded-[14px] border border-[#E7E3DE] bg-[var(--new-white)] px-3.5 text-[16px] font-bold uppercase text-[var(--new-ink)] outline-hidden focus:border-[#7C3AED]" />
       </label>
       <p className="mt-4 text-[11px] font-extrabold tracking-[1px] text-[var(--new-muted)]">COLOR</p>
-      <div className="mt-2 flex w-[212px] max-w-full flex-wrap gap-3" role="radiogroup" aria-label="Color">
+      <div className="mt-2 flex w-full justify-between" role="radiogroup" aria-label="Color">
         {colors.map(({ color: c, label }, i) => { const on = shownColor.toUpperCase() === c.toUpperCase(); return <button key={`${c}-${i}`} type="button" role="radio" aria-checked={on}
           aria-label={label} onClick={() => { setColor(c); setColorChosen(true); }}
-          className={`flex h-11 w-11 items-center justify-center rounded-full ${on ? "ring-2 ring-[#7C3AED] ring-offset-2" : ""}`}>
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${on ? "ring-2 ring-[#7C3AED] ring-offset-2" : ""}`}>
           <span className="h-9 w-9 rounded-full border border-[#E7E3DE]" style={{ background: c }} /></button>; })}
       </div>
       <NewSheetButton onClick={() => setSheet(false)}>Done</NewSheetButton>
