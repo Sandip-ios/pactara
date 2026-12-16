@@ -5,7 +5,8 @@ import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
   DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, FIXED_COLORS, HINT_KEY, WORD_CHIPS, WORD_MAX,
-  cleanWord, createDayRenderer, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget,
+  cleanWord, createDayRenderer, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget, visibleView,
+  type DayView,
 } from "@/lib/day-filter";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
@@ -15,6 +16,8 @@ type Split = { x: number; other: number; side: "left" | "right" };
 type Cutout = "idle" | "loading" | "ready" | "failed";
 const PREVIEW_LONG_SIDE = 960;
 const SNAP_MS = 180;
+/** A cutout that has not loaded by now counts as failed: the word stays in front. */
+const CUTOUT_WAIT_MS = 25_000;
 
 function reducedMotion() {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -51,6 +54,7 @@ export function NewCheckInReview(p: {
   const segmenterLoad = useRef<Promise<PersonSegmenter | null> | null>(null);
   const split = useRef<Split | null>(null);
   const paused = useRef(false);
+  const view = useRef<DayView | null>(null);
   const look = lookAt(index);
   const live = useRef({ index, word, color, colorChosen, cutout });
   live.current = { index, word, color, colorChosen, cutout };
@@ -69,9 +73,10 @@ export function NewCheckInReview(p: {
   const ensureCutout = useCallback(() => {
     if (segmenterLoad.current) return segmenterLoad.current;
     setCutout("loading");
-    segmenterLoad.current = loadPersonSegmenter().then(
+    const slow = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("the cutout took too long to load")), CUTOUT_WAIT_MS));
+    segmenterLoad.current = Promise.race([loadPersonSegmenter(), slow]).then(
       (s) => { segmenter.current = s; setCutout("ready"); return s; },
-      () => { setCutout("failed"); return null; },
+      (error: unknown) => { console.warn("[day-look] no cutout, the word stays in front", error); setCutout("failed"); return null; },
     );
     return segmenterLoad.current;
   }, []);
@@ -104,6 +109,9 @@ export function NewCheckInReview(p: {
     let frame = 0;
     let mask: HTMLCanvasElement | null = null;
     let maskTime = -1;
+    let photoTries = 0;
+    let photoTriedAt = 0;
+    let warned = false;
     const tick = () => {
       frame = requestAnimationFrame(tick);
       if (paused.current) return;
@@ -124,10 +132,20 @@ export function NewCheckInReview(p: {
       const seg = segmenter.current;
       if (seg && (current !== "none" || (incoming && incoming !== "none"))) {
         const time = p.isVideo ? v?.currentTime ?? 0 : 0;
-        if (time !== maskTime || !mask) { mask = seg.mask(source, performance.now()) ?? mask; maskTime = time; }
+        const now = performance.now();
+        // A photo has one frame: when it gives no cutout it is tried again a few times, not on every tick.
+        const retryPhoto = !p.isVideo && !mask && photoTries < 8 && now - photoTriedAt > 400;
+        if (p.isVideo ? time !== maskTime || !mask : maskTime < 0 || retryPhoto) {
+          mask = seg.mask(source, now);
+          maskTime = time;
+          if (!p.isVideo) { photoTries++; photoTriedAt = now; }
+        }
       }
+      // What the screen shows of the frame (the canvas covers the screen, so its sides can be cropped).
+      const shown = visibleView(w, h, el.clientWidth, el.clientHeight);
+      view.current = shown;
       const frameFor = (l: typeof current) => ({
-        source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed",
+        source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed", view: shown,
       });
       try {
         renderer.draw(g, w, h, frameFor(current));
@@ -144,8 +162,10 @@ export function NewCheckInReview(p: {
           renderer.draw(g, w, h, frameFor(incoming));
           g.restore();
         }
-      } catch {
-        /* a frame that cannot be read is skipped; the clip underneath stays visible */
+      } catch (error) {
+        // A frame that cannot be drawn is skipped; the clip underneath stays visible.
+        if (!warned) console.warn("[day-look] a frame could not be drawn", error);
+        warned = true;
       }
     };
     frame = requestAnimationFrame(tick);
@@ -248,10 +268,11 @@ export function NewCheckInReview(p: {
     video.current?.pause();
     try {
       const seg = await ensureCutout();
-      const input = { blob: p.blob, look, word, color: lookColor(look, color, colorChosen), segmenter: seg, cutoutFailed: !seg };
+      const input = { blob: p.blob, look, word, color: lookColor(look, color, colorChosen), segmenter: seg, cutoutFailed: !seg, ...(view.current ? { view: view.current } : {}) };
       const baked = p.isVideo ? await bakeDayVideo(input, audio) : await bakeDayPhoto(input);
       p.onNext(choice(), baked);
-    } catch {
+    } catch (error) {
+      console.warn("[day-look] the look could not be applied", error);
       void audio?.close().catch(() => undefined);
       newToastApi("Couldn't apply the look. Try again.");
       paused.current = false;

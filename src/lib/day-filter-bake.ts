@@ -3,7 +3,7 @@
  * its own resolution while MediaRecorder records the canvas (plus the clip's
  * sound when it has any). Photos come out as a JPEG.
  */
-import { createDayRenderer, type DayLook } from "@/lib/day-filter";
+import { createDayRenderer, loadDayFont, type DayLook, type DayView } from "@/lib/day-filter";
 import type { PersonSegmenter } from "@/lib/person-segmenter";
 import { pickMimeType } from "@/lib/video-mime";
 
@@ -15,7 +15,13 @@ export type BakeInput = {
   color: string;
   segmenter: PersonSegmenter | null;
   cutoutFailed: boolean;
+  /** What the preview showed of the frame, so the inset lands where it was seen. */
+  view?: DayView;
 };
+
+/** The word's face is loaded before the first frame is drawn (waits 3s at most; the fallback face still draws). */
+const fontReady = () => Promise.race([loadDayFont(), new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 3000))]);
+const frameExtras = (input: BakeInput) => (input.view ? { view: input.view } : {});
 
 type AudioCtor = typeof AudioContext;
 
@@ -64,11 +70,12 @@ export async function bakeDayVideo(input: BakeInput, audio: AudioContext | null)
     canvas.height = h;
     const g = canvas.getContext("2d");
     if (!g) throw new Error("no canvas");
+    await fontReady();
     const renderer = createDayRenderer();
     let mask: HTMLCanvasElement | null = null;
     const paint = () => {
-      if (input.segmenter) mask = input.segmenter.mask(video, performance.now()) ?? mask;
-      renderer.draw(g, w, h, { source: video, look: input.look, word: input.word, color: input.color, mask, cutoutFailed: input.cutoutFailed });
+      if (input.segmenter) mask = input.segmenter.mask(video, performance.now());
+      renderer.draw(g, w, h, { source: video, look: input.look, word: input.word, color: input.color, mask, cutoutFailed: input.cutoutFailed, ...frameExtras(input) });
     };
     paint();
 
@@ -146,8 +153,9 @@ export async function bakeDayPhoto(input: BakeInput): Promise<Blob> {
     canvas.height = h;
     const g = canvas.getContext("2d");
     if (!g || !w || !h) throw new Error("photo did not load");
+    await fontReady();
     const mask = input.segmenter?.mask(image, performance.now()) ?? null;
-    createDayRenderer().draw(g, w, h, { source: image, look: input.look, word: input.word, color: input.color, mask, cutoutFailed: input.cutoutFailed });
+    createDayRenderer().draw(g, w, h, { source: image, look: input.look, word: input.word, color: input.color, mask, cutoutFailed: input.cutoutFailed, ...frameExtras(input) });
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
     if (!blob) throw new Error("photo did not save");
     return blob;

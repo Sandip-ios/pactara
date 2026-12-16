@@ -200,6 +200,36 @@ export function sampleColors(source: CanvasImageSource): [string, string] {
 
 // ---------- Drawing ----------
 
+/** The part of the frame the screen shows (the preview covers the screen, so a wide clip loses its sides), as 0..1 fractions. */
+export type DayView = { left: number; right: number; top: number; bottom: number };
+export const FULL_VIEW: DayView = { left: 0, right: 1, top: 0, bottom: 1 };
+
+/** What an object-cover box of `boxW` x `boxH` shows of a `frameW` x `frameH` frame. */
+export function visibleView(frameW: number, frameH: number, boxW: number, boxH: number): DayView {
+  if (!(frameW > 0 && frameH > 0 && boxW > 0 && boxH > 0)) return FULL_VIEW;
+  const cover = Math.max(boxW / frameW, boxH / frameH);
+  const cropX = Math.max(0, (1 - boxW / cover / frameW) / 2);
+  const cropY = Math.max(0, (1 - boxH / cover / frameH) / 2);
+  return { left: cropX, right: 1 - cropX, top: cropY, bottom: 1 - cropY };
+}
+
+/** The Inset look's small frame (outer edge, border included): lower left of what the screen shows, never outside the frame. */
+export function insetBox(w: number, h: number, view: DayView = FULL_VIEW): { x: number; y: number; w: number; h: number; border: number; radius: number } {
+  const s = w / 1080;
+  const border = 6 * s;
+  const vx = view.left * w;
+  const vy = view.top * h;
+  const vw = Math.max(1, (view.right - view.left) * w);
+  const vh = Math.max(1, (view.bottom - view.top) * h);
+  // 23% of the frame, but never more than 42% of the visible width or 30% of the visible height.
+  const iw = Math.min(w * 0.23, vw * 0.42, (vh * 0.3 * w) / h);
+  const ih = (iw * h) / w;
+  const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), Math.max(lo, hi));
+  const x = clamp(vx + vw * 0.05, border, w - iw - border);
+  const y = clamp(vy + vh * 0.87 - ih, border, h - ih - border);
+  return { x, y, w: iw, h: ih, border, radius: 28 * s * (iw / (w * 0.23)) };
+}
+
 export type DayFrame = {
   source: CanvasImageSource;
   look: DayLook;
@@ -210,21 +240,48 @@ export type DayFrame = {
   mask: HTMLCanvasElement | null;
   /** The cutout could not load: the word stays in front, a little lighter. */
   cutoutFailed: boolean;
+  /** What the preview shows of the frame; the baked file gets the same one so the word and inset land where they were seen. */
+  view?: DayView;
 };
 
-export async function loadDayFont(): Promise<void> {
-  try {
-    await document.fonts.load(`100px ${DAY_FONT}`);
-  } catch {
-    /* the fallback face still draws */
-  }
+type FontState = "pending" | "ready" | "missing";
+let fontState: FontState = "pending";
+let fontLoad: Promise<boolean> | null = null;
+let fontTriedAt = 0;
+
+/**
+ * Loads Bebas Neue and says whether it really arrived. `document.fonts.check` can say yes too early on
+ * iPhone, so the word layers are keyed on this result instead; until then the fallback face draws.
+ */
+export function loadDayFont(): Promise<boolean> {
+  if (fontState === "ready") return Promise.resolve(true);
+  if (fontLoad) return fontLoad;
+  if (typeof document === "undefined" || !document.fonts?.load) return Promise.resolve(false);
+  const now = Date.now();
+  if (fontState === "missing" && now - fontTriedAt < 2000) return Promise.resolve(false);
+  fontTriedAt = now;
+  fontLoad = document.fonts.load(`100px ${DAY_FONT}`, "GYM DAY 0123456789").then(
+    (faces) => faces.length > 0,
+    () => false,
+  ).then((ok) => {
+    if (!ok && fontState !== "missing") console.warn("[day-look] Bebas Neue is not loaded yet; drawing the word with the fallback face");
+    fontState = ok ? "ready" : "missing";
+    fontLoad = null;
+    return ok;
+  });
+  return fontLoad;
 }
 
 const FONT_STACK = `${DAY_FONT}, "Arial Narrow", Impact, sans-serif`;
+const PLAIN_FONT = "bold|sans-serif";
+const cssFont = (size: number, font: string) => (font.startsWith("bold|") ? `bold ${size}px ${font.slice(5)}` : `${size}px ${font}`);
 const WORD_WIDTH = 0.77;
+/** On a clip wider than the screen the word also stays inside what the screen shows. */
+const WORD_VISIBLE = 0.92;
 const WORD_CENTER = 0.22;
 const STRETCH = 1.8;
 const STACK_ROWS = 7;
+const PROBE = 200;
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -244,30 +301,54 @@ function roundedRect(g: CanvasRenderingContext2D, x: number, y: number, w: numbe
   g.closePath();
 }
 
+type Measured = { width?: number; actualBoundingBoxAscent?: number; actualBoundingBoxDescent?: number };
+
+/**
+ * Where a word goes on its own canvas. The fit uses the advance width only: Safari can report the ink
+ * box as 0, negative or missing, which used to size the canvas to nothing or push the text off it.
+ * The text is drawn centered (`textAlign: "center"` at `cx`), with a generous margin all round.
+ */
+export function glyphBox(m: Measured, chars: number, width: number, pad: number, height?: number) {
+  const positive = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
+  const advance = positive(m.width) || PROBE * 0.42 * Math.max(1, chars);
+  const size = Math.max(1, (PROBE * Math.max(1, width)) / advance);
+  const k = size / PROBE;
+  const ascent = Math.min(size * 1.1, Math.max(size * 0.5, (positive(m.actualBoundingBoxAscent) || PROBE * 0.7) * k));
+  const descent = Math.min(size * 0.35, positive(m.actualBoundingBoxDescent) * k);
+  const textHeight = ascent + descent;
+  const stretch = height && height > 0 ? height / textHeight : STRETCH;
+  const margin = Math.ceil(Math.max(0, pad) + size * 0.12);
+  return {
+    size, stretch, ascent, margin,
+    canvasWidth: Math.ceil(width + margin * 2),
+    canvasHeight: Math.ceil(textHeight * stretch + margin * 2),
+    cx: (width + margin * 2) / 2,
+  };
+}
+
 /** The word on one line, fitted to `width`, stretched tall; `height` overrides the 1.8x stretch (Stack rows). */
-function wordGlyph(word: string, color: string, width: number, pad: number, soft: number, height?: number): HTMLCanvasElement {
+function wordGlyph(word: string, color: string, width: number, pad: number, soft: number, font: string, height?: number): HTMLCanvasElement {
   const probe = makeCanvas(1, 1).getContext("2d");
-  if (!probe) return makeCanvas(1, 1);
-  probe.font = `200px ${FONT_STACK}`;
-  const m = probe.measureText(word);
-  const inkWidth = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) || m.width || 1;
-  const size = (200 * width) / inkWidth;
-  const k = size / 200;
-  const ascent = (m.actualBoundingBoxAscent || 140) * k;
-  const descent = (m.actualBoundingBoxDescent || 0) * k;
-  const textHeight = ascent + descent || size;
-  const stretch = height ? height / textHeight : STRETCH;
-  const c = makeCanvas(width + pad * 2, textHeight * stretch + pad * 2);
+  let measured: Measured = {};
+  if (probe) {
+    probe.font = cssFont(PROBE, font);
+    try { measured = probe.measureText(word); } catch { /* sized from the letter count instead */ }
+  }
+  const box = glyphBox(measured, word.length, width, pad, height);
+  const c = makeCanvas(box.canvasWidth, box.canvasHeight);
   const g = c.getContext("2d");
   if (!g) return c;
-  g.font = `${size}px ${FONT_STACK}`;
+  g.font = cssFont(box.size, font);
   g.textBaseline = "alphabetic";
+  g.textAlign = "center";
   g.fillStyle = color;
-  g.shadowColor = color;
-  g.shadowBlur = soft;
-  g.translate(pad + m.actualBoundingBoxLeft * k, pad);
-  g.scale(1, stretch);
-  g.fillText(word, 0, ascent);
+  if (soft > 0) {
+    g.shadowColor = color;
+    g.shadowBlur = soft;
+  }
+  g.translate(box.cx, box.margin);
+  g.scale(1, box.stretch);
+  g.fillText(word, 0, box.ascent);
   return c;
 }
 
@@ -307,31 +388,53 @@ function grainTile(): HTMLCanvasElement {
   return c;
 }
 
-function wordLayer(look: DayLook, word: string, color: string, w: number, h: number): HTMLCanvasElement {
-  const layer = makeCanvas(w, h);
-  const g = layer.getContext("2d");
-  const text = word.trim();
-  if (!g || !text) return layer;
-  const soft = Math.max(0.5, (0.8 * w) / 390);
-  const width = w * WORD_WIDTH;
+/** How wide the word is: 77% of the frame, or 92% of what the screen shows when that is narrower. */
+export function wordWidth(w: number, view: DayView = FULL_VIEW): number {
+  return Math.max(1, Math.min(w * WORD_WIDTH, (view.right - view.left) * w * WORD_VISIBLE));
+}
+
+/** True when anything at all was drawn on the canvas (false only when we can read it and it is empty). */
+function hasInk(c: HTMLCanvasElement): boolean {
+  try {
+    const n = 64;
+    const g = makeCanvas(n, n).getContext("2d", { willReadFrequently: true });
+    if (!g) return true;
+    g.drawImage(c, 0, 0, n, n);
+    const data = g.getImageData(0, 0, n, n).data;
+    for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function paintWord(g: CanvasRenderingContext2D, look: DayLook, text: string, color: string, w: number, h: number, view: DayView, font: string, plain: boolean) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
+  g.clearRect(0, 0, w, h);
+  const soft = plain ? 0 : Math.max(0.5, (0.8 * w) / 390);
+  const width = wordWidth(w, view);
+  const mid = ((view.left + view.right) / 2) * w;
   if (look === "stack") {
     const row = h / STACK_ROWS;
     const stroke = Math.max(1, w * 0.004);
     const pad = Math.ceil(stroke + soft * 2 + 2);
-    const glyph = wordGlyph(text, color, width, pad, soft, row * 0.78);
+    const glyph = wordGlyph(text, color, width, pad, soft, font, row * 0.78);
     const outline = outlineOf(glyph, stroke);
     for (let i = 0; i < STACK_ROWS; i++) {
       const solid = i === 2;
       g.globalAlpha = solid ? 1 : 0.75;
-      g.drawImage(solid ? glyph : outline, (w - glyph.width) / 2, row * (i + 0.5) - glyph.height / 2);
+      g.drawImage(solid ? glyph : outline, mid - glyph.width / 2, row * (i + 0.5) - glyph.height / 2);
     }
     g.globalAlpha = 1;
   } else {
     const stroke = Math.max(1.5, w * 0.01);
     const pad = Math.ceil(stroke + soft * 2 + 2);
-    const glyph = wordGlyph(text, color, width, pad, soft);
-    g.drawImage(look === "outline" ? outlineOf(glyph, stroke) : glyph, (w - glyph.width) / 2, h * WORD_CENTER - glyph.height / 2);
+    const glyph = wordGlyph(text, color, width, pad, soft, font);
+    g.drawImage(look === "outline" ? outlineOf(glyph, stroke) : glyph, mid - glyph.width / 2, h * WORD_CENTER - glyph.height / 2);
   }
+  if (plain) return;
   // Very light grain, only where the word is.
   const pattern = g.createPattern(grainTile(), "repeat");
   if (pattern) {
@@ -339,8 +442,40 @@ function wordLayer(look: DayLook, word: string, color: string, w: number, h: num
     g.globalAlpha = 0.22;
     g.fillStyle = pattern;
     g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
   }
-  return layer;
+}
+
+let warnedBlank = false;
+
+/**
+ * The word for one look on a see-through layer the size of the frame. If the styled drawing comes out
+ * empty it is drawn again plainly with the system face, so a look never shows without its word.
+ */
+export function wordLayer(look: DayLook, word: string, color: string, w: number, h: number, view: DayView = FULL_VIEW): { layer: HTMLCanvasElement; blank: boolean } {
+  const layer = makeCanvas(w, h);
+  const g = layer.getContext("2d");
+  const text = word.trim();
+  if (!g || !text) return { layer, blank: false };
+  let drawn = false;
+  try {
+    paintWord(g, look, text, color, w, h, view, FONT_STACK, false);
+    drawn = hasInk(layer);
+  } catch (error) {
+    console.warn("[day-look] drawing the word failed", error);
+  }
+  if (!drawn) {
+    if (!warnedBlank) console.warn("[day-look] the word came out empty; drawing it again with the system face");
+    warnedBlank = true;
+    try {
+      paintWord(g, look, text, color, w, h, view, PLAIN_FONT, true);
+      drawn = hasInk(layer);
+    } catch (error) {
+      console.warn("[day-look] drawing the plain word failed", error);
+    }
+  }
+  return { layer, blank: !drawn };
 }
 
 /** One renderer per canvas: it keeps the scratch canvases and the drawn words between frames. */
@@ -355,16 +490,26 @@ export function createDayRenderer() {
     return makeCanvas(w, h);
   };
 
+  // A layer that came out empty is never kept: it is tried again a moment later.
+  let empty: { key: string; layer: HTMLCanvasElement; at: number } | null = null;
+
   function layerFor(f: DayFrame, w: number, h: number): HTMLCanvasElement {
-    const fontReady = typeof document !== "undefined" && document.fonts?.check?.(`100px ${DAY_FONT}`) ? 1 : 0;
-    const key = `${f.look}|${f.word}|${f.color}|${w}|${h}|${fontReady}`;
-    let layer = words.get(key);
-    if (!layer) {
-      if (words.size > 8) words.clear();
-      layer = wordLayer(f.look, f.word, f.color, w, h);
-      words.set(key, layer);
+    if (fontState !== "ready") void loadDayFont();
+    const view = f.view ?? FULL_VIEW;
+    const key = `${f.look}|${f.word}|${f.color}|${w}|${h}|${fontState}|${view.left.toFixed(3)}|${view.right.toFixed(3)}`;
+    const kept = words.get(key);
+    if (kept) return kept;
+    const now = Date.now();
+    if (empty && empty.key === key && now - empty.at < 500) return empty.layer;
+    const made = wordLayer(f.look, f.word, f.color, w, h, view);
+    if (made.blank) {
+      empty = { key, layer: made.layer, at: now };
+      return made.layer;
     }
-    return layer;
+    empty = null;
+    if (words.size > 8) words.clear();
+    words.set(key, made.layer);
+    return made.layer;
   }
 
   /** Draws the whole frame for one look; any clip already set on `g` is respected. */
@@ -434,25 +579,17 @@ export function createDayRenderer() {
   }
 
   function drawInset(g: CanvasRenderingContext2D, w: number, h: number, f: DayFrame) {
-    if (f.look === "inset") {
-      // The untouched clip in a small rounded frame, lower left (sizes drawn for a 1080px wide frame),
-      // far enough in that a tall phone cropping the sides still shows all of it.
-      const s = w / 1080;
-      const iw = w * 0.23;
-      const ih = (iw * h) / w;
-      const x = w * 0.13;
-      const y = h * 0.64;
-      const border = 6 * s;
-      const radius = 28 * s;
-      g.fillStyle = "#FFFFFF";
-      roundedRect(g, x - border, y - border, iw + border * 2, ih + border * 2, radius + border);
-      g.fill();
-      g.save();
-      roundedRect(g, x, y, iw, ih, radius);
-      g.clip();
-      g.drawImage(f.source, x, y, iw, ih);
-      g.restore();
-    }
+    if (f.look !== "inset") return;
+    // The untouched clip in a small rounded frame, lower left of what the screen shows.
+    const box = insetBox(w, h, f.view);
+    g.fillStyle = "#FFFFFF";
+    roundedRect(g, box.x - box.border, box.y - box.border, box.w + box.border * 2, box.h + box.border * 2, box.radius + box.border);
+    g.fill();
+    g.save();
+    roundedRect(g, box.x, box.y, box.w, box.h, box.radius);
+    g.clip();
+    g.drawImage(f.source, box.x, box.y, box.w, box.h);
+    g.restore();
   }
 
   return { draw };
