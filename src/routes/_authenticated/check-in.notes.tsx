@@ -575,7 +575,7 @@ function NotesPage() {
   const discarding = useRef(false);
   const blocker = useBlocker({
     disabled: version !== "new",
-    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && !discarding.current && shouldConfirmClipDiscard(version, !!photoPreview, !!shareData || !!soloDone, savingDraft),
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && next.pathname !== "/check-in/review" && !discarding.current && shouldConfirmClipDiscard(version, !!photoPreview, !!shareData || !!soloDone, savingDraft),
     withResolver: true,
     enableBeforeUnload: false,
   });
@@ -616,7 +616,7 @@ function NotesPage() {
         followers={followers} onFollowers={setFollowers}
         posting={isBusy} error={submitError ? submitError.replaceAll(" — your", ". Your").replaceAll("—", ",") : null}
         draftRestored={draftRestored} savingDraft={savingDraft}
-        onBack={() => navigate({ to: "/check-in/camera" })} onPost={() => void submit()} onDraft={() => void saveDraft()}
+        onBack={() => navigate({ to: "/check-in/review" })} onPost={() => void submit()} onDraft={() => void saveDraft()}
       /> : null) : <>
       {/* Header */}
       <div className="relative h-14 flex items-center justify-center border-b border-neutral-200 px-4 shrink-0">

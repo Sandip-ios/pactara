@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, Loader2, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
+import { newToastApi } from "@/components/redesign/new-toast";
+import {
+  DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, FIXED_COLORS, HINT_KEY, WORD_CHIPS, WORD_MAX,
+  cleanWord, createDayRenderer, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget,
+} from "@/lib/day-filter";
+import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
+import type { DayChoice } from "@/lib/day-filter-store";
+import { loadPersonSegmenter, type PersonSegmenter } from "@/lib/person-segmenter";
+
+type Split = { x: number; other: number; side: "left" | "right" };
+type Cutout = "idle" | "loading" | "ready" | "failed";
+const PREVIEW_LONG_SIDE = 960;
+const SNAP_MS = 180;
+
+function reducedMotion() {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The post-capture step: swipe through the Day looks on the clip itself, then Next. */
+export function NewCheckInReview(p: {
+  src: string; blob: Blob; isVideo: boolean;
+  /** The word picked from the attached workout, and that workout's title when the word came from it. */
+  defaultWord: string; pickedFrom: string | null;
+  /** The look chosen earlier for this clip (back from the post screen). */
+  initial: DayChoice | null;
+  onBack: () => void;
+  onNext: (choice: DayChoice, baked: Blob | null) => void;
+}) {
+  const startIndex = Math.max(0, DAY_LOOKS.findIndex((l) => l.key === (p.initial?.look ?? "none")));
+  const [index, setIndex] = useState(startIndex);
+  const [word, setWord] = useState(p.initial?.word || p.defaultWord || DEFAULT_WORD);
+  const [color, setColor] = useState(p.initial?.color ?? FALLBACK_COLOR);
+  const [colorChosen, setColorChosen] = useState(p.initial?.colorChosen ?? false);
+  const [sampled, setSampled] = useState<[string, string]>([FALLBACK_COLOR, CREAM]);
+  const [cutout, setCutout] = useState<Cutout>("idle");
+  const [sheet, setSheet] = useState(false);
+  const [baking, setBaking] = useState(false);
+  const [flash, setFlash] = useState<{ name: string; on: boolean } | null>(null);
+  const [hint, setHint] = useState(false);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const photo = useRef<HTMLImageElement>(null);
+  const line = useRef<HTMLDivElement>(null);
+  const segmenter = useRef<PersonSegmenter | null>(null);
+  const segmenterLoad = useRef<Promise<PersonSegmenter | null> | null>(null);
+  const split = useRef<Split | null>(null);
+  const paused = useRef(false);
+  const look = lookAt(index);
+  const live = useRef({ index, word, color, colorChosen, cutout });
+  live.current = { index, word, color, colorChosen, cutout };
+
+  // The hint: first 3 visits, on None, until the first swipe.
+  useEffect(() => {
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(HINT_KEY) ?? "0") || 0; } catch { /* private mode */ }
+    if (!showSwipeHint(seen)) return;
+    setHint(true);
+    try { localStorage.setItem(HINT_KEY, String(seen + 1)); } catch { /* private mode */ }
+  }, []);
+
+  useEffect(() => { void loadDayFont(); }, []);
+
+  const ensureCutout = useCallback(() => {
+    if (segmenterLoad.current) return segmenterLoad.current;
+    setCutout("loading");
+    segmenterLoad.current = loadPersonSegmenter().then(
+      (s) => { segmenter.current = s; setCutout("ready"); return s; },
+      () => { setCutout("failed"); return null; },
+    );
+    return segmenterLoad.current;
+  }, []);
+
+  // The cutout loads the first time a Day look lands.
+  useEffect(() => { if (look !== "none") void ensureCutout(); }, [look, ensureCutout]);
+
+  // The look's name flashes across the middle when it lands.
+  const landedOn = useRef(index);
+  useEffect(() => {
+    if (landedOn.current === index) return;
+    landedOn.current = index;
+    setFlash({ name: DAY_LOOKS[index]?.name ?? "None", on: true });
+    const fade = window.setTimeout(() => setFlash((f) => (f ? { ...f, on: false } : f)), 1000);
+    return () => window.clearTimeout(fade);
+  }, [index]);
+
+  const sample = useCallback((source: CanvasImageSource) => {
+    const colors = sampleColors(source);
+    setSampled(colors);
+    if (!p.initial) setColor((current) => (live.current.colorChosen ? current : colors[0]));
+  }, [p.initial]);
+
+  // Draw loop: one canvas shows the current look, plus the incoming one on its side of the line while swiping.
+  useEffect(() => {
+    const el = canvas.current;
+    const g = el?.getContext("2d");
+    if (!el || !g) return;
+    const renderer = createDayRenderer();
+    let frame = 0;
+    let mask: HTMLCanvasElement | null = null;
+    let maskTime = -1;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      if (paused.current) return;
+      const v = video.current;
+      const img = photo.current;
+      const source = p.isVideo ? v : img;
+      const sw = p.isVideo ? v?.videoWidth ?? 0 : img?.naturalWidth ?? 0;
+      const sh = p.isVideo ? v?.videoHeight ?? 0 : img?.naturalHeight ?? 0;
+      if (!source || !sw || !sh || (p.isVideo && (v?.readyState ?? 0) < 2)) return;
+      const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(sw, sh));
+      const w = Math.round(sw * scale);
+      const h = Math.round(sh * scale);
+      if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+      const s = live.current;
+      const sp = split.current;
+      const current = lookAt(s.index);
+      const incoming = sp ? lookAt(sp.other) : null;
+      const seg = segmenter.current;
+      if (seg && (current !== "none" || (incoming && incoming !== "none"))) {
+        const time = p.isVideo ? v?.currentTime ?? 0 : 0;
+        if (time !== maskTime || !mask) { mask = seg.mask(source, performance.now()) ?? mask; maskTime = time; }
+      }
+      const frameFor = (l: typeof current) => ({
+        source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed",
+      });
+      try {
+        renderer.draw(g, w, h, frameFor(current));
+        if (sp && incoming) {
+          // Screen x -> canvas x (the canvas covers the screen, so its sides can be cropped).
+          const box = el.getBoundingClientRect();
+          const cover = Math.max(box.width / w, box.height / h) || 1;
+          const x = (w - box.width / cover) / 2 + sp.x / cover;
+          g.save();
+          g.beginPath();
+          if (sp.side === "right") g.rect(x, 0, w - x, h);
+          else g.rect(0, 0, x, h);
+          g.clip();
+          renderer.draw(g, w, h, frameFor(incoming));
+          g.restore();
+        }
+      } catch {
+        /* a frame that cannot be read is skipped; the clip underneath stays visible */
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [p.isVideo, p.src]);
+
+  // Swiping. Touch uses non-passive listeners so the phone never claims the drag; mouse and pen use pointer events.
+  const drag = useRef<{ x: number; y: number; locked: boolean; dead: boolean; lastX: number; lastT: number; v: number } | null>(null);
+  const anim = useRef(0);
+  const setLine = (s: Split | null) => {
+    split.current = s;
+    const el = line.current;
+    if (!el) return;
+    el.style.opacity = s ? "1" : "0";
+    if (s) el.style.transform = `translateX(${s.x - 1}px)`;
+  };
+  const settle = useRef<(() => void) | null>(null);
+  const begin = (x: number, y: number) => {
+    if (baking || sheet) return;
+    // A new swipe during the snap finishes that snap first, so quick swipes never lose a look.
+    cancelAnimationFrame(anim.current);
+    settle.current?.();
+    drag.current = { x, y, locked: false, dead: false, lastX: x, lastT: performance.now(), v: 0 };
+  };
+  const move = (x: number, y: number): boolean => {
+    const d = drag.current;
+    if (!d || d.dead) return false;
+    const dx = x - d.x;
+    if (!d.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(y - d.y) < 8) return false;
+      if (Math.abs(y - d.y) > Math.abs(dx)) { d.dead = true; return false; }
+      d.locked = true;
+      setHint(false);
+    }
+    const now = performance.now();
+    if (now > d.lastT) { d.v = (x - d.lastX) / (now - d.lastT); d.lastX = x; d.lastT = now; }
+    const width = stage.current?.clientWidth ?? 0;
+    const other = live.current.index + (dx < 0 ? 1 : -1);
+    if (reducedMotion() || other < 0 || other >= DAY_LOOKS.length || !dx) setLine(null);
+    else setLine(dx < 0 ? { x: Math.max(0, width + dx), other, side: "right" } : { x: Math.min(width, dx), other, side: "left" });
+    return true;
+  };
+  const end = (x: number) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.locked) return;
+    const width = stage.current?.clientWidth ?? 0;
+    const from = live.current.index;
+    const target = swipeTarget({ index: from, count: DAY_LOOKS.length, dx: x - d.x, width, velocity: d.v });
+    const sp = split.current;
+    if (!sp) { setLine(null); if (target !== from) setIndex(target); return; }
+    const go = target !== from;
+    const to = sp.side === "right" ? (go ? 0 : width) : (go ? width : 0);
+    const start = sp.x;
+    const t0 = performance.now();
+    const finish = () => {
+      settle.current = null;
+      if (go) { live.current = { ...live.current, index: target }; setIndex(target); }
+      setLine(null);
+    };
+    settle.current = finish;
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / SNAP_MS);
+      const eased = 1 - (1 - k) ** 3;
+      setLine({ ...sp, x: start + (to - start) * eased });
+      if (k < 1) anim.current = requestAnimationFrame(step);
+      else finish();
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const handlers = useRef({ begin, move, end });
+  handlers.current = { begin, move, end };
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const start = (e: TouchEvent) => { const t = e.touches[0]; if (t && e.touches.length === 1) handlers.current.begin(t.clientX, t.clientY); };
+    const moving = (e: TouchEvent) => { const t = e.touches[0]; if (t && handlers.current.move(t.clientX, t.clientY)) e.preventDefault(); };
+    const done = (e: TouchEvent) => { const t = e.changedTouches[0]; handlers.current.end(t?.clientX ?? 0); };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", moving, { passive: false });
+    el.addEventListener("touchend", done);
+    el.addEventListener("touchcancel", done);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", moving);
+      el.removeEventListener("touchend", done);
+      el.removeEventListener("touchcancel", done);
+      cancelAnimationFrame(anim.current);
+    };
+  }, []);
+
+  const choice = (): DayChoice => ({ look, word, color, colorChosen });
+  const next = async () => {
+    if (baking) return;
+    if (look === "none") { p.onNext(choice(), null); return; }
+    // Opened during the tap, so the clip keeps its sound.
+    const audio = p.isVideo ? openBakeAudio() : null;
+    setBaking(true);
+    paused.current = true;
+    video.current?.pause();
+    try {
+      const seg = await ensureCutout();
+      const input = { blob: p.blob, look, word, color: lookColor(look, color, colorChosen), segmenter: seg, cutoutFailed: !seg };
+      const baked = p.isVideo ? await bakeDayVideo(input, audio) : await bakeDayPhoto(input);
+      p.onNext(choice(), baked);
+    } catch {
+      void audio?.close().catch(() => undefined);
+      newToastApi("Couldn't apply the look. Try again.");
+      paused.current = false;
+      void video.current?.play().catch(() => undefined);
+      setBaking(false);
+    }
+  };
+
+  const colors = [sampled[0], sampled[1], ...FIXED_COLORS];
+  const shownColor = lookColor(look, color, colorChosen);
+  const media = "absolute inset-0 h-full w-full object-cover";
+
+  return <div className="redesign-step3 fixed inset-0 z-40 overflow-hidden bg-[var(--new-camera)] text-[var(--new-white)]">
+    <div ref={stage} className="absolute inset-0 touch-none select-none"
+      onPointerDown={(e) => { if (e.pointerType === "touch") return; e.currentTarget.setPointerCapture(e.pointerId); begin(e.clientX, e.clientY); }}
+      onPointerMove={(e) => { if (e.pointerType !== "touch") move(e.clientX, e.clientY); }}
+      onPointerUp={(e) => { if (e.pointerType !== "touch") end(e.clientX); }}
+      onPointerCancel={(e) => { if (e.pointerType !== "touch") end(e.clientX); }}>
+      {p.isVideo
+        ? <video ref={video} src={p.src} muted loop playsInline autoPlay preload="auto" className={media} onLoadedData={(e) => sample(e.currentTarget)} />
+        : <img ref={photo} src={p.src} alt="Your check-in" className={media} onLoad={(e) => sample(e.currentTarget)} />}
+      <canvas ref={canvas} aria-hidden className={media} />
+      <div ref={line} aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[2px] bg-[var(--new-white)] opacity-0" />
+    </div>
+
+    {flash && <div aria-live="polite" className={`pointer-events-none absolute inset-x-0 top-1/2 flex h-10 -translate-y-1/2 items-center justify-center bg-[rgba(0,0,0,.45)] text-[16px] font-bold text-[var(--new-white)] transition-opacity duration-300 motion-reduce:transition-none ${flash.on ? "opacity-100" : "opacity-0"}`}>{flash.name}</div>}
+    {hint && look === "none" && !flash?.on && <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-6">
+      <span className="rounded-[16px] bg-[var(--new-white)] px-4 py-2.5 text-[15px] font-bold text-[var(--new-ink)]">Swipe to try a look ←</span>
+    </div>}
+
+    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center px-3 pt-new-top">
+      <Button variant="ghost" size="icon" aria-label="Back" disabled={baking} onClick={p.onBack} className="pointer-events-auto h-11 w-11 shrink-0 rounded-full bg-[var(--new-camera-control)] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><ChevronLeft className="!size-6" /></Button>
+      <div className="flex min-w-0 flex-1 justify-center px-2">
+        {look !== "none" && <Button variant="ghost" disabled={baking} onClick={() => setSheet(true)} aria-label={`Change the word, now ${word || "empty"}`} className="pointer-events-auto h-9 min-w-0 max-w-full gap-1.5 rounded-full bg-[var(--new-camera-control)] px-3.5 text-[14px] font-bold tracking-[.04em] text-[var(--new-white)] backdrop-blur-md hover:bg-[var(--new-camera-control)] hover:text-[var(--new-white)]"><Pencil className="!size-[14px] shrink-0" /><span className="truncate">{word || "ADD A WORD"}</span></Button>}
+      </div>
+      <span className="w-11 shrink-0" aria-hidden />
+    </div>
+
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-[rgba(0,0,0,.6)] to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-24">
+      {look !== "none" && cutout === "loading" && !baking && <p className="mb-3 text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your look ready…</p>}
+      <div className="mb-4 flex items-center justify-center gap-1.5" role="img" aria-label={`Look ${index + 1} of ${DAY_LOOKS.length}: ${DAY_LOOKS[index]?.name ?? "None"}`}>
+        {DAY_LOOKS.map((l, i) => <span key={l.key} className={`h-[7px] rounded-full bg-[var(--new-white)] transition-all motion-reduce:transition-none ${i === index ? "w-5" : "w-[7px] opacity-45"}`} />)}
+      </div>
+      <Button variant="ghost" disabled={baking} onClick={() => void next()} className="pointer-events-auto h-[52px] w-full gap-2 rounded-full bg-[var(--new-purple)] text-[17px] font-bold text-[var(--new-white)] hover:bg-[var(--new-purple)] hover:text-[var(--new-white)] disabled:opacity-100">
+        {baking ? <><Loader2 className="!size-5 animate-spin" />Applying…</> : "Next"}</Button>
+    </div>
+
+    <NewSheet open={sheet} onOpenChange={(open) => { setSheet(open); if (!open && !word.trim()) setWord(p.defaultWord || DEFAULT_WORD); }} title="Your word"
+      subtitle={p.pickedFrom ? `Picked from ${p.pickedFrom}. Change it anytime.` : "Pick a word"}>
+      <div className="flex flex-wrap gap-2">
+        {WORD_CHIPS.map((c) => { const on = word === c.word; return <button key={c.key} type="button" aria-pressed={on} onClick={() => setWord(c.word)}
+          className={`flex h-9 items-center rounded-full px-3.5 text-[14px] font-semibold ${on ? "border-[1.5px] border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]" : "border border-[#E7E3DE] bg-[var(--new-white)] text-[var(--new-ink)]"}`}>{c.label}</button>; })}
+      </div>
+      <label className="mt-4 block">
+        <span className="text-[13px] font-bold text-[var(--new-muted)]">Type your own</span>
+        <input value={word} maxLength={WORD_MAX} onChange={(e) => setWord(cleanWord(e.target.value))} autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+          className="mt-1.5 h-12 w-full rounded-[14px] border border-[#E7E3DE] bg-[var(--new-white)] px-3.5 text-[16px] font-bold uppercase text-[var(--new-ink)] outline-hidden focus:border-[#7C3AED]" />
+      </label>
+      <p className="mt-4 text-[11px] font-extrabold tracking-[1px] text-[var(--new-muted)]">COLOR</p>
+      <div className="mt-2 flex gap-3" role="radiogroup" aria-label="Color">
+        {colors.map((c, i) => { const on = shownColor.toUpperCase() === c.toUpperCase(); return <button key={`${c}-${i}`} type="button" role="radio" aria-checked={on}
+          aria-label={i < 2 ? `Color ${i + 1} from your clip` : i === 2 ? "White" : "Purple"} onClick={() => { setColor(c); setColorChosen(true); }}
+          className={`flex h-11 w-11 items-center justify-center rounded-full ${on ? "ring-2 ring-[#7C3AED] ring-offset-2" : ""}`}>
+          <span className="h-9 w-9 rounded-full border border-[#E7E3DE]" style={{ background: c }} /></button>; })}
+      </div>
+      <NewSheetButton onClick={() => setSheet(false)}>Done</NewSheetButton>
+    </NewSheet>
+  </div>;
+}

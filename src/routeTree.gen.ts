@@ -67,6 +67,7 @@ import { Route as AuthenticatedChatGroupIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedCheckInIndexRouteImport } from './routes/_authenticated/check-in.index'
 import { Route as AuthenticatedCheckInCameraRouteImport } from './routes/_authenticated/check-in.camera'
 import { Route as AuthenticatedCheckInNotesRouteImport } from './routes/_authenticated/check-in.notes'
+import { Route as AuthenticatedCheckInReviewRouteImport } from './routes/_authenticated/check-in.review'
 import { Route as AuthenticatedCheckInsCheckInIdRouteImport } from './routes/_authenticated/check-ins.$checkInId'
 import { Route as AuthenticatedCrewsIndexRouteImport } from './routes/_authenticated/crews.index'
 import { Route as AuthenticatedCrewsGroupIdRouteImport } from './routes/_authenticated/crews.$groupId'
@@ -440,6 +441,12 @@ const AuthenticatedCheckInNotesRoute =
   AuthenticatedCheckInNotesRouteImport.update({
     id: '/check-in/notes',
     path: '/check-in/notes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCheckInReviewRoute =
+  AuthenticatedCheckInReviewRouteImport.update({
+    id: '/check-in/review',
+    path: '/check-in/review',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCheckInsCheckInIdRoute =
@@ -886,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/chat/$groupId': typeof AuthenticatedChatGroupIdRoute
   '/check-in/camera': typeof AuthenticatedCheckInCameraRoute
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
+  '/check-in/review': typeof AuthenticatedCheckInReviewRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/crews/private': typeof AuthenticatedCrewsPrivateRoute
@@ -1011,6 +1019,7 @@ export interface FileRoutesByTo {
   '/chat/$groupId': typeof AuthenticatedChatGroupIdRoute
   '/check-in/camera': typeof AuthenticatedCheckInCameraRoute
   '/check-in/notes': typeof AuthenticatedCheckInNotesRoute
+  '/check-in/review': typeof AuthenticatedCheckInReviewRoute
   '/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/crews/private': typeof AuthenticatedCrewsPrivateRoute
@@ -1140,6 +1149,7 @@ export interface FileRoutesById {
   '/_authenticated/chat/$groupId': typeof AuthenticatedChatGroupIdRoute
   '/_authenticated/check-in/camera': typeof AuthenticatedCheckInCameraRoute
   '/_authenticated/check-in/notes': typeof AuthenticatedCheckInNotesRoute
+  '/_authenticated/check-in/review': typeof AuthenticatedCheckInReviewRoute
   '/_authenticated/check-ins/$checkInId': typeof AuthenticatedCheckInsCheckInIdRoute
   '/_authenticated/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/_authenticated/crews/private': typeof AuthenticatedCrewsPrivateRoute
@@ -1269,6 +1279,7 @@ export interface FileRouteTypes {
     | '/chat/$groupId'
     | '/check-in/camera'
     | '/check-in/notes'
+    | '/check-in/review'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
     | '/crews/private'
@@ -1394,6 +1405,7 @@ export interface FileRouteTypes {
     | '/chat/$groupId'
     | '/check-in/camera'
     | '/check-in/notes'
+    | '/check-in/review'
     | '/check-ins/$checkInId'
     | '/crews/$groupId'
     | '/crews/private'
@@ -1522,6 +1534,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chat/$groupId'
     | '/_authenticated/check-in/camera'
     | '/_authenticated/check-in/notes'
+    | '/_authenticated/check-in/review'
     | '/_authenticated/check-ins/$checkInId'
     | '/_authenticated/crews/$groupId'
     | '/_authenticated/crews/private'
@@ -2049,6 +2062,13 @@ declare module '@tanstack/react-router' {
       path: '/check-in/notes'
       fullPath: '/check-in/notes'
       preLoaderRoute: typeof AuthenticatedCheckInNotesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/check-in/review': {
+      id: '/_authenticated/check-in/review'
+      path: '/check-in/review'
+      fullPath: '/check-in/review'
+      preLoaderRoute: typeof AuthenticatedCheckInReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/check-ins/$checkInId': {
@@ -2589,6 +2609,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatGroupIdRoute: typeof AuthenticatedChatGroupIdRoute
   AuthenticatedCheckInCameraRoute: typeof AuthenticatedCheckInCameraRoute
   AuthenticatedCheckInNotesRoute: typeof AuthenticatedCheckInNotesRoute
+  AuthenticatedCheckInReviewRoute: typeof AuthenticatedCheckInReviewRoute
   AuthenticatedCheckInsCheckInIdRoute: typeof AuthenticatedCheckInsCheckInIdRoute
   AuthenticatedCrewsGroupIdRoute: typeof AuthenticatedCrewsGroupIdRoute
   AuthenticatedCrewsPrivateRoute: typeof AuthenticatedCrewsPrivateRoute
@@ -2661,6 +2682,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatGroupIdRoute: AuthenticatedChatGroupIdRoute,
   AuthenticatedCheckInCameraRoute: AuthenticatedCheckInCameraRoute,
   AuthenticatedCheckInNotesRoute: AuthenticatedCheckInNotesRoute,
+  AuthenticatedCheckInReviewRoute: AuthenticatedCheckInReviewRoute,
   AuthenticatedCheckInsCheckInIdRoute: AuthenticatedCheckInsCheckInIdRoute,
   AuthenticatedCrewsGroupIdRoute: AuthenticatedCrewsGroupIdRoute,
   AuthenticatedCrewsPrivateRoute: AuthenticatedCrewsPrivateRoute,

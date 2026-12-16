@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { X, HelpCircle, SwitchCamera, Timer } from "lucide-react";
 import { setCheckInPhoto } from "@/lib/checkin-photo-store";
+import { pickMimeType } from "@/lib/video-mime";
 import { takeCheckInStream } from "@/lib/checkin-stream-store";
 import HowToRecordSheet from "@/components/HowToRecordSheet";
 import { cameraOpenedDirect, markCameraDirect } from "@/lib/active-workout";
@@ -50,21 +51,6 @@ export const Route = createFileRoute("/_authenticated/check-in/camera")({
 
 function CameraRoute() {
   return <VideoRecordScreen />;
-}
-
-function pickMimeType(): string {
-  if (typeof MediaRecorder === "undefined") return "";
-  const candidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4",
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm",
-  ];
-  for (const t of candidates) {
-    if (MediaRecorder.isTypeSupported(t)) return t;
-  }
-  return "";
 }
 
 function VideoRecordScreen() {
@@ -662,7 +648,8 @@ function VideoRecordScreen() {
       }
       setCheckInPhoto(blob);
       stopStream();
-      navigate({ to: "/check-in/notes" });
+      // New version: pick a Day look first. Classic goes straight to the post screen.
+      navigate({ to: version === "new" ? "/check-in/review" : "/check-in/notes" });
     };
     clearRecordingClock();
     recorderRef.current = rec;
