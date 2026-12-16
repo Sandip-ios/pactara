@@ -616,6 +616,15 @@ html[data-sheet-open="true"] body {
   background-color: transparent !important;
 }
 
+/* Native iPhone check-in camera: the camera picture is drawn behind the web
+   view, so the page canvas turns see-through while that camera is on (also
+   under an open sheet, which would otherwise paint the canvas black). */
+html.native-camera-on,
+html.native-camera-on[data-sheet-open="true"],
+html.native-camera-on body {
+  background-color: transparent !important;
+}
+
 
 /* Bottom sheets: 24px padding plus the iOS home-indicator inset. */
 @utility pb-sheet {

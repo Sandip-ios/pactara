@@ -1,3 +1,8 @@
+# Native iOS check-in camera with live filters (build 1.6)
+- [x] Local plugin `native-plugins/pactara-camera` (Swift, iOS 15+), added to package.json and `includePlugins`; IOS.md has the 1.6 steps and the phone checklist.
+- [x] New-version camera screen uses it when available, else today's web camera and review step; web-side tests added.
+- [ ] Waits on José: first Xcode build and the phone checks in IOS.md ("Native build 1.6"). The Swift has never been compiled or run.
+
 # Public crew participant and Posts fixes
 - [x] Hide pending/nudge and quiet status-only feed entries for public crews only, including classic/new Home, crew and profile nudge surfaces. Real social-post-only days remain visible.
 - [x] Exclude the public owner from rosters, counts, discovery/previews, share/chat/settings avatars, Today, celebration, profile switchers and feed reads; preserve stored ownership/membership authorization. Schema-only 0184 aligns status RPCs and Home counts; original generated types restored from origin/main.

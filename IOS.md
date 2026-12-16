@@ -150,6 +150,152 @@ npx cap open ios
 Web-only changes need nothing on your Mac — publish from Lovable and the app
 picks them up on next launch.
 
+## Native build 1.6: check-in camera with live filters
+
+Build 1.6 adds the local plugin `native-plugins/pactara-camera`
+(`@pactara/camera`, registered as `PactaraCamera`). In the new version of the
+app the check-in camera then runs natively: AVFoundation camera, Apple's own
+person cutout (Vision), the filters drawn with Core Image on Metal behind a
+see-through web view, and the clip recorded with the filter baked in. The web
+app draws the controls on top and sends the clip straight to the post screen.
+
+Nothing changes for anyone until both halves are live: the published web app
+only uses the native camera when the installed build ships the plugin. Builds
+up to 1.5, Android, browsers and the classic version keep today's web camera
+and review step. So it is safe to publish the web app first and ship 1.6 to
+TestFlight afterwards.
+
+### Steps on José's Mac
+
+1. **Get the code.** Download or pull the project so that
+   `native-plugins/pactara-camera/` is there (it must contain `Package.swift`,
+   `PactaraCamera.podspec` and
+   `ios/Sources/PactaraCameraPlugin/Resources/BebasNeue-Regular.ttf`).
+2. **Install and sync.**
+
+   ```bash
+   npm install
+   npx cap sync ios
+   ```
+
+   Sync must report **15 plugins**, including `@pactara/camera`. If it reports
+   14, `includePlugins` in `capacitor.config.ts` is missing `"@pactara/camera"`:
+   add it and sync again.
+3. **Info.plist.** Open `ios/App/App/Info.plist` and check both keys are still
+   there (they were added for the web camera in step 1a above; add them if
+   missing, keep every other key):
+
+   ```xml
+   <key>NSCameraUsageDescription</key>
+   <string>Pactara uses the camera so you can record your daily check-in video.</string>
+   <key>NSMicrophoneUsageDescription</key>
+   <string>Pactara uses the microphone to record audio with your check-in video.</string>
+   ```
+
+   No new capability, entitlement or framework has to be added by hand: the
+   plugin only uses system frameworks (AVFoundation, Vision, Core Image,
+   Metal) and links them itself.
+4. **Version.** `npx cap open ios`, select the blue **App** project → **App**
+   target → **General**. Set **Version** to `1.6` and **Build** to `1`. Set the
+   same version and build on the widget, share and notification extension
+   targets.
+5. **Build to your own iPhone first** (Product → Run with the phone selected;
+   the Simulator has no camera). The first build compiles the new Swift
+   package; if Xcode shows "Missing package product PactaraCamera", use
+   File → Packages → Reset Package Caches and build again.
+6. Run the phone checks below, then Product → Archive and upload as usual.
+
+### What the plugin does
+
+- `start` asks for camera and microphone access, starts the front camera at
+  1080 x 1920, 30 fps, and puts the camera picture behind the web view. The web
+  view is made see-through only while the camera is on; `stop` (leaving the
+  screen, a finished clip, a page reload) makes it solid white again.
+- Filters: None, Solid, Outline, Inset (cream until a color is picked), Stack
+  (7 rows). The word is Bebas Neue (bundled in the plugin under the SIL Open
+  Font License), fitted to 77% of the frame width, stretched 1.8x, centered
+  22% from the top. Behind the person the picture is blurred sideways and
+  darkened to 55%; the person is drawn sharp on top. When the person would
+  hide more than 35% of the word, the word goes in front with the picture
+  darkened by 30%.
+- Recording: H.264 at about 10 Mbps with AAC sound, exactly the frames the
+  preview shows, 5 seconds, saved as MP4 in the app's temporary folder and
+  removed once the app has read it.
+- The cutout uses Vision's balanced quality. The accurate quality is timed
+  once in the background and only used for recording on phones where it fits
+  in a 30 fps frame; on a phone that cannot keep up even with balanced, the
+  cutout is refreshed every other frame.
+
+### Not tested yet (cannot be run outside Xcode)
+
+None of the Swift in `native-plugins/pactara-camera` has been compiled or run:
+it was written against the Capacitor 8 sources in `node_modules` and checked
+for syntax only. Expect that a compile error or two may need fixing on the
+first build. Send the exact Xcode error text and it can be fixed here.
+
+Check on the phone, signed in as a member on the new version, with the web app
+published:
+
+1. **It builds.** `npx cap sync ios` lists 15 plugins and Xcode builds with no
+   errors in `PactaraCameraPlugin`.
+2. **It switches on.** Check in → the camera opens with the new row (red
+   record button in the middle, filter circles beside it), not the old screen
+   with "Tap to record 5 seconds". First time: iOS asks for the camera, then
+   the microphone.
+3. **Picture.** Front camera, mirrored like a mirror, sharp, upright, filling
+   the screen with no white or black bars and no stretched faces. Flip shows
+   the back camera, not mirrored.
+4. **Controls on top.** X, the pill and flip are visible over the picture and
+   respond. Nothing white covers the camera.
+5. **Each filter, live.** Swipe the row, swipe the picture, tap a circle. For
+   Solid, Outline, Inset and Stack: the word is in Bebas Neue, reads the right
+   way round (also on the front camera), sits behind you with a clean edge
+   around hair and shoulders, the background is blurred sideways and darker.
+   Stack shows 7 rows with the 3rd one filled.
+6. **Word in front.** Move close so you cover most of the word: it jumps in
+   front of you and stays readable. Step out of the picture: same.
+7. **Circles.** The small circles show your own picture with each filter, and
+   the word fits inside each circle.
+8. **Word sheet.** Tap the word pill → "Your word". Pick a chip, type a word,
+   pick a color: the camera behind the sheet updates as you go and stays
+   visible (dimmed, not black).
+9. **Smoothness.** With a filter on, the preview stays smooth for a minute and
+   the phone does not get hot. Note the phone model if it stutters.
+10. **Recording.** Tap record: the row hides, the purple ring runs for 5
+    seconds, the pill counts down, then the post screen opens with the clip.
+    The clip plays with sound, is 5 seconds, shows exactly the filter you saw,
+    and is not mirrored differently from the preview.
+11. **Posting.** Post it. It uploads (expect about 6 to 7 MB, see below), and
+    plays in the feed on an iPhone, on an Android phone and in a desktop
+    browser.
+12. **Back.** On the post screen tap Back: "Discard this clip?" then the
+    camera opens again and works. X on the camera returns to where you
+    started, and the rest of the app looks normal (white, not see-through).
+13. **Interruptions.** While the camera is open: lock the phone and unlock,
+    switch apps and return, take a phone call. The picture comes back. If it
+    happens while recording you get "Recording stopped" and can record again.
+14. **Permissions.** Turn the camera off for Pactara in iOS Settings: the
+    screen explains and "Open Settings" works; turning it back on and
+    returning starts the camera. Turn only the microphone off: the clip
+    records without sound.
+15. **Show-once tips.** On a phone that has not seen them: the "New: Filters"
+    sheet with a before and after of your own picture, the "Tap to change the
+    word" tip and the "Swipe to try a filter" reminder. On a phone that saw
+    them on the old review step they do not come back.
+16. **Old path still works.** In the classic version, and on an iPhone still
+    on 1.5, the check-in uses the old camera and review step exactly as before.
+
+### Things to know
+
+- **Upload size.** 10 Mbps for 5 seconds is about 6 to 7 MB per check-in; the
+  web camera records at about 2 Mbps (about 1.3 MB). The bitrate is a
+  parameter of `startRecording` (`bitrate`, in bits per second), so it can be
+  lowered from the web app without a new App Store build.
+- **HEVC** is available (`codec: "hevc"`) but off: H.264 plays everywhere the
+  feed is opened.
+- If the native camera fails to start for any reason other than a refused
+  permission, the screen falls back to the web camera for that visit.
+
 ## Launch screen
 
 The native launch screen must match the web one (white, centered "Pactara"

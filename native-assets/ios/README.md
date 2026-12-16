@@ -17,7 +17,8 @@ a 9 AM reminder switches at 6 PM, an 8 PM reminder at 8 PM.
 On José's Mac (open Terminal in the project folder):
 
 1. **Get the code and sync.** Run `npm install`, then `npx cap sync ios`,
-   then `npx cap open ios`. Sync must report **14 plugins**, including
+   then `npx cap open ios`. Sync must report **14 plugins** (15 from build 1.6 on, which adds
+   `@pactara/camera`: see "Native build 1.6" in `IOS.md`), including
    `@capawesome/capacitor-badge` and `@pactara/widget`. If it reports 12,
    `includePlugins` in `capacitor.config.ts` is missing those two: add them
    and sync again. Keep `native-plugins/pactara-widget` in the downloaded
@@ -117,7 +118,7 @@ On José's Mac:
    Run `npm install`, then `npx cap sync ios`, then `npx cap open ios`.
    The project already includes `@capgo/capacitor-health` 8.13.0, compatible
    with Capacitor 8. Keep the existing Capacitor configuration.
-   `npx cap sync ios` must report 14 plugins from build 1.5 (6) on (12 before it), including
+   `npx cap sync ios` must report 14 plugins from build 1.5 (6) on (12 before it, 15 from 1.6 on), including
    `@capgo/capacitor-health`. If it reports 9, or the Health plugin is missing,
    then `includePlugins` in `capacitor.config.ts` does not list it: add
    `"@capgo/capacitor-health"` to that array and run `npx cap sync ios` again.
@@ -370,7 +371,7 @@ In Xcode (open `ios/App/App.xcworkspace`):
 
 New posts use the local `@pactara/photo-library` Capacitor plugin for Recents and a separate photo/video camera. `@capawesome/capacitor-file-picker` alone cannot list the camera roll.
 
-1. Run `npm install`, then `npx cap sync ios`. It must report 14 plugins from build 1.5 (6) on, including
+1. Run `npm install`, then `npx cap sync ios`. It must report 14 plugins from build 1.5 (6) on (15 from 1.6 on), including
    `@pactara/photo-library`, `@capawesome/capacitor-file-picker` and `@capgo/capacitor-health`.
    Keep `native-plugins/pactara-photo-library` in the downloaded source. The local package
    ships its Swift Package and podspec; Capacitor sync registers `PactaraPhotoLibrary`.

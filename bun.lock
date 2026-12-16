@@ -24,6 +24,7 @@
         "@dnd-kit/utilities": "^3.2.2",
         "@hookform/resolvers": "^5.2.2",
         "@mediapipe/tasks-vision": "^1.4.0",
+        "@pactara/camera": "file:./native-plugins/pactara-camera",
         "@pactara/photo-library": "file:./native-plugins/pactara-photo-library",
         "@pactara/widget": "file:./native-plugins/pactara-widget",
         "@posthog/react": "^1.10.3",
@@ -473,6 +474,8 @@
     "@oxc-parser/binding-win32-x64-msvc": ["@oxc-parser/binding-win32-x64-msvc@0.120.0", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@oxc-parser/binding-win32-x64-msvc/-/binding-win32-x64-msvc-0.120.0.tgz", { "os": "win32", "cpu": "x64" }, "sha512-ys+upfqNtSu58huAhJMBKl3XCkGzyVFBlMlGPzHeFKgpFF/OdgNs1MMf8oaJIbgMH8ZxgGF7qfue39eJohmKIg=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.134.0", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@oxc-project/types/-/types-0.134.0.tgz", {}, "sha512-T0xuRRKrQFmocH8y+jGfpmSkGcheaJExY9lEihmR1Gm2aH+75B8CzgU2rABRQSzzDxLjZ15Sc0bRVLj5lVeNXQ=="],
+
+    "@pactara/camera": ["@pactara/camera@file:native-plugins/pactara-camera", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }],
 
     "@pactara/photo-library": ["@pactara/photo-library@file:native-plugins/pactara-photo-library", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }],
 

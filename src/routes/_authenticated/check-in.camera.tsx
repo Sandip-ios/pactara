@@ -8,6 +8,9 @@ import HowToRecordSheet from "@/components/HowToRecordSheet";
 import { cameraOpenedDirect, markCameraDirect } from "@/lib/active-workout";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewCheckInCameraControls } from "@/components/redesign/NewCheckInCameraControls";
+import { NativeCheckInCamera } from "@/components/redesign/NativeCheckInCamera";
+import { nativeCameraAvailable, nativeCameraPossible } from "@/lib/native-camera";
+import { afterRecordingRoute, cameraChoice } from "@/lib/native-camera-flow";
 import { clearNewCheckIn, readNewCheckIn } from "@/lib/redesign-checkin";
 import { recordingBits } from "@/lib/day-look-draw";
 import {
@@ -51,6 +54,21 @@ export const Route = createFileRoute("/_authenticated/check-in/camera")({
 });
 
 function CameraRoute() {
+  const version = useAppVersion();
+  // New version only: an iPhone build that ships the native camera uses it; everything else keeps the web camera below.
+  const [possible] = useState(() => nativeCameraPossible());
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const wanted = version === "new" && possible;
+  useEffect(() => {
+    if (!wanted || available !== null) return;
+    let off = false;
+    void nativeCameraAvailable().then((ok) => { if (!off) setAvailable(ok); });
+    return () => { off = true; };
+  }, [wanted, available]);
+  const choice = cameraChoice({ version, possible, available });
+  if (choice === "checking") return <div className="fixed inset-0 bg-[#090909]" />;
+  // A native camera that cannot start hands over to the web camera for this visit.
+  if (choice === "native") return <NativeCheckInCamera onFallback={() => setAvailable(false)} />;
   return <VideoRecordScreen />;
 }
 
@@ -658,7 +676,7 @@ function VideoRecordScreen() {
       setCheckInPhoto(blob);
       stopStream();
       // New version: pick a Day look first. Classic goes straight to the post screen.
-      navigate({ to: version === "new" ? "/check-in/review" : "/check-in/notes" });
+      navigate({ to: afterRecordingRoute("web", version) });
     };
     clearRecordingClock();
     recorderRef.current = rec;

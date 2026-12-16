@@ -2,12 +2,10 @@ import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router
 import { useEffect, useRef, useState } from "react";
 import { NewCheckInReview } from "@/components/redesign/NewCheckInReview";
 import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/NewSheet";
-import { getWorkoutCheckIn } from "@/lib/active-workout";
 import { clearCheckInDraft } from "@/lib/checkin-draft-store";
 import { clearCheckInPhoto, getCheckInPhoto, setCheckInPhoto } from "@/lib/checkin-photo-store";
-import { dayWord, titleFocus } from "@/lib/day-filter";
+import { checkInDefaultWord } from "@/lib/checkin-word";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice, type DayChoice } from "@/lib/day-filter-store";
-import { getPlanCheckIn } from "@/lib/plan-checkin";
 
 export const Route = createFileRoute("/_authenticated/check-in/review")({
   head: () => ({ meta: [
@@ -39,12 +37,10 @@ function ReviewPage() {
     // Back from the post screen: start again from the untouched clip, on the look chosen before.
     const session = dayFilterSession(photo.blob);
     const src = URL.createObjectURL(session.original);
-    // The attached workout only carries its title, so the word comes from the focus named in it.
-    const titles = [getWorkoutCheckIn()?.title, getPlanCheckIn()?.planName].filter((t): t is string => !!t);
-    const named = titles.find((t) => titleFocus(t).length > 0) ?? null;
+    const picked = checkInDefaultWord();
     setClip({
       src, blob: session.original, isVideo: session.original.type.startsWith("video/"), initial: session.choice,
-      word: dayWord(titleFocus(named)), pickedFrom: named,
+      word: picked.word, pickedFrom: picked.pickedFrom,
     });
     return () => URL.revokeObjectURL(src);
   }, [navigate]);

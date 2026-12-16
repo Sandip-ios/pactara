@@ -8,10 +8,8 @@ import { getPlanCheckIn } from "@/lib/plan-checkin";
 import { getWorkoutCheckIn } from "@/lib/active-workout";
 import { crewsStillCounting } from "@/lib/pact-cycle";
 
-export function NewCheckInCameraControls({ recording, starting, elapsed, switching, onCancel, onFlip, onRecord }: {
-  recording: boolean; starting: boolean; elapsed: number; switching: boolean;
-  onCancel: () => void; onFlip: () => void; onRecord: () => void;
-}) {
+/** What the camera says about this check-in: the attached plan day, and whether today already counts. Shared with the native camera. */
+export function useCameraNotes(): { alreadyIn: boolean; attachment: string | null } {
   const { data } = useQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 30_000 });
   const [attachment, setAttachment] = useState<string | null>(null);
   useEffect(() => {
@@ -20,6 +18,14 @@ export function NewCheckInCameraControls({ recording, starting, elapsed, switchi
     if (plan) setAttachment(`${plan.planName} · ${workout?.title ?? `Day ${plan.day}`} added`);
   }, []);
   const alreadyIn = showCameraAlreadyIn(crewsStillCounting(data?.groups ?? []).map((g) => ({ id: g.id, name: g.name, inToday: g.members.find((m) => m.isYou)?.status === "done" })));
+  return { alreadyIn, attachment };
+}
+
+export function NewCheckInCameraControls({ recording, starting, elapsed, switching, onCancel, onFlip, onRecord }: {
+  recording: boolean; starting: boolean; elapsed: number; switching: boolean;
+  onCancel: () => void; onFlip: () => void; onRecord: () => void;
+}) {
+  const { alreadyIn, attachment } = useCameraNotes();
   const left = Math.max(0, 5 - Math.floor(elapsed));
   const progress = Math.min(1, elapsed / 5);
   return <>

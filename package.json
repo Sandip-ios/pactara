@@ -31,6 +31,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.2.2",
     "@mediapipe/tasks-vision": "^1.4.0",
+    "@pactara/camera": "file:./native-plugins/pactara-camera",
     "@pactara/photo-library": "file:./native-plugins/pactara-photo-library",
     "@pactara/widget": "file:./native-plugins/pactara-widget",
     "@posthog/react": "^1.10.3",

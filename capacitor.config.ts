@@ -22,6 +22,7 @@ const config: CapacitorConfig = {
     "@capgo/capacitor-health",
     "@capawesome/capacitor-badge",
     "@capawesome/capacitor-file-picker",
+    "@pactara/camera",
     "@pactara/photo-library",
     "@pactara/widget",
   ],

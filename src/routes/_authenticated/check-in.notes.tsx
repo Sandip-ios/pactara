@@ -39,6 +39,7 @@ import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/New
 import { getGroupsToday, type GroupToday } from "@/lib/group-today.functions";
 import { crewsStillCounting } from "@/lib/pact-cycle";
 import { checkInUploadError, checkInUploadPath } from "@/lib/checkin-upload";
+import { composeBackRoute } from "@/lib/native-camera-flow";
 
 const SHARE_HIDE_KEY = "checkin-share-hide";
 const PURPLE = "#7C3AED";
@@ -616,7 +617,7 @@ function NotesPage() {
         followers={followers} onFollowers={setFollowers}
         posting={isBusy} error={submitError ? submitError.replaceAll(" — your", ". Your").replaceAll("—", ",") : null}
         draftRestored={draftRestored} savingDraft={savingDraft}
-        onBack={() => navigate({ to: "/check-in/review" })} onPost={() => void submit()} onDraft={() => void saveDraft()}
+        onBack={() => navigate({ to: composeBackRoute(getCheckInPhoto()?.blob) })} onPost={() => void submit()} onDraft={() => void saveDraft()}
       /> : null) : <>
       {/* Header */}
       <div className="relative h-14 flex items-center justify-center border-b border-neutral-200 px-4 shrink-0">

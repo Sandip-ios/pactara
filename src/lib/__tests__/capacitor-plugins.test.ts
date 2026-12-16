@@ -71,7 +71,11 @@ describe("Capacitor includePlugins", () => {
     expect(listed.has("@pactara/widget")).toBe(true);
   });
 
+  it("includes the native check-in camera so cap sync installs it", () => {
+    expect(listed.has("@pactara/camera")).toBe(true);
+  });
+
   it("matches the plugin count the iPhone README promises", () => {
-    expect(listed.size).toBe(14);
+    expect(listed.size).toBe(15);
   });
 });

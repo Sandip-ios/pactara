@@ -2,18 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CheckInFilterRow } from "@/components/redesign/CheckInFilterRow";
-import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
+import { FilterIntroSheet, YourWordSheet } from "@/components/redesign/CheckInFilterSheets";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
-  DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, WORD_CHIPS, WORD_MAX,
-  FRONT_DIM, cleanWord, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, swipeTarget, visibleView, wordColors,
+  DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM,
+  FRONT_DIM, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, swipeTarget, visibleView, wordColors,
   type DayLook, type DayView,
 } from "@/lib/day-filter";
 import { canvasDraws, drawDayLook, drawReadout, errorText, previewScale, type DayDrawReport } from "@/lib/day-look-draw";
 import { DayLookOverlay } from "@/components/redesign/DayLookOverlay";
 import {
   FILTER_INTRO_KEY, FILTER_TRIED_KEY,
-  acknowledgeWordTip, beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
+  acknowledgeWordTip, beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, type FilterTips,
 } from "@/lib/day-filter-ui";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
@@ -518,41 +518,11 @@ export function NewCheckInReview(p: {
         {baking ? <><Loader2 className="!size-5 animate-spin" />Applying…</> : "Next"}</Button>
     </div>
 
-    <NewSheet open={sheet} onOpenChange={(open) => { setSheet(open); if (!open && !word.trim()) setWord(p.defaultWord || DEFAULT_WORD); }} title="Your word"
-      subtitle={p.pickedFrom ? `Picked from ${p.pickedFrom}. Change it anytime.` : "Pick a word"}>
-      <div className="flex flex-wrap gap-2">
-        {WORD_CHIPS.map((c) => { const on = word === c.word; return <button key={c.key} type="button" aria-pressed={on} onClick={() => setWord(c.word)}
-          className={`flex h-9 items-center rounded-full px-3.5 text-[14px] font-semibold ${on ? "border-[1.5px] border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]" : "border border-[#E7E3DE] bg-[var(--new-white)] text-[var(--new-ink)]"}`}>{c.label}</button>; })}
-      </div>
-      <label className="mt-4 block">
-        <span className="text-[13px] font-bold text-[var(--new-muted)]">Type your own</span>
-        <input value={word} maxLength={WORD_MAX} onChange={(e) => setWord(cleanWord(e.target.value))} autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done"
-          className="mt-1.5 h-12 w-full rounded-[14px] border border-[#E7E3DE] bg-[var(--new-white)] px-3.5 text-[16px] font-bold uppercase text-[var(--new-ink)] outline-hidden focus:border-[#7C3AED]" />
-      </label>
-      <p className="mt-4 text-[11px] font-extrabold tracking-[1px] text-[var(--new-muted)]">COLOR</p>
-      <div className="mt-2 flex w-full justify-between" role="radiogroup" aria-label="Color">
-        {colors.map(({ color: c, label }, i) => { const on = shownColor.toUpperCase() === c.toUpperCase(); return <button key={`${c}-${i}`} type="button" role="radio" aria-checked={on}
-          aria-label={label} onClick={() => { setColor(c); setColorChosen(true); }}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${on ? "ring-2 ring-[#7C3AED] ring-offset-2" : ""}`}>
-          <span className="h-9 w-9 rounded-full border border-[#E7E3DE]" style={{ background: c }} /></button>; })}
-      </div>
-      <NewSheetButton onClick={() => setSheet(false)}>Done</NewSheetButton>
-    </NewSheet>
+    <YourWordSheet open={sheet} onOpenChange={(open) => { setSheet(open); if (!open && !word.trim()) setWord(p.defaultWord || DEFAULT_WORD); }}
+      pickedFrom={p.pickedFrom} word={word} onWord={setWord} colors={colors} shownColor={shownColor}
+      onColor={(c) => { setColor(c); setColorChosen(true); }} />
 
-    <NewSheet open={intro} onOpenChange={(open) => { if (!open) setIntro(false); }} title="New: Filters" hideTitle
-      description="Put your workout behind you in big letters. Swipe through the circles to try a filter.">
-      <div className="flex flex-col items-center text-center" data-testid="filter-intro">
-        <div className="flex justify-center gap-3">
-          {([["Before", stills.before], [titleWord(word) || "Filter", stills.after]] as const).map(([chip, still], i) => <div key={i} className="relative h-[200px] w-[132px] overflow-hidden rounded-[16px] bg-[#2A2730]">
-            {still && <img src={still} alt="" className="h-full w-full object-cover" />}
-            <span className="absolute left-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[rgba(20,18,24,.72)] px-2.5 py-1 text-[11px] font-bold leading-[14px] text-[var(--new-white)]">{chip}</span>
-          </div>)}
-        </div>
-        <h2 className="mt-5 text-[22px] font-extrabold leading-[1.2] text-[var(--new-ink)]">New: Filters</h2>
-        <p className="mt-2 text-[15px] leading-[1.45] text-[var(--new-muted)]">Put your workout behind you in big letters, like BACK DAY or LEG DAY. Swipe through the circles to try a filter, then tap the word at the top to change it.</p>
-        <NewSheetButton className="mt-5" onClick={() => { setIntro(false); select(SOLID_INDEX); }}>Try a filter</NewSheetButton>
-        <button type="button" onClick={() => setIntro(false)} className="mt-1 h-12 w-full text-[16px] font-bold text-[var(--new-ink)]">Not now</button>
-      </div>
-    </NewSheet>
+    <FilterIntroSheet open={intro} onClose={() => setIntro(false)} before={stills.before} after={stills.after} word={word}
+      onTry={() => { setIntro(false); select(SOLID_INDEX); }} />
   </div>;
 }
