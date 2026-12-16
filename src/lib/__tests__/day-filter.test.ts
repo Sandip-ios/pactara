@@ -3,7 +3,7 @@ import pkg from "../../../package.json";
 import { FOCUSES } from "@/lib/workout-match";
 import {
   CREAM, DAY_LOOKS, FALLBACK_COLOR, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
-  visibleView, vividColors, wordLayer, wordWidth,
+  visibleView, vividColors, wordColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
 import { TASKS_VISION_VERSION, cutoutDelegates, cutoutUsable } from "@/lib/person-segmenter";
@@ -79,6 +79,18 @@ describe("swiping", () => {
 });
 
 describe("clip colors", () => {
+  it("offers the two sampled colors followed by the six named word colors", () => {
+    expect(wordColors(["#123456", "#654321"])).toEqual([
+      { color: "#123456", label: "Color 1 from your clip" },
+      { color: "#654321", label: "Color 2 from your clip" },
+      { color: "#EADABD", label: "Cream" },
+      { color: "#A3241C", label: "Red" },
+      { color: "#2C4F8F", label: "Navy blue" },
+      { color: "#8F9360", label: "Olive green" },
+      { color: "#FFFFFF", label: "White" },
+      { color: "#7C3AED", label: "Purple" },
+    ]);
+  });
   const pixels = (colors: [number, number, number][], each: number) => colors.flatMap((c) => Array.from({ length: each }, () => [...c, 255]).flat());
   it("picks the most vivid bright color first and boosts it", () => {
     const [first, second] = vividColors(pixels([[40, 40, 40], [200, 60, 60], [120, 130, 160], [230, 230, 230]], 200));

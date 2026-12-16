@@ -19,7 +19,22 @@ export const DEFAULT_WORD = "GYM DAY";
 export const WORD_MAX = 18;
 export const FALLBACK_COLOR = "#E8B888";
 export const CREAM = "#E2D6BA";
-export const FIXED_COLORS = ["#FFFFFF", "#7C3AED"] as const;
+export const FIXED_COLORS = [
+  { color: "#EADABD", label: "Cream" },
+  { color: "#A3241C", label: "Red" },
+  { color: "#2C4F8F", label: "Navy blue" },
+  { color: "#8F9360", label: "Olive green" },
+  { color: "#FFFFFF", label: "White" },
+  { color: "#7C3AED", label: "Purple" },
+] as const;
+
+export function wordColors(sampled: readonly [string, string]) {
+  return [
+    { color: sampled[0], label: "Color 1 from your clip" },
+    { color: sampled[1], label: "Color 2 from your clip" },
+    ...FIXED_COLORS,
+  ];
+}
 export const DAY_FONT = '"Bebas Neue"';
 export const HINT_KEY = "pactara:day-filter-hint";
 export const HINT_TIMES = 3;
