@@ -46,7 +46,7 @@ export const recordMatchEvent = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z.object({
       day,
-      focus: z.array(z.string().max(20)).max(2),
+      focus: z.array(z.string().max(20)).max(14),
       signatures: z.array(z.string().min(1).max(2000)).min(1).max(12),
       action: z.enum(["shown", "match", "skip", "start", "save"]),
       workoutId: z.string().uuid().nullable().optional(),

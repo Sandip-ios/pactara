@@ -24,6 +24,7 @@ import {
   focusTitle,
   levelLabel,
   timeNote,
+  pickerFocus,
   toggleFocus,
   type FocusKey,
   type MatchMinutes,
@@ -226,7 +227,7 @@ function SetupSteps({ initial, editing, onClose, onDone }: { initial: MatchSetup
 }
 
 function FocusStep({ initial, onClose, onSettings, onNext }: { initial: FocusKey[]; onClose: () => void; onSettings: () => void; onNext: (f: FocusKey[]) => void }) {
-  const [picked, setPicked] = useState<FocusKey[]>(initial);
+  const [picked, setPicked] = useState<FocusKey[]>(() => pickerFocus(initial));
   return (
     <Screen
       footer={
@@ -237,7 +238,7 @@ function FocusStep({ initial, onClose, onSettings, onNext }: { initial: FocusKey
     >
       <TopBar left={<RoundButton label="Close" onClick={onClose}><X size={22} /></RoundButton>} right={<RoundButton label="Edit your setup" onClick={onSettings}><Settings size={20} /></RoundButton>} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <Heading title="What are you training today?" subtitle="Pick up to 2." />
+        <Heading title="What are you training today?" subtitle="Pick all that apply." />
         <div className="grid grid-cols-2 gap-2.5 px-5 pb-6 pt-5">
           {FOCUSES.map((f) => {
             const on = picked.includes(f.key);

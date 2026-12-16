@@ -9,7 +9,11 @@ import {
   isCompound,
   isMatchWarmup,
   doseFor,
+  FOCUSES,
+  focusPhrase,
   focusTitle,
+  isFocusKey,
+  pickerFocus,
   gymEquipmentScore,
   levelAllows,
   matchSwapOptions,
@@ -20,6 +24,7 @@ import {
   timeNote,
   toggleFocus,
   workoutName,
+  type FocusKey,
   type MatchExercise,
 } from "@/lib/workout-match";
 import { PARTS } from "@/lib/muscle-parts";
@@ -85,9 +90,46 @@ describe("focus map", () => {
 });
 
 describe("setup rules", () => {
-  it("tapping a third focus replaces the oldest pick", () => {
-    expect(toggleFocus(["push", "core"], "legs")).toEqual(["core", "legs"]);
+  it("shows exactly the 12 picker cards in order, without the retired pairs", () => {
+    expect(FOCUSES.map((f) => f.title)).toEqual(["Push", "Pull", "Legs", "Full body", "Chest", "Back", "Shoulders", "Arms", "Biceps", "Triceps", "Glutes", "Core"]);
+    const card = (k: string) => FOCUSES.find((f) => f.key === k);
+    expect(card("chest")).toMatchObject({ subtitle: "Upper · middle · lower", phrase: "chest", parts: ["chest_upper", "chest_middle", "chest_lower"] });
+    expect(card("back")).toMatchObject({ subtitle: "Lats · upper back · traps", phrase: "back", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower"] });
+    expect(card("biceps")).toMatchObject({ subtitle: "Long · short · brachialis", phrase: "biceps", parts: ["biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis"] });
+    expect(card("triceps")).toMatchObject({ subtitle: "Long · lateral head", phrase: "triceps", parts: ["triceps_long", "triceps_lateral"] });
+  });
+  it("has no pick limit: a tap only adds or removes", () => {
+    expect(toggleFocus(["push", "core"], "legs")).toEqual(["push", "core", "legs"]);
+    expect(toggleFocus(["push", "core", "legs"], "core")).toEqual(["push", "legs"]);
     expect(toggleFocus(["push"], "push")).toEqual([]);
+    expect(FOCUSES.reduce<FocusKey[]>((p, f) => toggleFocus(p, f.key), [])).toHaveLength(12);
+  });
+  it("names any number of picks", () => {
+    expect(focusTitle(["back"])).toBe("Back");
+    expect(focusTitle(["back", "biceps"])).toBe("Back & Biceps");
+    expect(focusTitle(["chest", "shoulders", "triceps"])).toBe("Chest, Shoulders & Triceps");
+    expect(focusPhrase(["chest"])).toBe("chest");
+    expect(focusPhrase(["back", "biceps"])).toBe("back and biceps");
+    expect(focusPhrase(["chest", "shoulders", "triceps"])).toBe("chest, shoulders and triceps");
+    expect(workoutName(focusTitle(["back", "biceps"]), "muscle", undefined, 0, new Set())).toBe("Back & Biceps Builder");
+    expect(workoutName(focusTitle(["chest", "shoulders", "triceps"]), "muscle", "Cable Curl", 1, new Set())).not.toContain("& Curl");
+    expect(workoutName(focusTitle(["back", "biceps"]), "muscle", "Cable Curl", 1, new Set())).not.toContain("& Curl");
+    expect(workoutName(focusTitle(["biceps"]), "muscle", "Cable Curl", 1, new Set())).toBe("Biceps & Curl");
+  });
+  it("keeps the retired pairs valid and maps them to their two cards in the picker", () => {
+    expect(isFocusKey("back_bis")).toBe(true);
+    expect(isFocusKey("chest_tris")).toBe(true);
+    expect(focusTitle(["back_bis"])).toBe("Back & Bis");
+    expect(focusPhrase(["chest_tris"])).toBe("chest and triceps");
+    expect(pickerFocus(["back_bis"])).toEqual(["back", "biceps"]);
+    expect(pickerFocus(["chest_tris", "chest", "core"])).toEqual(["chest", "triceps", "core"]);
+    expect(partsForFocus(["back", "biceps"])).toEqual(partsForFocus(["back_bis"]));
+    expect(partsForFocus(["chest", "triceps"])).toEqual(partsForFocus(["chest_tris"]));
+  });
+  it("merges many picks with no duplicate parts", () => {
+    const parts = partsForFocus(["push", "chest", "triceps", "arms", "biceps", "pull", "back"]);
+    expect(new Set(parts).size).toBe(parts.length);
+    expect([...parts].sort()).toEqual([...new Set([...partsForFocus(["push"]), ...partsForFocus(["pull"])])].sort());
   });
   it("merges two picks into one set of parts with no duplicates", () => {
     const parts = partsForFocus(["pull", "back_bis"]);
@@ -211,6 +253,13 @@ describe("buildMatches", () => {
     expect(workouts[0]!.coverage).toBe("main");
     expect(timeNote({ ...base, library: singles }, 20)).toBe("Pick 60 min or more to hit every part of your back and biceps.");
     expect(timeNote({ ...base, library: singles }, 60)).toBeNull();
+    // Many picks: nine parts across three cards, then twelve parts no time can reach.
+    const nine = [...partsForFocus(["chest", "biceps", "triceps"])].flatMap((p) => [ex([p]), ex([p]), ex([p])]);
+    expect(timeNote({ ...base, focus: ["chest", "biceps", "triceps"], library: nine }, 20)).toBe("Pick 60 min or more to hit every part of your chest, biceps and triceps.");
+    expect(timeNote({ ...base, focus: ["chest", "biceps", "triceps"], library: nine }, 60)).toBeNull();
+    const wide = [...BACK_BIS, "chest_upper", "chest_middle", "chest_lower"].flatMap((p) => [ex([p]), ex([p])]);
+    expect(timeNote({ ...base, focus: ["back", "biceps", "chest"], library: wide }, 60)).toBe("Even 60+ min works the main parts of your back, biceps and chest.");
+    expect(buildMatches({ ...base, focus: ["back", "biceps", "chest"], library: wide, minutes: 60 }).workouts[0]!.name).toContain("Back, Biceps & Chest");
   });
   it("no two workouts share more than half their exercises", () => {
     const { workouts } = buildMatches({ ...base, library });

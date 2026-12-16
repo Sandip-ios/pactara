@@ -9,7 +9,7 @@ import { getDailyWorkoutInputs, setDailyWorkoutFocus } from "@/lib/daily-workout
 import type { DailyInputs } from "@/lib/daily-workout.server";
 import { DAILY_CHIPS, buildDailyWorkout, dailyMoves, dailyPostWorkout, dailyWorkoutSeed, pickDailyFocus } from "@/lib/daily-workout";
 import { DAILY_WORKOUT_COVER_FALLBACK, pickDailyWorkoutCoverColor, type CoverPixel } from "@/lib/daily-workout-cover";
-import { FOCUSES, type FocusKey } from "@/lib/workout-match";
+import { focusTitle, type FocusKey } from "@/lib/workout-match";
 import { PostWorkoutCard } from "../post/PostSections";
 import { localDay, useUserId } from "../match/useMatchData";
 import { useMatchActions } from "../match/MatchDeck";
@@ -17,7 +17,8 @@ import { newToast } from "../new-toast";
 
 export const DAILY_WORKOUT_ANCHOR = "daily-workout";
 const SLIDE_MS = 2400;
-const chipTitle = (k: FocusKey) => FOCUSES.find((f) => f.key === k)?.title ?? k;
+// Looks up retired keys too (the "Back & Bis" chip is no longer a picker card).
+const chipTitle = (k: FocusKey) => focusTitle([k]);
 
 /** Cycles start/finish within each slide, then the cover images; static first start image with reduced motion. */
 function useCrossfade(count: number) {

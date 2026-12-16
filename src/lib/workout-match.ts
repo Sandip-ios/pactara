@@ -9,7 +9,7 @@ export type MatchEquipment = "gym" | "dumbbells" | "kettlebells" | "bands" | "bo
 export type MatchLevel = "beginner" | "intermediate" | "advanced";
 export type MatchGoal = "muscle" | "strength" | "fat" | "active";
 export type MatchMinutes = 20 | 30 | 45 | 60;
-export type FocusKey = "push" | "pull" | "legs" | "back_bis" | "chest_tris" | "glutes" | "arms" | "shoulders" | "full" | "core";
+export type FocusKey = "push" | "pull" | "legs" | "full" | "chest" | "back" | "shoulders" | "arms" | "biceps" | "triceps" | "glutes" | "core" | "back_bis" | "chest_tris";
 
 export type MatchSetup = { equipment: MatchEquipment[]; level: MatchLevel; goal: MatchGoal; minutes: MatchMinutes | null };
 
@@ -39,43 +39,67 @@ export const TIME_CHOICES: { key: MatchMinutes; title: string; subtitle: string 
 ];
 export const EXERCISE_COUNT: Record<MatchMinutes, number> = { 20: 4, 30: 5, 45: 7, 60: 9 };
 
-export const FOCUSES: { key: FocusKey; title: string; subtitle: string; phrase: string; name: string; parts: string[] }[] = [
-  { key: "push", title: "Push", subtitle: "Chest · shoulders · tris", phrase: "chest, shoulders and triceps", name: "Push", parts: ["chest_upper", "chest_middle", "chest_lower", "delts_front", "delts_side", "delts_rear", "triceps_long", "triceps_lateral"] },
-  { key: "pull", title: "Pull", subtitle: "Back · biceps", phrase: "back, biceps and rear delts", name: "Pull", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower", "biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis", "delts_rear"] },
+type Focus = { key: FocusKey; title: string; subtitle: string; phrase: string; name: string; parts: string[] };
+const CHEST = ["chest_upper", "chest_middle", "chest_lower"];
+const BACK = ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower"];
+const BICEPS = ["biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis"];
+const TRICEPS = ["triceps_long", "triceps_lateral"];
+/** The picker's cards, in order. */
+export const FOCUSES: Focus[] = [
+  { key: "push", title: "Push", subtitle: "Chest · shoulders · tris", phrase: "chest, shoulders and triceps", name: "Push", parts: [...CHEST, "delts_front", "delts_side", "delts_rear", ...TRICEPS] },
+  { key: "pull", title: "Pull", subtitle: "Back · biceps", phrase: "back, biceps and rear delts", name: "Pull", parts: [...BACK, ...BICEPS, "delts_rear"] },
   { key: "legs", title: "Legs", subtitle: "Quads · glutes · calves", phrase: "legs", name: "Legs", parts: ["quads_rectus", "quads_lateralis", "quads_medialis", "hamstrings_hinge", "hamstrings_curl", "glutes_max", "glutes_medius", "calves_gastroc", "calves_soleus"] },
-  { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: ["back_lats", "back_upper", "traps_upper", "traps_lower", "back_lower", "biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis"] },
-  { key: "chest_tris", title: "Chest & Tris", subtitle: "Chest · triceps", phrase: "chest and triceps", name: "Chest & Tris", parts: ["chest_upper", "chest_middle", "chest_lower", "triceps_long", "triceps_lateral"] },
-  { key: "glutes", title: "Glutes", subtitle: "Max · medius", phrase: "glutes", name: "Glutes", parts: ["glutes_max", "glutes_medius"] },
-  { key: "arms", title: "Arms", subtitle: "Biceps · triceps", phrase: "arms", name: "Arms", parts: ["biceps_long", "biceps_short", "biceps_brachialis", "biceps_brachioradialis", "triceps_long", "triceps_lateral"] },
-  { key: "shoulders", title: "Shoulders", subtitle: "Front · side · rear", phrase: "shoulders", name: "Shoulders", parts: ["delts_front", "delts_side", "delts_rear"] },
   { key: "full", title: "Full body", subtitle: "Everything, lighter", phrase: "whole body", name: "Full Body", parts: ["chest_middle", "back_lats", "quads_rectus", "hamstrings_hinge", "glutes_max", "delts_side", "back_upper"] },
+  { key: "chest", title: "Chest", subtitle: "Upper · middle · lower", phrase: "chest", name: "Chest", parts: CHEST },
+  { key: "back", title: "Back", subtitle: "Lats · upper back · traps", phrase: "back", name: "Back", parts: BACK },
+  { key: "shoulders", title: "Shoulders", subtitle: "Front · side · rear", phrase: "shoulders", name: "Shoulders", parts: ["delts_front", "delts_side", "delts_rear"] },
+  { key: "arms", title: "Arms", subtitle: "Biceps · triceps", phrase: "arms", name: "Arms", parts: [...BICEPS, ...TRICEPS] },
+  { key: "biceps", title: "Biceps", subtitle: "Long · short · brachialis", phrase: "biceps", name: "Biceps", parts: BICEPS },
+  { key: "triceps", title: "Triceps", subtitle: "Long · lateral head", phrase: "triceps", name: "Triceps", parts: TRICEPS },
+  { key: "glutes", title: "Glutes", subtitle: "Max · medius", phrase: "glutes", name: "Glutes", parts: ["glutes_max", "glutes_medius"] },
   { key: "core", title: "Core", subtitle: "Abs · obliques", phrase: "core", name: "Core", parts: ["core_rectus", "core_obliques", "core_transverse"] },
 ];
-const FOCUS = new Map(FOCUSES.map((f) => [f.key, f]));
+/** Retired cards: still valid in links, saved decks, history and the daily chips, never shown in the picker. */
+const LEGACY_FOCUSES: Focus[] = [
+  { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: [...BACK, ...BICEPS] },
+  { key: "chest_tris", title: "Chest & Tris", subtitle: "Chest · triceps", phrase: "chest and triceps", name: "Chest & Tris", parts: [...CHEST, ...TRICEPS] },
+];
+const LEGACY_AS_CARDS: Partial<Record<FocusKey, FocusKey[]>> = { back_bis: ["back", "biceps"], chest_tris: ["chest", "triceps"] };
+const FOCUS = new Map([...FOCUSES, ...LEGACY_FOCUSES].map((f) => [f.key, f]));
 export const isFocusKey = (v: unknown): v is FocusKey => typeof v === "string" && FOCUS.has(v as FocusKey);
 
-/** Tapping a third card replaces the oldest pick. */
+/** Any number of cards: a tap adds the card or takes it off. */
 export function toggleFocus(picked: readonly FocusKey[], key: FocusKey): FocusKey[] {
-  if (picked.includes(key)) return picked.filter((k) => k !== key);
-  const next = [...picked, key];
-  return next.length > 2 ? next.slice(next.length - 2) : next;
+  return picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key];
 }
 
-/** The parts of one or two picks, merged with no duplicates. */
+/** What the picker preselects: retired keys become their two cards, with no duplicates. */
+export function pickerFocus(focus: readonly FocusKey[]): FocusKey[] {
+  const out: FocusKey[] = [];
+  for (const k of focus) for (const c of LEGACY_AS_CARDS[k] ?? [k]) if (!out.includes(c)) out.push(c);
+  return out;
+}
+
+/** The parts of every pick, merged with no duplicates. */
 export function partsForFocus(focus: readonly FocusKey[]): string[] {
   const out: string[] = [];
   for (const k of focus) for (const p of FOCUS.get(k)?.parts ?? []) if (!out.includes(p)) out.push(p);
   return out;
 }
 
-/** "Back & Bis", "Glutes + Core". */
+/** "A, B and C" style list. */
+const listOf = (items: readonly string[], last: string) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")}${last}${items[items.length - 1] ?? ""}`);
+
+/** "Back", "Back & Biceps", "Chest, Shoulders & Triceps"; a retired "Back & Bis" pick joins others with " + ". */
 export function focusTitle(focus: readonly FocusKey[]): string {
   const names = focus.map((k) => FOCUS.get(k)?.title ?? k);
-  return names.join(names.some((n) => n.includes("&")) ? " + " : " & ");
+  return names.some((n) => n.includes("&")) ? names.join(" + ") : listOf(names, " & ");
 }
-/** "back and biceps", "glutes and core". */
+/** "back", "back and biceps", "chest, shoulders and triceps". */
 export function focusPhrase(focus: readonly FocusKey[]): string {
-  return focus.map((k) => FOCUS.get(k)?.phrase ?? k).join(" and ");
+  const phrases = focus.map((k) => FOCUS.get(k)?.phrase ?? k);
+  // A phrase that is already a list ("chest, shoulders and triceps") keeps the plain "and" join.
+  return phrases.some((x) => x.includes(" and ")) ? phrases.join(" and ") : listOf(phrases, " and ");
 }
 export function coverageLine(focus: readonly FocusKey[], coverage: Coverage): string {
   return coverage === "every" ? `Works every part of your ${focusPhrase(focus)}` : `Works the main parts of your ${focusPhrase(focus)}`;
@@ -374,6 +398,7 @@ export function workoutName(base: string, goal: MatchGoal, lead: string | undefi
   const words = WORDS[goal];
   const pattern = lead ? PATTERNS.find(([re]) => re.test(lead))?.[1] : undefined;
   const tries: string[] = [];
+  // Only a single pick gets "Pull & Curl"; a joined title already carries an "&".
   if (index % 2 === 1 && pattern && !base.includes("&")) tries.push(`${base} & ${pattern}`);
   for (let i = 0; i < words.length; i++) tries.push(`${base} ${words[(index + i) % words.length]}`);
   if (pattern) tries.push(`${base} ${pattern} ${words[index % words.length]}`);

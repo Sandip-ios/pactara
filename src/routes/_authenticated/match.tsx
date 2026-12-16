@@ -41,7 +41,7 @@ function MatchRoute() {
   if (isLoading) return null;
   // New version only.
   if (version !== "new") return <Navigate to="/home" />;
-  const picks = (focus ?? "").split(",").filter(isFocusKey).slice(0, 2) as FocusKey[];
+  const picks = (focus ?? "").split(",").filter(isFocusKey).filter((k, i, all) => all.indexOf(k) === i) as FocusKey[];
   // The new-version colors are scoped to .redesign-step3.
   return (
     <div className="redesign-step3">
