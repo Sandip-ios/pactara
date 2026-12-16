@@ -22,6 +22,13 @@ const detail: WorkoutDetail = {
 };
 
 describe("shared workout attachment order", () => {
+  it("keeps the workout header by default and hides only that header on request", () => {
+    const props = { workout: { source: "saved" as const, title: "Lower body", minutes: 20, sets: 0, prCount: 0, moves: [] }, isMine: true, author: null, postId: "daily" };
+    expect(renderToStaticMarkup(<PostWorkoutCard {...props} />)).toContain("new-post-section-heading");
+    const hidden = renderToStaticMarkup(<PostWorkoutCard {...props} hideHeader />);
+    expect(hidden).not.toContain("new-post-section-heading");
+    expect(hidden).toContain('aria-label="Workout"');
+  });
   it("puts New PR after the exercise rows and before Add to my workouts", () => {
     const html = renderToStaticMarkup(
       <PostWorkoutCard

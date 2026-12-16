@@ -54,7 +54,7 @@ function useCrossfade(count: number) {
   };
 }
 
-/** Full-screen story viewer for Home's daily workouts: one page per card, no auto-advance. */
+/** Full-screen tabbed viewer for Home's daily workouts; workouts never auto-advance. */
 export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, onClose, onPickToday }: {
   cards: DailyStoryCard[];
   openKey: string;
@@ -70,14 +70,18 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
   const card = cards[index];
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const touch = useRef<{ x: number; y: number; top: boolean } | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; top: boolean; cover: boolean } | null>(null);
+
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [openKey]);
 
   const go = (delta: number) => {
     const next = cards[dailyViewerStep(index, delta, cards.length)];
     if (next && next.key !== card?.key) onOpenKey(next.key);
   };
   if (!card) return null;
-  const label = card.isToday ? "Today, picked for you" : card.daily.title;
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -96,7 +100,7 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
           onTouchStart={(e) => {
             // Sheets opened from here portal out but still bubble through React.
             const t = e.touches[0];
-            touch.current = t && contentRef.current?.contains(e.target as Node) ? { x: t.clientX, y: t.clientY, top: (scrollRef.current?.scrollTop ?? 0) <= 0 } : null;
+            touch.current = t && contentRef.current?.contains(e.target as Node) ? { x: t.clientX, y: t.clientY, top: (scrollRef.current?.scrollTop ?? 0) <= 0, cover: !!(e.target as Element).closest('[data-workout-cover]') } : null;
           }}
           onTouchEnd={(e) => {
             const start = touch.current;
@@ -105,25 +109,39 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
             if (!start || !t) return;
             const dx = t.clientX - start.x;
             const dy = t.clientY - start.y;
-            if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+            if (start.cover && Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
             else if (dy >= SWIPE_PX * 1.5 && dy > Math.abs(dx) * 1.5 && start.top) onClose();
           }}
         >
-          <DialogPrimitive.Title className="sr-only">{card.daily.workout.name}, workout {index + 1} of {cards.length}</DialogPrimitive.Title>
           <div className="shrink-0 px-4 pt-new-top">
-            <div className="flex gap-1" aria-hidden>
-              {cards.map((c, i) => (
-                <span key={c.key} className="h-[3px] flex-1 rounded-full" style={{ background: i <= index ? "#7C3AED" : "#E7E3DE" }} />
-              ))}
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-              <div className="truncate text-[12px] font-extrabold uppercase tracking-[0.8px]" style={{ color: "#6D28D9" }}>
-                {card.isToday ? "Today · Picked for you" : label}
-              </div>
+            <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center">
+              <span aria-hidden />
+              <DialogPrimitive.Title className="text-center text-[17px] font-bold">Workouts for today</DialogPrimitive.Title>
               <DialogPrimitive.Close aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full" style={{ color: "#1C1917" }}>
                 <X size={24} aria-hidden />
               </DialogPrimitive.Close>
             </div>
+          </div>
+
+          <div ref={tabsRef} role="tablist" aria-label="Today's workouts" className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-3 pt-2">
+            {cards.map((c) => (
+              <button key={c.key} id={`daily-tab-${c.key}`} type="button" role="tab" aria-selected={c.key === card.key} aria-controls="daily-workout-panel" tabIndex={c.key === card.key ? 0 : -1}
+                onClick={() => onOpenKey(c.key)}
+                onKeyDown={(e) => {
+                  const nextIndex = e.key === "Home" ? 0 : e.key === "End" ? cards.length - 1 : e.key === "ArrowLeft" ? dailyViewerStep(index, -1, cards.length) : e.key === "ArrowRight" ? dailyViewerStep(index, 1, cards.length) : null;
+                  const next = nextIndex === null ? undefined : cards[nextIndex];
+                  if (!next) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onOpenKey(next.key);
+                  document.getElementById(`daily-tab-${next.key}`)?.focus();
+                }}
+                className="flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-semibold"
+                style={{ background: c.key === card.key ? "#1C1917" : "#F5F2EE", color: c.key === card.key ? "#FFFFFF" : "#1C1917" }}>
+                {c.isToday && <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: "#7C3AED" }} />}
+                {c.daily.title}
+              </button>
+            ))}
           </div>
 
           <ViewerPage
@@ -132,10 +150,6 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
               card={card}
               userId={userId}
               today={today}
-              hasPrev={index > 0}
-              hasNext={index < cards.length - 1}
-              onPrev={() => go(-1)}
-              onNext={() => go(1)}
               onPickToday={onPickToday}
             />
         </DialogPrimitive.Content>
@@ -144,15 +158,11 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
   );
 }
 
-function ViewerPage({ scrollRef, card, userId, today, hasPrev, hasNext, onPrev, onNext, onPickToday }: {
+function ViewerPage({ scrollRef, card, userId, today, onPickToday }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   card: DailyStoryCard;
   userId: string;
   today: string;
-  hasPrev: boolean;
-  hasNext: boolean;
-  onPrev: () => void;
-  onNext: () => void;
   onPickToday: (focus: FocusKey[]) => void;
 }) {
   const { map } = useExerciseMap();
@@ -198,8 +208,8 @@ function ViewerPage({ scrollRef, card, userId, today, hasPrev, hasNext, onPrev, 
 
   return (
     <>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
-      <div className="relative mx-4 mt-1 h-[250px] overflow-hidden rounded-[18px]" style={{ background: coverBg, transition: fade.reduced ? "none" : "background-color 350ms ease-in-out" }}>
+      <div ref={scrollRef} id="daily-workout-panel" role="tabpanel" aria-labelledby={`daily-tab-${card.key}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+      <div data-workout-cover className="relative mx-4 mt-1 h-[250px] overflow-hidden rounded-[18px]" style={{ background: coverBg, transition: fade.reduced ? "none" : "background-color 350ms ease-in-out" }}>
         <div ref={fade.ref} className="absolute inset-0" aria-hidden>
           {slides.map((m, i) => {
             const ex = map.get(m.exerciseId);
@@ -230,8 +240,6 @@ function ViewerPage({ scrollRef, card, userId, today, hasPrev, hasNext, onPrev, 
             );
           })}
         </div>
-        {hasPrev && <button type="button" aria-label="Previous workout" onClick={onPrev} className="absolute inset-y-0 left-0 w-[30%]" />}
-        {hasNext && <button type="button" aria-label="Next workout" onClick={onNext} className="absolute inset-y-0 right-0 w-[30%]" />}
       </div>
 
       <div className="px-4 pt-4">
@@ -239,13 +247,13 @@ function ViewerPage({ scrollRef, card, userId, today, hasPrev, hasNext, onPrev, 
         <p className="mt-1 text-[14px] font-semibold" style={{ color: "#78716C" }}>{dailyViewerMeta(daily)}</p>
       </div>
 
-      <PostWorkoutCard workout={post} isMine author={null} postId={`daily-${today}-${card.key}`} />
+      <PostWorkoutCard workout={post} isMine author={null} postId={`daily-${today}-${card.key}`} hideHeader />
 
       </div>
 
       <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-2 bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
         <Button disabled={actions.busy} onClick={start} className="h-[52px] rounded-full text-[16px] font-bold text-white" style={{ background: "#7C3AED" }}>
-          <Play className="!size-4" fill="currentColor" aria-hidden /> Start workout
+          <Play className="!size-4" fill="currentColor" aria-hidden /> Start {daily.title} workout
         </Button>
         <Button variant="ghost" disabled={actions.busy} onClick={() => actions.save(daily.workout)} aria-label="Save to My workouts" className="h-[52px] w-[52px] rounded-full" style={{ background: "#F5F2EC", color: "#1C1917" }}>
           <Bookmark className="!size-5" aria-hidden />

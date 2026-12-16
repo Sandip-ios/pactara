@@ -22,12 +22,14 @@ export function PostWorkoutCard({
   author,
   postId,
   checkIn,
+  hideHeader = false,
 }: {
   workout: PostWorkout;
   isMine: boolean;
   author: SheetAuthor | null;
   postId: string;
   checkIn?: { card: AttachedCard; planSlug: string | null; detail: WorkoutDetail };
+  hideHeader?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const preview = sectionPreview(workout.moves);
@@ -42,12 +44,12 @@ export function PostWorkoutCard({
         aria-label="Workout"
         onClick={() => setOpen(true)}
       >
-        <Button variant="ghost" className="new-post-section-heading" onClick={() => setOpen(true)}>
+        {!hideHeader && <Button variant="ghost" className="new-post-section-heading" onClick={() => setOpen(true)}>
           <span className="new-post-section-label">WORKOUT</span>
           {checkIn?.card.kind === "plan" && <span className="new-post-section-meta">{checkIn.card.label} · {checkIn.card.title}</span>}
           <span className="new-post-section-title">{workout.title}</span>
           <span className="new-post-section-meta">{line}</span>
-        </Button>
+        </Button>}
         <ul>
           {preview.rows.map((m, i) => (
             <li key={`${m.exerciseId}-${i}`}>
