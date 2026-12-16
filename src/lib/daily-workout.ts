@@ -20,7 +20,7 @@ import type { PostWorkout } from "@/lib/social-post-types";
 
 /** Local hour the daily workout push goes out (never the reminder time). */
 export const DAILY_WORKOUT_PUSH_HOUR = 7;
-/** "Training something else today?" uses the picker's cards in the same order. */
+/** Home story row: one card per picker card, in the same order. */
 export const DAILY_CHIPS: FocusKey[] = FOCUSES.map((focus) => focus.key);
 /** Body parts compared for "trained least recently". */
 export const LEAST_RECENT_CANDIDATES: FocusKey[][] = [["push"], ["pull"], ["legs"], ["core"]];
@@ -142,4 +142,56 @@ export function shouldSendDailyWorkoutPush(i: {
   restToday: boolean;
 }): boolean {
   return i.localHour === DAILY_WORKOUT_PUSH_HOUR && i.pushEnabled && i.settingEnabled && !i.checkedInToday && !i.loggedToday && !i.restToday;
+}
+
+/** One story card on new Home: today's pick first, then one per DAILY_CHIPS group. */
+export type DailyStoryCard = { key: string; focus: FocusKey[]; isToday: boolean; daily: DailyWorkout };
+
+/**
+ * Home's story row. Today's pick (override respected) leads; every DAILY_CHIPS
+ * group follows in order with its own workout from the same seed, setup and
+ * library, so each one is stable for the day. Groups the library can't fill are left out.
+ */
+export function dailyStoryCards(input: {
+  setup: MatchSetup | null;
+  recent: readonly RecentPart[];
+  localDate: string;
+  seed: number;
+  override: FocusKey[] | null;
+  library: readonly MatchExercise[];
+}): DailyStoryCard[] {
+  const today = pickDailyFocus(input).focus;
+  const todayKey = today.join(",");
+  const groups: FocusKey[][] = [today, ...DAILY_CHIPS.filter((k) => k !== todayKey).map((k) => [k])];
+  const cards: DailyStoryCard[] = [];
+  groups.forEach((focus, i) => {
+    const daily = buildDailyWorkout({ setup: input.setup, focus, library: input.library, localDate: input.localDate, seed: input.seed });
+    if (daily) cards.push({ key: focus.join(","), focus, isToday: i === 0, daily });
+  });
+  return cards;
+}
+
+/** "60 min · 10 moves" under a story card. */
+export function dailyStoryMeta(w: MatchWorkout): string {
+  const n = dailyMoves(w).length;
+  return `${w.minutes} min · ${n} ${n === 1 ? "move" : "moves"}`;
+}
+
+/** "10 exercises · 28 sets · 60 min · Full gym" in the viewer. */
+export function dailyViewerMeta(d: DailyWorkout): string {
+  const moves = dailyMoves(d.workout);
+  const sets = moves.reduce((n, m) => n + m.dose.sets, 0);
+  return `${moves.length} ${moves.length === 1 ? "exercise" : "exercises"} · ${sets} ${sets === 1 ? "set" : "sets"} · ${d.workout.minutes} min · ${d.equipment}`;
+}
+
+/** The drawing on a story card: the first main move with a picture not already on an earlier card, else any pictured move. */
+export function dailyStoryCoverId(w: MatchWorkout, hasImage: (id: string) => boolean, used: ReadonlySet<string> = new Set()): string | null {
+  const ids = [...compoundFirst(w.moves), ...w.warmup].map((m) => m.exerciseId).filter(hasImage);
+  return ids.find((id) => !used.has(id)) ?? ids[0] ?? null;
+}
+
+/** Viewer navigation: stays on the first/last card instead of wrapping; -1 when there are no cards. */
+export function dailyViewerStep(index: number, delta: number, count: number): number {
+  if (count <= 0) return -1;
+  return Math.min(count - 1, Math.max(0, index + delta));
 }

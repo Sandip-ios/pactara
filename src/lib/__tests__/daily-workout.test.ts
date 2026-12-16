@@ -3,6 +3,11 @@ import {
   DAILY_CHIPS,
   WEEKDAY_ROTATION,
   buildDailyWorkout,
+  dailyStoryCards,
+  dailyStoryCoverId,
+  dailyStoryMeta,
+  dailyViewerMeta,
+  dailyViewerStep,
   dailyWorkoutPushCopy,
   dailyWorkoutSeed,
   equipmentText,
@@ -106,5 +111,85 @@ describe("push", () => {
     expect(shouldSendDailyWorkoutPush({ ...base, restToday: true })).toBe(false);
     expect(shouldSendDailyWorkoutPush({ ...base, pushEnabled: false })).toBe(false);
     expect(shouldSendDailyWorkoutPush({ ...base, settingEnabled: false })).toBe(false);
+  });
+});
+
+describe("story row", () => {
+  const day = "2026-12-07";
+  const library: MatchExercise[] = FOCUSES.flatMap((f) =>
+    Array.from({ length: 8 }, (_, i) => ({
+      id: `${f.key}-${i}`, name: `${f.title} ${i}`, equipment: "dumbbell", category: "strength",
+      logType: "reps" as const, difficulty: "beginner" as const, variationGroup: null, parts: [...f.parts],
+      custom: false, imageStart: i % 2 ? `${f.key}-${i}.png` : null, imagePeak: null, imageBg: null,
+    })),
+  );
+  const base = { setup, recent: [], localDate: day, seed, library };
+
+  it("puts today's pick first, then every other group in DAILY_CHIPS order", () => {
+    const today = pickDailyFocus({ setup, recent: [], localDate: day, seed, override: null }).focus;
+    const cards = dailyStoryCards({ ...base, override: null });
+    expect(cards[0]).toMatchObject({ focus: today, isToday: true });
+    expect(cards.slice(1).map((c) => c.key)).toEqual(DAILY_CHIPS.filter((k) => k !== today.join(",")));
+    expect(cards.slice(1).every((c) => !c.isToday)).toBe(true);
+  });
+
+  it("has exactly one card per DAILY_CHIPS group, with its chip title", () => {
+    const cards = dailyStoryCards({ ...base, override: null });
+    expect(cards).toHaveLength(DAILY_CHIPS.length);
+    expect([...cards.map((c) => c.key)].sort()).toEqual([...DAILY_CHIPS].sort());
+    for (const card of cards) expect(card.daily.title).toBe(focusTitle(card.focus));
+  });
+
+  it("an override leads and is not repeated", () => {
+    const cards = dailyStoryCards({ ...base, override: ["chest"] });
+    expect(cards.map((c) => c.key)).toEqual(["chest", ...DAILY_CHIPS.filter((k) => k !== "chest")]);
+  });
+
+  it("a combined pick leads and all 12 groups still follow", () => {
+    const cards = dailyStoryCards({ ...base, override: ["glutes", "core"] });
+    expect(cards[0]).toMatchObject({ key: "glutes,core", isToday: true });
+    expect(cards.slice(1).map((c) => c.key)).toEqual(DAILY_CHIPS);
+  });
+
+  it("builds each card's workout with its own focus, same seed and setup", () => {
+    for (const card of dailyStoryCards({ ...base, override: null })) {
+      expect(card.daily).toEqual(buildDailyWorkout({ setup, focus: card.focus, library, localDate: day, seed }));
+      expect(card.daily.focus).toEqual(card.focus);
+    }
+    expect(dailyStoryCards({ ...base, override: null })).toEqual(dailyStoryCards({ ...base, override: null }));
+  });
+
+  it("leaves out a group the library cannot fill", () => {
+    const noCore = library.filter((e) => !e.id.startsWith("core-"));
+    const keys = dailyStoryCards({ ...base, library: noCore, override: ["push"] }).map((c) => c.key);
+    expect(keys[0]).toBe("push");
+    expect(keys).not.toContain("core");
+  });
+
+  it("words the card and viewer meta lines", () => {
+    const card = dailyStoryCards({ ...base, override: ["legs"] })[0]!;
+    const moves = [...card.daily.workout.warmup, ...card.daily.workout.moves];
+    const sets = moves.reduce((n, m) => n + m.dose.sets, 0);
+    expect(dailyStoryMeta(card.daily.workout)).toBe(`${card.daily.workout.minutes} min · ${moves.length} moves`);
+    expect(dailyViewerMeta(card.daily)).toBe(`${moves.length} exercises · ${sets} sets · ${card.daily.workout.minutes} min · Dumbbells`);
+  });
+
+  it("picks a pictured move for the cover and avoids one already used", () => {
+    const w = dailyStoryCards({ ...base, override: ["legs"] })[0]!.daily.workout;
+    const has = (id: string) => !!library.find((e) => e.id === id)?.imageStart;
+    const first = dailyStoryCoverId(w, has);
+    expect(first && has(first)).toBe(true);
+    const second = dailyStoryCoverId(w, has, new Set([first!]));
+    expect(second && has(second)).toBe(true);
+    expect(dailyStoryCoverId(w, () => false)).toBeNull();
+  });
+
+  it("viewer navigation stops at the first and last card", () => {
+    expect(dailyViewerStep(0, -1, 12)).toBe(0);
+    expect(dailyViewerStep(0, 1, 12)).toBe(1);
+    expect(dailyViewerStep(5, -1, 12)).toBe(4);
+    expect(dailyViewerStep(11, 1, 12)).toBe(11);
+    expect(dailyViewerStep(0, 1, 1)).toBe(0);
+    expect(dailyViewerStep(0, 1, 0)).toBe(-1);
   });
 });

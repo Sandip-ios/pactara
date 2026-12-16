@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Home, Compass, Users, Plus, Zap, Camera, Dumbbell, Utensils } from "lucide-react";
 import { getMyGroupStatus, listMyGroups } from "@/lib/groups.functions";
 import { createCheckInLabel } from "@/lib/create-check-in-label";
@@ -10,6 +10,7 @@ import { NewSheet, NewSheetRow, NewSheetIcon, NewSheetChevron } from "./NewSheet
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { useMealBuilderNavigation } from "@/lib/use-meal-builder-navigation";
 import { resetDraft } from "@/lib/post-draft";
+import { onOpenCreateSheet } from "@/lib/create-sheet";
 
 const ACTIVE = "#6D28D9";
 const INACTIVE = "#57534E";
@@ -22,6 +23,8 @@ export function NewBottomTabs() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [createOpen, setCreateOpen] = useState(false);
+  // Home's "What's on your mind?" row opens this same sheet.
+  useEffect(() => onOpenCreateSheet(() => setCreateOpen(true)), []);
   const { data: status } = useQuery({ queryKey: ["my-group-status"], queryFn: () => getMyGroupStatus(), staleTime: 60_000 });
   const { data: crews } = useQuery({ queryKey: ["my-groups"], queryFn: () => listMyGroups(), staleTime: 60_000 });
   const navRef = useRef<HTMLElement>(null);

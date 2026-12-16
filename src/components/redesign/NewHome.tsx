@@ -33,6 +33,7 @@ import { NewTodayCard } from "./NewTodayCard";
 import { PactCompleteCard } from "./home/PactCompleteCard";
 import { crewsPactOver, crewsStillCounting } from "@/lib/pact-cycle";
 import { DailyWorkoutCard } from "./home/DailyWorkoutCard";
+import { WhatsOnYourMindRow } from "./home/WhatsOnYourMindRow";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
@@ -165,6 +166,7 @@ export function NewHome() {
         {(["following", "for-you"] as const).map((value) => <Button key={value} variant="ghost" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{value === "following" ? "Following" : "For you"}</Button>)}
       </nav>
       <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["new-activity-unread"], ["new-home-plan-status"], ["today-meal"], ["home-suggestions"], ["home-social-posts", tab]])}>
+      {showHomeToday(tab) && <WhatsOnYourMindRow />}
       <PostingStrip />
       {crewsQuery.data && <NewNotifBanner crewNames={crewsQuery.data.groups.map((group) => group.name)} />}
       {showHomeToday(tab) && (
