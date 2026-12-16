@@ -213,23 +213,6 @@ export function visibleView(frameW: number, frameH: number, boxW: number, boxH: 
   return { left: cropX, right: 1 - cropX, top: cropY, bottom: 1 - cropY };
 }
 
-/** The Inset look's small frame (outer edge, border included): lower left of what the screen shows, never outside the frame. */
-export function insetBox(w: number, h: number, view: DayView = FULL_VIEW): { x: number; y: number; w: number; h: number; border: number; radius: number } {
-  const s = w / 1080;
-  const border = 6 * s;
-  const vx = view.left * w;
-  const vy = view.top * h;
-  const vw = Math.max(1, (view.right - view.left) * w);
-  const vh = Math.max(1, (view.bottom - view.top) * h);
-  // 23% of the frame, but never more than 42% of the visible width or 30% of the visible height.
-  const iw = Math.min(w * 0.23, vw * 0.42, (vh * 0.3 * w) / h);
-  const ih = (iw * h) / w;
-  const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), Math.max(lo, hi));
-  const x = clamp(vx + vw * 0.05, border, w - iw - border);
-  const y = clamp(vy + vh * 0.87 - ih, border, h - ih - border);
-  return { x, y, w: iw, h: ih, border, radius: 28 * s * (iw / (w * 0.23)) };
-}
-
 export type DayFrame = {
   source: CanvasImageSource;
   look: DayLook;
@@ -240,7 +223,7 @@ export type DayFrame = {
   mask: HTMLCanvasElement | null;
   /** The cutout could not load: the word stays in front, a little lighter. */
   cutoutFailed: boolean;
-  /** What the preview shows of the frame; the baked file gets the same one so the word and inset land where they were seen. */
+  /** What the preview shows of the frame; the baked file gets the same one so the word lands where it was seen. */
   view?: DayView;
 };
 
@@ -288,17 +271,6 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
   return c;
-}
-
-function roundedRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const q = Math.min(r, w / 2, h / 2);
-  g.beginPath();
-  g.moveTo(x + q, y);
-  g.arcTo(x + w, y, x + w, y + h, q);
-  g.arcTo(x + w, y + h, x, y + h, q);
-  g.arcTo(x, y + h, x, y, q);
-  g.arcTo(x, y, x + w, y, q);
-  g.closePath();
 }
 
 type Measured = { width?: number; actualBoundingBoxAscent?: number; actualBoundingBoxDescent?: number };
@@ -529,7 +501,6 @@ export function createDayRenderer() {
       g.globalAlpha = f.cutoutFailed ? 0.85 : 0.92;
       g.drawImage(layerFor(f, w, h), 0, 0);
       g.globalAlpha = 1;
-      drawInset(g, w, h, f);
       return;
     }
     // Background: the clip, blurred sideways and darkened to about 55%.
@@ -575,21 +546,6 @@ export function createDayRenderer() {
       pg.drawImage(f.source, 0, 0, w, h);
       g.drawImage(person, 0, 0);
     }
-    drawInset(g, w, h, f);
-  }
-
-  function drawInset(g: CanvasRenderingContext2D, w: number, h: number, f: DayFrame) {
-    if (f.look !== "inset") return;
-    // The untouched clip in a small rounded frame, lower left of what the screen shows.
-    const box = insetBox(w, h, f.view);
-    g.fillStyle = "#FFFFFF";
-    roundedRect(g, box.x - box.border, box.y - box.border, box.w + box.border * 2, box.h + box.border * 2, box.radius + box.border);
-    g.fill();
-    g.save();
-    roundedRect(g, box.x, box.y, box.w, box.h, box.radius);
-    g.clip();
-    g.drawImage(f.source, box.x, box.y, box.w, box.h);
-    g.restore();
   }
 
   return { draw };

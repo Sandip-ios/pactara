@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import pkg from "../../../package.json";
 import { FOCUSES } from "@/lib/workout-match";
 import {
-  CREAM, DAY_LOOKS, FALLBACK_COLOR, FULL_VIEW, WORD_CHIPS, cleanWord, dayWord, glyphBox, insetBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
+  CREAM, DAY_LOOKS, FALLBACK_COLOR, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, showSwipeHint, swipeTarget, titleFocus,
   visibleView, vividColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
@@ -139,6 +139,8 @@ function fakeCanvases(measure: (text: string, fontPx: number, family: string) =>
         scale: (_x: number, y: number) => { sy *= y; },
         setTransform: () => { tx = 0; ty = 0; sy = 1; },
         clearRect: () => { self.ink = []; },
+        fill: () => undefined,
+        clip: () => undefined,
         fillText: (text: string, x: number, y: number) => {
           if (opts.blankFor?.(family())) return;
           const m = measure(text, px(), family());
@@ -246,31 +248,27 @@ describe("the word layer on a phone", () => {
   });
 });
 
-describe("the inset frame", () => {
-  it("sits inside what a tall phone shows of a 3:4 clip", () => {
-    const view = visibleView(720, 960, 390, 844);
-    expect(view.left).toBeGreaterThan(0.15);
-    const box = insetBox(720, 960, view);
-    expect(box.x - box.border).toBeGreaterThanOrEqual(view.left * 720);
-    expect(box.x + box.w + box.border).toBeLessThanOrEqual(view.right * 720);
-    expect(box.y + box.h + box.border).toBeLessThanOrEqual(960);
-  });
-  it("stays where it was on a 9:16 clip", () => {
-    const view = visibleView(540, 960, 390, 844);
-    expect(insetBox(540, 960, view).x / 540).toBeCloseTo(0.13, 1);
-    expect(insetBox(540, 960, view).w).toBeCloseTo(540 * 0.23, 5);
-  });
-  it("is fully inside the frame in the baked file, whatever the screen showed", () => {
-    for (const view of [FULL_VIEW, visibleView(1280, 720, 390, 844), visibleView(720, 1600, 390, 600)]) {
-      for (const [w, h] of [[1080, 1920], [1440, 1920], [1280, 720], [720, 1600]] as const) {
-        const box = insetBox(w, h, view);
-        expect(box.x - box.border).toBeGreaterThanOrEqual(0);
-        expect(box.y - box.border).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.w + box.border).toBeLessThanOrEqual(w + 1e-6);
-        expect(box.y + box.h + box.border).toBeLessThanOrEqual(h + 1e-6);
-        expect(box.w).toBeGreaterThan(10);
-      }
-    }
+describe("Inset without the small clip frame", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it.each([false, true])("does not draw a small clip or white border, cutout ready: %s", (cutoutReady) => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const canvas = document.createElement("canvas");
+    const g = canvas.getContext("2d")!;
+    const source = document.createElement("canvas");
+    const drawImage = vi.spyOn(g, "drawImage");
+    const fill = vi.spyOn(g, "fill");
+    const clip = vi.spyOn(g, "clip");
+    createDayRenderer().draw(g, 540, 960, {
+      source, look: "inset", word: "GYM DAY", color: CREAM,
+      mask: cutoutReady ? document.createElement("canvas") : null,
+      cutoutFailed: false, view: visibleView(540, 960, 390, 844),
+    });
+    const sourceDraws = drawImage.mock.calls.filter((args) => args[0] === source);
+    expect(sourceDraws).toEqual(cutoutReady ? [] : [[source, 0, 0, 540, 960]]);
+    expect(fill).not.toHaveBeenCalled();
+    expect(clip).not.toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalled();
   });
 });
 
