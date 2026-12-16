@@ -9,6 +9,7 @@ import { cameraOpenedDirect, markCameraDirect } from "@/lib/active-workout";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { NewCheckInCameraControls } from "@/components/redesign/NewCheckInCameraControls";
 import { clearNewCheckIn, readNewCheckIn } from "@/lib/redesign-checkin";
+import { recordingBits } from "@/lib/day-look-draw";
 import {
   NEW_CHECK_IN_TAIL_MS,
   RECORDER_START_FALLBACK_MS,
@@ -288,6 +289,13 @@ function VideoRecordScreen() {
     const settings = stream.getVideoTracks()[0]?.getSettings?.() as
       | (MediaTrackSettings & { facingMode?: string })
       | undefined;
+    // What the phone really gave us, so a soft clip can be traced to the stream.
+    const track = stream.getVideoTracks()[0];
+    console.log("[camera] track settings", { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate, facingMode: settings?.facingMode });
+    try {
+      const can = track?.getCapabilities?.();
+      if (can) console.log("[camera] track can do", { width: can.width?.max, height: can.height?.max, frameRate: can.frameRate?.max });
+    } catch { /* not every browser reports this */ }
     if (settings?.facingMode === "environment" || settings?.facingMode === "user") {
       setFacingMode(settings.facingMode);
     }
@@ -608,10 +616,11 @@ function VideoRecordScreen() {
     let rec: MediaRecorder;
     try {
       // Cap the bitrate: without it phones record ~3-5 Mbps, making every
-      // check-in 10-25 MB and slow to load in the feed.
+      // check-in 10-25 MB and slow to load in the feed. The new version's
+      // short clips are recorded sharper.
       rec = new MediaRecorder(baked.stream, {
         ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 2_000_000,
+        videoBitsPerSecond: recordingBits(version),
       });
     } catch {
       baked.cleanup();

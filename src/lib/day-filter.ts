@@ -1,7 +1,8 @@
 /**
  * The check-in "Day" looks (new version only): the word, color and swipe rules
- * are pure; the drawing runs on a canvas over the clip and is shared by the
- * live preview and the baked file, so what is posted is what was shown.
+ * are pure. The web app draws every look with the word in front through
+ * `day-look-draw.ts` (preview, circles and baked file). The cutout renderer
+ * below (`createDayRenderer`) is not used on the web for now.
  */
 import { createCutoutHold, judgeCutout, WORD_LIMIT, wordHidden, type Band, type CutoutMask, type CutoutReason } from "@/lib/person-segmenter";
 import { FOCUSES, type FocusKey } from "@/lib/workout-match";
@@ -199,9 +200,9 @@ export function vividColors(rgba: ArrayLike<number>, k = 6): [string, string] {
 }
 
 /** Sample the two clip colors from whatever the element shows right now. */
-export function sampleColors(source: CanvasImageSource): [string, string] {
+export function sampleColors(source: CanvasImageSource, scratch?: HTMLCanvasElement | null): [string, string] {
   try {
-    const c = document.createElement("canvas");
+    const c = scratch ?? document.createElement("canvas");
     c.width = 36;
     c.height = 64;
     const g = c.getContext("2d", { willReadFrequently: true });
@@ -293,18 +294,19 @@ export function loadDayFont(): Promise<boolean> {
   return fontLoad;
 }
 
-const FONT_STACK = `${DAY_FONT}, "Arial Narrow", Impact, sans-serif`;
+export const FONT_STACK = `${DAY_FONT}, "Arial Narrow", Impact, sans-serif`;
 const PLAIN_FONT = "bold|sans-serif";
 const cssFont = (size: number, font: string) => (font.startsWith("bold|") ? `bold ${size}px ${font.slice(5)}` : `${size}px ${font}`);
 const WORD_WIDTH = 0.77;
 /** On a clip wider than the screen the word also stays inside what the screen shows. */
 const WORD_VISIBLE = 0.92;
-const WORD_CENTER = 0.22;
+export const WORD_CENTER = 0.22;
 const STRETCH = 1.8;
-const STACK_ROWS = 7;
+export const STACK_ROWS = 7;
 /** How much the clip is darkened when the word sits in front (behind the person it is 0.45 on the background). */
 export const FRONT_DIM = 0.3;
-const PROBE = 200;
+/** Words are measured at this size, then fitted to the frame. */
+export const PROBE = 200;
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -313,7 +315,7 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-type Measured = { width?: number; actualBoundingBoxAscent?: number; actualBoundingBoxDescent?: number };
+export type Measured = { width?: number; actualBoundingBoxAscent?: number; actualBoundingBoxDescent?: number };
 
 /**
  * Where a word goes on its own canvas. The fit uses the advance width only: Safari can report the ink

@@ -6,23 +6,22 @@ import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
   DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, WORD_CHIPS, WORD_MAX,
-  cleanWord, createDayRenderer, cutoutNote, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, swipeTarget, visibleView, wordColors,
-  type DayDebug, type DayView,
+  FRONT_DIM, cleanWord, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, swipeTarget, visibleView, wordColors,
+  type DayLook, type DayView,
 } from "@/lib/day-filter";
+import { canvasDraws, drawDayLook, drawReadout, errorText, previewScale, type DayDrawReport } from "@/lib/day-look-draw";
+import { DayLookOverlay } from "@/components/redesign/DayLookOverlay";
 import {
   FILTER_INTRO_KEY, FILTER_TRIED_KEY,
   acknowledgeWordTip, beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
 } from "@/lib/day-filter-ui";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
-import { cutoutUsable, loadPersonSegmenter, type CutoutMask, type PersonSegmenter } from "@/lib/person-segmenter";
 
 type Split = { x: number; other: number; side: "left" | "right" };
-type Cutout = "idle" | "loading" | "ready" | "failed";
-const PREVIEW_LONG_SIDE = 960;
+/** After this many frames in a row that cannot be drawn, the plain overlay takes over. */
+const DRAW_FAILS = 3;
 const SNAP_MS = 180;
-/** A cutout that has not loaded by now counts as failed: the word stays in front. */
-const CUTOUT_WAIT_MS = 25_000;
 /** The hidden readout: hold the selected filter circle this long to turn it on or off. */
 const DEBUG_KEY = "pactara.day-look-debug";
 const DEBUG_HOLD_MS = 2000;
@@ -41,11 +40,9 @@ function tipStore(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-/** The middle of `from`, cropped to `w` x `h` (cover), as a small JPEG. */
-function cropStill(from: HTMLCanvasElement, w: number, h: number): string | null {
-  const out = document.createElement("canvas");
-  out.width = w;
-  out.height = h;
+/** The middle of `from`, cropped to `w` x `h` (cover) on the reused `out` canvas, as a small JPEG. */
+function cropStill(from: HTMLCanvasElement, out: HTMLCanvasElement, w: number, h: number): string | null {
+  if (out.width !== w || out.height !== h) { out.width = w; out.height = h; }
   const g = out.getContext("2d");
   if (!g) return null;
   const cover = Math.max(w / from.width, h / from.height);
@@ -55,7 +52,7 @@ function cropStill(from: HTMLCanvasElement, w: number, h: number): string | null
   try { return out.toDataURL("image/jpeg", 0.82); } catch { return null; }
 }
 
-const percent = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? `${Math.round(n * 100)}%` : "n/a");
+const NO_REPORT: DayDrawReport = { contextNull: false, canvasW: 0, canvasH: 0, clipW: 0, clipH: 0, dpr: 1, mode: "canvas", error: null };
 
 function reducedMotion() {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -77,7 +74,9 @@ export function NewCheckInReview(p: {
   const [color, setColor] = useState(p.initial?.color ?? FALLBACK_COLOR);
   const [colorChosen, setColorChosen] = useState(p.initial?.colorChosen ?? false);
   const [sampled, setSampled] = useState<[string, string]>([FALLBACK_COLOR, CREAM]);
-  const [cutout, setCutout] = useState<Cutout>("idle");
+  /** Set when the canvas cannot draw: the plain overlay shows the filter over the clip instead. */
+  const [fallback, setFallback] = useState<{ w: number; h: number } | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const [sheet, setSheet] = useState(false);
   const [baking, setBaking] = useState(false);
   const [flash, setFlash] = useState<{ name: string; on: boolean } | null>(null);
@@ -89,21 +88,22 @@ export function NewCheckInReview(p: {
   const stillsWanted = useRef(true);
   const [debugOn, setDebugOn] = useState(false);
   const [readout, setReadout] = useState<string[]>([]);
-  const stats = useRef<{ engine: string | null; drawn: DayDebug | null }>({ engine: null, drawn: null });
+  const report = useRef<DayDrawReport>(NO_REPORT);
+  /** The only two scratch canvases, made once: the stills are drawn on one and cropped on the other. */
+  const scratch = useRef<{ still: HTMLCanvasElement; crop: HTMLCanvasElement } | null>(null);
+  const scratchCanvases = () => (scratch.current ??= { still: document.createElement("canvas"), crop: document.createElement("canvas") });
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLImageElement>(null);
   const line = useRef<HTMLDivElement>(null);
-  const segmenter = useRef<PersonSegmenter | null>(null);
-  const segmenterLoad = useRef<Promise<PersonSegmenter | null> | null>(null);
   const split = useRef<Split | null>(null);
   const paused = useRef(false);
   const view = useRef<DayView | null>(null);
   const look = lookAt(index);
-  const live = useRef({ index, word, color, colorChosen, cutout });
-  live.current = { index, word, color, colorChosen, cutout };
+  const live = useRef({ index, word, color, colorChosen });
+  live.current = { index, word, color, colorChosen };
 
   // What this phone has already seen: the intro sheet, the word tip and the reminder each show by their own rule.
   useEffect(() => {
@@ -153,7 +153,7 @@ export function NewCheckInReview(p: {
 
   useEffect(() => { void loadDayFont().then(() => { stillsWanted.current = true; }); }, []);
   // The stills are drawn again when what they show changes.
-  useEffect(() => { stillsWanted.current = true; }, [word, color, colorChosen, cutout]);
+  useEffect(() => { stillsWanted.current = true; }, [word, color, colorChosen]);
 
   // The hidden readout (hold the selected filter circle for 2 seconds); remembered on this phone.
   useEffect(() => {
@@ -165,38 +165,20 @@ export function NewCheckInReview(p: {
   });
   useEffect(() => {
     if (!debugOn) return;
-    const read = () => {
-      const s = live.current;
-      const d = stats.current.drawn;
-      const none = lookAt(s.index) === "none";
-      setReadout([
-        `engine: ${stats.current.engine ?? "not loaded"}`,
-        `cutout: ${s.cutout}`,
-        `mask coverage: ${none ? "n/a" : percent(d?.coverage)}`,
-        `word band: ${none ? "n/a" : percent(d?.band)}`,
-        `word hidden: ${none ? "n/a" : percent(d?.hidden)}`,
-        cutoutNote(none ? null : d),
-        `font: ${dayFontState() === "ready" ? "loaded" : dayFontState()}`,
-      ]);
-    };
+    const read = () => setReadout(drawReadout(report.current, dayFontState()));
     read();
     const timer = window.setInterval(read, 250);
     return () => window.clearInterval(timer);
   }, [debugOn]);
 
-  const ensureCutout = useCallback(() => {
-    if (segmenterLoad.current) return segmenterLoad.current;
-    setCutout("loading");
-    const slow = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("the cutout took too long to load")), CUTOUT_WAIT_MS));
-    segmenterLoad.current = Promise.race([loadPersonSegmenter(), slow]).then(
-      (s) => { segmenter.current = s; setCutout("ready"); return s; },
-      (error: unknown) => { console.warn("[day-look] no cutout, the word stays in front", error); setCutout("failed"); return null; },
-    );
-    return segmenterLoad.current;
-  }, []);
-
-  // The cutout loads the first time a filter lands.
-  useEffect(() => { if (look !== "none") void ensureCutout(); }, [look, ensureCutout]);
+  // The plain overlay follows the size of the screen.
+  useEffect(() => {
+    if (!fallback) return;
+    const measure = () => setBox({ w: stage.current?.clientWidth ?? 0, h: stage.current?.clientHeight ?? 0 });
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [fallback]);
 
   // The filter's name flashes across the middle when it lands.
   const landedOn = useRef(index);
@@ -209,27 +191,102 @@ export function NewCheckInReview(p: {
   }, [index]);
 
   const sample = useCallback((source: CanvasImageSource) => {
-    const colors = sampleColors(source);
+    const colors = sampleColors(source, scratchCanvases().crop);
     setSampled(colors);
     if (!p.initial) setColor((current) => (live.current.colorChosen ? current : colors[0]));
   }, [p.initial]);
 
-  // Draw loop: one canvas shows the current look, plus the incoming one on its side of the line while swiping.
+  // Draw loop: every frame goes straight onto the one visible canvas (the clip, the darkening, the word in front),
+  // plus the incoming look on its side of the line while swiping.
   useEffect(() => {
     const el = canvas.current;
-    const g = el?.getContext("2d");
-    if (!el || !g) return;
-    const renderer = createDayRenderer();
-    const stillRenderer = createDayRenderer();
-    const stillCanvas = document.createElement("canvas");
+    if (!el) return;
+    let g: CanvasRenderingContext2D | null = null;
+    let contextError: unknown = null;
+    try { g = el.getContext("2d"); } catch (error) { contextError = error; }
+    const state: DayDrawReport = { ...NO_REPORT, contextNull: !g, dpr: window.devicePixelRatio || 1, error: contextError ? errorText(contextError) : null };
+    report.current = state;
+    setFallback(null);
     let readyTicks = 0;
     let frame = 0;
-    let mask: CutoutMask | null = null;
-    let maskTime = -1;
-    let photoTries = 0;
-    let photoTriedAt = 0;
+    let stopped = false;
+    let overlay = false;
+    let tested = false;
     let warned = false;
+    let fails = 0;
+    /** The first error is reported once, in the console and in the hidden readout. */
+    const failed = (error: unknown) => {
+      if (!warned) console.warn("[day-look] draw failed", error);
+      warned = true;
+      state.error ??= errorText(error);
+    };
+    /** The canvas cannot show the filter: the plain overlay does from here on. */
+    const useOverlay = (w: number, h: number) => {
+      overlay = true;
+      state.mode = "overlay";
+      // The baked file still places the word inside what the screen shows.
+      view.current = visibleView(w, h, stage.current?.clientWidth ?? 0, stage.current?.clientHeight ?? 0);
+      setFallback({ w, h });
+    };
+    type FrameFor = (l: DayLook, within: DayView) => { source: CanvasImageSource; look: DayLook; word: string; color: string; view: DayView };
+    /** One frame on the visible canvas; hands over to the plain overlay when the canvas cannot draw. */
+    const paintMain = (source: CanvasImageSource, sw: number, sh: number, frameFor: FrameFor) => {
+      if (!g) {
+        failed(contextError ?? new Error('getContext("2d") returned null'));
+        useOverlay(sw, sh);
+        return;
+      }
+      // As many pixels as the screen really has, never more than the clip.
+      const scale = previewScale(sw, sh, el.clientWidth, el.clientHeight, state.dpr);
+      const w = Math.max(2, Math.round(sw * scale));
+      const h = Math.max(2, Math.round(sh * scale));
+      if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+      state.canvasW = w;
+      state.canvasH = h;
+      if (!tested) {
+        tested = true;
+        const test = canvasDraws(g, w, h);
+        if (test.ok === false) {
+          failed(test.error);
+          useOverlay(sw, sh);
+          return;
+        }
+      }
+      const sp = split.current;
+      const current = lookAt(live.current.index);
+      const incoming = sp ? lookAt(sp.other) : null;
+      // What the screen shows of the frame (the canvas covers the screen, so its sides can be cropped).
+      const shown = visibleView(w, h, el.clientWidth, el.clientHeight);
+      view.current = shown;
+      try {
+        drawDayLook(g, w, h, frameFor(current, shown));
+        if (sp && incoming) {
+          // Screen x -> canvas x (the canvas covers the screen, so its sides can be cropped).
+          const rect = el.getBoundingClientRect();
+          const cover = Math.max(rect.width / w, rect.height / h) || 1;
+          const x = (w - rect.width / cover) / 2 + sp.x / cover;
+          g.save();
+          try {
+            g.beginPath();
+            if (sp.side === "right") g.rect(x, 0, w - x, h);
+            else g.rect(0, 0, x, h);
+            g.clip();
+            drawDayLook(g, w, h, frameFor(incoming, shown));
+          } finally {
+            g.restore();
+          }
+        }
+        fails = 0;
+      } catch (error) {
+        failed(error);
+        if (++fails >= DRAW_FAILS) {
+          useOverlay(sw, sh);
+          return;
+        }
+      }
+    };
     const tick = () => {
+      if (stopped) return;
       frame = requestAnimationFrame(tick);
       if (paused.current) return;
       const v = video.current;
@@ -238,56 +295,15 @@ export function NewCheckInReview(p: {
       const sw = p.isVideo ? v?.videoWidth ?? 0 : img?.naturalWidth ?? 0;
       const sh = p.isVideo ? v?.videoHeight ?? 0 : img?.naturalHeight ?? 0;
       if (!source || !sw || !sh || (p.isVideo && (v?.readyState ?? 0) < 2)) return;
-      const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(sw, sh));
-      const w = Math.round(sw * scale);
-      const h = Math.round(sh * scale);
-      if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+      state.clipW = sw;
+      state.clipH = sh;
+      state.dpr = window.devicePixelRatio || 1;
       const s = live.current;
-      const sp = split.current;
-      const current = lookAt(s.index);
-      const incoming = sp ? lookAt(sp.other) : null;
-      const seg = segmenter.current;
+      const frameFor = (l: DayLook, within: DayView) => ({ source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), view: within });
       // The stills wait for a frame a moment into the clip, so they are not drawn from a black first frame.
       readyTicks++;
       const still = stillsWanted.current && (!p.isVideo || (v?.currentTime ?? 0) > 0.15 || readyTicks > 45);
-      if (seg && (current !== "none" || (incoming && incoming !== "none") || still)) {
-        const time = p.isVideo ? v?.currentTime ?? 0 : 0;
-        const now = performance.now();
-        // A photo has one frame: when it gives no cutout it is tried again a few times, not on every tick.
-        const retryPhoto = !p.isVideo && (!mask || !cutoutUsable(mask.coverage)) && photoTries < 8 && now - photoTriedAt > 400;
-        if (p.isVideo ? time !== maskTime || !mask : maskTime < 0 || retryPhoto) {
-          mask = seg.mask(source, now);
-          maskTime = time;
-          if (!p.isVideo) { photoTries++; photoTriedAt = now; }
-        }
-      }
-      // What the screen shows of the frame (the canvas covers the screen, so its sides can be cropped).
-      const shown = visibleView(w, h, el.clientWidth, el.clientHeight);
-      view.current = shown;
-      const frameFor = (l: typeof current) => ({
-        source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed", view: shown,
-      });
-      try {
-        renderer.draw(g, w, h, frameFor(current));
-        stats.current = { engine: seg?.engine() ?? null, drawn: renderer.debug(current) };
-        if (sp && incoming) {
-          // Screen x -> canvas x (the canvas covers the screen, so its sides can be cropped).
-          const box = el.getBoundingClientRect();
-          const cover = Math.max(box.width / w, box.height / h) || 1;
-          const x = (w - box.width / cover) / 2 + sp.x / cover;
-          g.save();
-          g.beginPath();
-          if (sp.side === "right") g.rect(x, 0, w - x, h);
-          else g.rect(0, 0, x, h);
-          g.clip();
-          renderer.draw(g, w, h, frameFor(incoming));
-          g.restore();
-        }
-      } catch (error) {
-        // A frame that cannot be drawn is skipped; the clip underneath stays visible.
-        if (!warned) console.warn("[day-look] a frame could not be drawn", error);
-        warned = true;
-      }
+      if (!overlay) paintMain(source, sw, sh, frameFor);
       if (!still) return;
       // The row's round stills and the intro sheet's two previews: this frame, once per filter.
       stillsWanted.current = false;
@@ -295,21 +311,26 @@ export function NewCheckInReview(p: {
         const k = Math.min(1, STILL_LONG_SIDE / Math.max(sw, sh));
         const tw = Math.max(2, Math.round(sw * k));
         const th = Math.max(2, Math.round(sh * k));
+        const { still: stillCanvas, crop } = scratchCanvases();
         if (stillCanvas.width !== tw || stillCanvas.height !== th) { stillCanvas.width = tw; stillCanvas.height = th; }
         const sg = stillCanvas.getContext("2d");
-        if (!sg) return;
+        if (!sg) throw new Error('the previews\' getContext("2d") returned null');
         const made: Stills = { row: {}, before: null, after: null };
-        const paint = (l: typeof current, boxW: number, boxH: number, inset = 1) => {
+        const paint = (l: DayLook, boxW: number, boxH: number, inset = 1) => {
           // A round still keeps the word inside the circle: it is placed in a slightly smaller box than the crop.
-          const box = visibleView(tw, th, boxW, boxH);
-          const midX = (box.left + box.right) / 2;
-          const midY = (box.top + box.bottom) / 2;
-          const within = { left: midX - (midX - box.left) * inset, right: midX + (box.right - midX) * inset, top: midY - (midY - box.top) * inset, bottom: midY + (box.bottom - midY) * inset };
-          stillRenderer.draw(sg, tw, th, {
-            source, look: l, word: s.word, color: lookColor(l, s.color, s.colorChosen), mask: seg ? mask : null, cutoutFailed: s.cutout === "failed",
-            view: within,
-          });
-          return cropStill(stillCanvas, boxW, boxH);
+          const area = visibleView(tw, th, boxW, boxH);
+          const midX = (area.left + area.right) / 2;
+          const midY = (area.top + area.bottom) / 2;
+          const within = { left: midX - (midX - area.left) * inset, right: midX + (area.right - midX) * inset, top: midY - (midY - area.top) * inset, bottom: midY + (area.bottom - midY) * inset };
+          try {
+            drawDayLook(sg, tw, th, frameFor(l, within));
+          } catch (error) {
+            // A still that cannot take the word still shows the clip, darkened for a filter.
+            failed(error);
+            sg.drawImage(source, 0, 0, tw, th);
+            if (l !== "none") { sg.fillStyle = `rgba(0,0,0,${FRONT_DIM})`; sg.fillRect(0, 0, tw, th); }
+          }
+          return cropStill(stillCanvas, crop, boxW, boxH);
         };
         for (const l of DAY_LOOKS) {
           const url = paint(l.key, STILL_CIRCLE, STILL_CIRCLE, STILL_INSET);
@@ -319,11 +340,11 @@ export function NewCheckInReview(p: {
         made.after = paint("solid", INTRO_W * 2, INTRO_H * 2);
         setStills(made);
       } catch (error) {
-        console.warn("[day-look] the filter previews could not be drawn", error);
+        failed(error);
       }
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => { stopped = true; cancelAnimationFrame(frame); };
   }, [p.isVideo, p.src]);
 
   // Swiping. Touch uses non-passive listeners so the phone never claims the drag; mouse and pen use pointer events.
@@ -431,8 +452,7 @@ export function NewCheckInReview(p: {
     paused.current = true;
     video.current?.pause();
     try {
-      const seg = await ensureCutout();
-      const input = { blob: p.blob, look, word, color: lookColor(look, color, colorChosen), segmenter: seg, cutoutFailed: !seg, ...(view.current ? { view: view.current } : {}) };
+      const input = { blob: p.blob, look, word, color: lookColor(look, color, colorChosen), ...(view.current ? { view: view.current } : {}) };
       const baked = p.isVideo ? await bakeDayVideo(input, audio) : await bakeDayPhoto(input);
       p.onNext(choice(), baked);
     } catch (error) {
@@ -458,7 +478,8 @@ export function NewCheckInReview(p: {
       {p.isVideo
         ? <video ref={video} src={p.src} muted loop playsInline autoPlay preload="auto" className={media} onLoadedData={(e) => sample(e.currentTarget)} />
         : <img ref={photo} src={p.src} alt="Your check-in" className={media} onLoad={(e) => sample(e.currentTarget)} />}
-      <canvas ref={canvas} aria-hidden className={media} />
+      <canvas ref={canvas} aria-hidden data-testid="day-look-canvas" className={`${media} ${fallback ? "hidden" : ""}`} />
+      {fallback && <DayLookOverlay look={look} word={word} color={shownColor} clipW={fallback.w} clipH={fallback.h} boxW={box.w} boxH={box.h} />}
       <div ref={line} aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[2px] bg-[var(--new-white)] opacity-0" />
     </div>
 
@@ -483,7 +504,6 @@ export function NewCheckInReview(p: {
     </div>}
 
     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-[rgba(0,0,0,.6)] to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-24">
-      {look !== "none" && cutout === "loading" && !baking && <p className="mb-2 text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your filter ready…</p>}
       {reminder && <div className="mb-[14px] flex justify-center">
         <div role="status" data-testid="filter-reminder" className="relative rounded-[14px] bg-[var(--new-white)] px-3.5 py-2.5 text-[14px] font-bold text-[var(--new-ink)] shadow-[0_6px_20px_rgba(0,0,0,.25)]">
           ← Swipe to try a filter
