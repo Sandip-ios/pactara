@@ -1,17 +1,52 @@
 import { describe, expect, it } from "vitest";
 import {
+  DAILY_CHIPS,
   WEEKDAY_ROTATION,
+  buildDailyWorkout,
   dailyWorkoutPushCopy,
   dailyWorkoutSeed,
   equipmentText,
+  parseFocus,
   pickDailyFocus,
   shouldSendDailyWorkoutPush,
   weekdayIndex,
 } from "@/lib/daily-workout";
-import type { MatchSetup } from "@/lib/workout-match";
+import { FOCUSES, focusTitle, partsForFocus, type FocusKey, type MatchExercise, type MatchSetup } from "@/lib/workout-match";
 
 const setup: MatchSetup = { equipment: ["dumbbells"], level: "intermediate", goal: "muscle", minutes: 45 };
 const seed = dailyWorkoutSeed("user-1", "2026-12-07");
+
+describe("daily focus chips", () => {
+  it("matches all 12 picker options in exactly the same order", () => {
+    expect(DAILY_CHIPS).toEqual(FOCUSES.map((focus) => focus.key));
+    expect(DAILY_CHIPS.map((key) => focusTitle([key]))).toEqual([
+      "Push", "Pull", "Legs", "Full body", "Chest", "Back", "Shoulders", "Arms", "Biceps", "Triceps", "Glutes", "Core",
+    ]);
+  });
+
+  it.each<[FocusKey, string]>([["back_bis", "Back & Bis"], ["chest_tris", "Chest & Tris"]])(
+    "keeps saved %s workouts without selecting a replacement chip",
+    (key, title) => {
+      const override = parseFocus(key);
+      const pick = pickDailyFocus({ setup, recent: [], localDate: "2026-12-07", seed, override });
+      expect(pick).toEqual({ focus: [key], source: "override" });
+      const library: MatchExercise[] = Array.from({ length: 8 }, (_, i) => ({
+        id: `legacy-${key}-${i}`, name: `Move ${i}`, equipment: "dumbbell", category: "strength",
+        logType: "reps", difficulty: "beginner", variationGroup: null, parts: partsForFocus([key]),
+        custom: false, imageStart: null, imagePeak: null, imageBg: null,
+      }));
+      const daily = buildDailyWorkout({ setup, focus: pick.focus, library, localDate: "2026-12-07", seed });
+      expect(daily).toMatchObject({ focus: [key], title });
+      expect(daily?.workout.moves.length).toBeGreaterThan(0);
+      expect(DAILY_CHIPS.filter((chip) => pick.focus.length === 1 && pick.focus[0] === chip)).toEqual([]);
+    },
+  );
+
+  it.each(DAILY_CHIPS)("a %s chip overrides today with just that focus", (key) => {
+    expect(pickDailyFocus({ setup, recent: [], localDate: "2026-12-07", seed, override: [key] }))
+      .toEqual({ focus: [key], source: "override" });
+  });
+});
 
 describe("pickDailyFocus", () => {
   it("rotates by weekday without a setup", () => {

@@ -7,6 +7,7 @@ import {
   buildMatches,
   compoundFirst,
   equipmentLabel,
+  FOCUSES,
   focusTitle,
   isFocusKey,
   partsForFocus,
@@ -19,8 +20,8 @@ import type { PostWorkout } from "@/lib/social-post-types";
 
 /** Local hour the daily workout push goes out (never the reminder time). */
 export const DAILY_WORKOUT_PUSH_HOUR = 7;
-/** "Training something else today?" chips. */
-export const DAILY_CHIPS: FocusKey[] = ["push", "pull", "legs", "back_bis", "arms", "full"];
+/** "Training something else today?" uses the picker's cards in the same order. */
+export const DAILY_CHIPS: FocusKey[] = FOCUSES.map((focus) => focus.key);
 /** Body parts compared for "trained least recently". */
 export const LEAST_RECENT_CANDIDATES: FocusKey[][] = [["push"], ["pull"], ["legs"], ["core"]];
 /** No setup: Mon..Sun. After Friday the cycle starts again. */
