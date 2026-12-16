@@ -6,7 +6,7 @@ import {
   visibleView, vividColors, wordColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
-import { TASKS_VISION_VERSION, cutoutDelegates, cutoutUsable } from "@/lib/person-segmenter";
+import { BAND_LIMIT, FRAME_LIMIT, HOLD_FRAMES, TASKS_VISION_VERSION, bandCoverage, createCutoutHold, cutoutDelegates, cutoutUsable, judgeCutout, type CutoutMask } from "@/lib/person-segmenter";
 
 describe("the Day word", () => {
   it("is the workout's focus + DAY, uppercase", () => {
@@ -177,6 +177,7 @@ function fakeCanvases(measure: (text: string, fontPx: number, family: string) =>
         setTransform: () => { tx = 0; ty = 0; sy = 1; },
         clearRect: () => { self.ink = []; },
         fill: () => undefined,
+        fillRect: () => undefined,
         clip: () => undefined,
         fillText: (text: string, x: number, y: number) => {
           if (opts.blankFor?.(family())) return;
@@ -298,7 +299,7 @@ describe("Inset without the small clip frame", () => {
     const clip = vi.spyOn(g, "clip");
     createDayRenderer().draw(g, 540, 960, {
       source, look: "inset", word: "GYM DAY", color: CREAM,
-      mask: cutoutReady ? document.createElement("canvas") : null,
+      mask: cutoutReady ? { canvas: document.createElement("canvas") as HTMLCanvasElement, coverage: 0.4, stamp: 1, coverageIn: () => 0.4 } : null,
       cutoutFailed: false, view: visibleView(540, 960, 390, 844),
     });
     const sourceDraws = drawImage.mock.calls.filter((args) => args[0] === source);
@@ -322,5 +323,114 @@ describe("the person cutout", () => {
     expect(cutoutUsable(0)).toBe(false);
     expect(cutoutUsable(Number.NaN)).toBe(false);
     expect(cutoutUsable(0.35)).toBe(true);
+  });
+  it("refuses a close-up that fills more than 85% of the frame", () => {
+    expect(FRAME_LIMIT).toBe(0.85);
+    expect(cutoutUsable(0.85)).toBe(true);
+    expect(cutoutUsable(0.86)).toBe(false);
+    expect(cutoutUsable(0.93)).toBe(false);
+    expect(judgeCutout(0.93, 0.5)).toEqual({ usable: false, reason: "frame" });
+  });
+  it("refuses a cutout that covers more than 90% of the word's own area, whatever the total is", () => {
+    expect(BAND_LIMIT).toBe(0.9);
+    expect(judgeCutout(0.6, 0.95)).toEqual({ usable: false, reason: "band" });
+    expect(judgeCutout(0.6, 1)).toEqual({ usable: false, reason: "band" });
+    expect(judgeCutout(0.6, Number.NaN)).toEqual({ usable: false, reason: "band" });
+    expect(judgeCutout(0.6, 0.9)).toEqual({ usable: true, reason: "ok" });
+    expect(judgeCutout(0.6, 0.3)).toEqual({ usable: true, reason: "ok" });
+    expect(judgeCutout(0.6, null)).toEqual({ usable: true, reason: "ok" });
+    expect(judgeCutout(0.001, 0)).toEqual({ usable: false, reason: "nobody" });
+    expect(judgeCutout(Number.NaN, 0.2)).toEqual({ usable: false, reason: "unreadable" });
+  });
+  it("measures the person only inside the word's area", () => {
+    // 10 x 10 mask: the person fills the top half, so 50% of the frame.
+    const alpha = new Uint8ClampedArray(10 * 10 * 4);
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++) alpha[(y * 10 + x) * 4 + 3] = 255;
+    expect(bandCoverage(alpha, 10, 10, { left: 0, right: 1, top: 0, bottom: 1 })).toBe(0.5);
+    expect(bandCoverage(alpha, 10, 10, { left: 0.1, right: 0.9, top: 0.1, bottom: 0.4 })).toBe(1);
+    expect(bandCoverage(alpha, 10, 10, { left: 0.1, right: 0.9, top: 0.6, bottom: 0.9 })).toBe(0);
+    expect(bandCoverage(alpha, 10, 10, { left: 0, right: 1, top: 0.4, bottom: 0.6 })).toBe(0.5);
+    // A band outside the frame is clamped, never an error.
+    expect(bandCoverage(alpha, 10, 10, { left: -1, right: 2, top: -1, bottom: 2 })).toBe(0.5);
+  });
+  it("reuses the last good cutout for a few frames, then puts the word in front", () => {
+    const hold = createCutoutHold();
+    expect(hold.step(false)).toBe("front");
+    expect(hold.step(true)).toBe("mask");
+    for (let i = 0; i < HOLD_FRAMES; i++) expect(hold.step(false)).toBe("held");
+    expect(hold.step(false)).toBe("front");
+    expect(hold.step(true)).toBe("mask");
+    expect(hold.step(false)).toBe("held");
+  });
+});
+
+describe("a Day look never looks like None", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  const found = (coverage: number, band: number, stamp = 1): CutoutMask => ({ canvas: document.createElement("canvas") as HTMLCanvasElement, coverage, stamp, coverageIn: () => band });
+  /** Draws one frame and says what reached the screen: the dimming, the word, and whether the sharp person was painted on top. */
+  function drawn(look: "solid" | "outline" | "inset" | "stack", masks: (CutoutMask | null)[]) {
+    const canvas = document.createElement("canvas");
+    const g = canvas.getContext("2d")! as CanvasRenderingContext2D & { fillStyle: string };
+    const source = document.createElement("canvas");
+    const renderer = createDayRenderer();
+    const frames = masks.map((mask) => {
+      const drawImage = vi.spyOn(g, "drawImage");
+      const fillRect = vi.spyOn(g, "fillRect");
+      renderer.draw(g, 540, 960, { source, look, word: "GYM DAY", color: CREAM, mask, cutoutFailed: false, view: visibleView(540, 960, 390, 844) });
+      const layers = drawImage.mock.calls.map((args) => args[0] as unknown as { ink: unknown[]; width: number });
+      const out = {
+        // The word layer is frame-sized and carries ink.
+        word: layers.some((c) => c !== (source as unknown) && c.width === 540 && c.ink.length > 0),
+        dimmed: fillRect.mock.calls.length > 0,
+        // Without a cutout the clip itself is drawn straight to the screen, with the word over it.
+        front: layers.some((c) => c === (source as unknown)),
+        debug: renderer.debug(look),
+      };
+      drawImage.mockRestore();
+      fillRect.mockRestore();
+      return out;
+    });
+    return frames;
+  }
+
+  it.each(["solid", "outline", "inset", "stack"] as const)("%s: a cutout marking 93%% of the frame puts the word in front", (look) => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const [frame] = drawn(look, [found(0.93, 0.99)]);
+    expect(frame).toMatchObject({ word: true, dimmed: true, front: true });
+    expect(frame?.debug).toMatchObject({ used: "front", reason: "frame", coverage: 0.93 });
+  });
+
+  it("a cutout that covers the word's area puts the word in front even when most of the frame is free", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const [frame] = drawn("solid", [found(0.5, 0.96)]);
+    expect(frame).toMatchObject({ word: true, dimmed: true, front: true });
+    expect(frame?.debug).toMatchObject({ used: "front", reason: "band", band: 0.96 });
+  });
+
+  it("a good cutout keeps the word behind the person, and is held for a few frames when the next ones are not usable", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const bad = Array.from({ length: HOLD_FRAMES + 1 }, (_, i) => found(0.95, 1, i + 2));
+    const frames = drawn("solid", [found(0.4, 0.3, 1), ...bad]);
+    expect(frames[0]).toMatchObject({ word: true, dimmed: true, front: false });
+    expect(frames[0]?.debug).toMatchObject({ used: "mask", reason: "ok" });
+    for (let i = 1; i <= HOLD_FRAMES; i++) expect(frames[i]?.debug?.used).toBe("held");
+    expect(frames[HOLD_FRAMES + 1]).toMatchObject({ word: true, dimmed: true, front: true });
+    expect(frames.every((f) => f.word && f.dimmed)).toBe(true);
+  });
+
+  it("the same unusable frame drawn again does not use up the hold", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const good = found(0.4, 0.3, 1);
+    const bad = found(0.95, 1, 2);
+    const frames = drawn("solid", [good, ...Array.from({ length: 20 }, () => bad)]);
+    expect(frames[20]?.debug?.used).toBe("held");
+  });
+
+  it("no cutout at all still dims the clip and shows the word", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const [frame] = drawn("stack", [null]);
+    expect(frame).toMatchObject({ word: true, dimmed: true, front: true });
+    expect(frame?.debug).toMatchObject({ used: "front", reason: "loading" });
   });
 });

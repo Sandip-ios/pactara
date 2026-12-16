@@ -5,12 +5,12 @@ import { NewSheet, NewSheetButton } from "@/components/redesign/NewSheet";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
   DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM, HINT_KEY, WORD_CHIPS, WORD_MAX,
-  cleanWord, createDayRenderer, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget, visibleView, wordColors,
-  type DayView,
+  cleanWord, createDayRenderer, dayFontState, loadDayFont, lookAt, lookColor, sampleColors, showSwipeHint, swipeTarget, visibleView, wordColors,
+  type DayDebug, type DayView,
 } from "@/lib/day-filter";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
-import { loadPersonSegmenter, type PersonSegmenter } from "@/lib/person-segmenter";
+import { cutoutUsable, loadPersonSegmenter, type CutoutMask, type PersonSegmenter } from "@/lib/person-segmenter";
 
 type Split = { x: number; other: number; side: "left" | "right" };
 type Cutout = "idle" | "loading" | "ready" | "failed";
@@ -18,6 +18,10 @@ const PREVIEW_LONG_SIDE = 960;
 const SNAP_MS = 180;
 /** A cutout that has not loaded by now counts as failed: the word stays in front. */
 const CUTOUT_WAIT_MS = 25_000;
+/** The hidden readout: hold the page dots this long to turn it on or off. */
+const DEBUG_KEY = "pactara.day-look-debug";
+const DEBUG_HOLD_MS = 2000;
+const percent = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? `${Math.round(n * 100)}%` : "n/a");
 
 function reducedMotion() {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -44,6 +48,10 @@ export function NewCheckInReview(p: {
   const [baking, setBaking] = useState(false);
   const [flash, setFlash] = useState<{ name: string; on: boolean } | null>(null);
   const [hint, setHint] = useState(false);
+  const [debugOn, setDebugOn] = useState(false);
+  const [readout, setReadout] = useState<string[]>([]);
+  const stats = useRef<{ engine: string | null; drawn: DayDebug | null }>({ engine: null, drawn: null });
+  const dotsHold = useRef(0);
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -69,6 +77,39 @@ export function NewCheckInReview(p: {
   }, []);
 
   useEffect(() => { void loadDayFont(); }, []);
+
+  // The hidden readout (hold the page dots for 2 seconds); remembered on this phone.
+  useEffect(() => {
+    try { setDebugOn(localStorage.getItem(DEBUG_KEY) === "1"); } catch { /* private mode */ }
+    return () => window.clearTimeout(dotsHold.current);
+  }, []);
+  const holdDots = () => {
+    window.clearTimeout(dotsHold.current);
+    dotsHold.current = window.setTimeout(() => setDebugOn((on) => {
+      try { localStorage.setItem(DEBUG_KEY, on ? "0" : "1"); } catch { /* private mode */ }
+      return !on;
+    }), DEBUG_HOLD_MS);
+  };
+  const releaseDots = () => window.clearTimeout(dotsHold.current);
+  useEffect(() => {
+    if (!debugOn) return;
+    const read = () => {
+      const s = live.current;
+      const d = stats.current.drawn;
+      const none = lookAt(s.index) === "none";
+      setReadout([
+        `engine: ${stats.current.engine ?? "not loaded"}`,
+        `cutout: ${s.cutout}`,
+        `mask coverage: ${none ? "n/a" : percent(d?.coverage)}`,
+        `word band: ${none ? "n/a" : percent(d?.band)}`,
+        `mask used: ${none || !d ? "n/a" : d.used === "mask" ? "yes" : d.used === "held" ? `no, held last good (${d.reason})` : `no, word in front (${d.reason})`}`,
+        `font: ${dayFontState() === "ready" ? "loaded" : dayFontState()}`,
+      ]);
+    };
+    read();
+    const timer = window.setInterval(read, 250);
+    return () => window.clearInterval(timer);
+  }, [debugOn]);
 
   const ensureCutout = useCallback(() => {
     if (segmenterLoad.current) return segmenterLoad.current;
@@ -107,7 +148,7 @@ export function NewCheckInReview(p: {
     if (!el || !g) return;
     const renderer = createDayRenderer();
     let frame = 0;
-    let mask: HTMLCanvasElement | null = null;
+    let mask: CutoutMask | null = null;
     let maskTime = -1;
     let photoTries = 0;
     let photoTriedAt = 0;
@@ -134,7 +175,7 @@ export function NewCheckInReview(p: {
         const time = p.isVideo ? v?.currentTime ?? 0 : 0;
         const now = performance.now();
         // A photo has one frame: when it gives no cutout it is tried again a few times, not on every tick.
-        const retryPhoto = !p.isVideo && !mask && photoTries < 8 && now - photoTriedAt > 400;
+        const retryPhoto = !p.isVideo && (!mask || !cutoutUsable(mask.coverage)) && photoTries < 8 && now - photoTriedAt > 400;
         if (p.isVideo ? time !== maskTime || !mask : maskTime < 0 || retryPhoto) {
           mask = seg.mask(source, now);
           maskTime = time;
@@ -149,6 +190,7 @@ export function NewCheckInReview(p: {
       });
       try {
         renderer.draw(g, w, h, frameFor(current));
+        stats.current = { engine: seg?.engine() ?? null, drawn: renderer.debug(current) };
         if (sp && incoming) {
           // Screen x -> canvas x (the canvas covers the screen, so its sides can be cropped).
           const box = el.getBoundingClientRect();
@@ -311,10 +353,17 @@ export function NewCheckInReview(p: {
       <span className="w-11 shrink-0" aria-hidden />
     </div>
 
+    {debugOn && <div data-testid="day-look-debug" className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),44px)+64px)] rounded-[10px] bg-[rgba(0,0,0,.72)] px-2.5 py-2 font-mono text-[11px] leading-[1.45] text-[var(--new-white)]">
+      {readout.map((row) => <div key={row}>{row}</div>)}
+    </div>}
+
     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-[rgba(0,0,0,.6)] to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-24">
-      {look !== "none" && cutout === "loading" && !baking && <p className="mb-3 text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your look ready…</p>}
-      <div className="mb-4 flex items-center justify-center gap-1.5" role="img" aria-label={`Look ${index + 1} of ${DAY_LOOKS.length}: ${DAY_LOOKS[index]?.name ?? "None"}`}>
-        {DAY_LOOKS.map((l, i) => <span key={l.key} className={`h-[7px] rounded-full bg-[var(--new-white)] transition-all motion-reduce:transition-none ${i === index ? "w-5" : "w-[7px] opacity-45"}`} />)}
+      {look !== "none" && cutout === "loading" && !baking && <p className="text-center text-[13px] font-semibold text-[var(--new-white)]">Getting your look ready…</p>}
+      <div className="mb-1 flex justify-center">
+        <div className="pointer-events-auto flex touch-none select-none items-center justify-center gap-1.5 px-6 py-3" role="img" aria-label={`Look ${index + 1} of ${DAY_LOOKS.length}: ${DAY_LOOKS[index]?.name ?? "None"}`}
+          onPointerDown={holdDots} onPointerUp={releaseDots} onPointerCancel={releaseDots} onPointerLeave={releaseDots} onContextMenu={(e) => e.preventDefault()}>
+          {DAY_LOOKS.map((l, i) => <span key={l.key} className={`h-[7px] rounded-full bg-[var(--new-white)] transition-all motion-reduce:transition-none ${i === index ? "w-5" : "w-[7px] opacity-45"}`} />)}
+        </div>
       </div>
       <Button variant="ghost" disabled={baking} onClick={() => void next()} className="pointer-events-auto h-[52px] w-full gap-2 rounded-full bg-[var(--new-purple)] text-[17px] font-bold text-[var(--new-white)] hover:bg-[var(--new-purple)] hover:text-[var(--new-white)] disabled:opacity-100">
         {baking ? <><Loader2 className="!size-5 animate-spin" />Applying…</> : "Next"}</Button>

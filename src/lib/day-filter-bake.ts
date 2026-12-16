@@ -4,7 +4,7 @@
  * sound when it has any). Photos come out as a JPEG.
  */
 import { createDayRenderer, loadDayFont, type DayLook, type DayView } from "@/lib/day-filter";
-import type { PersonSegmenter } from "@/lib/person-segmenter";
+import type { CutoutMask, PersonSegmenter } from "@/lib/person-segmenter";
 import { pickMimeType } from "@/lib/video-mime";
 
 export type BakeInput = {
@@ -72,7 +72,7 @@ export async function bakeDayVideo(input: BakeInput, audio: AudioContext | null)
     if (!g) throw new Error("no canvas");
     await fontReady();
     const renderer = createDayRenderer();
-    let mask: HTMLCanvasElement | null = null;
+    let mask: CutoutMask | null = null;
     const paint = () => {
       if (input.segmenter) mask = input.segmenter.mask(video, performance.now());
       renderer.draw(g, w, h, { source: video, look: input.look, word: input.word, color: input.color, mask, cutoutFailed: input.cutoutFailed, ...frameExtras(input) });
