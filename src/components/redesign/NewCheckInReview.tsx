@@ -11,8 +11,7 @@ import {
 } from "@/lib/day-filter";
 import {
   FILTER_INTRO_KEY, FILTER_TRIED_KEY,
-  acknowledgeWordTip, countReminderShown, createTipStore, introClosed, markFilterTip, readFilterTips, showFilterIntro, showFilterReminder, showWordTip, titleWord,
-  type FilterTips, type TipStore,
+  acknowledgeWordTip, beginFilterVisit, markFilterTip, showFilterIntro, showFilterReminder, showWordTip, titleWord, type FilterTips,
 } from "@/lib/day-filter-ui";
 import { bakeDayPhoto, bakeDayVideo, openBakeAudio } from "@/lib/day-filter-bake";
 import type { DayChoice } from "@/lib/day-filter-store";
@@ -38,12 +37,9 @@ const INTRO_WAIT_MS = 1500;
 const SOLID_INDEX = Math.max(0, DAY_LOOKS.findIndex((l) => l.key === "solid"));
 type Stills = { row: Record<string, string>; before: string | null; after: string | null };
 
-/** One store for the app's lifetime: it keeps its own copy, so the tips behave even where the phone's storage does not. */
-const seenStore = createTipStore(() => (typeof window === "undefined" ? null : window.localStorage));
-const tipStore = (): TipStore => seenStore;
-/** A sheet closed before it could be read comes back at most this many times in one visit. */
-const INTRO_REOPENS = 2;
-const INTRO_REOPEN_MS = 450;
+function tipStore(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
 
 /** The middle of `from`, cropped to `w` x `h` (cover), as a small JPEG. */
 function cropStill(from: HTMLCanvasElement, w: number, h: number): string | null {
@@ -110,46 +106,25 @@ export function NewCheckInReview(p: {
   live.current = { index, word, color, colorChosen, cutout };
 
   // What this phone has already seen: the intro sheet, the word tip and the reminder each show by their own rule.
-  // Opening the screen only reads; a tip counts as seen when the member has actually seen or answered it.
   useEffect(() => {
-    const seen = readFilterTips(tipStore());
+    const seen = beginFilterVisit(tipStore());
     setTips(seen);
     if (showFilterIntro(seen)) setIntroWanted(true);
   }, []);
-  const introOpenedAt = useRef(0);
-  const introLive = useRef(false);
-  const introReopens = useRef(0);
-  const introTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(introTimer.current), []);
   // The intro sheet opens once its two previews are drawn (or shortly after, without them).
   const previewsReady = !!stills.before && !!stills.after;
   useEffect(() => {
     if (!introWanted) return;
     const open = () => {
       setIntroWanted(false);
-      introOpenedAt.current = performance.now();
-      introLive.current = true;
       setIntro(true);
+      markFilterTip(tipStore(), FILTER_INTRO_KEY);
+      setTips((t) => (t ? { ...t, introSeen: true } : t));
     };
     if (previewsReady) { open(); return; }
     const wait = window.setTimeout(open, INTRO_WAIT_MS);
     return () => window.clearTimeout(wait);
   }, [introWanted, previewsReady]);
-  /** The sheet is answered by its buttons, or by being closed after it was really on screen; closed sooner, it comes back. */
-  const closeIntro = (how: "button" | "dismiss") => {
-    // One answer per opening: a button tap is not followed by a second "closed" from the sheet itself.
-    if (!introLive.current) return;
-    introLive.current = false;
-    setIntro(false);
-    if (introClosed(how, performance.now() - introOpenedAt.current) === "reopen" && introReopens.current < INTRO_REOPENS) {
-      introReopens.current++;
-      window.clearTimeout(introTimer.current);
-      introTimer.current = window.setTimeout(() => setIntroWanted(true), INTRO_REOPEN_MS);
-      return;
-    }
-    markFilterTip(tipStore(), FILTER_INTRO_KEY);
-    setTips((t) => (t ? { ...t, introSeen: true } : t));
-  };
   const introUp = intro || introWanted;
   // A filter that lands counts as tried: the reminder and its badge are gone for good.
   useEffect(() => {
@@ -175,13 +150,6 @@ export function NewCheckInReview(p: {
     setIndex(target);
   };
   const reminder = !!tips && showFilterReminder({ ...tips, introOpen: introUp, look });
-  // A visit counts toward the reminder's three only when the reminder was really on screen.
-  const reminderCounted = useRef(false);
-  useEffect(() => {
-    if (!reminder || reminderCounted.current) return;
-    reminderCounted.current = true;
-    countReminderShown(tipStore());
-  }, [reminder]);
 
   useEffect(() => { void loadDayFont().then(() => { stillsWanted.current = true; }); }, []);
   // The stills are drawn again when what they show changes.
@@ -551,7 +519,7 @@ export function NewCheckInReview(p: {
       <NewSheetButton onClick={() => setSheet(false)}>Done</NewSheetButton>
     </NewSheet>
 
-    <NewSheet open={intro} onOpenChange={(open) => { if (!open) closeIntro("dismiss"); }} title="New: Filters" hideTitle
+    <NewSheet open={intro} onOpenChange={(open) => { if (!open) setIntro(false); }} title="New: Filters" hideTitle
       description="Put your workout behind you in big letters. Swipe through the circles to try a filter.">
       <div className="flex flex-col items-center text-center" data-testid="filter-intro">
         <div className="flex justify-center gap-3">
@@ -562,8 +530,8 @@ export function NewCheckInReview(p: {
         </div>
         <h2 className="mt-5 text-[22px] font-extrabold leading-[1.2] text-[var(--new-ink)]">New: Filters</h2>
         <p className="mt-2 text-[15px] leading-[1.45] text-[var(--new-muted)]">Put your workout behind you in big letters, like BACK DAY or LEG DAY. Swipe through the circles to try a filter, then tap the word at the top to change it.</p>
-        <NewSheetButton className="mt-5" onClick={() => { closeIntro("button"); select(SOLID_INDEX); }}>Try a filter</NewSheetButton>
-        <button type="button" onClick={() => closeIntro("button")} className="mt-1 h-12 w-full text-[16px] font-bold text-[var(--new-ink)]">Not now</button>
+        <NewSheetButton className="mt-5" onClick={() => { setIntro(false); select(SOLID_INDEX); }}>Try a filter</NewSheetButton>
+        <button type="button" onClick={() => setIntro(false)} className="mt-1 h-12 w-full text-[16px] font-bold text-[var(--new-ink)]">Not now</button>
       </div>
     </NewSheet>
   </div>;
