@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTER_INTRO_KEY, FILTER_TRIED_KEY, FILTER_VISITS_KEY, FILTER_WORD_TIP_KEY,
-  acknowledgeWordTip, beginFilterVisit, markFilterTip, rowDrag, rowOffset, rowSize, rowTarget, showFilterIntro, showFilterReminder, showWordTip, titleWord,
+  FILTER_INTRO_KEY, FILTER_REMINDER_KEY, FILTER_TRIED_KEY, FILTER_WORD_TIP_KEY, INTRO_MIN_MS, RETIRED_FILTER_KEYS,
+  acknowledgeWordTip, countReminderShown, createTipStore, introClosed, markFilterTip, readFilterTips, rowDrag, rowOffset, rowSize, rowTarget,
+  showFilterIntro, showFilterReminder, showWordTip, titleWord, type TipStore,
 } from "@/lib/day-filter-ui";
 
 function memory(initial: Record<string, string> = {}) {
@@ -37,17 +38,66 @@ describe("the filter row", () => {
   });
 });
 
-describe("the intro sheet shows once", () => {
-  it("shows on the first visit and never after it was marked", () => {
+describe("the intro sheet shows until it is answered", () => {
+  it("shows on a phone where every earlier build's key is already set", () => {
+    const store = memory(Object.fromEntries(RETIRED_FILTER_KEYS.map((key) => [key, key.endsWith("visits") || key.endsWith("hint") ? "9" : "1"])));
+    const tips = readFilterTips(store);
+    expect(tips).toEqual({ introSeen: false, wordTipSeen: false, tried: false, reminderShows: 0 });
+    expect(showFilterIntro(tips)).toBe(true);
+    expect(showWordTip({ seen: tips.wordTipSeen, look: "solid", introOpen: false })).toBe(true);
+  });
+  it("uses keys no earlier build wrote", () => {
+    const current = [FILTER_INTRO_KEY, FILTER_WORD_TIP_KEY, FILTER_TRIED_KEY, FILTER_REMINDER_KEY];
+    expect(new Set(current).size).toBe(4);
+    for (const key of current) expect(RETIRED_FILTER_KEYS).not.toContain(key);
+    expect(RETIRED_FILTER_KEYS).toEqual([
+      "pactara:day-filter-hint", "pactara:filters-intro-seen", "pactara:filters-word-tip-seen", "pactara:filters-tried", "pactara:filters-visits",
+    ]);
+  });
+  it("opening the screen any number of times uses nothing up", () => {
     const store = memory();
-    expect(showFilterIntro(beginFilterVisit(store))).toBe(true);
+    for (let i = 0; i < 6; i++) expect(showFilterIntro(readFilterTips(store))).toBe(true);
+    expect(store.data.size).toBe(0);
+  });
+  it("is answered by a button at once, and by closing it only after it was on screen long enough to read", () => {
+    expect(introClosed("button", 0)).toBe("seen");
+    expect(introClosed("dismiss", INTRO_MIN_MS)).toBe("seen");
+    expect(introClosed("dismiss", 5000)).toBe("seen");
+    expect(introClosed("dismiss", 0)).toBe("reopen");
+    expect(introClosed("dismiss", INTRO_MIN_MS - 1)).toBe("reopen");
+  });
+  it("never shows again once answered", () => {
+    const store = memory();
     markFilterTip(store, FILTER_INTRO_KEY);
-    expect(showFilterIntro(beginFilterVisit(store))).toBe(false);
+    expect(showFilterIntro(readFilterTips(store))).toBe(false);
   });
   it("still works when storage is blocked", () => {
     expect(() => markFilterTip(broken, FILTER_INTRO_KEY)).not.toThrow();
-    expect(beginFilterVisit(broken)).toEqual({ introSeen: false, wordTipSeen: false, tried: false, visits: 1 });
-    expect(beginFilterVisit(null).visits).toBe(1);
+    expect(readFilterTips(broken)).toEqual({ introSeen: false, wordTipSeen: false, tried: false, reminderShows: 0 });
+    expect(showFilterIntro(readFilterTips(null))).toBe(true);
+  });
+});
+
+describe("the seen flags where the phone's storage does not work", () => {
+  it.each([
+    ["throws", (): TipStore | null => broken],
+    ["is missing", (): TipStore | null => null],
+    ["cannot even be reached", (): TipStore | null => { throw new Error("no storage"); }],
+    ["drops every write", (): TipStore | null => ({ getItem: () => null, setItem: () => undefined })],
+  ] as const)("remembers for as long as the app stays open when storage %s", (_name, storage) => {
+    const store = createTipStore(storage);
+    expect(showFilterIntro(readFilterTips(store))).toBe(true);
+    markFilterTip(store, FILTER_INTRO_KEY);
+    expect(showFilterIntro(readFilterTips(store))).toBe(false);
+    expect(countReminderShown(store)).toBe(1);
+    expect(readFilterTips(store).reminderShows).toBe(1);
+  });
+  it("writes through to working storage and reads what it already holds", () => {
+    const real = memory({ [FILTER_TRIED_KEY]: "1" });
+    const store = createTipStore(() => real);
+    expect(readFilterTips(store).tried).toBe(true);
+    markFilterTip(store, FILTER_INTRO_KEY);
+    expect(real.data.get(FILTER_INTRO_KEY)).toBe("1");
   });
 });
 
@@ -61,15 +111,15 @@ describe("the word tip shows once", () => {
   it.each(["word", "filter"] as const)("never shows again after a visible tip is acknowledged by %s", (action) => {
     const store = memory();
     expect(acknowledgeWordTip(store, true, action)).toBe(true);
-    const tips = beginFilterVisit(store);
+    const tips = readFilterTips(store);
     expect(showWordTip({ seen: tips.wordTipSeen, look: "solid", introOpen: false })).toBe(false);
   });
   it.each(["next", "back"] as const)("shows again next visit after %s without acknowledgment", (action) => {
     const store = memory();
-    expect(showWordTip({ seen: beginFilterVisit(store).wordTipSeen, look: "solid", introOpen: false })).toBe(true);
+    expect(showWordTip({ seen: readFilterTips(store).wordTipSeen, look: "solid", introOpen: false })).toBe(true);
     expect(store.data.has(FILTER_WORD_TIP_KEY)).toBe(false);
     expect(acknowledgeWordTip(store, true, action)).toBe(false);
-    expect(showWordTip({ seen: beginFilterVisit(store).wordTipSeen, look: "outline", introOpen: false })).toBe(true);
+    expect(showWordTip({ seen: readFilterTips(store).wordTipSeen, look: "outline", introOpen: false })).toBe(true);
   });
   it.each(["word", "filter"] as const)("does not mark a hidden tip when interacting with %s", (action) => {
     const store = memory();
@@ -82,25 +132,31 @@ describe("the word tip shows once", () => {
 });
 
 describe("the reminder", () => {
-  const base = { introSeen: true, introOpen: false, tried: false, visits: 1, look: "none" as const };
-  it("shows on None after the intro was closed", () => {
+  const base = { introSeen: true, introOpen: false, tried: false, reminderShows: 0, look: "none" as const };
+  it("shows on None after the intro was answered", () => {
     expect(showFilterReminder(base)).toBe(true);
     expect(showFilterReminder({ ...base, introSeen: false })).toBe(false);
     expect(showFilterReminder({ ...base, introOpen: true })).toBe(false);
     expect(showFilterReminder({ ...base, look: "solid" })).toBe(false);
   });
-  it("shows on the first 3 visits only", () => {
+  it("shows on the first 3 visits it was really on screen", () => {
     const store = memory({ [FILTER_INTRO_KEY]: "1" });
-    const shown = [1, 2, 3, 4].map(() => showFilterReminder({ ...base, ...beginFilterVisit(store) }));
+    const shown = [1, 2, 3, 4].map(() => {
+      const on = showFilterReminder({ ...base, ...readFilterTips(store) });
+      if (on) countReminderShown(store);
+      return on;
+    });
     expect(shown).toEqual([true, true, true, false]);
   });
-  it("stops for good once a filter was tried, and stops counting visits", () => {
+  it("a visit where it never showed (the intro was up, the screen reopened) does not use one up", () => {
+    const store = memory();
+    for (let i = 0; i < 5; i++) expect(showFilterReminder({ ...base, ...readFilterTips(store) })).toBe(false);
+    markFilterTip(store, FILTER_INTRO_KEY);
+    expect(showFilterReminder({ ...base, ...readFilterTips(store) })).toBe(true);
+  });
+  it("stops for good once a filter was tried", () => {
     const store = memory({ [FILTER_INTRO_KEY]: "1" });
-    beginFilterVisit(store);
     markFilterTip(store, FILTER_TRIED_KEY);
-    const tips = beginFilterVisit(store);
-    expect(tips).toMatchObject({ tried: true, visits: 1 });
-    expect(store.data.get(FILTER_VISITS_KEY)).toBe("1");
-    expect(showFilterReminder({ ...base, ...tips })).toBe(false);
+    expect(showFilterReminder({ ...base, ...readFilterTips(store) })).toBe(false);
   });
 });

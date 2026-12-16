@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import pkg from "../../../package.json";
 import { FOCUSES } from "@/lib/workout-match";
 import {
-  CREAM, DAY_LOOKS, FALLBACK_COLOR, FIXED_COLORS, WORD_CHIPS, cleanWord, createDayRenderer, dayWord, glyphBox, lookColor, swipeTarget, titleFocus,
+  CREAM, DAY_LOOKS, FALLBACK_COLOR, FIXED_COLORS, FRONT_DIM, WORD_CHIPS, WORD_GRID, cleanWord, createDayRenderer, cutoutNote, dayWord, glyphBox, lookColor, swipeTarget, titleFocus,
   visibleView, vividColors, wordColors, wordLayer, wordWidth,
 } from "@/lib/day-filter";
 import { clearDayFilterSession, dayFilterSession, saveDayChoice } from "@/lib/day-filter-store";
-import { BAND_LIMIT, FRAME_LIMIT, HOLD_FRAMES, TASKS_VISION_VERSION, bandCoverage, createCutoutHold, cutoutDelegates, cutoutUsable, judgeCutout, type CutoutMask } from "@/lib/person-segmenter";
+import { BAND_LIMIT, FRAME_LIMIT, HOLD_FRAMES, TASKS_VISION_VERSION, WORD_LIMIT, alphaGrid, bandCoverage, wordHidden, createCutoutHold, cutoutDelegates, cutoutUsable, judgeCutout, type CutoutMask } from "@/lib/person-segmenter";
 
 describe("the Day word", () => {
   it("is the workout's focus + DAY, uppercase", () => {
@@ -296,7 +296,7 @@ describe("Inset without the small clip frame", () => {
     const clip = vi.spyOn(g, "clip");
     createDayRenderer().draw(g, 540, 960, {
       source, look: "inset", word: "GYM DAY", color: CREAM,
-      mask: cutoutReady ? { canvas: document.createElement("canvas") as HTMLCanvasElement, coverage: 0.4, stamp: 1, coverageIn: () => 0.4 } : null,
+      mask: cutoutReady ? { canvas: document.createElement("canvas") as HTMLCanvasElement, coverage: 0.4, stamp: 1, coverageIn: () => 0.4, grid: (n: number) => new Uint8Array(n * n) } : null,
       cutoutFailed: false, view: visibleView(540, 960, 390, 844),
     });
     const sourceDraws = drawImage.mock.calls.filter((args) => args[0] === source);
@@ -350,6 +350,54 @@ describe("the person cutout", () => {
     // A band outside the frame is clamped, never an error.
     expect(bandCoverage(alpha, 10, 10, { left: -1, right: 2, top: -1, bottom: 2 })).toBe(0.5);
   });
+  it("puts the word in front when the person would cover more than 35% of the word's own pixels", () => {
+    expect(WORD_LIMIT).toBe(0.35);
+    expect(judgeCutout(0.6, 0.5, 0.35)).toEqual({ usable: true, reason: "ok" });
+    expect(judgeCutout(0.6, 0.5, 0.36)).toEqual({ usable: false, reason: "word" });
+    expect(judgeCutout(0.3, 0.2, 0.8)).toEqual({ usable: false, reason: "word" });
+    // A share that cannot be measured never hides the word on a guess.
+    expect(judgeCutout(0.6, 0.5, Number.NaN)).toEqual({ usable: false, reason: "word" });
+    // No word, nothing to hide.
+    expect(judgeCutout(0.6, null, null)).toEqual({ usable: true, reason: "ok" });
+    // A frame that is all person is still reported as that.
+    expect(judgeCutout(0.93, 0.99, 0.99)).toEqual({ usable: false, reason: "frame" });
+  });
+  it("measures the word's own pixels, not the box around them", () => {
+    const n = 10;
+    // The word: two thin letters on row 2, at columns 1 and 8.
+    const word = new Uint8Array(n * n);
+    word[2 * n + 1] = 255;
+    word[2 * n + 8] = 255;
+    // The person fills the middle of the frame (columns 2..7): most of the word's box, none of its pixels.
+    const middle = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 2; x <= 7; x++) middle[y * n + x] = 255;
+    expect(wordHidden(word, middle, n)).toBe(0);
+    // The person on the left covers one of the two letters.
+    const left = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x <= 4; x++) left[y * n + x] = 255;
+    expect(wordHidden(word, left, n)).toBe(0.5);
+    // A soft, half-sure mask over everything (a dim clip) counts half: enough to wash the word out.
+    expect(wordHidden(word, new Uint8Array(n * n).fill(128), n)).toBeCloseTo(0.5, 2);
+    expect(wordHidden(word, new Uint8Array(n * n).fill(255), n)).toBe(1);
+    expect(Number.isNaN(wordHidden(new Uint8Array(n * n), left, n))).toBe(true);
+  });
+  it("judges a repeated word (Stack) by its clearest row", () => {
+    const n = 8;
+    const word = new Uint8Array(n * n).fill(255);
+    // The person covers the bottom three quarters: the top rows of the word stay free.
+    const person = new Uint8Array(n * n);
+    for (let i = 2 * n; i < n * n; i++) person[i] = 255;
+    expect(wordHidden(word, person, n)).toBe(0.75);
+    expect(wordHidden(word, person, n, 4)).toBe(0);
+    // Covered everywhere, no row is clear.
+    expect(wordHidden(word, new Uint8Array(n * n).fill(255), n, 4)).toBe(1);
+  });
+  it("samples the cutout down to the word's grid", () => {
+    const alpha = new Uint8ClampedArray(4 * 4 * 4);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) alpha[(y * 4 + x) * 4 + 3] = 200;
+    expect([...alphaGrid(alpha, 4, 4, 2)]).toEqual([200, 0, 200, 0]);
+    expect([...alphaGrid(alpha, 0, 0, 2)]).toEqual([0, 0, 0, 0]);
+  });
   it("reuses the last good cutout for a few frames, then puts the word in front", () => {
     const hold = createCutoutHold();
     expect(hold.step(false)).toBe("front");
@@ -364,7 +412,11 @@ describe("the person cutout", () => {
 describe("a Day look never looks like None", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  const found = (coverage: number, band: number, stamp = 1): CutoutMask => ({ canvas: document.createElement("canvas") as HTMLCanvasElement, coverage, stamp, coverageIn: () => band });
+  /** `hidden` is how solid the person is over the whole frame, so also the share of the word's pixels it covers. */
+  const found = (coverage: number, band: number, stamp = 1, hidden = 0.2): CutoutMask => ({
+    canvas: document.createElement("canvas") as HTMLCanvasElement, coverage, stamp, coverageIn: () => band,
+    grid: (n) => new Uint8Array(n * n).fill(Math.round(hidden * 255)),
+  });
   /** Draws one frame and says what reached the screen: the dimming, the word, and whether the sharp person was painted on top. */
   function drawn(look: "solid" | "outline" | "inset" | "stack", masks: (CutoutMask | null)[]) {
     const canvas = document.createElement("canvas");
@@ -373,13 +425,15 @@ describe("a Day look never looks like None", () => {
     const renderer = createDayRenderer();
     const frames = masks.map((mask) => {
       const drawImage = vi.spyOn(g, "drawImage");
-      const fillRect = vi.spyOn(g, "fillRect");
+      const dims: string[] = [];
+      const fillRect = vi.spyOn(g, "fillRect").mockImplementation(() => { dims.push(String(g.fillStyle)); });
       renderer.draw(g, 540, 960, { source, look, word: "GYM DAY", color: CREAM, mask, cutoutFailed: false, view: visibleView(540, 960, 390, 844) });
       const layers = drawImage.mock.calls.map((args) => args[0] as unknown as { ink: unknown[]; width: number });
       const out = {
         // The word layer is frame-sized and carries ink.
         word: layers.some((c) => c !== (source as unknown) && c.width === 540 && c.ink.length > 0),
         dimmed: fillRect.mock.calls.length > 0,
+        dim: dims[0] ?? null,
         // Without a cutout the clip itself is drawn straight to the screen, with the word over it.
         front: layers.some((c) => c === (source as unknown)),
         debug: renderer.debug(look),
@@ -422,6 +476,57 @@ describe("a Day look never looks like None", () => {
     const bad = found(0.95, 1, 2);
     const frames = drawn("solid", [good, ...Array.from({ length: 20 }, () => bad)]);
     expect(frames[20]?.debug?.used).toBe("held");
+  });
+
+  it.each(["solid", "outline", "inset", "stack"] as const)("%s: a cutout that would hide over 35 percent of the word puts the word in front, even when it passes the frame and area limits", (look) => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    // The dim close-up: 70% of the frame, 80% of the word's area, 62% of the word's own pixels.
+    const [frame] = drawn(look, [found(0.7, 0.8, 1, 0.62)]);
+    expect(frame).toMatchObject({ word: true, dimmed: true, front: true });
+    expect(frame?.debug).toMatchObject({ used: "front", reason: "word" });
+    expect(frame?.debug?.hidden).toBeCloseTo(0.62, 2);
+    expect(cutoutNote(frame?.debug ?? null)).toBe("word in front: word would be 62% hidden");
+  });
+
+  it("a cutout that leaves the word readable still keeps it behind the person", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const [frame] = drawn("solid", [found(0.7, 0.8, 1, 0.3)]);
+    expect(frame).toMatchObject({ word: true, dimmed: true, front: false });
+    expect(cutoutNote(frame?.debug ?? null)).toBe("mask used: yes");
+  });
+
+  it("does not hold a last good cutout that would hide the word now", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    const canvas = document.createElement("canvas");
+    const g = canvas.getContext("2d")!;
+    const source = document.createElement("canvas");
+    const renderer = createDayRenderer();
+    const frame = (word: string, mask: CutoutMask) => {
+      renderer.draw(g, 540, 960, { source, look: "solid", word, color: CREAM, mask, cutoutFailed: false });
+      return renderer.debug("solid");
+    };
+    const mask = (stamp: number, coverage: number, solid: number): CutoutMask => ({
+      canvas: document.createElement("canvas") as HTMLCanvasElement, coverage, stamp, coverageIn: () => 0.3, grid: (n) => new Uint8Array(n * n).fill(solid),
+    });
+    // A readable frame, then an unusable one: the last good cutout still leaves the word readable, so it is reused.
+    expect(frame("GYM DAY", mask(1, 0.4, 40))?.used).toBe("mask");
+    expect(frame("GYM DAY", mask(2, 0.95, 255))?.used).toBe("held");
+    // With no word yet, a cutout that is solid everywhere is fine to use and becomes the last good one.
+    expect(frame("", mask(3, 0.5, 230))?.used).toBe("mask");
+    // The word arrives on an unusable frame: the held cutout would cover 90% of it, so it is not reused.
+    const hidden = frame("GYM DAY", mask(4, 0.95, 255));
+    expect(hidden).toMatchObject({ used: "front", reason: "word" });
+    expect(hidden?.hidden).toBeCloseTo(0.9, 2);
+    expect(cutoutNote(hidden)).toBe("word in front: word would be 90% hidden");
+    expect(WORD_GRID).toBe(96);
+  });
+
+  it("always darkens the clip: clearly when the word is in front, more behind the person", () => {
+    fakeCanvases((text, px) => ({ width: text.length * px * 0.4 }));
+    expect(FRONT_DIM).toBeGreaterThanOrEqual(0.3);
+    expect(drawn("solid", [null])[0]?.dim).toBe(`rgba(0,0,0,${FRONT_DIM})`);
+    expect(drawn("outline", [found(0.7, 0.8, 1, 0.62)])[0]?.dim).toBe(`rgba(0,0,0,${FRONT_DIM})`);
+    expect(drawn("solid", [found(0.4, 0.3)])[0]?.dim).toBe("rgba(0,0,0,0.45)");
   });
 
   it("no cutout at all still dims the clip and shows the word", () => {

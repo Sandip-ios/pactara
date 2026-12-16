@@ -19,6 +19,8 @@ export type CutoutMask = {
   stamp: number;
   /** Share of one part of the frame marked as the person. */
   coverageIn: (band: Band) => number;
+  /** How solid the person is across the frame, as an `n` x `n` grid of 0..255 (null when it cannot be read). */
+  grid: (n: number) => Uint8Array | null;
 };
 
 export type PersonSegmenter = {
@@ -43,6 +45,8 @@ export function cutoutDelegates(userAgent: string, platform: string, touchPoints
 export const FRAME_LIMIT = 0.85;
 /** A person covering more of the word's own area than this hides the word: it then goes in front. */
 export const BAND_LIMIT = 0.9;
+/** The person covering more of the word's own pixels than this makes it unreadable: it then goes in front. */
+export const WORD_LIMIT = 0.35;
 /** Above this the engine is marking everything as the person (a broken engine, not a close-up). */
 const BROKEN_LIMIT = 0.97;
 
@@ -54,16 +58,19 @@ export function cutoutUsable(coverage: number): boolean {
   return Number.isFinite(coverage) && coverage >= 0.004 && coverage <= FRAME_LIMIT;
 }
 
-export type CutoutReason = "ok" | "unreadable" | "nobody" | "frame" | "band";
+export type CutoutReason = "ok" | "unreadable" | "nobody" | "frame" | "word" | "band";
 
 /**
- * The full check for one frame: the mask must be a real cutout AND must leave part of the word's
- * own area free. `band` is the share of that area marked as the person (null when there is no word).
+ * The full check for one frame: the mask must be a real cutout AND must leave the word readable.
+ * `band` is the share of the word's area marked as the person, `hidden` the share of the word's own
+ * pixels the person would cover (both null when there is no word). A share that cannot be measured
+ * counts as hidden, so the word is never lost on a guess.
  */
-export function judgeCutout(coverage: number, band: number | null): { usable: boolean; reason: CutoutReason } {
+export function judgeCutout(coverage: number, band: number | null, hidden: number | null = null): { usable: boolean; reason: CutoutReason } {
   if (!Number.isFinite(coverage)) return { usable: false, reason: "unreadable" };
   if (coverage < 0.004) return { usable: false, reason: "nobody" };
   if (coverage > FRAME_LIMIT) return { usable: false, reason: "frame" };
+  if (hidden !== null && !(hidden <= WORD_LIMIT)) return { usable: false, reason: "word" };
   if (band !== null && !(band <= BAND_LIMIT)) return { usable: false, reason: "band" };
   return { usable: true, reason: "ok" };
 }
@@ -84,6 +91,46 @@ export function bandCoverage(alpha: ArrayLike<number>, width: number, height: nu
     }
   }
   return total ? inside / total : Number.NaN;
+}
+
+/** An alpha buffer (`stride` values per pixel, alpha at `offset`) sampled down to an `n` x `n` grid of 0..255. */
+export function alphaGrid(alpha: ArrayLike<number>, width: number, height: number, n: number, stride = 4, offset = 3): Uint8Array {
+  const out = new Uint8Array(n * n);
+  if (!(width > 0 && height > 0)) return out;
+  for (let y = 0; y < n; y++) {
+    const sy = Math.min(height - 1, Math.floor(((y + 0.5) * height) / n));
+    for (let x = 0; x < n; x++) {
+      const sx = Math.min(width - 1, Math.floor(((x + 0.5) * width) / n));
+      out[y * n + x] = alpha[(sy * width + sx) * stride + offset] ?? 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * Share of the word's own pixels the person would cover: `word` and `person` are `n` x `n` grids of
+ * 0..255 over the same frame. A half-sure person counts half, so a soft low-light mask that washes
+ * the word out is measured too. With `rows` > 1 (the repeated word of Stack) the answer is the
+ * clearest row: one readable row keeps the word readable. NaN when the word has no pixels.
+ */
+export function wordHidden(word: ArrayLike<number>, person: ArrayLike<number>, n: number, rows = 1): number {
+  let best = Number.NaN;
+  for (let r = 0; r < Math.max(1, rows); r++) {
+    const y0 = Math.floor((r * n) / Math.max(1, rows));
+    const y1 = Math.floor(((r + 1) * n) / Math.max(1, rows));
+    let ink = 0;
+    let covered = 0;
+    for (let i = y0 * n; i < y1 * n; i++) {
+      const w = word[i] ?? 0;
+      if (!w) continue;
+      ink += w;
+      covered += (w * (person[i] ?? 0)) / 255;
+    }
+    if (ink <= 0) continue;
+    const share = covered / ink;
+    if (!(best <= share)) best = share;
+  }
+  return best;
 }
 
 /** How many unusable frames in a row still reuse the last good cutout before the word moves in front. */
@@ -160,6 +207,7 @@ async function create(): Promise<PersonSegmenter> {
     coverage: Number.NaN,
     stamp: 0,
     coverageIn: (band) => (image ? bandCoverage(image.data, image.width, image.height, band) : Number.NaN),
+    grid: (n) => (image ? alphaGrid(image.data, image.width, image.height, n) : null),
   };
 
   // The graphics-card engine marks the whole frame as the person on some phones: swap to the processor engine once.

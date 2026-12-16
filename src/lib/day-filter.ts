@@ -3,7 +3,7 @@
  * are pure; the drawing runs on a canvas over the clip and is shared by the
  * live preview and the baked file, so what is posted is what was shown.
  */
-import { createCutoutHold, judgeCutout, type Band, type CutoutMask, type CutoutReason } from "@/lib/person-segmenter";
+import { createCutoutHold, judgeCutout, WORD_LIMIT, wordHidden, type Band, type CutoutMask, type CutoutReason } from "@/lib/person-segmenter";
 import { FOCUSES, type FocusKey } from "@/lib/workout-match";
 
 export type DayLook = "none" | "solid" | "outline" | "inset" | "stack";
@@ -248,10 +248,21 @@ export type DayDebug = {
   coverage: number | null;
   /** Share of the word's own area marked as the person. */
   band: number | null;
+  /** Share of the word's own pixels the person would cover (the cutout that was judged last). */
+  hidden: number | null;
   /** "mask" = this frame's cutout, "held" = the last good one, "front" = word in front. */
   used: "mask" | "held" | "front";
   reason: CutoutReason | "loading" | "failed" | "draw-error";
 };
+
+/** The readout line for what happened to the cutout on the last frame. */
+export function cutoutNote(d: DayDebug | null): string {
+  if (!d) return "mask used: n/a";
+  if (d.used === "mask") return "mask used: yes";
+  if (d.used === "held") return `mask used: no, held last good (${d.reason})`;
+  if (d.reason === "word") return `word in front: word would be ${Math.round((d.hidden ?? 1) * 100)}% hidden`;
+  return `mask used: no, word in front (${d.reason})`;
+}
 
 export type FontState = "pending" | "ready" | "missing";
 let fontState: FontState = "pending";
@@ -291,6 +302,8 @@ const WORD_VISIBLE = 0.92;
 const WORD_CENTER = 0.22;
 const STRETCH = 1.8;
 const STACK_ROWS = 7;
+/** How much the clip is darkened when the word sits in front (behind the person it is 0.45 on the background). */
+export const FRONT_DIM = 0.3;
 const PROBE = 200;
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
@@ -404,17 +417,25 @@ export function wordBand(look: DayLook, word: string, w: number, h: number, view
   return { left, right, top: Math.max(0, WORD_CENTER - half), bottom: Math.min(1, WORD_CENTER + half) };
 }
 
-/** The box around everything drawn on a word layer, as shares of the layer; null when it cannot be read or is empty. */
-function inkBand(c: HTMLCanvasElement): Band | null {
+/** The word's pixels are compared with the person on a grid this fine. */
+export const WORD_GRID = 96;
+
+/**
+ * Where a word layer has ink: the box around it (shares of the layer) and how solid each cell of a
+ * WORD_GRID x WORD_GRID grid is; null when it cannot be read or is empty.
+ */
+function inkOf(c: HTMLCanvasElement): { band: Band; alpha: Uint8Array } | null {
   try {
-    const n = 96;
+    const n = WORD_GRID;
     const g = makeCanvas(n, n).getContext("2d", { willReadFrequently: true });
     if (!g) return null;
     g.drawImage(c, 0, 0, n, n);
     const data = g.getImageData(0, 0, n, n).data;
+    const alpha = new Uint8Array(n * n);
     let x0 = n, x1 = -1, y0 = n, y1 = -1;
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
+        alpha[y * n + x] = data[(y * n + x) * 4 + 3] ?? 0;
         if ((data[(y * n + x) * 4 + 3] ?? 0) <= 8) continue;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
@@ -423,7 +444,7 @@ function inkBand(c: HTMLCanvasElement): Band | null {
       }
     }
     if (x1 < 0) return null;
-    return { left: x0 / n, right: (x1 + 1) / n, top: y0 / n, bottom: (y1 + 1) / n };
+    return { band: { left: x0 / n, right: (x1 + 1) / n, top: y0 / n, bottom: (y1 + 1) / n }, alpha };
   } catch {
     return null;
   }
@@ -519,9 +540,10 @@ export function createDayRenderer() {
   let small: HTMLCanvasElement | null = null;
   let blurred: HTMLCanvasElement | null = null;
   let person: HTMLCanvasElement | null = null;
-  type Word = { layer: HTMLCanvasElement; band: Band | null };
+  /** `ink` is the word's own pixels on the WORD_GRID; `rows` is how many times the word repeats down the frame. */
+  type Word = { layer: HTMLCanvasElement; band: Band | null; ink: Uint8Array | null; rows: number };
   const words = new Map<string, Word>();
-  type LookState = { hold: ReturnType<typeof createCutoutHold>; held: HTMLCanvasElement | null; stamp: number; step: "mask" | "held" | "front" };
+  type LookState = { hold: ReturnType<typeof createCutoutHold>; held: HTMLCanvasElement | null; heldGrid: Uint8Array | null; stamp: number; step: "mask" | "held" | "front" };
   const looks = new Map<DayLook, LookState>();
   const debug = new Map<DayLook, DayDebug>();
   let warnedDraw = false;
@@ -541,38 +563,45 @@ export function createDayRenderer() {
     const kept = words.get(key);
     if (kept) return kept;
     const now = Date.now();
-    if (empty && empty.key === key && now - empty.at < 500) return { layer: empty.layer, band: null };
+    const rows = f.look === "stack" ? STACK_ROWS : 1;
+    if (empty && empty.key === key && now - empty.at < 500) return { layer: empty.layer, band: null, ink: null, rows };
     const made = wordLayer(f.look, f.word, f.color, w, h, view);
     if (made.blank) {
       empty = { key, layer: made.layer, at: now };
-      return { layer: made.layer, band: null };
+      return { layer: made.layer, band: null, ink: null, rows };
     }
     empty = null;
     if (words.size > 8) words.clear();
     // The word's own area: where its pixels landed, or the rough spot when they cannot be read back.
-    const word: Word = { layer: made.layer, band: f.word.trim() ? inkBand(made.layer) ?? wordBand(f.look, f.word, w, h, view) : null };
+    const ink = f.word.trim() ? inkOf(made.layer) : null;
+    const word: Word = { layer: made.layer, band: f.word.trim() ? ink?.band ?? wordBand(f.look, f.word, w, h, view) : null, ink: ink?.alpha ?? null, rows };
     words.set(key, word);
     return word;
   }
 
   /**
    * The cutout to draw the person with, or null to put the word in front. A cutout that covers most of
-   * the frame, or most of the word's own area, would paint the sharp clip back over the whole look.
+   * the frame, most of the word's area, or more than 35% of the word's own pixels would paint the clip
+   * back over the look and leave it looking like None.
    */
-  function cutoutFor(f: DayFrame, band: Band | null): HTMLCanvasElement | null {
+  function cutoutFor(f: DayFrame, word: Word): HTMLCanvasElement | null {
     const found = f.mask;
     if (!found) {
-      debug.set(f.look, { coverage: null, band: null, used: "front", reason: f.cutoutFailed ? "failed" : "loading" });
+      debug.set(f.look, { coverage: null, band: null, hidden: null, used: "front", reason: f.cutoutFailed ? "failed" : "loading" });
       return null;
     }
     let state = looks.get(f.look);
     if (!state) {
-      state = { hold: createCutoutHold(), held: null, stamp: -1, step: "front" };
+      state = { hold: createCutoutHold(), held: null, heldGrid: null, stamp: -1, step: "front" };
       looks.set(f.look, state);
     }
-    const inBand = band ? found.coverageIn(band) : null;
-    const verdict = judgeCutout(found.coverage, inBand);
-    // The same frame drawn again (a paused clip, a photo) keeps its answer instead of using up the hold.
+    // How much of the word's own pixels a cutout would cover; one that cannot be measured counts as hiding it.
+    const hides = (person: Uint8Array | null) => (word.ink ? (person ? wordHidden(word.ink, person, WORD_GRID, word.rows) : Number.NaN) : null);
+    const inBand = word.band ? found.coverageIn(word.band) : null;
+    const grid = word.ink ? found.grid(WORD_GRID) : null;
+    const hidden = hides(grid);
+    const verdict = judgeCutout(found.coverage, inBand, hidden);
+    // The same frame drawn again (a paused clip, a photo) keeps its place in the hold instead of using it up.
     if (state.stamp !== found.stamp) {
       state.stamp = found.stamp;
       state.step = state.hold.step(verdict.usable);
@@ -584,20 +613,34 @@ export function createDayRenderer() {
           hg.globalCompositeOperation = "copy";
           hg.drawImage(from, 0, 0);
         }
+        state.heldGrid = grid ? grid.slice() : found.grid(WORD_GRID)?.slice() ?? null;
       }
     }
-    const used = state.step === "held" && !state.held ? "front" : state.step;
-    debug.set(f.look, { coverage: found.coverage, band: inBand, used, reason: verdict.reason });
-    if (used === "mask") return found.canvas;
-    return used === "held" ? state.held : null;
+    // This frame's cutout is judged against the word being drawn now, whatever an earlier draw decided.
+    if (verdict.usable) {
+      debug.set(f.look, { coverage: found.coverage, band: inBand, hidden, used: "mask", reason: "ok" });
+      return found.canvas;
+    }
+    // The last good cutout is only reused while it still leaves this word readable.
+    if (state.step === "held" && state.held) {
+      const heldHidden = hides(state.heldGrid);
+      if (heldHidden === null || heldHidden <= WORD_LIMIT) {
+        debug.set(f.look, { coverage: found.coverage, band: inBand, hidden, used: "held", reason: verdict.reason });
+        return state.held;
+      }
+      debug.set(f.look, { coverage: found.coverage, band: inBand, hidden: heldHidden, used: "front", reason: "word" });
+      return null;
+    }
+    debug.set(f.look, { coverage: found.coverage, band: inBand, hidden, used: "front", reason: verdict.reason });
+    return null;
   }
 
-  /** The word in front of an only slightly dimmed clip: the person must stay sharp without a cutout. */
+  /** The word in front of a visibly darkened clip: the person stays sharp without a cutout, and the look never reads as None. */
   function drawFront(g: CanvasRenderingContext2D, w: number, h: number, f: DayFrame, layer: HTMLCanvasElement) {
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
     g.drawImage(f.source, 0, 0, w, h);
-    g.fillStyle = "rgba(0,0,0,0.18)";
+    g.fillStyle = `rgba(0,0,0,${FRONT_DIM})`;
     g.fillRect(0, 0, w, h);
     g.globalAlpha = f.cutoutFailed ? 0.85 : 0.92;
     g.drawImage(layer, 0, 0);
@@ -613,7 +656,7 @@ export function createDayRenderer() {
       return;
     }
     const word = layerFor(f, w, h);
-    const cutout = cutoutFor(f, word.band);
+    const cutout = cutoutFor(f, word);
     if (cutout) {
       try {
         drawBehind(g, w, h, f, word.layer, cutout);
@@ -623,7 +666,7 @@ export function createDayRenderer() {
         if (!warnedDraw) console.warn("[day-look] the cutout could not be drawn; the word goes in front", error);
         warnedDraw = true;
         const was = debug.get(f.look);
-        debug.set(f.look, { coverage: was?.coverage ?? null, band: was?.band ?? null, used: "front", reason: "draw-error" });
+        debug.set(f.look, { coverage: was?.coverage ?? null, band: was?.band ?? null, hidden: was?.hidden ?? null, used: "front", reason: "draw-error" });
       }
     }
     drawFront(g, w, h, f, word.layer);
