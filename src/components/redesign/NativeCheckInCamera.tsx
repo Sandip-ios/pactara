@@ -4,7 +4,6 @@ import { Dumbbell, Pencil, SwitchCamera, X } from "lucide-react";
 import type { CameraFacing } from "@pactara/camera";
 import { Button } from "@/components/ui/button";
 import { FilterIntroSheet, YourWordSheet } from "@/components/redesign/CheckInFilterSheets";
-import { WordEditor, useWordEditor } from "@/components/redesign/WordEditor";
 import { NativeCameraRow } from "@/components/redesign/NativeCameraRow";
 import { useCameraNotes } from "@/components/redesign/NewCheckInCameraControls";
 import { newToastApi } from "@/components/redesign/new-toast";
@@ -62,7 +61,6 @@ export function NativeCheckInCamera({ onFallback }: { onFallback: () => void }) 
   const [retry, setRetry] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [sheet, setSheet] = useState(false);
-  const editor = useWordEditor();
   const [tips, setTips] = useState<FilterTips | null>(null);
   const [introWanted, setIntroWanted] = useState(false);
   const [intro, setIntro] = useState(false);
@@ -404,10 +402,7 @@ export function NativeCheckInCamera({ onFallback }: { onFallback: () => void }) 
 
     <YourWordSheet open={sheet} onOpenChange={(open) => { setSheet(open); if (!open && !word.trim()) setWord(picked.word || DEFAULT_WORD); }}
       pickedFrom={picked.pickedFrom} word={word} onWord={setWord} colors={colors} shownColor={shownColor}
-      onColor={(c) => { setColor(c); setColorChosen(true); }} onType={() => editor.show(() => setSheet(false))} />
-
-    <WordEditor open={editor.open} inputRef={editor.inputRef} word={word} color={shownColor} fallbackWord={picked.word || DEFAULT_WORD} colors={colors}
-      onClose={(result) => { editor.hide(); setWord(result.word); if (result.colorPicked) { setColor(result.color); setColorChosen(true); } }} />
+      onColor={(c) => { setColor(c); setColorChosen(true); }} />
 
     <FilterIntroSheet open={intro} onClose={() => setIntro(false)} before={cards.before} after={cards.after} word={word}
       onTry={() => { setIntro(false); select(SOLID_INDEX); }} />

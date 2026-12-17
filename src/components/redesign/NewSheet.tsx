@@ -8,7 +8,7 @@ import { CrewAvatarOverlap, type RedesignCrewAvatarMember } from "./CrewAvatars"
 import { useSheetKeyboard } from "./use-sheet-keyboard";
 
 /** All redesign sheets share this surface; classic DrawerContent stays untouched. */
-export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, centerTitle = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true, scrollBody = false, footer, onCloseAutoFocus }: {
+export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, centerTitle = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true, scrollBody = false, footer }: {
   /** Feed detail sheets: 16px sides, 30px bottom. */
   compact?: boolean;
   /** Compose canvas: 16px sides, 30px bottom and a 12px handle gap. */
@@ -22,8 +22,6 @@ export function NewSheet({ open, onOpenChange, title, subtitle, description, hid
   /** Discover exercise sheets only: keep touch scrolling separate from handle dragging. */
   scrollBody?: boolean;
   footer?: ReactNode;
-  /** Where focus goes when the sheet closes; prevent it when another screen takes the keyboard. */
-  onCloseAutoFocus?: (event: Event) => void;
 }) {
   // Vaul's own repositionInputs is always off: on iOS it lifted the sheet on top of the page pan.
   const keyboard = useSheetKeyboard(open && repositionInputs);
@@ -40,7 +38,7 @@ export function NewSheet({ open, onOpenChange, title, subtitle, description, hid
   return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false} handleOnly={scrollBody}>
     <DrawerPortal>
       <DrawerOverlay className="new-sheet bg-[var(--new-sheet-overlay)]" />
-      <DrawerPrimitive.Content ref={keyboard.ref} {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})} data-keyboard-open={keyboard.layout.keyboardOpen ? "" : undefined} style={keyboardStyle ? { ...contentStyle, ...keyboardStyle } : contentStyle} className={cn(`new-sheet fixed inset-x-0 bottom-0 z-[70] flex max-h-[calc(100dvh-60px)] flex-col overflow-y-auto rounded-t-[24px] border-0 bg-[var(--new-white)] pt-[10px] ${compact || compose ? "px-4 pb-[calc(30px+env(safe-area-inset-bottom))]" : "px-5 pb-[calc(40px+env(safe-area-inset-bottom))]"} text-[var(--new-ink)] outline-none`, scrollBody && "h-[calc(100dvh-60px)] overflow-hidden pb-0 touch-pan-y!", contentClassName)}>
+      <DrawerPrimitive.Content ref={keyboard.ref} data-keyboard-open={keyboard.layout.keyboardOpen ? "" : undefined} style={keyboardStyle ? { ...contentStyle, ...keyboardStyle } : contentStyle} className={cn(`new-sheet fixed inset-x-0 bottom-0 z-[70] flex max-h-[calc(100dvh-60px)] flex-col overflow-y-auto rounded-t-[24px] border-0 bg-[var(--new-white)] pt-[10px] ${compact || compose ? "px-4 pb-[calc(30px+env(safe-area-inset-bottom))]" : "px-5 pb-[calc(40px+env(safe-area-inset-bottom))]"} text-[var(--new-ink)] outline-none`, scrollBody && "h-[calc(100dvh-60px)] overflow-hidden pb-0 touch-pan-y!", contentClassName)}>
         {scrollBody ? <DrawerPrimitive.Handle data-exercise-sheet-handle preventCycle className={cn("-mt-[10px] h-11! shrink-0 touch-none! rounded-none! bg-transparent! opacity-100! [&>[data-vaul-handle-hitarea]]:flex [&>[data-vaul-handle-hitarea]]:items-center [&>[data-vaul-handle-hitarea]]:justify-center", compact || compose ? "-mx-4! w-[calc(100%+32px)]!" : "-mx-5! w-[calc(100%+40px)]!")}><span className="h-[5px] w-9 rounded-[3px] bg-[var(--new-handle)]" /></DrawerPrimitive.Handle> : <div className={`mx-auto h-[5px] w-9 shrink-0 rounded-[3px] bg-[var(--new-handle)] ${compose ? "mb-3" : "mb-[14px]"}`} aria-hidden />}
         {scrollBody && <Button variant="ghost" size="icon" aria-label="Close" data-vaul-no-drag onPointerDown={(event) => event.stopPropagation()} onClick={() => onOpenChange(false)} className={cn("absolute right-5 z-10 h-11 w-11 rounded-full bg-transparent p-0 hover:bg-transparent text-[var(--new-ink)] hover:text-[var(--new-ink)]", hideTitle ? "top-[50px]" : "top-11")}><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--new-white)] shadow-sm"><X className="size-[18px]!" /></span></Button>}
         {scrollBody ? <div data-vaul-no-drag className={cn("shrink-0", !hideTitle && "flex min-h-11 flex-col justify-center pr-12")}>{heading}</div> : heading}
