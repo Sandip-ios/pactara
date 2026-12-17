@@ -265,6 +265,8 @@ published:
     seconds, the pill counts down, then the post screen opens with the clip.
     The clip plays with sound, is 5 seconds, shows exactly the filter you saw,
     and is not mirrored differently from the preview.
+    Front camera: the recorded check-in looks the same as the preview
+    (mirrored), and the filter word reads correctly.
 11. **Posting.** Post it. It uploads (expect about 6 to 7 MB, see below), and
     plays in the feed on an iPhone, on an Android phone and in a desktop
     browser.

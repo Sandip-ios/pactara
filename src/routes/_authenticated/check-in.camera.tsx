@@ -1,3 +1,4 @@
+import { drawCameraFrame, mirrorsRecording, needsCanvasRecording } from "@/lib/camera-mirror";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { X, HelpCircle, SwitchCamera, Timer } from "lucide-react";
@@ -117,6 +118,9 @@ function VideoRecordScreen() {
     setShowTimerTip(false);
   };
   const [facingMode, setFacingMode] = useState<"environment" | "user">("user");
+  // Read by the recording canvas on every frame: the saved clip is mirrored exactly when the preview is.
+  const facingRef = useRef(facingMode);
+  facingRef.current = facingMode;
   const [switching, setSwitching] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [lookIndex, setLookIndex] = useState(0);
@@ -506,30 +510,35 @@ function VideoRecordScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facingMode, recording, switching]);
 
-  // Draws the live camera frames through a filtered canvas so the selected
-  // look is permanently part of the saved video, not just the preview.
+  // Draws the live camera frames through a canvas that is recorded instead of
+  // the camera itself: the selected look becomes part of the saved video, and
+  // a front-camera clip is saved mirrored, exactly as the preview shows it.
   const buildBakedStream = (src: MediaStream, css: string): { stream: MediaStream; cleanup: () => void } => {
     const noop = { stream: src, cleanup: () => {} };
-    if (!css || css === "none") return noop;
+    if (!needsCanvasRecording(facingRef.current, css)) return noop;
     const video = videoRef.current;
     if (!video) return noop;
     const settings = src.getVideoTracks()[0]?.getSettings?.() ?? {};
-    const w = Math.round(settings.width ?? video.videoWidth ?? 1280);
-    const h = Math.round(settings.height ?? video.videoHeight ?? 960);
+    // The size the preview really draws at (a phone held upright can report its sensor's sideways size in the settings).
+    const w = Math.round(video.videoWidth || settings.width || 1280);
+    const h = Math.round(video.videoHeight || settings.height || 960);
     if (!w || !h) return noop;
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx || typeof canvas.captureStream !== "function" || !("filter" in ctx)) return noop;
+    if (!ctx || typeof canvas.captureStream !== "function") return noop;
+    const canFilter = "filter" in ctx;
+    // A look this browser cannot draw is left out, as before; the mirror never needs it.
+    if (!canFilter && !mirrorsRecording(facingRef.current)) return noop;
 
     let stopped = false;
     let raf = 0;
     const draw = () => {
       if (stopped) return;
       try {
-        ctx.filter = lookRef.current === "none" ? "none" : lookRef.current;
-        ctx.drawImage(video, 0, 0, w, h);
+        if (canFilter) ctx.filter = lookRef.current === "none" ? "none" : lookRef.current;
+        drawCameraFrame(ctx, video, w, h, mirrorsRecording(facingRef.current));
       } catch {
         /* frame not ready */
       }
@@ -625,8 +634,8 @@ function VideoRecordScreen() {
       }
     }
 
-    // Bake the selected look into the recording by drawing the camera frames
-    // through a filtered canvas and recording that canvas instead.
+    // Bake the selected look and the front camera's mirroring into the recording
+    // by drawing the camera frames through a canvas and recording that instead.
     const baked = buildBakedStream(stream, lookRef.current);
     bakeCleanupRef.current = baked.cleanup;
 
