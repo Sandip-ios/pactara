@@ -5,7 +5,9 @@ import { Capacitor } from "@capacitor/core";
  * plugin, otherwise null so the caller opens its file input (web and older builds).
  */
 export async function pickFromNativeLibrary(limit: number): Promise<{ blob: Blob; name: string }[] | null> {
-  if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("FilePicker")) return null;
+  // Multi-pick returns file addresses that the remotely served iOS WebView cannot fetch.
+  // Its callers use the file input instead; single-pick already returns base64 data.
+  if (limit !== 1 || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("FilePicker")) return null;
   const { FilePicker } = await import("@capawesome/capacitor-file-picker");
   try {
     const res = await FilePicker.pickMedia({ limit, ordered: true, skipTranscoding: false, ...(limit === 1 ? { readData: true } : {}) });
@@ -43,6 +45,13 @@ export async function pickFromNativeLibrary(limit: number): Promise<{ blob: Blob
     });
     throw e;
   }
+}
+
+/** Share workout's multi-pick must open inside the tap, before any await consumes WKWebView's gesture. */
+export function openShareWorkoutFileInput(openFileInput: () => void): boolean {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") return false;
+  openFileInput();
+  return true;
 }
 
 /** Grab a JPEG frame at `time` seconds (the chosen cover). */

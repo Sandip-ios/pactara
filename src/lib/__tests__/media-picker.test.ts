@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pickFromNativeLibrary } from '../media-picker';
+import { openShareWorkoutFileInput, pickFromNativeLibrary } from '../media-picker';
 
-const mocks = vi.hoisted(() => ({ pickMedia: vi.fn(), native: vi.fn(), available: vi.fn(), convert: vi.fn() }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: mocks.native, isPluginAvailable: mocks.available, convertFileSrc: mocks.convert } }));
+const mocks = vi.hoisted(() => ({ pickMedia: vi.fn(), native: vi.fn(), available: vi.fn(), convert: vi.fn(), platform: vi.fn() }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: mocks.native, isPluginAvailable: mocks.available, convertFileSrc: mocks.convert, getPlatform: mocks.platform } }));
 vi.mock('@capawesome/capacitor-file-picker', () => ({ FilePicker: { pickMedia: mocks.pickMedia } }));
 
 describe('native library photo reads', () => {
@@ -11,6 +11,7 @@ describe('native library photo reads', () => {
     mocks.native.mockReturnValue(true);
     mocks.available.mockReturnValue(true);
     mocks.convert.mockReturnValue('native-photo');
+    mocks.platform.mockReturnValue('ios');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -28,11 +29,13 @@ describe('native library photo reads', () => {
     expect((await pickFromNativeLibrary(1))?.[0]?.blob.type).toBe('image/png');
   });
 
-  it('does not request base64 for multi-pick videos and preserves blobs', async () => {
-    const blob = new Blob(['video'], { type: 'video/mp4' });
-    mocks.pickMedia.mockResolvedValue({ files: [{ name: 'video', blob }] });
-    expect((await pickFromNativeLibrary(4))?.[0]?.blob).toBe(blob);
-    expect(mocks.pickMedia).toHaveBeenCalledWith({ limit: 4, ordered: true, skipTranscoding: false });
+  it('multi-pick uses the file input fallback without fetching native file addresses', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await pickFromNativeLibrary(4)).toBeNull();
+    expect(mocks.pickMedia).not.toHaveBeenCalled();
+    expect(mocks.convert).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('tries the converted path when webPath cannot be read', async () => {
@@ -54,5 +57,19 @@ describe('native library photo reads', () => {
     mocks.pickMedia.mockRejectedValue(new Error('User cancelled'));
     expect(await pickFromNativeLibrary(1)).toEqual([]);
     expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('opens the Share workout file input synchronously from an iPhone tap', () => {
+    const openFileInput = vi.fn();
+    expect(openShareWorkoutFileInput(openFileInput)).toBe(true);
+    expect(openFileInput).toHaveBeenCalledOnce();
+    expect(mocks.pickMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps web Share workout on the existing picker fallback', () => {
+    mocks.native.mockReturnValue(false);
+    const openFileInput = vi.fn();
+    expect(openShareWorkoutFileInput(openFileInput)).toBe(false);
+    expect(openFileInput).not.toHaveBeenCalled();
   });
 });

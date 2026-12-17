@@ -7,7 +7,7 @@ import { getShareWorkoutPreview } from "@/lib/posts.functions";
 import { audienceIsValid } from "@/lib/post-audience";
 import { formatClock, MAX_POST_ITEMS, shareWorkoutStats, trimmedLength, videoLengthError } from "@/lib/post-composer";
 import { addFiles, pickedItems, resetDraft, setDraft, usePostDraft } from "@/lib/post-draft";
-import { pickFromNativeLibrary } from "@/lib/media-picker";
+import { openShareWorkoutFileInput, pickFromNativeLibrary } from "@/lib/media-picker";
 import { submitPost } from "@/lib/post-submit";
 import { newToast } from "../new-toast";
 import { CrewAvatar } from "../CrewAvatars";
@@ -36,10 +36,13 @@ export function NewShareWorkout({ workoutId, sessionId }: { workoutId: string | 
     const ids = await addFiles(files, (m) => newToast(m));
     setDraft((d) => ({ selected: [...d.selected, ...ids].slice(0, MAX_POST_ITEMS) }));
   };
-  const openLibrary = async () => {
-    const native = await pickFromNativeLibrary(MAX_POST_ITEMS - picked.length).catch(() => null);
-    if (native) { if (native.length) await add(native); return; }
-    input.current?.click();
+  const openLibrary = () => {
+    // On iPhone this click must happen in the tap handler, before any bridge promise.
+    if (openShareWorkoutFileInput(() => input.current?.click())) return;
+    void pickFromNativeLibrary(MAX_POST_ITEMS - picked.length).catch(() => null).then(async (native) => {
+      if (native) { if (native.length) await add(native); return; }
+      input.current?.click();
+    });
   };
   const cancel = () => { resetDraft(); if (router.history.canGoBack()) router.history.back(); else void navigate({ to: "/workouts" }); };
   const words = useBlockedWords();
