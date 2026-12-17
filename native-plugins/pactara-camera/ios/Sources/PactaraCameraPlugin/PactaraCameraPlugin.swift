@@ -19,7 +19,8 @@ public class PactaraCameraPlugin: CAPPlugin, CAPBridgedPlugin, CameraEngineDeleg
         CAPPluginMethod(name: "setFilter", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getFilterPreviews", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startRecording", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopRecording", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stopRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readFile", returnType: CAPPluginReturnPromise)
     ]
 
     private var engine: CameraEngine?
@@ -101,6 +102,38 @@ public class PactaraCameraPlugin: CAPPlugin, CAPBridgedPlugin, CameraEngineDeleg
             case .success(let previews): call.resolve(["previews": previews])
             case .failure(let failure): call.reject(failure.message, failure.code)
             }
+        }
+    }
+
+    /// Only files this app wrote to its temporary folder may cross the bridge.
+    private func temporaryFileURL(_ path: String) -> URL? {
+        let parsed = path.hasPrefix("file://") ? URL(string: path) : URL(fileURLWithPath: path)
+        guard let file = parsed?.standardizedFileURL.resolvingSymlinksInPath(), file.isFileURL else { return nil }
+        let root = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath().path
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        return file.path.hasPrefix(prefix) ? file : nil
+    }
+
+    /// Hands the recorded clip to the page in base64 pieces, because the page is loaded from the
+    /// remote site and cannot open local file addresses. Deletes the file after the last piece.
+    @objc func readFile(_ call: CAPPluginCall) {
+        guard let path = call.getString("path"), let url = temporaryFileURL(path) else {
+            call.reject("File unavailable", "unavailable"); return
+        }
+        let offset = max(0, call.getInt("offset") ?? 0)
+        let length = min(2 * 1024 * 1024, max(1, call.getInt("length") ?? 1024 * 1024))
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                try handle.seek(toOffset: UInt64(offset))
+                let data = try handle.read(upToCount: length) ?? Data()
+                let done = offset + data.count >= size
+                if done { try? FileManager.default.removeItem(at: url) }
+                call.resolve(["data": data.base64EncodedString(), "size": size, "done": done])
+            } catch { call.reject("Could not read file", "runtime", error) }
         }
     }
 

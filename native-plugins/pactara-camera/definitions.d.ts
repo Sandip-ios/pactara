@@ -15,7 +15,7 @@ export type CameraFilter = {
 export type CameraRecording = {
   /** file:// URL of the MP4 in the app's temporary folder. */
   path: string;
-  /** The same file as a URL the web view can fetch. */
+  /** Kept for older code. The app loads the remote site, so this address cannot be fetched: use `readFile`. */
   webPath: string;
   /** Seconds. */
   duration: number;
@@ -54,6 +54,12 @@ export interface PactaraCameraPlugin {
   startRecording(options?: { maxSeconds?: number; bitrate?: number; codec?: "h264" | "hevc" }): Promise<void>;
   /** Finishes the file (or collects the one that already ended at `maxSeconds`). */
   stopRecording(): Promise<CameraRecording>;
+  /**
+   * Reads one piece of a recorded clip. `data` is base64, `size` the whole file in bytes, `done` true
+   * on the last piece (the file is then deleted). `length` is capped at 2 MB. Only files in the app's
+   * temporary folder can be read.
+   */
+  readFile(options: { path: string; offset: number; length: number }): Promise<{ data: string; size: number; done: boolean }>;
 
   addListener(eventName: "recordingProgress", listener: (event: { elapsed: number; finished: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "error", listener: (event: { message: string; code: CameraErrorCode }) => void): Promise<PluginListenerHandle>;

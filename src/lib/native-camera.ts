@@ -8,6 +8,7 @@ import { PactaraCamera } from "@pactara/camera";
 import type { CameraFacing, CameraRecording } from "@pactara/camera";
 import { isNative, nativePlatform } from "./native";
 import { probeNativeCamera } from "./native-camera-flow";
+import { readNativeFileChunks } from "./native-file-read";
 
 const PLUGIN = "PactaraCamera";
 
@@ -52,19 +53,12 @@ export function nativeCameraErrorCode(error: unknown): string | null {
   return null;
 }
 
-/** Reads the recorded file into memory, so it can be posted like any other clip. */
+/**
+ * Reads the recorded file into memory, so it can be posted like any other clip. The bytes come
+ * through the plugin's readFile in pieces: the clip's file address is never fetched.
+ */
 export async function readNativeRecording(recording: CameraRecording): Promise<Blob> {
-  const sources = [...new Set([recording.path ? Capacitor.convertFileSrc(recording.path) : null, recording.webPath]
-    .filter((src): src is string => Boolean(src)))];
-  for (const src of sources) {
-    try {
-      const response = await fetch(src);
-      if (!response.ok) continue;
-      const data = await response.blob();
-      if (data.size > 0) return new Blob([data], { type: recording.mimeType || "video/mp4" });
-    } catch {
-      /* try the next address */
-    }
-  }
-  throw new Error("The recorded video could not be read.");
+  const clip = await readNativeFileChunks((options) => PactaraCamera.readFile(options), recording.path, recording.mimeType || "video/mp4");
+  if (clip.size === 0) throw new Error("The recorded video could not be read.");
+  return clip;
 }

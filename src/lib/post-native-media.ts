@@ -2,6 +2,8 @@ import { Capacitor } from "@capacitor/core";
 import { PactaraPhotoLibrary } from "@pactara/photo-library";
 import type { LibraryAsset, LibraryPermission, NativeMediaFile } from "@pactara/photo-library";
 
+import { readNativeFileChunks } from "./native-file-read";
+
 export type { LibraryAsset, LibraryPermission };
 const PLUGIN = "PactaraPhotoLibrary";
 
@@ -48,32 +50,11 @@ export async function loadPostRecents(): Promise<{ permission: LibraryPermission
   return { permission: photos, assets: [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
 }
 
-const READ_CHUNK = 1024 * 1024;
-
-function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
-  const raw = atob(data);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
-/**
- * Bytes cross the bridge in chunks. The page is served from the remote site, so a local file
- * address (convertFileSrc) points at the web server, not the phone: never fetch it.
- */
+/** Bytes cross the bridge in chunks; a local file address is never fetched (see native-file-read). */
 async function readNativeFile(file: NativeMediaFile) {
   if (!postMediaCapabilities().nativeRead) throw new Error("Could not load this photo or video");
-  const parts: Blob[] = [];
-  let offset = 0;
-  for (;;) {
-    const chunk = await PactaraPhotoLibrary.readFile({ path: file.path, offset, length: READ_CHUNK });
-    const bytes = decodeBase64(chunk.data);
-    parts.push(new Blob([bytes]));
-    offset += bytes.length;
-    if (chunk.done || offset >= chunk.size) break;
-    if (!bytes.length) throw new Error("Could not load this photo or video");
-  }
-  return { blob: new Blob(parts, { type: file.mimeType }), name: file.name };
+  const blob = await readNativeFileChunks((options) => PactaraPhotoLibrary.readFile(options), file.path, file.mimeType);
+  return { blob, name: file.name };
 }
 
 export async function readPostAsset(id: string) {

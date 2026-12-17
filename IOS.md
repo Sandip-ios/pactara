@@ -289,6 +289,10 @@ published:
     `native-plugins/pactara-photo-library`, whose new `readFile` hands the
     picked file to the app in pieces. On 1.5 and older a Recents tap opens the
     Library picker instead, and Camera uses the phone's own camera.)
+18. **Native camera clip.** Check in with the native camera: the recorded clip
+    (with a filter) loads on the notes screen and posts. (The clip reaches the
+    app through `readFile` in `native-plugins/pactara-camera`, in pieces, and
+    the file is deleted after the last piece.)
 
 ### Things to know
 

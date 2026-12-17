@@ -1,6 +1,6 @@
 {
   "name": "@pactara/camera",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pactara iOS check-in camera with live filters",
   "main": "plugin.cjs.js",
   "module": "index.js",
