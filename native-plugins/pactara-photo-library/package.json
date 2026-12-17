@@ -1,6 +1,6 @@
 {
   "name": "@pactara/photo-library",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pactara iOS photo library and photo/video camera",
   "main": "plugin.cjs.js",
   "module": "index.js",

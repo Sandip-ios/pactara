@@ -284,6 +284,11 @@ published:
     them on the old review step they do not come back.
 16. **Old path still works.** In the classic version, and on an iPhone still
     on 1.5, the check-in uses the old camera and review step exactly as before.
+17. **New post from Recents.** New post → tap a photo and a video in Recents:
+    both load into the preview and post. (Build 1.6 also ships the updated
+    `native-plugins/pactara-photo-library`, whose new `readFile` hands the
+    picked file to the app in pieces. On 1.5 and older a Recents tap opens the
+    Library picker instead, and Camera uses the phone's own camera.)
 
 ### Things to know
 

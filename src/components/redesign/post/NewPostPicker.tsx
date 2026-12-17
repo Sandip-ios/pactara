@@ -5,7 +5,7 @@ import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { formatClock, MAX_POST_ITEMS, selectionNumber, toggleSelection } from "@/lib/post-composer";
 import { addFiles, defaultEdit, getDraft, setDraft, usePostDraft } from "@/lib/post-draft";
-import { capturePostMedia, loadPostRecents, openPostPhotoSettings, postMediaCapabilities, readPostAsset, showLibraryFallback } from "@/lib/post-native-media";
+import { capturePostMedia, loadPostRecents, openPostPhotoSettings, postMediaCapabilities, postPickerPlan, readPostAsset, showLibraryFallback } from "@/lib/post-native-media";
 import type { LibraryAsset, LibraryPermission } from "@/lib/post-native-media";
 import { Button } from "@/components/ui/button";
 import { newToast } from "../new-toast";
@@ -37,13 +37,15 @@ export function NewPostPicker() {
   useEffect(() => {
     let cancelled = false;
     const initialRun = loadRun.current;
-    setHasLibrary(postMediaCapabilities().library);
+    const plan = postPickerPlan();
+    // Builds that cannot read picked files keep the Library tile next to Recents.
+    setHasLibrary(postMediaCapabilities().library && plan.autoPick);
     void loadPostRecents().then(async (result) => {
       if (cancelled || !result) return;
       setPermission(result.permission);
       setRecents(result.assets);
       const first = result.assets[0];
-      if (first && !getDraft().selected.length && initialRun === loadRun.current) await pickRecent(first, true);
+      if (plan.autoPick && first && !getDraft().selected.length && initialRun === loadRun.current) await pickRecent(first, true);
     }).catch(() => {
       if (!cancelled) { setLibraryFailed(true); newToast("Couldn't load your photos. Use Library to pick a photo or video."); }
     });
@@ -115,7 +117,7 @@ export function NewPostPicker() {
   };
 
   const openCamera = () => {
-    if (!postMediaCapabilities().camera) { cameraInput.current?.click(); return; }
+    if (postPickerPlan().camera === "input") { cameraInput.current?.click(); return; }
     void capturePostMedia().then(async (files) => {
       if (files === null) { cameraInput.current?.click(); return; }
       if (files.length) await added(files);
@@ -197,7 +199,7 @@ export function NewPostPicker() {
           {recents.map((asset) => {
             const id = imported.current.get(asset.id);
             const n = id ? selectionNumber(draft.selected, id) : null;
-            return <button key={asset.id} type="button" onClick={() => void pickRecent(asset)} aria-label={`${asset.kind === "video" ? "Video" : "Photo"}${n ? `, selected ${n}` : ""}`} className="relative aspect-square overflow-hidden bg-[var(--new-control)]">
+            return <button key={asset.id} type="button" onClick={() => { if (postPickerPlan().recentTap === "library") openLibrary(); else void pickRecent(asset); }} aria-label={`${asset.kind === "video" ? "Video" : "Photo"}${n ? `, selected ${n}` : ""}`} className="relative aspect-square overflow-hidden bg-[var(--new-control)]">
               {asset.thumbnail ? <img src={asset.thumbnail} alt="" className={`h-full w-full ${asset.kind === "video" ? "bg-[var(--new-library-video)] object-contain" : "object-cover"}`} /> : <Images className="mx-auto text-[var(--new-muted)]" aria-hidden />}
               {asset.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[12px] font-bold text-[var(--new-white)]">{formatClock(asset.duration ?? 0)}</span>}
               <span className={`absolute right-1.5 top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-[var(--new-white)] text-[12px] font-extrabold text-[var(--new-white)] ${n ? "bg-[var(--new-purple)]" : "bg-transparent"}`}>{n ?? ""}</span>

@@ -250,6 +250,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 
 ## Phase 5.2 native picker hotfix
 - [x] New-only runtime-checked Library/preview and photo/video camera fallbacks; local PactaraPhotoLibrary bridge loads permission-aware newest-first Recents and preselects one item. Native iOS shell mocks at 390×844 verified absent/present/denied/limited, photo/video, multiple picks, Next and Edit return. Requested captures delivered outside removed QA captures; full suite 953 passed and typecheck clean. Temporary member removed; unpublished. Swift/PhotoKit compilation and physical iPhone checks require the next native build on José's Mac.
+- [x] Recents photo picking: build 1.5 and older open the Library picker on a Recents tap, skip the automatic first pick and use the phone camera input; build 1.6 reads picked files through the new `readFile` chunks. Shell mocks at 390x844 checked both builds. The Swift `readFile` is uncompiled until the 1.6 build on José's Mac.
 
 ## Phase 5.1c: Posted screen
 - [x] Replaced the new-version You're in screen and following celebration modal with one Posted screen, preserving classic completion and share paths.
