@@ -13,7 +13,7 @@ import type { FeedItem } from "@/lib/daily-posts.functions";
 import type { CheckInNode } from "@/lib/feed-days";
 import { activityMeta } from "@/lib/feed-view";
 import { healthDistanceUnit, healthWorkoutName } from "@/lib/health-workouts";
-import { attachedCard, cheeredByLine, checkInCardMeta, checkInSubline, checkInTag, multiCrewLabel, showCheckedInPill, showPrChip } from "@/lib/redesign-feed-view";
+import { attachedCard, checkInCardMeta, checkInSubline, checkInTag, multiCrewLabel, showCheckedInPill, showPrChip } from "@/lib/redesign-feed-view";
 import { clock, OwnPostMenu, useCheers } from "@/components/TimelineCard";
 import { useCommentsSheet } from "@/components/feed/CommentsSheet";
 import { FeedImage, FeedVideo, isVideoUrl } from "@/components/feed/FeedMedia";
@@ -94,7 +94,6 @@ export function RedesignCheckInCard({
   const metaRest = multi && meta.startsWith(leadCrew) ? meta.slice(leadCrew.length) : "";
   const [crewsOpen, setCrewsOpen] = useState(false);
   const cheered = !!cheers.myEmoji;
-  const cheerLine = cheeredByLine(cheers.reactors);
   const firstName = (item.name || "").split(" ")[0] || "Member";
   const author: SheetAuthor = {
     id: item.userId, name: item.name, avatarUrl: item.avatarUrl, avatarColor: item.avatarColor,
@@ -177,7 +176,7 @@ export function RedesignCheckInCard({
       )}
 
       <AttachmentMealCard id={rawId} kind="checkin" isMine={item.isMe} />
-      <FeedCardActions cheer={cheers.toggle} cheered={cheered} cheers={cheers.reactors.length} comments={social.commentCount} openComments={comments.openSheet} prefetchComments={comments.prefetch} cheerLine={cheerLine} preview={preview} save={save} />
+      <FeedCardActions cheer={cheers.toggle} cheered={cheered} cheers={cheers.reactors.length} comments={social.commentCount} openComments={comments.openSheet} prefetchComments={comments.prefetch} cheerList={{ kind: "checkin", id: rawId }} preview={preview} save={save} />
       {comments.sheet}
       {card && card.kind !== "health" && (
         <RedesignWorkoutSheet open={sheetOpen} onOpenChange={setSheetOpen} checkInId={rawId} card={card} author={author} isMine={item.isMe} planSlug={checkIn.plan?.slug ?? null} {...(workout.data ? { detail: workout.data } : {})} />

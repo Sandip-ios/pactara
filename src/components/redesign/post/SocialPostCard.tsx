@@ -6,7 +6,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SocialPostView } from "@/lib/social-post-types";
 import { toggleSocialPostCheer } from "@/lib/posts.functions";
-import { socialCheerLine } from "@/lib/social-cheer-line";
 import { clock } from "@/components/TimelineCard";
 import { MemberProfileLink } from "@/components/profile/MemberProfileLink";
 import { SafetyActions } from "@/components/safety/SafetyActions";
@@ -70,7 +69,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
       {post.caption && <p className="whitespace-pre-wrap break-words text-[14px]" style={{ padding: "10px 14px 0", lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={post.isMine ? null : { ...post.author, firstName, when: clock(post.createdAt) }} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}
-      <FeedCardActions cheer={() => void cheer()} cheered={cheered} cheers={Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe))} comments={post.comments} openComments={() => setComments(true)} cheerLine={socialCheerLine(post.reactors ?? [], cheered)} preview={preview} canComment={canComment} save={save} />
+      <FeedCardActions cheer={() => void cheer()} cheered={cheered} cheers={Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe))} comments={post.comments} openComments={() => setComments(true)} cheerList={{ kind: "post", id: post.id }} preview={preview} canComment={canComment} save={save} />
       {post.isMine && <OwnPostMenu post={post} open={menu} onOpenChange={setMenu} />}
       <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} ownPost={post.isMine} authorName={post.author.name} />
     </article>

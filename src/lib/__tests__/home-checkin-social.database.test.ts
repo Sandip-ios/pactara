@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkInSocialFor } from "../checkin-social";
-import { cheeredByLine } from "../redesign-feed-view";
 import { profileStats } from "../profile-tabs";
 
 const base = "http://127.0.0.1:8001";
@@ -131,14 +130,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
       comments: comments.map((row) => ({ checkInId: row.check_in_id })),
     };
   }
-  function cheerLine(reactors: { userId: string; name?: string }[]) {
-    return cheeredByLine(reactors.map((reactor) => {
-      const name = reactor.name ?? users.find((account) => account.id === reactor.userId)?.name ?? "Member";
-      return { firstName: name.split(" ")[0] || "Member", isMe: reactor.userId === viewer.id };
-    }));
-  }
-
-  it("returns identical Home and Crew cheer lines, counts and comments, including legacy NULL rows", async () => {
+  it("returns identical Home and Crew cheers, counts and comments, including legacy NULL rows", async () => {
     const [homeA] = await homeRows([checkInA]);
     if (!homeA) throw Error("Home check-in missing");
     const crew = await crewRows(dailyA);
@@ -146,8 +138,6 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     const crewSocial = checkInSocialFor(checkInA, checkInA, crew.reactions, crew.comments);
     expect(homeSocial.reactors.map((reactor) => reactor.userId)).toEqual(crewSocial.reactors.map((reactor) => reactor.userId));
     expect(homeSocial.reactors.map((reactor) => reactor.userId)).toEqual([primrose.id]);
-    expect(cheerLine(homeSocial.reactors)).toBe("Primrose cheered");
-    expect(cheerLine(crewSocial.reactors)).toBe(cheerLine(homeSocial.reactors));
     expect(homeSocial.commentCount).toBe(crewSocial.commentCount);
     expect(homeSocial.commentCount).toBe(1);
   });
@@ -226,7 +216,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
       if (!home) throw Error("Owner check-in missing");
       const reactors = checkInSocialFor(id, home.firstCheckInId, home.reactors, home.comments).reactors;
       expect(reactors.filter(r => r.userId === owner.id)).toHaveLength(1);
-      expect(cheeredByLine(reactors.map(r => ({ firstName: r.name.split(" ")[0] || "Member", isMe: r.userId === owner.id })))).toBe(scope ? "Home and you cheered" : "Primrose and you cheered");
+      expect(reactors.map(r => r.userId).sort()).toEqual([owner.id, scope ? viewer.id : primrose.id].sort());
       await req("/rest/v1/post_reactions?id=eq." + row.id, owner.token, "DELETE");
       expect((await rpc<{ cheered: boolean }>(owner, "get_home_checkin_social", { _id: id })).cheered).toBe(false);
     }

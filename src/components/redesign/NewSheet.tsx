@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils";
 import { CrewAvatarOverlap, type RedesignCrewAvatarMember } from "./CrewAvatars";
 
 /** All redesign sheets share this surface; classic DrawerContent stays untouched. */
-export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true, scrollBody = false, footer }: {
+export function NewSheet({ open, onOpenChange, title, subtitle, description, hideTitle = false, large = false, compact = false, compose = false, centerTitle = false, children, contentClassName, contentStyle, childrenClassName, repositionInputs = true, scrollBody = false, footer }: {
   /** Feed detail sheets: 16px sides, 30px bottom. */
   compact?: boolean;
   /** Compose canvas: 16px sides, 30px bottom and a 12px handle gap. */
   compose?: boolean;
+  /** List sheets (Cheers): title centered under the handle. */
+  centerTitle?: boolean;
   large?: boolean; open: boolean; onOpenChange: (open: boolean) => void; title: string; hideTitle?: boolean;
   subtitle?: string; description?: string; children: ReactNode;
   contentClassName?: string; contentStyle?: ComponentProps<typeof DrawerPrimitive.Content>['style']; childrenClassName?: string;
@@ -21,7 +23,7 @@ export function NewSheet({ open, onOpenChange, title, subtitle, description, hid
   footer?: ReactNode;
 }) {
   const heading = <>
-    <DrawerTitle className={hideTitle ? "sr-only" : (large ? "m-0 text-[22px]" : "m-0 text-[20px]") + " font-extrabold text-[var(--new-ink)] tracking-normal"}>{title}</DrawerTitle>
+    <DrawerTitle className={hideTitle ? "sr-only" : (large ? "m-0 text-[22px]" : "m-0 text-[20px]") + " font-extrabold text-[var(--new-ink)] tracking-normal" + (centerTitle ? " text-center" : "")}>{title}</DrawerTitle>
     <DrawerDescription className={subtitle ? "mt-1 text-[14px] text-[var(--new-muted)]" : "sr-only"}>{subtitle ?? description ?? title}</DrawerDescription>
   </>;
   return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={repositionInputs} handleOnly={scrollBody}>

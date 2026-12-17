@@ -14,7 +14,7 @@
 
 - Meal-builder entry points use useMealBuilderNavigation to capture the current URL/history entry and scroll; dismissal and successful Home saves restore them; other Save destinations stay unchanged. Why: closing or saving from Home must not jump to Profile, while composer saves still attach the meal.
 
-- Social-post cheer lines use social-cheer-line.ts over cheeredByLine with caller-visible reactor names and optimistic viewer state. Why: all post surfaces must count and describe the same reaction without double-counting refetches.
+- New-version feed cards show no cheer line; the cheer count opens the Cheers list, read only through `getCheerPeople` over the `get_cheer_people` RPC (kinds post/checkin/day; it rechecks post or check-in visibility and drops blocked pairs), with row wording and search pure in `cheers-list.ts`. Classic keeps `cheeredByLine`. Why: one server rule decides who may see who cheered.
 
 - Reaction push and Activity author-recipient checks share reaction-recipient.ts. Why: an owner reaction must remain social without becoming a self-notification.
 

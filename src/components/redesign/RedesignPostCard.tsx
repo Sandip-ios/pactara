@@ -6,7 +6,7 @@ import type { FeedItem } from "@/lib/daily-posts.functions";
 import type { CheckInNode, UpdateNode } from "@/lib/feed-days";
 import { activityMeta } from "@/lib/feed-view";
 import { healthWorkoutName } from "@/lib/health-workouts";
-import { cheeredByLine, postMetaLine } from "@/lib/redesign-feed-view";
+import { postMetaLine } from "@/lib/redesign-feed-view";
 import { clock, OwnPostMenu, useCheers } from "@/components/TimelineCard";
 import { useCommentsSheet } from "@/components/feed/CommentsSheet";
 import { FeedImage, FeedVideo, isVideoUrl } from "@/components/feed/FeedMedia";
@@ -51,7 +51,6 @@ export function RedesignPostCard(props: Props) {
   const caption = props.kind === "checkins" ? checkIns.map((c) => c.note).find(Boolean) ?? null : props.node.text;
   const save = useFeedSave("checkin", first?.id.replace(/^c-/, "") ?? "");
   const cheered = !!cheers.myEmoji;
-  const cheerLine = cheeredByLine(cheers.reactors);
 
   return (
     <article className="overflow-hidden rounded-[20px] bg-white" style={{ margin: "0 12px 12px", color: INK }}>
@@ -104,7 +103,7 @@ export function RedesignPostCard(props: Props) {
 
       {caption && <p className="whitespace-pre-wrap break-words text-[15px]" style={{ padding: "10px 14px 0" }}>{caption}</p>}
 
-      <FeedCardActions cheer={cheers.toggle} cheered={cheered} cheers={cheers.reactors.length} comments={item.commentCount} openComments={comments.openSheet} prefetchComments={comments.prefetch} cheerLine={cheerLine} preview={preview} save={first ? save : undefined} />
+      <FeedCardActions cheer={cheers.toggle} cheered={cheered} cheers={cheers.reactors.length} comments={item.commentCount} openComments={comments.openSheet} prefetchComments={comments.prefetch} cheerList={{ kind: "day", id: item.id }} preview={preview} save={first ? save : undefined} />
       {comments.sheet}
       {lightbox && <MediaLightbox src={lightbox.src} kind={lightbox.kind} onClose={() => setLightbox(null)} />}
     </article>
