@@ -20,6 +20,7 @@ import { useHideBottomTabs } from '@/hooks/use-hide-bottom-tabs';
 import { getHomeCrew } from '@/lib/home-crew.functions';
 import { nudgeMember } from '@/lib/group-today.functions';
 import { NewSheet, NewSheetButton, NewSheetCheckbox, NewSheetChevron, NewSheetMenuIcon, NewSheetRow } from './NewSheet';
+import { NewConfirmSheet } from './NewConfirmSheet';
 import { NewConfirm } from './NewConfirm';
 import { getMemberSocialPosts } from '@/lib/posts.functions';
 import { profileGridTiles } from '@/lib/saved-posts';
@@ -160,7 +161,6 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
     catch (e) { toast.error(e instanceof Error ? e.message : 'Could not nudge. Try again.'); }
     finally { setBusy(false); }
   };
-  const red = (text: string) => <span className="text-[var(--new-confirm-destructive)]">{text}</span>;
   const doFollow = () => run(() => follow({ data: { target: profile.id } }));
   const sent = nudged || nudgedAlready;
 
@@ -196,12 +196,8 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
       {profile.followsMe && <NewSheetRow title="Remove follower" subtitle={`${first} won't be told.`} disabled={busy} leading={<NewSheetMenuIcon><UserX /></NewSheetMenuIcon>} onClick={() => run(() => remove({ data: { follower: profile.id } }))} />}
       <NewSheetRow destructive title={`Block ${first}`} leading={<NewSheetMenuIcon><Ban className="text-[var(--new-destructive)]" /></NewSheetMenuIcon>} onClick={() => { setSheet(null); setBlockError(null); setTimeout(() => setBlockOpen(true), 350); }} />
     </NewSheet>
-    <NewSheet open={sheet === 'requested'} onOpenChange={open => setSheet(open ? 'requested' : null)} title="Cancel follow request?">
-      <NewSheetRow simple title={red('Cancel request')} disabled={busy} onClick={() => run(() => unfollow({ data: { target: profile.id } }))} />
-    </NewSheet>
-    <NewSheet open={sheet === 'following'} onOpenChange={open => setSheet(open ? 'following' : null)} title={`Following ${first}`} hideTitle={!profile.isPrivate} {...(profile.isPrivate ? { subtitle: "You'll need to ask again to see their profile." } : {})}>
-      <NewSheetRow simple title={red('Unfollow')} disabled={busy} onClick={() => run(() => unfollow({ data: { target: profile.id } }))} />
-    </NewSheet>
+    <NewConfirmSheet open={sheet === 'requested'} onOpenChange={open => setSheet(open ? 'requested' : null)} title="Cancel follow request?" action="Cancel request" cancelLabel="Keep request" busy={busy} onConfirm={() => run(() => unfollow({ data: { target: profile.id } }))} />
+    <NewConfirmSheet open={sheet === 'following'} onOpenChange={open => setSheet(open ? 'following' : null)} title={`Following ${first}`} hideTitle={!profile.isPrivate} {...(profile.isPrivate ? { subtitle: "You'll need to ask again to see their profile." } : {})} action="Unfollow" cancelLabel="Keep following" busy={busy} onConfirm={() => run(() => unfollow({ data: { target: profile.id } }))} />
     <NewSheet open={sheet === 'report'} onOpenChange={open => { if (!busy) setSheet(open ? 'report' : null); }} title={`Report ${first}`} subtitle={`What's going on? ${first} won't know who reported them.`}>
       <div role="radiogroup" aria-label="Reason">
         {reportReasons.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={reason === value} className="new-report-radio" onClick={() => setReason(value)}><span>{label}</span><span className={`new-report-dot${reason === value ? ' on' : ''}`} aria-hidden /></button>)}

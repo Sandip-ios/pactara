@@ -22,7 +22,7 @@ import type { Plan } from "@/lib/workout-plans";
 import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
 import { NewAvatarFallback } from "./NewAvatarFallback";
-import { NewSheet, NewSheetRow } from "./NewSheet";
+import { NewConfirmSheet } from "./NewConfirmSheet";
 import { AddPicksSheet, ExerciseSheet, MuscleResults, PickTray, PlainExerciseResults } from "./DiscoverExercises";
 import { useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
 import { searchExercises, searchLayout, understandQuery } from "@/lib/exercise-search";
@@ -373,7 +373,7 @@ function PeopleResult({ person, onOpen }: { person: SearchPerson; onOpen: () => 
           </Button>
         )
       )}
-      <NewSheet
+      <NewConfirmSheet
         open={open}
         onOpenChange={setOpen}
         title={state === "Requested" ? "Cancel follow request?" : `Following ${first}`}
@@ -381,18 +381,11 @@ function PeopleResult({ person, onOpen }: { person: SearchPerson; onOpen: () => 
         {...(state === "Following" && person.isPrivate
           ? { subtitle: "You'll need to ask again to see their profile." }
           : {})}
-      >
-        <NewSheetRow
-          simple
-          title={
-            <span className="text-[var(--new-confirm-destructive)]">
-              {state === "Requested" ? "Cancel request" : "Unfollow"}
-            </span>
-          }
-          disabled={busy}
-          onClick={() => void run(true)}
-        />
-      </NewSheet>
+        action={state === "Requested" ? "Cancel request" : "Unfollow"}
+        cancelLabel={state === "Requested" ? "Keep request" : "Keep following"}
+        busy={busy}
+        onConfirm={() => void run(true)}
+      />
     </div>
   );
 }

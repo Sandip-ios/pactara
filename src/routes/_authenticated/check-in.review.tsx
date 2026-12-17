@@ -1,7 +1,7 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { NewCheckInReview } from "@/components/redesign/NewCheckInReview";
-import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/NewSheet";
+import { NewConfirmSheet } from "@/components/redesign/NewConfirmSheet";
 import { clearCheckInDraft } from "@/lib/checkin-draft-store";
 import { clearCheckInPhoto, getCheckInPhoto, setCheckInPhoto } from "@/lib/checkin-photo-store";
 import { checkInDefaultWord } from "@/lib/checkin-word";
@@ -71,9 +71,6 @@ function ReviewPage() {
   return <div className="fixed inset-0 bg-[var(--new-camera)]">
     {clip && <NewCheckInReview src={clip.src} blob={clip.blob} isVideo={clip.isVideo} defaultWord={clip.word} pickedFrom={clip.pickedFrom}
       initial={clip.initial} onBack={() => void navigate({ to: "/check-in/camera" })} onNext={next} />}
-    <NewSheet open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Discard this clip?" subtitle="You'll need to record again.">
-      <NewSheetRow title="Discard" destructive simple onClick={() => void discard()} />
-      <NewSheetButton secondary onClick={() => blocker.reset?.()}>Keep editing</NewSheetButton>
-    </NewSheet>
+    <NewConfirmSheet open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Discard this clip?" subtitle="You'll need to record again." action="Discard" cancelLabel="Keep editing" onConfirm={() => void discard()} />
   </div>;
 }

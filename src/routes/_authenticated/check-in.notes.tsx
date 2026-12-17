@@ -35,7 +35,7 @@ import { postedCrew } from "@/lib/new-posted";
 import { clearNewCheckIn, readNewCheckIn, writeNewCheckIn } from "@/lib/redesign-checkin";
 import { NewCheckInCompose, type ComposeCrewChip } from "@/components/redesign/NewCheckInCompose";
 import { restoreCrewSelection, shouldConfirmClipDiscard } from "@/lib/new-checkin-form";
-import { NewSheet, NewSheetButton, NewSheetRow } from "@/components/redesign/NewSheet";
+import { NewConfirmSheet } from "@/components/redesign/NewConfirmSheet";
 import { getGroupsToday, type GroupToday } from "@/lib/group-today.functions";
 import { crewsStillCounting } from "@/lib/pact-cycle";
 import { checkInUploadError, checkInUploadPath } from "@/lib/checkin-upload";
@@ -765,10 +765,7 @@ function NotesPage() {
 
       </>}
 
-      {version === "new" && <NewSheet open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Discard this clip?" subtitle="You'll need to record again.">
-        <NewSheetRow title="Discard" destructive simple disabled={isBusy} onClick={() => void discardClip()} />
-        <NewSheetButton secondary onClick={() => blocker.reset?.()}>Keep editing</NewSheetButton>
-      </NewSheet>}
+      {version === "new" && <NewConfirmSheet open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Discard this clip?" subtitle="You'll need to record again." action="Discard" cancelLabel="Keep editing" busy={isBusy} onConfirm={() => void discardClip()} />}
 
       {version === "new" && shareData && <NewCheckInPosted
         groups={doneGroups}

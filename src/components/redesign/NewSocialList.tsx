@@ -14,7 +14,7 @@ import { useHideBottomTabs } from '@/hooks/use-hide-bottom-tabs';
 import { socialListOptions } from './social-query';
 import { SocialAvatar, SocialHeader } from './NewSocialBits';
 import { NewConfirm } from './NewConfirm';
-import { NewSheet, NewSheetRow } from './NewSheet';
+import { NewConfirmSheet } from './NewConfirmSheet';
 
 export function NewSocialList({ target, tab, onTab }: { target: string; tab: 'followers' | 'following'; onTab: (tab: 'followers' | 'following') => void }) {
   const { user } = useRouteContext({ from: '/_authenticated' });
@@ -51,6 +51,6 @@ export function NewSocialList({ target, tab, onTab }: { target: string; tab: 'fo
     {pages.hasNextPage && <Button variant="ghost" className="new-social-more" disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>{pages.isFetchingNextPage ? 'Loading…' : 'Load more'}</Button>}
     {own && tab === 'followers' && <p className="new-social-footer">Removing someone doesn't tell them. On a private account they'd need to request again to see your profile.</p>}
     <NewConfirm open={Boolean(remove)} onOpenChange={open => { if (!open) setRemove(null); }} title={`Remove ${remove ? firstName(remove) : ''}?`} subtitle={`${remove ? firstName(remove) : ''} won't be told.`} action="Remove" busy={busy} error={error} onConfirm={() => { if (remove) void run(() => removeFn({ data: { follower: remove.id } })); }} />
-    <NewSheet open={Boolean(sheet)} onOpenChange={open => { if (!open) setSheet(null); }} title={sheet?.relationship === 'requested' ? 'Cancel follow request?' : 'Following'} hideTitle={sheet?.relationship !== 'requested'}><NewSheetRow simple destructive title={sheet?.relationship === 'requested' ? 'Cancel request' : 'Unfollow'} disabled={busy} onClick={() => { if (sheet) void run(() => unfollow({ data: { target: sheet.id } })); }} /></NewSheet>
+    <NewConfirmSheet open={Boolean(sheet)} onOpenChange={open => { if (!open) setSheet(null); }} title={sheet?.relationship === 'requested' ? 'Cancel follow request?' : 'Following'} hideTitle={sheet?.relationship !== 'requested'} action={sheet?.relationship === 'requested' ? 'Cancel request' : 'Unfollow'} cancelLabel={sheet?.relationship === 'requested' ? 'Keep request' : 'Keep following'} busy={busy} onConfirm={() => { if (sheet) void run(() => unfollow({ data: { target: sheet.id } })); }} />
   </div>;
 }
