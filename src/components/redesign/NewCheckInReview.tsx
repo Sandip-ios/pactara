@@ -3,6 +3,7 @@ import { ChevronLeft, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CheckInFilterRow } from "@/components/redesign/CheckInFilterRow";
 import { FilterIntroSheet, YourWordSheet } from "@/components/redesign/CheckInFilterSheets";
+import { WordEditor, useWordEditor } from "@/components/redesign/WordEditor";
 import { newToastApi } from "@/components/redesign/new-toast";
 import {
   DAY_LOOKS, DEFAULT_WORD, FALLBACK_COLOR, CREAM,
@@ -78,6 +79,7 @@ export function NewCheckInReview(p: {
   const [fallback, setFallback] = useState<{ w: number; h: number } | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [sheet, setSheet] = useState(false);
+  const editor = useWordEditor();
   const [baking, setBaking] = useState(false);
   const [tips, setTips] = useState<FilterTips | null>(null);
   const [introWanted, setIntroWanted] = useState(false);
@@ -507,7 +509,10 @@ export function NewCheckInReview(p: {
 
     <YourWordSheet open={sheet} onOpenChange={(open) => { setSheet(open); if (!open && !word.trim()) setWord(p.defaultWord || DEFAULT_WORD); }}
       pickedFrom={p.pickedFrom} word={word} onWord={setWord} colors={colors} shownColor={shownColor}
-      onColor={(c) => { setColor(c); setColorChosen(true); }} />
+      onColor={(c) => { setColor(c); setColorChosen(true); }} onType={() => editor.show(() => setSheet(false))} />
+
+    <WordEditor open={editor.open} inputRef={editor.inputRef} word={word} color={shownColor} fallbackWord={p.defaultWord || DEFAULT_WORD} colors={colors}
+      onClose={(result) => { editor.hide(); setWord(result.word); if (result.colorPicked) { setColor(result.color); setColorChosen(true); } }} />
 
     <FilterIntroSheet open={intro} onClose={() => setIntro(false)} before={stills.before} after={stills.after} word={word}
       onTry={() => { setIntro(false); select(SOLID_INDEX); }} />
