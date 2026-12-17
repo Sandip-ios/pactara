@@ -377,7 +377,6 @@ function PeopleResult({ person, onOpen }: { person: SearchPerson; onOpen: () => 
         open={open}
         onOpenChange={setOpen}
         title={state === "Requested" ? "Cancel follow request?" : `Following ${first}`}
-        hideTitle={state === "Following" && !person.isPrivate}
         {...(state === "Following" && person.isPrivate
           ? { subtitle: "You'll need to ask again to see their profile." }
           : {})}

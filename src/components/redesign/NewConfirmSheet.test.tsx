@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,6 +18,25 @@ function render(props: Partial<ComponentProps<typeof NewConfirmSheet>> = {}) {
 const tag = (html: string, which: "cancel" | "action") => html.match(new RegExp(`<button[^>]*data-confirm-sheet="${which}"[^>]*>`))?.[0] ?? "";
 
 describe("NewConfirmSheet", () => {
+  it.each([false, true])("shows the Following title for a profile with private=%s", (isPrivate) => {
+    const subtitle = isPrivate ? "You'll need to ask again to see their profile." : "";
+    const html = render({ title: "Following Maya", subtitle, action: "Unfollow", cancelLabel: "Keep following" });
+    expect(html).toContain("Following Maya");
+    expect(html.indexOf("Following Maya")).toBeLessThan(html.indexOf("Keep following"));
+    expect(html.includes("You&#x27;ll need to ask again to see their profile.")).toBe(isPrivate);
+  });
+  it("keeps the Following title visible at all three entry points and names the person in lists", () => {
+    for (const file of ["NewMemberProfile", "NewSocialList", "DiscoverSearch"]) {
+      const source = readFileSync(new URL(`./${file}.tsx`, import.meta.url), "utf8");
+      const confirms = source.match(/<NewConfirmSheet\b[\s\S]*?\/>/g) ?? [];
+      const unfollow = confirms.find(sheet => sheet.includes('"Unfollow"') || sheet.includes("'Unfollow'"));
+      expect(unfollow, file).toBeDefined();
+      expect(unfollow, file).not.toContain("hideTitle");
+      expect(unfollow, file).toContain("Following ${");
+      if (file === "NewSocialList") expect(unfollow).toContain("firstName(sheet)");
+      else expect(unfollow).toContain("You'll need to ask again to see their profile.");
+    }
+  });
   it("puts the safe pill first and the destructive action under it", () => {
     const html = render();
     const title = html.indexOf("Discard this clip?");
