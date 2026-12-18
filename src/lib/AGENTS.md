@@ -72,3 +72,6 @@
 
 - Invite page "How it works" first row wording comes from pure `invite-copy.ts` (`inviteCrewRow(isPublic)`). Why: public crews have no member limit, so only private crews say "up to 8".
 - Front-camera check-in clips are mirrored in the saved pixels at record time (`src/lib/camera-mirror.ts` on web, the video output connection in the native camera); only the live web preview carries a CSS flip, and words are drawn afterwards. Never add a CSS flip to review, feed or poster playback. Why: the posted file must match the preview for everyone, and a second flip would undo it.
+
+- Post links carry `from`; Back uses `usePostBack` (`src/lib/post-back.ts`: history, safe `from`, /home). Why: a reload can drop history.
+- Stale screen code: one retry in `src/router.tsx` (relies on router clearing `component.preload`), then in-place reload skipping the launch screen (`src/lib/chunk-recovery.ts`). Why: no logo mid-navigation after a publish.

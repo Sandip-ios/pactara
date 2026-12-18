@@ -46,5 +46,3 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
-- Post links carry `from`; Back uses `usePostBack` (`src/lib/post-back.ts`: history, safe `from`, /home). Why: a reload can drop history.
-- Stale screen code: one retry in `src/router.tsx` (relies on router clearing `component.preload`), then in-place reload skipping the launch screen (`src/lib/chunk-recovery.ts`). Why: no logo mid-navigation after a publish.
