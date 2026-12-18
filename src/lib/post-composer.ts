@@ -56,6 +56,22 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
+/** Keep the nearest sensible item active after one leaves the selection. */
+export function activeIndexAfterRemoval(current: number, removed: number, nextCount: number): number {
+  if (nextCount <= 0) return 0;
+  const shifted = removed < current ? current - 1 : current;
+  return Math.max(0, Math.min(shifted, nextCount - 1));
+}
+
+/** Follow the active item through the same move applied to the selection. */
+export function activeIndexAfterMove(current: number, from: number, to: number): number {
+  if (from === to) return current;
+  if (current === from) return to;
+  if (from < current && current <= to) return current - 1;
+  if (to <= current && current < from) return current + 1;
+  return current;
+}
+
 /** Any video over 3 minutes (after trim) keeps the post out of Discover. */
 export function skipsDiscover(items: Pick<DraftItem, "kind" | "duration" | "trimStart" | "trimEnd">[]): boolean {
   return items.some((i) => i.kind === "video" && trimmedLength(i) > DISCOVER_MAX_VIDEO_S);

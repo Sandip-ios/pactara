@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { audienceIsValid, audienceOptions, canSeePost, defaultAudience, postCommentsVisible, reachesFollowers, reachesDiscover, selectAudience } from "../post-audience";
-import { fileTooBigMessage, videoLengthError, composerIsDirty, creditLine, moveItem, selectionNumber, shareWorkoutStats, skipsDiscover, toggleSelection, trimLabel } from "../post-composer";
+import { activeIndexAfterMove, activeIndexAfterRemoval, fileTooBigMessage, videoLengthError, composerIsDirty, creditLine, moveItem, selectionNumber, shareWorkoutStats, skipsDiscover, toggleSelection, trimLabel } from "../post-composer";
 import { bestExerciseMatch, foundLabel, parseCaptionMoves, setsRepsLine } from "../caption-workout";
 import { jobProgress } from "../posting-queue";
 
@@ -124,6 +124,18 @@ describe("picker, editor and composer", () => {
     expect(skipsDiscover([{ kind: "video", duration: 200, trimStart: 0, trimEnd: 170 }])).toBe(false);
     expect(composerIsDirty({ items: 0, caption: "  ", workoutAttached: false })).toBe(false);
     expect(composerIsDirty({ items: 1, caption: "", workoutAttached: false })).toBe(true);
+  });
+  it("keeps a sensible active index after removing an item", () => {
+    expect(activeIndexAfterRemoval(2, 0, 3)).toBe(1);
+    expect(activeIndexAfterRemoval(2, 3, 3)).toBe(2);
+    expect(activeIndexAfterRemoval(2, 2, 2)).toBe(1);
+    expect(activeIndexAfterRemoval(0, 0, 0)).toBe(0);
+  });
+  it("follows the active item through a reorder", () => {
+    expect(activeIndexAfterMove(1, 1, 3)).toBe(3);
+    expect(activeIndexAfterMove(2, 0, 3)).toBe(1);
+    expect(activeIndexAfterMove(1, 3, 0)).toBe(2);
+    expect(activeIndexAfterMove(2, 0, 1)).toBe(2);
   });
   it("share workout wording", () => {
     expect(shareWorkoutStats({ minutes: 46, sets: 20, prs: 2 })).toBe("46 min · 20 sets · 2 personal bests");

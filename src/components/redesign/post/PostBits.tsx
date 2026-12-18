@@ -114,16 +114,24 @@ export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoste
   );
 }
 
-/** Swipeable media with a "1/3" counter and dots. */
-export function PostCarousel({ items, aspectRatio = "3 / 4" }: { items: SocialPostItem[]; aspectRatio?: "4 / 5" | "3 / 4" }) {
+/** Swipeable media with a "1/3" counter; the card action row renders its dots. */
+export function PostCarousel({ items, aspectRatio = "3 / 4", onIndexChange }: { items: SocialPostItem[]; aspectRatio?: "4 / 5" | "3 / 4"; onIndexChange?: (index: number) => void }) {
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
   if (!items.length) return null;
   return (
     <div className="relative w-full">
       <div
         ref={ref}
-        onScroll={(e) => { const el = e.currentTarget; setIndex(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const next = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollLeft / Math.max(1, el.clientWidth))));
+          if (next === indexRef.current) return;
+          indexRef.current = next;
+          setIndex(next);
+          onIndexChange?.(next);
+        }}
         className="flex w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ aspectRatio }}
       >
@@ -140,14 +148,9 @@ export function PostCarousel({ items, aspectRatio = "3 / 4" }: { items: SocialPo
         })}
       </div>
       {items.length > 1 && (
-        <>
-          <span className="pointer-events-none absolute right-3 top-3 flex h-6 items-center rounded-[12px] px-2 text-[12px] font-bold text-white" style={{ background: "rgba(0,0,0,0.55)" }}>
-            {index + 1}/{items.length}
-          </span>
-          <div className="flex justify-center gap-1.5 pt-2.5" aria-hidden>
-            {items.map((m, i) => <span key={m.id} className="h-1.5 w-1.5 rounded-full" style={{ background: i === index ? PURPLE : "#D6D3D1" }} />)}
-          </div>
-        </>
+        <span className="pointer-events-none absolute right-3 top-3 flex h-6 items-center rounded-[12px] px-2 text-[12px] font-bold text-white" style={{ background: "rgba(0,0,0,0.55)" }}>
+          {index + 1}/{items.length}
+        </span>
       )}
     </div>
   );

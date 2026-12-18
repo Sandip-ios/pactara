@@ -31,6 +31,7 @@ export function NewOwnPost({ postId }: { postId: string }) {
   const cheerFn = useServerFn(toggleSocialPostCheer);
   const [cheerOverride, setCheerOverride] = useState<boolean | null>(null);
   const [menu, setMenu] = useState(false);
+  const [carouselIndex, setCarouselIndex] = useState(0);
   const openComments = useRouterState({ select: (st) => new URLSearchParams(st.location.searchStr).get("comments") === "1" });
   const [comments, setComments] = useState(openComments);
   const canComment = !!post && postCommentsVisible(post);
@@ -81,13 +82,13 @@ export function NewOwnPost({ postId }: { postId: string }) {
           <PostSubline post={remove.post ?? post} viewerId={remove.viewerId} rest={postSubline(post.audience, post.viewerCrews, clock(post.createdAt))} />
         </div>
       </div>
-      <PostCarousel items={post.items} />
+      <PostCarousel items={post.items} onIndexChange={setCarouselIndex} />
       {post.caption && <p className="whitespace-pre-wrap break-words px-4 pt-3 text-[15px]" style={{ lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={null} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}
       <div className="pt-1.5">
         <FeedCardActions cheer={() => void toggleCheer()} cheered={cheered} cheers={cheerCount} comments={post.comments} openComments={() => setComments(true)} cheerList={{ kind: "post", id: post.id }} preview={preview} canComment={canComment}
-          save={post.isMine ? { ...save, toggle: () => void save.toggle(), count: post.saves + Number(save.saved) - Number(post.savedByMe) } : { ...save, toggle: () => void save.toggle() }} />
+          save={post.isMine ? { ...save, toggle: () => void save.toggle(), count: post.saves + Number(save.saved) - Number(post.savedByMe) } : { ...save, toggle: () => void save.toggle() }} carousel={post.items.length > 1 ? { count: post.items.length, index: carouselIndex } : undefined} />
       </div>
 
       {post.isMine && <OwnPostMenu post={post} open={menu} onOpenChange={setMenu} onDeleted={back} />}

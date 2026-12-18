@@ -29,6 +29,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
   const cheered = cheerOverride ?? post.cheeredByMe;
   const [comments, setComments] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [carouselIndex, setCarouselIndex] = useState(0);
   const canComment = postCommentsVisible(post);
   const preview = useLibraryFirstComment(post.id, post.comments, canComment);
   const save = useFeedSave("post", post.id, post.savedByMe);
@@ -65,11 +66,11 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
           </span>
         )}
       </header>
-      {post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" />}
+      {post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} />}
       {post.caption && <p className="whitespace-pre-wrap break-words text-[14px]" style={{ padding: "10px 14px 0", lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={post.isMine ? null : { ...post.author, firstName, when: clock(post.createdAt) }} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}
-      <FeedCardActions cheer={() => void cheer()} cheered={cheered} cheers={Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe))} comments={post.comments} openComments={() => setComments(true)} cheerList={{ kind: "post", id: post.id }} preview={preview} canComment={canComment} save={save} />
+      <FeedCardActions cheer={() => void cheer()} cheered={cheered} cheers={Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe))} comments={post.comments} openComments={() => setComments(true)} cheerList={{ kind: "post", id: post.id }} preview={preview} canComment={canComment} save={save} carousel={post.items.length > 1 ? { count: post.items.length, index: carouselIndex } : undefined} />
       {post.isMine && <OwnPostMenu post={post} open={menu} onOpenChange={setMenu} />}
       <PostCommentsSheet postId={post.id} open={comments} onOpenChange={setComments} canComment={canComment} ownPost={post.isMine} authorName={post.author.name} />
     </article>

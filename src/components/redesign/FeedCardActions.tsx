@@ -19,7 +19,7 @@ export function useLibraryFirstComment(postId: string, count: number, allowed: b
 }
 
 /** New-only shared card actions. The flame cheers and its count opens the Cheers list; comments and their count share one tap target. */
-export function FeedCardActions({ cheer, cheered, cheers, comments, openComments, prefetchComments, cheerList, preview, canComment = true, save }: {
+export function FeedCardActions({ cheer, cheered, cheers, comments, openComments, prefetchComments, cheerList, preview, canComment = true, save, carousel }: {
   cheer?: (() => void) | undefined;
   cheered: boolean;
   cheers: number;
@@ -32,6 +32,8 @@ export function FeedCardActions({ cheer, cheered, cheers, comments, openComments
   canComment?: boolean;
   /** Bookmark at the far right; filled when saved. */
   save?: { saved: boolean; toggle: () => void; count?: number } | undefined;
+  /** Multi-photo position, centered in this row instead of taking a separate row. */
+  carousel?: { count: number; index: number } | undefined;
 }) {
   const visiblePreview = canComment ? preview : null;
   const [cheersOpen, setCheersOpen] = useState(false);
@@ -39,7 +41,7 @@ export function FeedCardActions({ cheer, cheered, cheers, comments, openComments
   const listable = canOpenCheers(cheers, cheerList);
   const hit = "relative h-[22px] min-h-0 min-w-0 rounded-none p-0 after:absolute after:-inset-y-[11px] after:content-[''] hover:bg-transparent";
   return <>
-    <div className={`flex items-center gap-4 px-3.5 pt-2.5 text-[var(--new-ink-deep)] ${visiblePreview ? "pb-2.5" : "pb-3"}`}>
+    <div className={`relative flex items-center gap-4 px-3.5 pt-2.5 text-[var(--new-ink-deep)] ${visiblePreview ? "pb-2.5" : "pb-3"}`}>
       {cheer && <span className="flex items-center gap-[5px]">
         <Button variant="ghost" aria-label="Cheer" aria-pressed={cheered} onClick={cheer} className={`${hit} ${cheers > 0 ? "after:-left-[11px] after:-right-[2.5px]" : "after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2"}`}>
           <Flame className={`!size-[22px] ${cheered ? "fill-[var(--new-orange-icon)] text-[var(--new-orange-icon)]" : "text-[var(--new-ink-deep)]"}`} strokeWidth={2} aria-hidden />
@@ -52,6 +54,11 @@ export function FeedCardActions({ cheer, cheered, cheers, comments, openComments
         <MessageCircle className="!size-[22px]" strokeWidth={2} aria-hidden />
         {comments > 0 && <span className="text-[14px] font-bold tabular-nums">{comments}</span>}
       </Button>}
+      {carousel && carousel.count > 1 && (
+        <div className="pointer-events-none absolute left-1/2 top-[21px] flex -translate-x-1/2 -translate-y-1/2 gap-1.5" aria-hidden data-feed-carousel-dots data-testid="feed-carousel-dots">
+          {Array.from({ length: carousel.count }, (_, i) => <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: i === carousel.index ? "#7C3AED" : "#D6D3D1" }} />)}
+        </div>
+      )}
       {save && <Button variant="ghost" aria-label={save.saved ? "Saved" : "Save"} aria-pressed={save.saved} onClick={save.toggle} className={`relative h-[22px] min-h-0 min-w-0 shrink-0 rounded-none p-0 text-[#141218] after:absolute after:-inset-y-[11px] after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2 after:content-[''] ml-auto hover:bg-transparent`}>
         <Bookmark className="!size-[22px]" strokeWidth={2} fill={save.saved ? "currentColor" : "none"} aria-hidden />
       </Button>}
