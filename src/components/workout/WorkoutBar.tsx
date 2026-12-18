@@ -5,6 +5,7 @@ import { fmtClock } from "@/lib/lift-rules";
 import { getActiveWorkout, updateActiveWorkout, useActiveWorkout } from "@/lib/active-workout";
 import { restEnded } from "./RestAlarm";
 import { useTodayResumeVisible } from "@/lib/today-resume";
+import { useAppVersion } from "@/hooks/use-app-version";
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -27,6 +28,8 @@ export function WorkoutBar({ tabsVisible }: { tabsVisible: boolean }) {
   const navigate = useNavigate();
   const now = useNow(1000);
   const [tabsH, setTabsH] = useState(72);
+  // The new version's bottom bar floats: the Resume bar floats 8px above it and follows it down.
+  const floating = useAppVersion() === "new" && tabsVisible;
 
   // Rest timer ran out: beep, buzz, clear it.
   useEffect(() => {
@@ -65,9 +68,11 @@ export function WorkoutBar({ tabsVisible }: { tabsVisible: boolean }) {
   useEffect(() => {
     const root = document.documentElement.style;
     if (padOn) root.setProperty("--workout-bar-pad", "calc(48px + env(safe-area-inset-bottom))");
+    // Above the floating tab bar: its own height plus the 8px gap.
+    else if (floating && !hidden) root.setProperty("--workout-bar-pad", "56px");
     else root.removeProperty("--workout-bar-pad");
     return () => { root.removeProperty("--workout-bar-pad"); };
-  }, [padOn]);
+  }, [padOn, floating, hidden]);
   if (hidden) return null;
   return (
     <button
@@ -78,7 +83,8 @@ export function WorkoutBar({ tabsVisible }: { tabsVisible: boolean }) {
       className="fixed inset-x-0 z-[61] flex h-12 items-center justify-center gap-1.5 px-4 text-[15px] text-white"
       style={{
         background: "#7C3AED",
-        bottom: tabsVisible ? tabsH : 0,
+        ...(floating ? { left: 14, right: 14, borderRadius: 24, boxShadow: "0 8px 24px rgba(28,25,23,0.12)", transition: "bottom 220ms ease" } : {}),
+        bottom: floating ? "var(--floating-tabs-clear, calc(88px + env(safe-area-inset-bottom)))" : tabsVisible ? tabsH : 0,
         paddingBottom: tabsVisible ? 0 : "env(safe-area-inset-bottom)",
         height: tabsVisible ? 48 : "calc(48px + env(safe-area-inset-bottom))",
         fontFamily: "Inter, system-ui, sans-serif",

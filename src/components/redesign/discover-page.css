@@ -1,7 +1,7 @@
 .p5-discover {
   background: var(--new-discover-bg);
   color: var(--new-ink);
-  padding-bottom: calc(130px + var(--workout-bar-pad, 0px));
+  padding-bottom: calc(104px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px));
 }
 .p5-discover button {
   box-shadow: none;

@@ -11,12 +11,17 @@ import { NewAvatarFallback } from "./NewAvatarFallback";
 import { useMealBuilderNavigation } from "@/lib/use-meal-builder-navigation";
 import { resetDraft } from "@/lib/post-draft";
 import { onOpenCreateSheet } from "@/lib/create-sheet";
+import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
+import "./bottom-tabs.css";
 
-const ACTIVE = "#6D28D9";
+const ACTIVE = "#1C1917";
 const INACTIVE = "#57534E";
 const PURPLE = "#7C3AED";
 
-/** Redesign bottom nav. Classic members keep BottomTabs untouched. */
+/** Bar top above the screen bottom (68px bar + 12px gap), plus the safe area. */
+const BAR_REACH = 80;
+
+/** Redesign bottom nav: a floating bar that hides while scrolling down. Classic members keep BottomTabs untouched. */
 export function NewBottomTabs() {
   const navigate = useNavigate();
   const { openMealBuilder } = useMealBuilderNavigation();
@@ -33,6 +38,13 @@ export function NewBottomTabs() {
   const onHome = pathname === "/home" || pathname.startsWith("/home/");
   const onGroups = pathname.startsWith("/groups") || pathname.startsWith("/discover") || pathname.startsWith("/plans") || pathname.startsWith("/find-plan");
   const onCrews = pathname === "/crews" || pathname.startsWith("/crews/");
+  const scrollHidden = useHideOnScroll(pathname);
+  // The Resume bar rides 8px above this bar, and drops to the bottom edge with it.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--floating-tabs-clear", `calc(${scrollHidden ? 12 : BAR_REACH + 8}px + env(safe-area-inset-bottom))`);
+    return () => { root.removeProperty("--floating-tabs-clear"); };
+  }, [scrollHidden]);
   const preload = (to: string) => () => { router.preloadRoute({ to }).catch(() => {}); };
 
   const checkIn = () => {
@@ -50,23 +62,27 @@ export function NewBottomTabs() {
       <nav
         ref={navRef}
         data-bottom-tabs
-        className="fixed bottom-0 left-0 right-0 z-[60] w-full bg-white px-2 pt-2 grid grid-cols-5 items-end"
-        style={{ transform: "translateZ(0)", paddingBottom: "1.5rem", borderTop: "1px solid #E7E3DE", fontFamily: "Inter, system-ui, sans-serif" }}
+        data-floating-tabs
+        data-scroll-hidden={scrollHidden ? "true" : "false"}
+        inert={scrollHidden}
+        className="new-tabbar"
       >
-        <Tab icon={<Home size={22} />} label="Home" active={onHome} onPointerDown={preload("/home")} onClick={() => navigate({ to: "/home" })} />
+        <Tab icon={<Home size={23} fill={onHome ? "currentColor" : "none"} />} label="Home" active={onHome} onPointerDown={preload("/home")} onClick={() => navigate({ to: "/home" })} />
         {/* Discover gets its own screen in phase 4. */}
-        <Tab icon={<Compass size={22} />} label="Discover" active={onGroups} onPointerDown={preload("/groups")} onClick={() => navigate({ to: "/groups" })} />
-        <button aria-label="Create" onClick={() => setCreateOpen(true)} className="flex items-center justify-center self-center">
-          <span className="flex items-center justify-center" style={{ width: 52, height: 40, borderRadius: 14, background: PURPLE }}>
+        <Tab icon={<Compass size={23} />} label="Discover" active={onGroups} onPointerDown={preload("/groups")} onClick={() => navigate({ to: "/groups" })} />
+        <button aria-label="Create" onClick={() => setCreateOpen(true)} className="new-tabbar-item">
+          <span className="flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: 14, background: PURPLE }}>
             <Plus size={22} color="#FFFFFF" />
           </span>
         </button>
-        <Tab icon={<Users size={22} />} label="Crews" active={onCrews} onPointerDown={preload("/crews")} onClick={() => navigate({ to: "/crews" })} />
-        <button onPointerDown={preload("/profile")} onClick={() => navigate({ to: "/profile" })} aria-label="Profile" aria-current={isProfile ? "page" : undefined} className="flex flex-col items-center" style={{ gap: 4 }}>
-          <span className="flex items-center justify-center overflow-hidden rounded-full" style={{ width: 24, height: 24, background: "#E4DAFB", color: "#F8F5FF", boxShadow: isProfile ? `0 0 0 2px ${ACTIVE}` : undefined }}>
-            {status?.avatarUrl ? <img src={status.avatarUrl} alt="" className="h-full w-full object-cover" /> : <NewAvatarFallback />}
+        <Tab icon={<Users size={23} fill={onCrews ? "currentColor" : "none"} />} label="Crews" active={onCrews} onPointerDown={preload("/crews")} onClick={() => navigate({ to: "/crews" })} />
+        <button onPointerDown={preload("/profile")} onClick={() => navigate({ to: "/profile" })} aria-label="Profile" aria-current={isProfile ? "page" : undefined} className="new-tabbar-item">
+          <span className="new-tabbar-pill" style={{ color: isProfile ? ACTIVE : INACTIVE }}>
+            <span className="flex items-center justify-center overflow-hidden rounded-full" style={{ width: 23, height: 23, background: "#E4DAFB", color: "#F8F5FF", boxShadow: isProfile ? `0 0 0 2px ${ACTIVE}` : undefined }}>
+              {status?.avatarUrl ? <img src={status.avatarUrl} alt="" className="h-full w-full object-cover" /> : <NewAvatarFallback />}
+            </span>
+            <span>Profile</span>
           </span>
-          <span className="text-[11px]" style={{ color: isProfile ? ACTIVE : INACTIVE, fontWeight: isProfile ? 700 : 500 }}>Profile</span>
         </button>
       </nav>
       <NewSheet open={createOpen} onOpenChange={setCreateOpen} title="Create" description="Pick what to create">
@@ -83,9 +99,11 @@ export function NewBottomTabs() {
 
 function Tab({ icon, label, active, onClick, onPointerDown }: { icon: ReactNode; label: string; active: boolean; onClick: () => void; onPointerDown: () => void }) {
   return (
-    <button onPointerDown={onPointerDown} onClick={onClick} aria-current={active ? "page" : undefined} className="flex flex-col items-center" style={{ gap: 4, color: active ? ACTIVE : INACTIVE }}>
-      {icon}
-      <span className="text-[11px]" style={{ fontWeight: active ? 700 : 500 }}>{label}</span>
+    <button onPointerDown={onPointerDown} onClick={onClick} aria-current={active ? "page" : undefined} className="new-tabbar-item">
+      <span className="new-tabbar-pill" style={{ color: active ? ACTIVE : INACTIVE }}>
+        {icon}
+        <span>{label}</span>
+      </span>
     </button>
   );
 }
