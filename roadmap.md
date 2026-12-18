@@ -1,3 +1,9 @@
+# Discover redesign (new version only)
+- [x] Four tabs (For you, Plans, Meals, Workouts), hero pair, muscle tiles, plan rows, meal grid, community workouts; header search button opens the same search; tab and per-tab scroll remembered.
+- [x] Bottom bar hides on scroll and a solid band covers the status bar. Hero rules pure in `discover-for-you.ts` with tests.
+- [x] Signed-in 390px check of every hero state, order, links, tags, chips, tab/scroll memory, search, viewer and Start with temporary example data, all removed. Full suite: 2720 pass, 14 existing word-filter failures. No migrations, seed, generated-type or QA-file changes; not published.
+- Left out for lack of data: a weekly popularity signal (only all-time starts exist, so the numbered rows are titled "Top plans" and appear only when three plans have starts) and push/pull/full-body tags on shared workouts (tiles open today's workout for that group instead of a filtered list).
+
 # Native iOS check-in camera with live filters (build 1.6)
 - [x] Local plugin `native-plugins/pactara-camera` (Swift, iOS 15+), added to package.json and `includePlugins`; IOS.md has the 1.6 steps and the phone checklist.
 - [x] New-version camera screen uses it when available, else today's web camera and review step; web-side tests added.

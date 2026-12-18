@@ -87,7 +87,7 @@ function NewDiscoverPage() {
   const nextSlug = completed ? suggestNextPlan(completed.slug) : null;
   const next = plans?.find(plan => plan.slug === nextSlug) ?? null;
   return <>
-    <NewDiscover />
+    <NewDiscover urlTab={search.tab} />
     <PlanCompleteDialog completed={completed} next={next}
       onCloseComplete={() => void navigate({ from: "/groups/", to: "/groups", search: prev => ({ ...prev, complete: undefined }), replace: true })}
       openPlan={slug => void navigate({ to: "/plans/$slug", params: { slug } })} />

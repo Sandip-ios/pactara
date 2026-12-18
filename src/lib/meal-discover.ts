@@ -11,6 +11,8 @@ export type MealDiscoverData = {
   teen: boolean;
   answers: PlanAnswersRow;
   active: { slug: string; startedOn: string } | null;
+  /** The active plan's breakfast, lunch and dinner names, for Discover's Today's meals card. */
+  activeMeals?: { week: number; day: number; slot: 'breakfast' | 'lunch' | 'dinner'; label: string }[];
 };
 const GOALS: Record<string, string> = {
   'lose-fat': 'lose fat', 'eat-healthier': 'eat healthier',
@@ -58,4 +60,22 @@ export function activeMealToday(data: MealDiscoverData, today: string) {
   const position = planToday(data.active.startedOn, today, plan.weeks);
   const dinner = plan.dinners.find(d => d.week === position.week && d.day === position.day)?.label ?? '';
   return { plan, ...position, dinner };
+}
+/** Today's breakfast, lunch and dinner on the active plan; a slot the plan leaves empty is left out. */
+export function activeMealsToday(data: MealDiscoverData, today: string) {
+  const active = activeMealToday(data, today);
+  if (!active) return null;
+  const meals = (['breakfast', 'lunch', 'dinner'] as const).flatMap(slot => {
+    const hit = (data.activeMeals ?? []).find(m => m.slot === slot && m.week === active.week && m.day === active.day);
+    return hit ? [{ slot, title: slot.charAt(0).toUpperCase() + slot.slice(1), label: hit.label }] : [];
+  });
+  return { plan: active.plan, week: active.week, day: active.day, meals };
+}
+export const MEAL_GOAL_CHIPS = [
+  { key: 'lose-fat', label: 'Lose fat' }, { key: 'build-muscle', label: 'Build muscle' },
+  { key: 'eat-healthier', label: 'Eat healthier' }, { key: 'fuel-training', label: 'Fuel training' },
+] as const;
+/** Goal chips that at least one visible plan carries, in a fixed order. */
+export function mealGoalChips(plans: readonly Pick<MealPlan, 'goals'>[]) {
+  return MEAL_GOAL_CHIPS.filter(c => plans.some(p => p.goals.includes(c.key)));
 }
