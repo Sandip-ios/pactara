@@ -35,7 +35,7 @@ describe("carry-over on joining a crew", () => {
   it("the streak number does not reset", () => {
     const solo = ["2026-12-07", "2026-12-08", "2026-12-09"];
     const crew = new Set(["2026-12-10"]);
-    expect(currentStreak(withCarriedOver(crew, solo, "2026-12-10"), "2026-12-10")).toBe(4);
+    expect(currentStreak(new Set([...crew, ...solo]), withCarriedOver(crew, solo, "2026-12-10"), "2026-12-10")).toBe(4);
   });
   it("members with no solo check-ins are unchanged", () => {
     const crew = new Set(["2026-12-09", "2026-12-10"]);

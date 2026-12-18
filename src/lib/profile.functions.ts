@@ -99,8 +99,8 @@ export const getProfileOverview = createServerFn({ method: "GET" })
     // Distinct days: later same-day check-ins never add to the total.
     const dates = [...new Set((checkIns ?? []).map((c: { checkin_date: string }) => c.checkin_date))];
     const set = new Set<string>([...dates, ...frozenDates]);
-    const current = currentStreak(set, today);
-    const best = bestStreak(set);
+    const current = currentStreak(new Set(dates), frozenDates, today);
+    const best = bestStreak(dates, frozenDates);
     const past7 = pastDays(set, today, 7);
     const past90 = pastDays(set, today, 90);
 

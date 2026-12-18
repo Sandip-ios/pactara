@@ -829,9 +829,12 @@ export const getGroupMemberStreaks = createServerFn({ method: "GET" })
     ]);
 
     const daysByUser = new Map<string, Set<string>>();
-    for (const id of memberIds) daysByUser.set(id, new Set());
+    // Real check-in days, kept apart: rest and freeze days alone never make a streak.
+    const checkInsByUser = new Map<string, Set<string>>();
+    for (const id of memberIds) { daysByUser.set(id, new Set()); checkInsByUser.set(id, new Set()); }
     for (const r of ciRes.data ?? []) {
       daysByUser.get(r.user_id as string)?.add(r.checkin_date as string);
+      checkInsByUser.get(r.user_id as string)?.add(r.checkin_date as string);
     }
     for (const r of freezeRes.data ?? []) {
       daysByUser.get(r.user_id as string)?.add(r.freeze_date as string);
@@ -858,8 +861,8 @@ export const getGroupMemberStreaks = createServerFn({ method: "GET" })
           isYou: id === userId,
           personalGoal: goalByUser.get(id) ?? null,
           // Each member's streak runs on their own local calendar.
-          streak: currentStreak(daysByUser.get(id) ?? new Set(), localDateIn(prof?.tz ?? tz)),
-          longestStreak: bestStreak(daysByUser.get(id) ?? new Set()),
+          streak: currentStreak(checkInsByUser.get(id) ?? new Set(), daysByUser.get(id) ?? [], localDateIn(prof?.tz ?? tz)),
+          longestStreak: bestStreak(checkInsByUser.get(id) ?? [], daysByUser.get(id) ?? []),
         };
       }),
     );

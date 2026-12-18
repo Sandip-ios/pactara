@@ -39,7 +39,7 @@ describe("streak bug: badge, card and share card use one number", () => {
   const kept = new Set(["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-22"]);
 
   it("the current streak is Day 1", () => {
-    expect(currentStreak(kept, "2026-11-22")).toBe(1);
+    expect(currentStreak(new Set(["2026-11-16", "2026-11-18", "2026-11-22"]), kept, "2026-11-22")).toBe(1);
   });
 
   it("a Day 1 check-in no longer unlocks the 3-day spark (old rule used the Nov 16–19 run)", () => {

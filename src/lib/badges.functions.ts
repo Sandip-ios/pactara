@@ -1,35 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { bestStreak } from "./streak-rules";
 import { BADGE_MILESTONES, announcedMilestone, milestonesReached } from "./badges";
-
-function bestStreakFromDates(dates: string[]): number {
-  if (dates.length === 0) return 0;
-  const set = new Set(dates);
-  const sorted = [...set].sort();
-  let best = 0;
-  let run = 0;
-  let prev: Date | null = null;
-  for (const s of sorted) {
-    const d = new Date(s + "T00:00:00Z");
-    if (prev) {
-      const diff = Math.round((d.getTime() - prev.getTime()) / 86400000);
-      run = diff === 1 ? run + 1 : 1;
-    } else {
-      run = 1;
-    }
-    if (run > best) best = run;
-    prev = d;
-  }
-  return best;
-}
 
 /** Days kept in this group (check-ins plus rest/freeze rows), as local dates. */
 export async function keptDaysInGroup(
   supabase: SupabaseClient,
   userId: string,
   groupId: string,
-): Promise<{ checkIns: Set<string>; covered: Set<string>; kept: Set<string> }> {
+): Promise<{ checkIns: Set<string>; covered: Set<string>; real: Set<string>; kept: Set<string> }> {
   const [{ data: rows }, { data: freezeRows }] = await Promise.all([
     supabase.from("check_ins").select("checkin_date").eq("user_id", userId).eq("group_id", groupId),
     // Rest and freeze rows keep a streak alive, exactly as on Home and the profile.
@@ -42,7 +22,8 @@ export async function keptDaysInGroup(
   const { withCarriedOver } = await import("./personal-streak");
   const solo = await soloCheckInDates(supabase, userId);
   const today = [...checkIns].sort().at(-1) ?? new Date().toISOString().slice(0, 10);
-  return { checkIns, covered, kept: withCarriedOver(new Set([...checkIns, ...covered]), solo, today) };
+  // `real` = days with a real check-in (crew or carried-over personal); only those can start a streak.
+  return { checkIns, covered, real: new Set([...checkIns, ...solo]), kept: withCarriedOver(new Set([...checkIns, ...covered]), solo, today) };
 }
 
 /**
@@ -58,8 +39,8 @@ export async function awardBadgesForUser(
 ): Promise<number[]> {
   let reached = opts.streak;
   if (reached == null) {
-    const { kept } = await keptDaysInGroup(supabase, userId, groupId);
-    reached = bestStreakFromDates([...kept]);
+    const { real, kept } = await keptDaysInGroup(supabase, userId, groupId);
+    reached = bestStreak(real, kept);
   }
 
   const { data: existing } = await supabase

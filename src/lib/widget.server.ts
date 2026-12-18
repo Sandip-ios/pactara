@@ -151,7 +151,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       const uid = r.user_id as string;
       const tz = (byId.get(uid)?.timezone as string | null) || timezone;
       const k = key(group.id, uid);
-      return { joinedOn: localDateIn(tz, new Date(r.joined_at as string)), kept: new Set([...(checks.get(k) ?? []), ...(covers.get(k) ?? [])]) };
+      return { joinedOn: localDateIn(tz, new Date(r.joined_at as string)), checkIns: new Set(checks.get(k) ?? []), kept: new Set([...(checks.get(k) ?? []), ...(covers.get(k) ?? [])]) };
     }), today, LOOKBACK_DAYS);
     return {
       id: group.id,
@@ -169,6 +169,8 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   const { data: soloRows } = await admin.from("check_ins").select("checkin_date").eq("user_id", userId).is("group_id", null).limit(5000);
   const soloDates = ((soloRows ?? []) as { checkin_date: string }[]).map((r) => r.checkin_date);
   const keptForStreak = crew ? withCarriedOver(mineIn(crew.id), soloDates, today) : personalKeptDays(soloDates, today);
+  // Only real check-ins (this crew's or carried-over personal ones) can start a streak.
+  const realForStreak = new Set<string>([...(crew ? checks.get(key(crew.id, userId)) ?? [] : []), ...soloDates]);
   const allMine = new Set<string>();
   for (const id of activeIds) for (const d of checks.get(key(id, userId)) ?? []) allMine.add(d);
   if (!crew) for (const d of soloDates) allMine.add(d);
@@ -258,8 +260,8 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
     endedCrew: ended[0] ? { name: ended[0].group.name } : null,
     checkedInToday,
     checkedInAt: todayTimes[0] ?? null,
-    streak: currentStreak(keptForStreak, today),
-    bestStreak: bestStreak(keptForStreak),
+    streak: currentStreak(realForStreak, keptForStreak, today),
+    bestStreak: bestStreak(realForStreak, keptForStreak),
     everCheckedIn: (myAllRes.data ?? []).length > 0,
     workoutDoneNotCheckedIn,
     plan,

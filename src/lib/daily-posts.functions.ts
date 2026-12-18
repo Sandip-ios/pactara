@@ -415,8 +415,8 @@ export const recordCheckIn = createServerFn({ method: "POST" })
         // Badges follow the streak the member is on now (same number as the
         // celebration and share cards), never an older run.
         const { awardBadgesForUser, keptDaysInGroup } = await import("./badges.functions");
-        const { kept } = await keptDaysInGroup(supabase as SupabaseClient, userId, groupId);
-        const streak = Math.max(1, currentStreak(kept, today));
+        const { real, kept } = await keptDaysInGroup(supabase as SupabaseClient, userId, groupId);
+        const streak = Math.max(1, currentStreak(real, kept, today));
         streakByGroup[groupId] = streak;
         const earned = await awardBadgesForUser(supabase as SupabaseClient, userId, groupId, { streak });
         badgesByGroup[groupId] = earned;
@@ -1130,7 +1130,7 @@ export const getGroupFeed = createServerFn({ method: "GET" })
         covered: coveredByUser.get(r.user_id) ?? new Set<string>(),
       };
     });
-    const streakInputs = crew.map((m) => ({ joinedOn: m.joinedOn, kept: new Set([...m.checkIns, ...m.covered]) }));
+    const streakInputs = crew.map((m) => ({ joinedOn: m.joinedOn, checkIns: m.checkIns, kept: new Set([...m.checkIns, ...m.covered]) }));
     // Every day of the page, so quiet days (only rests or misses) still get a row.
     const dayDates: string[] = [];
     for (let d = windowEnd; d >= windowStart; d = addDaysIso(d, -1)) dayDates.push(d);
@@ -1576,7 +1576,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
     const checkInDays = new Set<string>((recent ?? []).map((r: any) => r.checkin_date as string));
     const coveredDays = new Set<string>((frozen ?? []).map((r: any) => r.freeze_date as string));
     // Same rule as Home, the profile and the badge award (src/lib/streak-rules.ts).
-    const streak = Math.max(1, currentStreak(new Set([...checkInDays, ...coveredDays]), today));
+    const streak = Math.max(1, currentStreak(checkInDays, coveredDays, today));
 
     const workout = celebrationWorkout(sessionRow as { title?: string | null; summary?: unknown } | null);
 

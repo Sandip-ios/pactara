@@ -170,8 +170,8 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const frozenDates = (freezeRows ?? []).map((f: { freeze_date: string }) => f.freeze_date);
 
     const keptDays = new Set<string>([...dates, ...frozenDates]);
-    const current = currentStreak(keptDays, today);
-    const best = bestStreak(keptDays);
+    const current = currentStreak(new Set(dates), frozenDates, today);
+    const best = bestStreak(dates, frozenDates);
 
     // Media grid (newest first)
     const mediaRows = rows.filter((r) => !!r.photo_url).slice(0, 120);

@@ -103,28 +103,58 @@ export function closeDay(input: {
   return "missed";
 }
 
-/** Consecutive kept days ending today (or yesterday, while today is still open). */
-export function currentStreak(kept: Set<string>, today: string): number {
+/**
+ * Streak rule shared by every screen and job: rest days and streak freezes
+ * keep an existing streak alive, but never start one or make one up alone.
+ * A run of consecutive kept days counts only when it holds at least one real
+ * check-in; it then counts every day in the run, rest and freeze days included.
+ *
+ * `checkIns` = real check-in days. `covered` = days that only keep a run alive
+ * (rest rows, freeze rows, carried-over personal rest days); it may repeat
+ * check-in days. Always pass them separately, never one merged set.
+ */
+export function currentStreak(checkIns: ReadonlySet<string>, covered: Iterable<string>, today: string): number {
+  const kept = new Set<string>(checkIns);
+  for (const d of covered) kept.add(d);
   let cursor = kept.has(today) ? today : addDaysIso(today, -1);
   let streak = 0;
+  let real = false;
   while (kept.has(cursor)) {
     streak += 1;
+    if (checkIns.has(cursor)) real = true;
     cursor = addDaysIso(cursor, -1);
   }
-  return streak;
+  return real ? streak : 0;
 }
 
-export function bestStreak(kept: Iterable<string>): number {
-  const sorted = [...new Set(kept)].sort();
-  let best = 0;
-  let run = 0;
+/** Longest run that holds a real check-in (same rule as `currentStreak`), with its first and last day. */
+export function bestStreakRun(
+  checkIns: Iterable<string>,
+  covered: Iterable<string>,
+): { count: number; start: string | null; end: string | null } {
+  const real = new Set(checkIns);
+  const sorted = [...new Set([...real, ...covered])].sort();
+  let best: { count: number; start: string | null; end: string | null } = { count: 0, start: null, end: null };
+  let start: string | null = null;
   let prev: string | null = null;
+  let run = 0;
+  let hasReal = false;
   for (const s of sorted) {
-    run = prev && addDaysIso(prev, 1) === s ? run + 1 : 1;
-    if (run > best) best = run;
+    if (prev && addDaysIso(prev, 1) === s) run += 1;
+    else {
+      start = s;
+      run = 1;
+      hasReal = false;
+    }
+    if (real.has(s)) hasReal = true;
+    if (hasReal && run > best.count) best = { count: run, start, end: s };
     prev = s;
   }
   return best;
+}
+
+export function bestStreak(checkIns: Iterable<string>, covered: Iterable<string>): number {
+  return bestStreakRun(checkIns, covered).count;
 }
 
 /** Last `n` local days ending today, oldest first, with kept flags. */
@@ -152,11 +182,13 @@ export function weekCounts(checkInDates: Iterable<string>, today: string) {
 
 /**
  * Group streak: consecutive days where every member who had joined by that
- * day either checked in or had a rest/freeze row. Each member's `kept` set and
- * `joinedOn` are in that member's own timezone.
+ * day either checked in or had a rest/freeze row. Each member's `kept` set
+ * (check-ins plus rest/freeze days), `checkIns` and `joinedOn` are in that
+ * member's own timezone. Like a member's streak, the run counts only when
+ * someone really checked in during it.
  */
 export function groupStreak(
-  members: { joinedOn: string; kept: Set<string> }[],
+  members: { joinedOn: string; kept: ReadonlySet<string>; checkIns: ReadonlySet<string> }[],
   today: string,
   maxDays = 365,
 ): number {
@@ -166,11 +198,13 @@ export function groupStreak(
   };
   let cursor = everyone(today) ? today : addDaysIso(today, -1);
   let streak = 0;
+  let real = false;
   while (streak < maxDays && everyone(cursor)) {
     streak += 1;
+    if (!real && members.some((m) => m.joinedOn <= cursor && m.checkIns.has(cursor))) real = true;
     cursor = addDaysIso(cursor, -1);
   }
-  return streak;
+  return real ? streak : 0;
 }
 
 /**

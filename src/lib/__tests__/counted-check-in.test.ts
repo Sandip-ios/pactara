@@ -14,8 +14,8 @@ describe('first check-in of the day counts', () => {
   it('no check-ins left means nothing counts', () => expect(countedCheckInId([])).toBeNull());
   it('totals count days, not posts', () => expect(distinctDays(['2026-11-26', '2026-11-27', '2026-11-27'])).toBe(2));
   it('a second same-day row leaves the streak alone', () => {
-    expect(currentStreak(new Set(['2026-11-26', '2026-11-27']), '2026-11-27')).toBe(2);
-    expect(currentStreak(new Set(['2026-11-26', '2026-11-27', '2026-11-27']), '2026-11-27')).toBe(2);
+    expect(currentStreak(new Set(['2026-11-26', '2026-11-27']), [], '2026-11-27')).toBe(2);
+    expect(currentStreak(new Set(['2026-11-26', '2026-11-27', '2026-11-27']), [], '2026-11-27')).toBe(2);
   });
   it('a second same-day row leaves Day N and the week count alone', () => {
     const rows = ['2026-11-25', '2026-11-27', '2026-11-27'];

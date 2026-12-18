@@ -292,7 +292,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
           status,
           committedAt: post?.ritualAt ?? null,
           commitmentText: post?.ritualText ?? null,
-          streak: currentStreak(days, memberToday(uid)),
+          streak: currentStreak(checkInsByKey.get(`${gid}:${uid}`) ?? new Set<string>(), days, memberToday(uid)),
           workoutStartedAt: workout?.startedAt ?? null,
           workoutSessionId: workout?.id ?? null,
           resting,
@@ -311,6 +311,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
           return {
             joinedOn: localDateIn(profileById.get(uid)?.tz ?? tz, new Date(m.joined_at as string)),
             kept: byUser.get(uid) ?? new Set<string>(),
+            checkIns: checkInsByKey.get(`${gid}:${uid}`) ?? new Set<string>(),
           };
         }),
         today,

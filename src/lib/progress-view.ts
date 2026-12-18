@@ -7,7 +7,7 @@ export type ProgressCrew = { dates: string[]; covered: string[] };
 
 /** Same streak as the profile header: the best current run across crews. */
 export function progressStreak(crews: ProgressCrew[], today: string): number {
-  return Math.max(0, ...crews.map(c => currentStreak(new Set([...c.dates, ...c.covered]), today)));
+  return Math.max(0, ...crews.map(c => currentStreak(new Set(c.dates), c.covered, today)));
 }
 
 /** All-time check-ins, counting a check-in copied into several crews once. */

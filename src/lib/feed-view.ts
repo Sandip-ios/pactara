@@ -54,10 +54,9 @@ export function cheerSentence(reactors: Reactor[], ownPost: boolean): string {
  * post's local date (check-ins plus rest and freeze rows).
  */
 export function feedDayNumber(checkIns: Iterable<string>, covered: Iterable<string>, postDate: string): number {
-  const kept = new Set<string>();
-  for (const d of checkIns) if (d <= postDate) kept.add(d);
-  for (const d of covered) if (d <= postDate) kept.add(d);
-  return currentStreak(kept, postDate);
+  const real = new Set<string>();
+  for (const d of checkIns) if (d <= postDate) real.add(d);
+  return currentStreak(real, [...covered].filter((d) => d <= postDate), postDate);
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

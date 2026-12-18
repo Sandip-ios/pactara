@@ -36,7 +36,8 @@ export function personalKeptDays(checkInDates: Iterable<string>, today: string):
 }
 
 export function personalStreak(checkInDates: Iterable<string>, today: string): number {
-  return currentStreak(personalKeptDays(checkInDates, today), today);
+  const checks = new Set(checkInDates);
+  return currentStreak(checks, personalKeptDays(checks, today), today);
 }
 
 /** Mon–Sun row on the solo celebration, with the member's today flagged. */

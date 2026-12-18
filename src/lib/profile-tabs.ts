@@ -1,5 +1,5 @@
 import { BADGE_META, BADGE_MILESTONES } from './badges';
-import { addDaysIso, weekStartIso, weeksOnGoal } from './streak-rules';
+import { addDaysIso, bestStreakRun, weekStartIso, weeksOnGoal } from './streak-rules';
 
 export function shortDate(date: string) {
   return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -25,16 +25,10 @@ export function freezeHint(n: number) {
   return n === 1 ? 'Missed a day? Use your 1 freeze to keep your streak.' : `Missed a day? Use one of your ${n} freezes to keep your streak.`;
 }
 export type ProfileStatsInput = { joinedOn: string; today: string; checkIns: string[]; covered: string[]; target: number };
-export function bestStreakRange(kept: Iterable<string>) {
-  let start: string | null = null, end: string | null = null, bestStart: string | null = null, bestEnd: string | null = null;
-  let run = 0, best = 0;
-  for (const date of [...new Set(kept)].sort()) {
-    if (end && addDaysIso(end, 1) === date) run++;
-    else { start = date; run = 1; }
-    end = date;
-    if (run > best) { best = run; bestStart = start; bestEnd = date; }
-  }
-  return { count: best, start: bestStart, end: bestEnd, text: bestStart && bestEnd ? `${shortDate(bestStart)} to ${shortDate(bestEnd)}` : 'No streak yet' };
+/** Best run and its dates; a run of only rest/freeze days is not a streak (streak-rules). */
+export function bestStreakRange(checkIns: Iterable<string>, covered: Iterable<string> = []) {
+  const { count, start, end } = bestStreakRun(checkIns, covered);
+  return { count, start, end, text: start && end ? `${shortDate(start)} to ${shortDate(end)}` : 'No streak yet' };
 }
 export function weeklyGoalInsight(hit: number, completed: number, missedMondays: string[]) {
   if (completed === 0) return 'No full week yet';
@@ -86,6 +80,6 @@ export function profileStats(input: ProfileStatsInput) {
   if (!bars.length) bars.push({ monday: currentMonday, count: countWeek(currentMonday), current: true, height: countWeek(currentMonday) / 7 * 100, label: 'Now' });
   return { columns, months, title: joinMonday < capMonday ? 'Last 13 weeks' : 'Showing up', checked: checkedCount, days: dayCount,
     totalCheckIns: checks.length, bars, goal, goalText: weeklyGoalInsight(goal.hit, goal.completed, missedMondays),
-    thisWeek: countWeek(currentMonday), lastWeek: countWeek(addDaysIso(currentMonday, -7)), best: bestStreakRange([...checked, ...covered]), target };
+    thisWeek: countWeek(currentMonday), lastWeek: countWeek(addDaysIso(currentMonday, -7)), best: bestStreakRange(checked, covered), target };
 }
 export type ProfileStats = ReturnType<typeof profileStats>;

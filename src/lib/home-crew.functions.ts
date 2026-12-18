@@ -261,7 +261,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         today: memberToday,
         coverKinds: coverKinds.get(uid) ?? [],
         weekLabel: weekDotsLabel(week.workouts, week.restDays, week.missedDays),
-        streak: currentStreak(kept, memberToday),
+        streak: currentStreak(new Set([...ci, ...(soloByUser.get(uid) ?? [])]), kept, memberToday),
         nudgedToday: nudged.has(uid),
         nudgeAllowed: !groupIsPublic && !blocked.has(uid),
       };
@@ -276,6 +276,7 @@ export const getHomeCrew = createServerFn({ method: "GET" })
         return {
           joinedOn: localDateIn(profiles.get(uid)?.tz ?? viewerTz, new Date(m.joined_at as string)),
           kept: new Set([...(checkIns.get(uid) ?? []), ...(covered.get(uid) ?? [])]),
+          checkIns: checkIns.get(uid) ?? new Set<string>(),
         };
       }),
       today,

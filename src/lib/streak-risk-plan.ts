@@ -55,7 +55,7 @@ export function groupsNeedingCheckIn(
 }
 
 function streakIn(g: RiskGroupInput, today: string): number {
-  return currentStreak(new Set<string>([...g.checkIns, ...g.rests, ...g.freezes]), today);
+  return currentStreak(g.checkIns, [...g.rests, ...g.freezes], today);
 }
 
 export function atRiskGroups(timezone: string, groups: RiskGroupInput[], now: Date = new Date()): AtRiskGroup[] {

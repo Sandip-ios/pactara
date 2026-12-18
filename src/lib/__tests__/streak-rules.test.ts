@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  bestStreak,
+  bestStreakRun,
   closeDay,
   currentStreak,
   groupStreak,
@@ -97,34 +99,72 @@ describe("current streak uses the member's local date", () => {
     // Fri Nov 20, 8 PM in Chicago = Sat Nov 21 02:00 UTC. Checked in Tue–Thu, not yet today.
     const kept = new Set(["2026-11-17", "2026-11-18", "2026-11-19"]);
     const evening = new Date("2026-11-21T02:00:00Z");
-    expect(currentStreak(kept, localWeek("America/Chicago", evening).today)).toBe(3);
+    expect(currentStreak(kept, [], localWeek("America/Chicago", evening).today)).toBe(3);
     // The old UTC-date logic looked at Nov 21 / Nov 20 and found nothing.
-    expect(currentStreak(kept, evening.toISOString().slice(0, 10))).toBe(0);
+    expect(currentStreak(kept, [], evening.toISOString().slice(0, 10))).toBe(0);
   });
 
   it("counts rest days and freezes as kept", () => {
-    const kept = new Set(["2026-11-18", "2026-11-19", "2026-11-20"]); // check-in, rest, freeze
-    expect(currentStreak(kept, "2026-11-20")).toBe(3);
+    // check-in, rest, freeze
+    expect(currentStreak(new Set(["2026-11-18"]), ["2026-11-19", "2026-11-20"], "2026-11-20")).toBe(3);
+  });
+});
+
+describe("rest days and freezes never start a streak", () => {
+  it("a rest day only is 0", () => {
+    // Joined at 12:51 am, never checked in, the nightly job wrote a rest day.
+    expect(currentStreak(new Set(), ["2026-12-16"], "2026-12-17")).toBe(0);
+    expect(currentStreak(new Set(), ["2026-12-17"], "2026-12-17")).toBe(0);
+    expect(bestStreak([], ["2026-12-16"])).toBe(0);
+  });
+
+  it("a check-in then a rest day is 2", () => {
+    expect(currentStreak(new Set(["2026-12-16"]), ["2026-12-17"], "2026-12-17")).toBe(2);
+    expect(bestStreak(["2026-12-16"], ["2026-12-17"])).toBe(2);
+  });
+
+  it("a rest day then a check-in today is 2", () => {
+    expect(currentStreak(new Set(["2026-12-17"]), ["2026-12-16"], "2026-12-17")).toBe(2);
+    expect(bestStreak(["2026-12-17"], ["2026-12-16"])).toBe(2);
+  });
+
+  it("freezes only across several days is 0", () => {
+    const freezes = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"];
+    expect(currentStreak(new Set(), freezes, "2026-12-17")).toBe(0);
+    expect(bestStreak([], freezes)).toBe(0);
+  });
+
+  it("an older check-in does not rescue a later run of rest days", () => {
+    // Check-in Dec 10, gap, then rest days only.
+    expect(currentStreak(new Set(["2026-12-10"]), ["2026-12-16", "2026-12-17"], "2026-12-17")).toBe(0);
+    expect(bestStreakRun(["2026-12-10"], ["2026-12-14", "2026-12-15", "2026-12-16"])).toEqual({ count: 1, start: "2026-12-10", end: "2026-12-10" });
+  });
+
+  it("a crew where everyone only rested has no crew streak", () => {
+    const rested = { joinedOn: "2026-12-15", kept: new Set(["2026-12-16", "2026-12-17"]), checkIns: new Set<string>() };
+    expect(groupStreak([rested, { ...rested }], "2026-12-17")).toBe(0);
+    const active = { joinedOn: "2026-12-15", kept: new Set(["2026-12-16", "2026-12-17"]), checkIns: new Set(["2026-12-16"]) };
+    expect(groupStreak([rested, active], "2026-12-17")).toBe(2);
   });
 });
 
 describe("group streak with mixed rest days", () => {
   it("counts days where every joined member checked in or rested", () => {
-    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
+    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) , checkIns: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
     // Ben rested on the 18th (still kept), checked in on the others.
-    const ben = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
+    const ben = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) , checkIns: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
     expect(groupStreak([ana, ben], "2026-11-20")).toBe(4);
   });
 
   it("breaks on a day one member neither checked in nor rested", () => {
-    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
-    const ben = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-19", "2026-11-20"]) };
+    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) , checkIns: new Set(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) };
+    const ben = { joinedOn: "2026-11-01", kept: new Set(["2026-11-17", "2026-11-19", "2026-11-20"]) , checkIns: new Set(["2026-11-17", "2026-11-19", "2026-11-20"]) };
     expect(groupStreak([ana, ben], "2026-11-20")).toBe(2);
   });
 
   it("ignores members on days before they joined", () => {
-    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-18", "2026-11-19", "2026-11-20"]) };
-    const newcomer = { joinedOn: "2026-11-20", kept: new Set(["2026-11-20"]) };
+    const ana = { joinedOn: "2026-11-01", kept: new Set(["2026-11-18", "2026-11-19", "2026-11-20"]) , checkIns: new Set(["2026-11-18", "2026-11-19", "2026-11-20"]) };
+    const newcomer = { joinedOn: "2026-11-20", kept: new Set(["2026-11-20"]) , checkIns: new Set(["2026-11-20"]) };
     expect(groupStreak([ana, newcomer], "2026-11-20")).toBe(3);
   });
 });

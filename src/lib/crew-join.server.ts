@@ -81,7 +81,7 @@ export async function discoveryCrews(db: DB, viewerId: string, mode: "find" | "p
   return publicFirst(visible.map(g => ({ ...g, isPublic: g.is_public }))).map(g => {
     const members = roster.filter(r => r.group_id === g.id);
     const requested = pending.find(r => r.group_id === g.id);
-    const streakMembers = members.map(m => ({ joinedOn: localDateIn(byId.get(m.user_id)?.timezone ?? "UTC", new Date(m.joined_at)), kept: new Set([...checks.filter(c => c.group_id === g.id && c.user_id === m.user_id).map(c => c.checkin_date), ...freezes.filter(f => f.group_id === g.id && f.user_id === m.user_id).map(f => f.freeze_date)]) }));
+    const streakMembers = members.map(m => { const checkIns = new Set(checks.filter(c => c.group_id === g.id && c.user_id === m.user_id).map(c => c.checkin_date)); return { joinedOn: localDateIn(byId.get(m.user_id)?.timezone ?? "UTC", new Date(m.joined_at)), checkIns, kept: new Set([...checkIns, ...freezes.filter(f => f.group_id === g.id && f.user_id === m.user_id).map(f => f.freeze_date)]) }; });
     return { ...(mode === "signup" ? { emoji: g.emoji, createdAt: g.created_at } : {}), lastDay: pactLastDay(g.start_date ?? localDateIn(viewer.data?.timezone ?? "UTC", new Date(g.created_at)), g.duration_days ?? 30), recentCheckIns: recentCrewCheckIns(checks, g.id), id: g.id, coverUrl: coverById.get(g.id) ?? null, name: g.name, about: g.about, memberCount: members.length, limit: crewMemberLimit(g.is_public), isPublic: g.is_public, checkInsThisWeek: recentCrewCheckIns(checks, g.id), daysPerWeek: weeklyTarget(g), crewStreak: g.is_public ? 0 : groupStreak(streakMembers, today), ownerFirstName: first(g.owner_id), members: members.sort((a,b) => Number(b.user_id === g.owner_id) - Number(a.user_id === g.owner_id)).slice(0,4).map(m => ({ firstName: first(m.user_id), avatarUrl: avatar(m.user_id), isOwner: m.user_id === g.owner_id })), requestId: requested?.id ?? null, requested: Boolean(requested), isMember: mine.has(g.id) };
   });
 }
@@ -93,5 +93,5 @@ export async function requesterProfiles(db: DB, ids: string[]) {
     all(db.from("streak_freezes_used").select("user_id,freeze_date").in("user_id", ids)),
   ]);
   const signed = await signAvatarThumbs(db, (profiles ?? []).map(p => p.avatar_url), 128);
-  return new Map((profiles ?? []).map(p => [p.id, { name: p.name, avatarUrl: p.avatar_url ? (signed.get(p.avatar_url) ?? null)?.replace(process.env["SUPABASE_URL"] ?? "", import.meta.env.VITE_SUPABASE_URL) ?? null : null, streak: currentStreak(new Set([...checks.filter(c => c.user_id === p.id).map(c => c.checkin_date), ...freezes.filter(f => f.user_id === p.id).map(f => f.freeze_date)]), localDateIn(p.timezone ?? "UTC")) }]));
+  return new Map((profiles ?? []).map(p => [p.id, { name: p.name, avatarUrl: p.avatar_url ? (signed.get(p.avatar_url) ?? null)?.replace(process.env["SUPABASE_URL"] ?? "", import.meta.env.VITE_SUPABASE_URL) ?? null : null, streak: currentStreak(new Set(checks.filter(c => c.user_id === p.id).map(c => c.checkin_date)), freezes.filter(f => f.user_id === p.id).map(f => f.freeze_date), localDateIn(p.timezone ?? "UTC")) }]));
 }

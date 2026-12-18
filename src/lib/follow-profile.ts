@@ -11,7 +11,7 @@ export type FollowActivity = {
 export function followProfileStats(activity: FollowActivity, now = new Date()) {
   const today = localDateIn(activity.timezone || 'UTC', now);
   return {
-    current_streak: Math.max(0, ...activity.crews.map(crew => currentStreak(new Set([...crew.dates, ...crew.freezes]), today))),
+    current_streak: Math.max(0, ...activity.crews.map(crew => currentStreak(new Set(crew.dates), crew.freezes, today))),
     badge_count: activity.badge_count,
   };
 }
