@@ -289,7 +289,9 @@ published:
 17. **New post from Recents.** New post → tap a photo and a video in Recents:
     both load into the preview and post. (Build 1.6 also ships the updated
     `native-plugins/pactara-photo-library`, whose new `readFile` hands the
-    picked file to the app in pieces. On 1.5 and older a Recents tap opens the
+    picked file to the app in pieces. Videos export as H.264 MP4 with the
+    1920x1080 preset and network-use optimization, avoiding a much slower
+    full-quality 4K re-encode. On 1.5 and older a Recents tap opens the
     Library picker instead, and Camera uses the phone's own camera.)
 18. **Native camera clip.** Check in with the native camera: the recorded clip
     (with a filter) loads on the notes screen and posts. (The clip reaches the

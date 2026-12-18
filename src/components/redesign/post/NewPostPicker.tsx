@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Camera, ChevronDown, Image, Images, Layers, Play, X, Zap } from "lucide-react";
+import { Camera, ChevronDown, Image, Images, Layers, LoaderCircle, Play, X, Zap } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { formatClock, MAX_POST_ITEMS, selectionNumber, toggleSelection } from "@/lib/post-composer";
 import { addFiles, defaultEdit, getDraft, setDraft, usePostDraft } from "@/lib/post-draft";
 import { capturePostMedia, loadPostRecents, openPostPhotoSettings, postMediaCapabilities, postPickerPlan, readPostAsset, showLibraryFallback } from "@/lib/post-native-media";
 import type { LibraryAsset, LibraryPermission } from "@/lib/post-native-media";
+import {
+  RECENT_LOAD_TIMEOUT_MS,
+  beginRecentLoad,
+  clearRecentLoads,
+  finishRecentLoad,
+  initialRecentLoads,
+  insertRecentByTapOrder,
+  keepLatestRecentLoad,
+  latestRecentLoad,
+  recentLoadError,
+  recentLoadIsCurrent,
+  recentLoadingLabel,
+  recentPickerCanContinue,
+  type RecentLoadState,
+} from "@/lib/post-recents-loading";
 import { Button } from "@/components/ui/button";
 import { newToast } from "../new-toast";
 import { PostTopBar, TextAction, PURPLE, INK, MUTED } from "./PostBits";
@@ -30,13 +45,23 @@ export function NewPostPicker() {
   const [permission, setPermission] = useState<LibraryPermission | null>(null);
   const [hasLibrary, setHasLibrary] = useState(false);
   const [libraryFailed, setLibraryFailed] = useState(false);
-  const [loadingAsset, setLoadingAsset] = useState(false);
+  const [recentLoads, setRecentLoads] = useState<RecentLoadState>(initialRecentLoads);
+  const recentLoadsRef = useRef(recentLoads);
+  const recentOrders = useRef(new Map<string, number>());
+  const previewOrder = useRef<number | null>(null);
+  const multiRef = useRef(multi);
+  const interactionRun = useRef(0);
+  const mounted = useRef(true);
   const imported = useRef(nativeImports);
-  const loadRun = useRef(0);
+  const updateRecentLoads = (next: RecentLoadState) => {
+    recentLoadsRef.current = next;
+    if (mounted.current) setRecentLoads(next);
+  };
 
   useEffect(() => {
+    mounted.current = true;
     let cancelled = false;
-    const initialRun = loadRun.current;
+    const initialInteraction = interactionRun.current;
     const plan = postPickerPlan();
     // Builds that cannot read picked files keep the Library tile next to Recents.
     setHasLibrary(postMediaCapabilities().library && plan.autoPick);
@@ -45,11 +70,15 @@ export function NewPostPicker() {
       setPermission(result.permission);
       setRecents(result.assets);
       const first = result.assets[0];
-      if (plan.autoPick && first && !getDraft().selected.length && initialRun === loadRun.current) await pickRecent(first, true);
+      if (plan.autoPick && first && !getDraft().selected.length && initialInteraction === interactionRun.current) await pickRecent(first, true);
     }).catch(() => {
       if (!cancelled) { setLibraryFailed(true); newToast("Couldn't load your photos. Use Library to pick a photo or video."); }
     });
-    return () => { cancelled = true; loadRun.current++; };
+    return () => {
+      cancelled = true;
+      mounted.current = false;
+      recentLoadsRef.current = clearRecentLoads(recentLoadsRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -66,49 +95,96 @@ export function NewPostPicker() {
   };
 
   const pick = (id: string) => {
-    loadRun.current++;
-    setLoadingAsset(false);
+    interactionRun.current++;
+    if (!multiRef.current) {
+      updateRecentLoads(clearRecentLoads(recentLoadsRef.current));
+      previewOrder.current = null;
+    }
     setCurrent(id);
     setDraft((d) => {
-      const selected = multi ? toggleSelection(d.selected, id) : [id];
+      const selected = multiRef.current ? toggleSelection(d.selected, id) : [id];
       const media = d.library.find((m) => m.id === id);
       return { selected, edits: media && !d.edits[id] ? { ...d.edits, [id]: defaultEdit(media) } : d.edits };
     });
   };
 
-  const added = async (files: { blob: Blob; name: string }[], single = false) => {
+  const added = async (
+    files: { blob: Blob; name: string }[],
+    single = false,
+    recent?: { order: number; shouldApply: () => boolean; previewIf: () => boolean },
+  ) => {
     const ids = await addFiles(files, (m) => newToast(m));
+    if (recent && !recent.shouldApply()) return null;
     const first = ids[0];
     if (!first) return null;
+    if (!recent && !multiRef.current) {
+      updateRecentLoads(clearRecentLoads(recentLoadsRef.current));
+      previewOrder.current = null;
+    }
+    if (recent) recentOrders.current.set(first, recent.order);
     setDraft((d) => {
       const lib = d.library;
       const edits = { ...d.edits };
       for (const id of ids) { const m = lib.find((x) => x.id === id); if (m && !edits[id]) edits[id] = defaultEdit(m); }
-      const selected = !single && multi ? [...d.selected, ...ids].slice(0, MAX_POST_ITEMS) : [first];
+      const useMulti = !single && multiRef.current;
+      const selected = useMulti
+        ? recent
+          ? insertRecentByTapOrder(d.selected, first, recent.order, recentOrders.current)
+          : [...d.selected, ...ids].slice(0, MAX_POST_ITEMS)
+        : [first];
       return { selected, edits };
     });
-    if (single) setMulti(false);
-    setCurrent(first);
+    if (single) { multiRef.current = false; setMulti(false); }
+    if (!recent || recent.previewIf()) setCurrent(first);
     return first;
   };
 
   const pickRecent = async (asset: LibraryAsset, single = false) => {
     const existing = imported.current.get(asset.id);
     if (existing && getDraft().library.some((m) => m.id === existing)) { pick(existing); return; }
-    const run = ++loadRun.current;
-    setLoadingAsset(true);
+    interactionRun.current++;
+    const started = beginRecentLoad(recentLoadsRef.current, asset, !single && multiRef.current);
+    const load = started.load;
+    if (!load) return;
+    updateRecentLoads(started.state);
+    previewOrder.current = load.order;
+    const isCurrent = () => mounted.current && recentLoadIsCurrent(recentLoadsRef.current, asset.id, load.run);
+    let timer: number | undefined;
     try {
-      const file = await readPostAsset(asset.id);
-      if (run !== loadRun.current) return;
-      if (!file) { setLibraryFailed(true); return; }
-      const id = await added([file], single);
-      if (id) imported.current.set(asset.id, id);
+      const work = (async () => {
+        const file = await readPostAsset(asset.id);
+        if (!file) throw new Error("Recent asset unavailable");
+        if (!isCurrent()) return;
+        const id = await added([file], single, {
+          order: load.order,
+          shouldApply: isCurrent,
+          previewIf: () => previewOrder.current === load.order,
+        });
+        if (!id) {
+          if (isCurrent()) throw new Error("Recent asset could not be added");
+          return;
+        }
+        if (isCurrent()) imported.current.set(asset.id, id);
+      })();
+      const timeout = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error("Recent asset timed out")), RECENT_LOAD_TIMEOUT_MS);
+      });
+      await Promise.race([work, timeout]);
     } catch {
-      if (run === loadRun.current) {
+      if (isCurrent()) {
         setLibraryFailed(true);
-        newToast("Couldn't load this photo or video. Choose it with Library.");
+        newToast(recentLoadError(asset.kind));
       }
-    } finally { if (run === loadRun.current) setLoadingAsset(false); }
+    } finally {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (mounted.current) {
+        const finished = finishRecentLoad(recentLoadsRef.current, asset.id, load.run);
+        if (finished.finished) updateRecentLoads(finished.state);
+        if (finished.finished && previewOrder.current === load.order) {
+          previewOrder.current = null;
+            }
+      }
+    }
   };
 
   const openLibrary = () => {
@@ -129,14 +205,19 @@ export function NewPostPicker() {
   const cameraFallback = useRef(false);
 
   const toggleMulti = () => {
-    setMulti((m) => {
-      if (m) setDraft((d) => ({ selected: d.selected.slice(-1) }));
-      return !m;
-    });
+    const next = !multiRef.current;
+    multiRef.current = next;
+    setMulti(next);
+    if (!next) {
+      updateRecentLoads(keepLatestRecentLoad(recentLoadsRef.current));
+      setDraft((d) => ({ selected: d.selected.slice(-1) }));
+    }
   };
 
   const preview = draft.library.find((m) => m.id === current) ?? null;
-  const canNext = draft.selected.length > 0 && !loadingAsset;
+  const loadingPreview = latestRecentLoad(recentLoads);
+  const previewKind = loadingPreview?.kind ?? preview?.kind;
+  const canNext = recentPickerCanContinue(draft.selected.length, recentLoads);
   const libraryFallback = showLibraryFallback(hasLibrary, permission, libraryFailed);
   const pickedMultiple = multi && draft.selected.length > 0;
 
@@ -147,8 +228,13 @@ export function NewPostPicker() {
         left={<button type="button" aria-label="Close" onClick={() => navigate({ to: "/home" })} className="flex h-11 w-11 items-center justify-center"><X size={24} /></button>}
         right={<TextAction tone="purple" disabled={!canNext} onClick={() => navigate({ to: "/post/edit" })}>Next</TextAction>}
       />
-      <div className={`relative shrink-0 bg-[var(--new-library-video)] ${preview?.kind === "photo" ? "aspect-[3/4] w-full" : "h-[min(46vh,390px)]"}`}>
-        {preview ? (
+      <div className={`relative shrink-0 bg-[var(--new-library-video)] ${previewKind === "photo" ? "aspect-[3/4] w-full" : "h-[min(46vh,390px)]"}`}>
+        {loadingPreview ? (
+          <div role="status" aria-live="polite" className="flex h-full w-full flex-col items-center justify-center gap-3 text-white">
+            <LoaderCircle size={30} className="animate-spin motion-reduce:animate-none" aria-hidden />
+            <span className="text-[15px] font-bold">{recentLoadingLabel(loadingPreview.kind)}</span>
+          </div>
+        ) : preview ? (
           preview.kind === "video" ? (
             <>
               <video key={preview.id} src={preview.url} muted playsInline autoPlay loop className="h-full w-full object-contain" />
@@ -199,10 +285,14 @@ export function NewPostPicker() {
           {recents.map((asset) => {
             const id = imported.current.get(asset.id);
             const n = id ? selectionNumber(draft.selected, id) : null;
-            return <button key={asset.id} type="button" onClick={() => { if (postPickerPlan().recentTap === "library") openLibrary(); else void pickRecent(asset); }} aria-label={`${asset.kind === "video" ? "Video" : "Photo"}${n ? `, selected ${n}` : ""}`} className="relative aspect-square overflow-hidden bg-[var(--new-control)]">
+            const loading = Boolean(recentLoads.pending[asset.id]);
+            return <button key={asset.id} type="button" aria-busy={loading} onClick={() => { if (postPickerPlan().recentTap === "library") openLibrary(); else void pickRecent(asset); }} aria-label={`${asset.kind === "video" ? "Video" : "Photo"}${loading ? ", loading" : n ? `, selected ${n}` : ""}`} className="relative aspect-square overflow-hidden bg-[var(--new-control)]">
               {asset.thumbnail ? <img src={asset.thumbnail} alt="" className={`h-full w-full ${asset.kind === "video" ? "bg-[var(--new-library-video)] object-contain" : "object-cover"}`} /> : <Images className="mx-auto text-[var(--new-muted)]" aria-hidden />}
               {asset.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[12px] font-bold text-[var(--new-white)]">{formatClock(asset.duration ?? 0)}</span>}
               <span className={`absolute right-1.5 top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-[var(--new-white)] text-[12px] font-extrabold text-[var(--new-white)] ${n ? "bg-[var(--new-purple)]" : "bg-transparent"}`}>{n ?? ""}</span>
+              {loading && <span role="status" aria-label={recentLoadingLabel(asset.kind)} className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.45)" }}>
+                <LoaderCircle size={28} className="animate-spin text-white motion-reduce:animate-none" aria-hidden />
+              </span>}
             </button>;
           })}
           {draft.library.filter((m) => ![...imported.current.values()].includes(m.id)).map((m) => {
@@ -228,7 +318,7 @@ export function NewPostPicker() {
           <button type="button" aria-label="Got it" onClick={dismissNote} className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center"><X size={16} /></button>
         </div>
       )}
-      <input ref={libraryInput} type="file" accept="image/*,video/*" multiple={multi} hidden onChange={(e) => { loadRun.current++; setLoadingAsset(false); const fs = [...(e.target.files ?? [])]; e.target.value = ""; void added(fs.map((f) => ({ blob: f, name: f.name }))); }} />
+      <input ref={libraryInput} type="file" accept="image/*,video/*" multiple={multi} hidden onChange={(e) => { interactionRun.current++; const fs = [...(e.target.files ?? [])]; e.target.value = ""; void added(fs.map((f) => ({ blob: f, name: f.name }))); }} />
       <input ref={cameraInput} type="file" accept="image/*,video/*" capture="environment" hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void added(fs.map((f) => ({ blob: f, name: f.name }))); }} />
     </div>
   );

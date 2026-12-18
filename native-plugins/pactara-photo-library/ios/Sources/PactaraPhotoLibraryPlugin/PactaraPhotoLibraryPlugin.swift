@@ -78,12 +78,15 @@ public class PactaraPhotoLibraryPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePick
             options.isNetworkAccessAllowed = true
             options.deliveryMode = .highQualityFormat
             PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
+                // A 1080p H.264 MP4 avoids a slow full-quality 4K re-encode; network
+                // optimization also makes the exported file ready for progressive playback.
                 guard let avAsset = avAsset,
-                      let export = AVAssetExportSession(asset: avAsset, presetName: AVAssetExportPresetHighestQuality) else { call.reject("Could not read video"); return }
+                      let export = AVAssetExportSession(asset: avAsset, presetName: AVAssetExportPreset1920x1080) else { call.reject("Could not read video"); return }
                 let name = UUID().uuidString + ".mp4"
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
                 export.outputURL = url
                 export.outputFileType = .mp4
+                export.shouldOptimizeForNetworkUse = true
                 export.exportAsynchronously {
                     guard export.status == .completed else { call.reject("Could not export video"); return }
                     call.resolve(["path": url.absoluteString, "name": name, "mimeType": "video/mp4"])
