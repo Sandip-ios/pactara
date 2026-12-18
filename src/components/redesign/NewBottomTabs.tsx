@@ -75,7 +75,7 @@ export function NewBottomTabs() {
             <Plus size={22} color="#FFFFFF" />
           </span>
         </button>
-        <Tab icon={<Users size={23} fill={onCrews ? "currentColor" : "none"} />} label="Crews" active={onCrews} onPointerDown={preload("/crews")} onClick={() => navigate({ to: "/crews" })} />
+        <Tab icon={<Users size={23} />} label="Crews" active={onCrews} onPointerDown={preload("/crews")} onClick={() => navigate({ to: "/crews" })} />
         <button onPointerDown={preload("/profile")} onClick={() => navigate({ to: "/profile" })} aria-label="Profile" aria-current={isProfile ? "page" : undefined} className="new-tabbar-item">
           <span className="new-tabbar-pill" style={{ color: isProfile ? ACTIVE : INACTIVE }}>
             <span className="flex items-center justify-center overflow-hidden rounded-full" style={{ width: 23, height: 23, background: "#E4DAFB", color: "#F8F5FF", boxShadow: isProfile ? `0 0 0 2px ${ACTIVE}` : undefined }}>
