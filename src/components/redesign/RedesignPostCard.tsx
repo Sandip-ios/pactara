@@ -1,4 +1,5 @@
 import { FeedCardActions, useCheckInFirstComment } from "./FeedCardActions";
+import { CheerMedia } from "./CheerFlame";
 import { useFeedSave } from "./use-feed-save";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
@@ -86,6 +87,7 @@ export function RedesignPostCard(props: Props) {
       </header>
 
       {media.length > 0 && (
+        <CheerMedia cheered={cheered} cheer={cheers.toggle}>
         <div className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {media.map((m) => (
             <div key={m.id} className="w-full shrink-0 snap-center">
@@ -99,6 +101,7 @@ export function RedesignPostCard(props: Props) {
             </div>
           ))}
         </div>
+        </CheerMedia>
       )}
 
       {caption && <p className="whitespace-pre-wrap break-words text-[15px]" style={{ padding: "10px 14px 0" }}>{caption}</p>}

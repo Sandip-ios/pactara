@@ -8,6 +8,8 @@ import { SafetyActions } from "@/components/safety/SafetyActions";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { getSocialPost, toggleSocialPostCheer } from "@/lib/posts.functions";
 import { FeedCardActions, useLibraryFirstComment } from "../FeedCardActions";
+import { CheerMedia } from "../CheerFlame";
+import { hapticLight } from "@/lib/native";
 import { useFeedSave } from "../use-feed-save";
 import { clock } from "@/components/TimelineCard";
 import { newToast } from "../new-toast";
@@ -55,6 +57,7 @@ export function NewOwnPost({ postId }: { postId: string }) {
   const cheerCount = Math.max(0, post.cheers + Number(cheered) - Number(post.cheeredByMe));
   const toggleCheer = async () => {
     const next = !cheered;
+    if (next) void hapticLight();
     setCheerOverride(next);
     try {
       await cheerFn({ data: { id: post.id, on: next } });
@@ -85,7 +88,7 @@ export function NewOwnPost({ postId }: { postId: string }) {
           <PostSubline post={remove.post ?? post} viewerId={remove.viewerId} rest={postSubline(post.audience, post.viewerCrews, clock(post.createdAt))} />
         </div>
       </div>
-      <PostCarousel items={post.items} onIndexChange={setCarouselIndex} />
+      <CheerMedia cheered={cheered} cheer={() => void toggleCheer()}><PostCarousel items={post.items} onIndexChange={setCarouselIndex} /></CheerMedia>
       {post.caption && <p className="whitespace-pre-wrap break-words px-4 pt-3 text-[15px]" style={{ lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={null} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}

@@ -21,6 +21,8 @@ import { PostMealCard } from "./PostSections";
 import { FollowPill } from "../FollowPill";
 import { MoreHorizontal } from "lucide-react";
 import { usePostOrigin } from "./use-post-back";
+import { CheerMedia } from "../CheerFlame";
+import { hapticLight } from "@/lib/native";
 
 /** A camera-roll post in the crew Posts feed: the 1d card with no tag at all. */
 export function SocialPostCard({ post, groupId, showFollow = false }: { post: SocialPostView; groupId: string; showFollow?: boolean }) {
@@ -40,6 +42,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
   const shown = remove.post;
   const cheer = async () => {
     const next = !cheered;
+    if (next) void hapticLight();
     setCheerOverride(next);
     try {
       await cheerFn({ data: { id: post.id, on: next } });
@@ -68,7 +71,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
           </span>
         )}
       </header>
-      {post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} search={from ? { from } : {}} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} />}
+      <CheerMedia cheered={cheered} cheer={() => void cheer()}>{post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} search={from ? { from } : {}} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} />}</CheerMedia>
       {post.caption && <p className="whitespace-pre-wrap break-words text-[14px]" style={{ padding: "10px 14px 0", lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={post.isMine ? null : { ...post.author, firstName, when: clock(post.createdAt) }} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}

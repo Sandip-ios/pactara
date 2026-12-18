@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, Flame, MessageCircle } from "lucide-react";
+import { Bookmark, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { commentsQueryOptions, socialCommentsQueryOptions, type CommentScope } from "@/components/feed/CommentsSheet";
 import { firstVisibleComment, type CommentPreview } from "@/lib/first-comment";
 import { canOpenCheers, cheerCountLabel, type CheerTarget } from "@/lib/cheers-list";
 import { CheersSheet } from "./CheersSheet";
+import { CheerFlameBurst } from "./CheerFlame";
 
 export function useCheckInFirstComment(postId: string, count: number, scope: CommentScope = null) {
   const query = useQuery({ ...commentsQueryOptions(postId, scope), enabled: count > 0 });
@@ -44,7 +45,7 @@ export function FeedCardActions({ cheer, cheered, cheers, comments, openComments
     <div className={`relative flex items-center gap-4 px-3.5 pt-2.5 text-[var(--new-ink-deep)] ${visiblePreview ? "pb-2.5" : "pb-3"}`}>
       {cheer && <span className="flex items-center gap-[5px]">
         <Button variant="ghost" aria-label="Cheer" aria-pressed={cheered} onClick={cheer} className={`${hit} ${cheers > 0 ? "after:-left-[11px] after:-right-[2.5px]" : "after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2"}`}>
-          <Flame className={`!size-[22px] ${cheered ? "fill-[var(--new-orange-icon)] text-[var(--new-orange-icon)]" : "text-[var(--new-ink-deep)]"}`} strokeWidth={2} aria-hidden />
+          <CheerFlameBurst cheered={cheered} />
         </Button>
         {cheers > 0 && (listable
           ? <Button variant="ghost" aria-label={cheerCountLabel(cheers)} aria-haspopup="dialog" onClick={() => { setCheersMounted(true); setCheersOpen(true); }} className={`${hit} text-[14px] font-bold tabular-nums text-[var(--new-ink-deep)] after:-left-[2.5px] after:-right-2`}>{cheers}</Button>

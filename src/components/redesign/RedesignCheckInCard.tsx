@@ -1,5 +1,6 @@
 import { AttachmentMealCard } from "./MealViews";
 import { FeedCardActions, useCheckInFirstComment } from "./FeedCardActions";
+import { CheerMedia } from "./CheerFlame";
 import { useFeedSave } from "./use-feed-save";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -139,7 +140,7 @@ export function RedesignCheckInCard({
         </span>
       </header>
 
-      {checkIn.photoUrl && (
+      {checkIn.photoUrl && <CheerMedia cheered={cheered} cheer={cheers.toggle}>{
         isVideoUrl(checkIn.photoUrl) ? (
           <FeedVideo src={checkIn.photoUrl} poster={checkIn.posterUrl} variant="redesign" postFrame onOpen={() => checkIn.photoUrl && setLightbox({ src: checkIn.photoUrl, kind: "video" })} />
         ) : (
@@ -147,7 +148,7 @@ export function RedesignCheckInCard({
             <FeedImage src={checkIn.photoUrl} onOpen={() => checkIn.photoUrl && setLightbox({ src: checkIn.photoUrl, kind: "image" })} />
           </div>
         )
-      )}
+      }</CheerMedia>}
 
       {checkIn.note && <p className="whitespace-pre-wrap break-words text-[14px]" style={{ padding: "10px 14px 0", lineHeight: 1.4 }}>{checkIn.note}</p>}
 
