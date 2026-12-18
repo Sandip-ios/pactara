@@ -18,8 +18,8 @@ const ACTIVE = "#1C1917";
 const INACTIVE = "#57534E";
 const PURPLE = "#7C3AED";
 
-/** Bar top above the screen bottom (68px bar + 12px gap), plus the safe area. */
-const BAR_REACH = 80;
+/** Same low bottom offset as .new-tabbar, including devices without a safe area. */
+const BAR_BOTTOM = "max(8px, calc(env(safe-area-inset-bottom) - 14px))";
 
 /** Redesign bottom nav: a floating bar that hides while scrolling down. Classic members keep BottomTabs untouched. */
 export function NewBottomTabs() {
@@ -42,7 +42,7 @@ export function NewBottomTabs() {
   // The Resume bar rides 8px above this bar, and drops to the bottom edge with it.
   useEffect(() => {
     const root = document.documentElement.style;
-    root.setProperty("--floating-tabs-clear", `calc(${scrollHidden ? 12 : BAR_REACH + 8}px + env(safe-area-inset-bottom))`);
+    root.setProperty("--floating-tabs-clear", scrollHidden ? BAR_BOTTOM : `calc(${BAR_BOTTOM} + 68px + 8px)`);
     return () => { root.removeProperty("--floating-tabs-clear"); };
   }, [scrollHidden]);
   const preload = (to: string) => () => { router.preloadRoute({ to }).catch(() => {}); };
