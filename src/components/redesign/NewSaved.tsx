@@ -5,6 +5,8 @@ import { Bookmark, Check, ChevronLeft, Layers, Pin, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getSavedPosts } from '@/lib/saved.functions';
 import type { SavedTile } from '@/lib/saved-posts';
+import { withPostFrom } from '@/lib/post-back';
+import { usePostOrigin } from './post/use-post-back';
 import { useHideBottomTabs } from '@/hooks/use-hide-bottom-tabs';
 import { useOpenAtTop } from '@/lib/use-open-at-top';
 import { dismissToastNow } from './new-toast';
@@ -20,9 +22,10 @@ function TilePill({ children }: { children: React.ReactNode }) {
 /** One 3:4 tile shared by Saved and the profile Posts grid: video, multi-photo, WORKOUT, check-in and (profile only) pin markers. */
 export function PostGridTile({ tile }: { tile: SavedTile }) {
   const router = useRouter();
+  const href = withPostFrom(tile.href, usePostOrigin());
   const [failed, setFailed] = useState<string | null>(null);
   const thumb = tile.thumbUrl && tile.thumbUrl !== failed ? tile.thumbUrl : null;
-  return <a href={tile.href} onClick={e => { e.preventDefault(); router.history.push(tile.href); }} aria-label={tile.label} className="relative block aspect-[3/4] overflow-hidden bg-[var(--new-control)]">
+  return <a href={href} onClick={e => { e.preventDefault(); router.history.push(href); }} aria-label={tile.label} className="relative block aspect-[3/4] overflow-hidden bg-[var(--new-control)]">
     {thumb ? <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(thumb)} />
       : <span className="flex h-full w-full items-center justify-center bg-[#EDE4FF] p-2 text-center text-[12px] font-semibold leading-[1.3] text-[#5B21B6]"><span className="line-clamp-4">{tile.label}</span></span>}
     {tile.multi ? <Layers size={16} className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden /> : tile.video ? <Play size={16} fill="currentColor" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden /> : null}

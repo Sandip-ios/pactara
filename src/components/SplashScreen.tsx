@@ -11,7 +11,9 @@
  *    200ms;
  *  - fades out anyway 2.5s after the page started loading (hard cap).
  * A page reload away from the entry screen (iOS reviving a backgrounded app)
- * skips it, so the member stays exactly where they were.
+ * skips it, so the member stays exactly where they were. So does the reload
+ * that follows a failed page-code load (src/lib/chunk-recovery.ts marks it),
+ * whatever the browser calls that load.
  *
  * The native launch screen (native-assets/ios) is drawn from these exact
  * values; change them together.
@@ -47,7 +49,8 @@ if(!el){hideNative();return;}
 var api=window.__pactaraLaunch={done:false,revealed:false,release:function(){}};
 var nav=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;
 var entry=location.pathname==='/'||location.pathname==='';
-if(nav&&nav.type==='reload'&&!entry){el.style.display='none';api.done=true;api.revealed=true;hideNative();return;}
+var skip=false;try{var sk='__pactara_skip_launch_at';var at=Number(sessionStorage.getItem(sk)||0);sessionStorage.removeItem(sk);skip=at>0&&Date.now()-at>=0&&Date.now()-at<30000;}catch(e){}
+if(((nav&&nav.type==='reload')||skip)&&!entry){el.style.display='none';api.done=true;api.revealed=true;hideNative();return;}
 var mark=document.getElementById('launch-wordmark');
 function reveal(){if(api.revealed)return;api.revealed=true;if(mark)mark.style.opacity='1';requestAnimationFrame(function(){requestAnimationFrame(hideNative);});}
 try{document.fonts.load('900 ${LAUNCH_WORDMARK.fontSize}px Inter').then(reveal,reveal);}catch(e){reveal();}

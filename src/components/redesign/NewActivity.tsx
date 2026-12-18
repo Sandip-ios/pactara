@@ -1,5 +1,7 @@
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { refetchKeys } from '@/lib/pull-to-refresh';
+import { withPostFrom } from '@/lib/post-back';
+import { usePostOrigin } from './post/use-post-back';
 import { socialCommentActivityText, socialCommentUrl } from '@/lib/social-comment-notify';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -104,6 +106,7 @@ function ActivityList({ data }: { data: ActivityData }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const scroll = useOpenAtTop();
+  const postOrigin = usePostOrigin();
   const activityIndex = useRouterState({ select: state => state.location.state.__TSR_index });
   const mountedActivityIndex = useRef(activityIndex);
   // Some destination loaders render after the router's own scroll restoration.
@@ -168,12 +171,12 @@ function ActivityList({ data }: { data: ActivityData }) {
       }
       if (row.kind === 'post_comment' && row.postId) {
         try { sessionStorage.setItem('activity-return-scroll', JSON.stringify({ index: activityIndex, top: scroll.current?.scrollTop ?? 0 })); } catch { /* private mode */ }
-        await navigate({ href: withActivityReturn(socialCommentUrl(row.postId, row.commentId)) });
+        await navigate({ href: withPostFrom(socialCommentUrl(row.postId, row.commentId), postOrigin) });
         return;
       }
       if (row.kind === 'tag' && row.postId) {
         try { sessionStorage.setItem('activity-return-scroll', JSON.stringify({ index: activityIndex, top: scroll.current?.scrollTop ?? 0 })); } catch { /* private mode */ }
-        await navigate({ href: withActivityReturn(`/post/${row.postId}`) });
+        await navigate({ href: withPostFrom(`/post/${row.postId}`, postOrigin) });
         return;
       }
       const destination = await resolve({ data: {
@@ -191,7 +194,7 @@ function ActivityList({ data }: { data: ActivityData }) {
         return;
       }
       try { sessionStorage.setItem('activity-return-scroll', JSON.stringify({ index: activityIndex, top: scroll.current?.scrollTop ?? 0 })); } catch { /* private mode */ }
-      await navigate({ href: withActivityReturn(destination.href) });
+      await navigate({ href: withPostFrom(withActivityReturn(destination.href), postOrigin) });
     } catch {
       toast.error(ACTIVITY_UNAVAILABLE);
     } finally {

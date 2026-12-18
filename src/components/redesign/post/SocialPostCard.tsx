@@ -20,10 +20,12 @@ import { useRemoveMe } from "./use-remove-me";
 import { PostMealCard } from "./PostSections";
 import { FollowPill } from "../FollowPill";
 import { MoreHorizontal } from "lucide-react";
+import { usePostOrigin } from "./use-post-back";
 
 /** A camera-roll post in the crew Posts feed: the 1d card with no tag at all. */
 export function SocialPostCard({ post, groupId, showFollow = false }: { post: SocialPostView; groupId: string; showFollow?: boolean }) {
   const qc = useQueryClient();
+  const from = usePostOrigin();
   const cheerFn = useServerFn(toggleSocialPostCheer);
   const [cheerOverride, setCheerOverride] = useState<boolean | null>(null);
   const cheered = cheerOverride ?? post.cheeredByMe;
@@ -66,7 +68,7 @@ export function SocialPostCard({ post, groupId, showFollow = false }: { post: So
           </span>
         )}
       </header>
-      {post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} />}
+      {post.isMine ? <Link to="/post/$postId" params={{ postId: post.id }} search={from ? { from } : {}} className="block w-full"><PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} /></Link> : <PostCarousel items={post.items} aspectRatio="3 / 4" onIndexChange={setCarouselIndex} />}
       {post.caption && <p className="whitespace-pre-wrap break-words text-[14px]" style={{ padding: "10px 14px 0", lineHeight: 1.4 }}>{post.caption}</p>}
       {post.workout && <PostWorkoutCard workout={post.workout} isMine={post.isMine} postId={post.id} author={post.isMine ? null : { ...post.author, firstName, when: clock(post.createdAt) }} />}
       {post.meal && <PostMealCard meal={post.meal} isMine={post.isMine} postId={post.id} />}

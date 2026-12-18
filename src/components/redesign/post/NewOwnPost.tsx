@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,14 +20,17 @@ import { PostSubline } from "./PostTags";
 import { useRemoveMe } from "./use-remove-me";
 import { PostMealCard } from "./PostSections";
 import { PostCommentsSheet } from "./PostComments";
+import { PostPageSkeleton } from "./PostPageSkeleton";
+import { usePostBack } from "./use-post-back";
+import { cachedPost } from "@/lib/post-cache";
 
 /** One post: carousel, caption, workout and the owner's exact canvas menu. */
 export function NewOwnPost({ postId }: { postId: string }) {
   useHideBottomTabs(true);
-  const navigate = useNavigate();
-  const router = useRouter();
   const qc = useQueryClient();
-  const { data: post, isLoading } = useQuery({ queryKey: ["social-post", postId], queryFn: () => getSocialPost({ data: { id: postId } }) });
+  const { data: post, isLoading } = useQuery({ queryKey: ["social-post", postId], queryFn: () => getSocialPost({ data: { id: postId } }),
+    // Drawn at once from the feed or grid that already loaded this post; the fresh copy replaces it.
+    placeholderData: () => cachedPost((f) => qc.getQueriesData(f), postId) });
   const cheerFn = useServerFn(toggleSocialPostCheer);
   const [cheerOverride, setCheerOverride] = useState<boolean | null>(null);
   const [menu, setMenu] = useState(false);
@@ -38,9 +41,9 @@ export function NewOwnPost({ postId }: { postId: string }) {
   const preview = useLibraryFirstComment(postId, post?.comments ?? 0, canComment);
   const save = useFeedSave("post", postId, post?.savedByMe);
   const remove = useRemoveMe(post ?? null);
-  const back = () => (router.history.canGoBack() ? router.history.back() : void navigate({ to: "/profile" }));
+  const back = usePostBack();
 
-  if (isLoading) return <div className="fixed inset-0 bg-white" aria-busy="true" />;
+  if (isLoading) return <PostPageSkeleton />;
   if (!post) return (
     <div className="fixed inset-0 bg-white">
       <PostTopBar title="Posts" left={<Button variant="ghost" aria-label="Back" onClick={back} className="new-profile-menu-button"><ChevronLeft size={22} /></Button>} />

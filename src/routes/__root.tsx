@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SplashScreen } from "@/components/SplashScreen";
+import { CHUNK_RELOAD_GUARD_MS, CHUNK_RETRY_DELAY_MS, chunkRecoveryStep, claimChunkRetry, hasRetriedChunk, isChunkLoadError, lastChunkReloadAt, noteStaleBuild, reloadKeepingPlace } from "@/lib/chunk-recovery";
 import { ensureLaunchScreenGone, launchScreenUp, markLaunchRouteSettled } from "@/lib/launch-screen";
 import { InAppNotifications } from "@/components/InAppNotifications";
 import { NativeBootstrap } from "@/components/NativeBootstrap";
@@ -46,7 +47,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   const msg = (error as Error | undefined)?.message || "";
-  const isChunkError = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk \d+ failed/i.test(msg);
+  const isChunkError = isChunkLoadError(msg);
+  // Page code that failed to load (usually right after a publish): try the load
+  // once more, then reload in place. Nothing else is shown unless both fail.
+  const [recovering, setRecovering] = useState(isChunkError);
 
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
@@ -54,13 +58,34 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
   useEffect(() => {
     if (!isChunkError || typeof window === "undefined") return;
-    const RELOAD_KEY = "__chunk_reload_at";
-    const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
-    if (Date.now() - last < 10_000) return; // avoid reload loops
-    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-    window.location.reload();
-  }, [isChunkError]);
+    const here = window.location.pathname + window.location.search;
+    const step = chunkRecoveryStep({ retried: hasRetriedChunk(here), lastReloadAt: lastChunkReloadAt(), now: Date.now() });
+    if (step === "show") {
+      setRecovering(false);
+      return;
+    }
+    if (step === "reload") {
+      reloadKeepingPlace();
+      return;
+    }
+    claimChunkRetry(here);
+    const timer = setTimeout(() => {
+      void router.invalidate().finally(() => reset());
+    }, CHUNK_RETRY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isChunkError, router, reset, error]);
 
+  if (isChunkError && recovering) {
+    return (
+      <div className="fixed inset-0 bg-white" aria-busy="true" data-testid="chunk-recovering">
+        <div className="pt-new-top px-4" aria-hidden>
+          <div className="mx-auto h-4 w-24 rounded-full bg-[#F4F2EF]" />
+          <div className="mt-6 h-40 rounded-2xl bg-[#F4F2EF]" />
+          <div className="mt-3 h-4 w-3/5 rounded-full bg-[#F4F2EF]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
@@ -75,7 +100,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           <button
             onClick={() => {
               if (isChunkError) {
-                window.location.reload();
+                reloadKeepingPlace();
                 return;
               }
               router.invalidate();
@@ -202,15 +227,13 @@ function RootComponent() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const RELOAD_KEY = "__chunk_reload_at";
-    const isChunkError = (msg: string) =>
-      /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk \d+ failed/i.test(msg);
+    // Code that fails to load outside a navigation (a sheet, a native bridge):
+    // reload in place, at most once per guard window.
     const maybeReload = (msg: string) => {
-      if (!isChunkError(msg)) return;
-      const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
-      if (Date.now() - last < 10_000) return; // avoid reload loops
-      sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-      window.location.reload();
+      if (!isChunkLoadError(msg)) return;
+      const last = lastChunkReloadAt();
+      if (last && Date.now() - last < CHUNK_RELOAD_GUARD_MS) return; // avoid reload loops
+      reloadKeepingPlace();
     };
     const onError = (e: ErrorEvent) => maybeReload(e.message || "");
     const onRejection = (e: PromiseRejectionEvent) => {
@@ -218,7 +241,10 @@ function RootComponent() {
       const msg = typeof reason === "string" ? reason : reason?.message ?? "";
       maybeReload(msg);
     };
-    const onPreloadError = (e: Event) => maybeReload((e as CustomEvent).type + " preload");
+    // A failed preload (touching a link) only marks the app as out of date; the
+    // navigation itself decides whether to retry or reload, so nobody is pulled
+    // off the screen they are on.
+    const onPreloadError = () => noteStaleBuild();
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     window.addEventListener("vite:preloadError", onPreloadError as EventListener);

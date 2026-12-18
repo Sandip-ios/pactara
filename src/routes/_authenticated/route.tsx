@@ -224,7 +224,8 @@ function AuthLayout() {
     <>
       <TimezoneSync />
       <Outlet />
-      {!hideTabs && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
+      {/* No nav until the version is known: a reload must never flash the classic bar at a new-version member. */}
+      {!hideTabs && appPrefs.isFetched && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
       {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
       <WorkoutBar tabsVisible={!hideTabs} />
       {introPaywall && !(trialState?.expired) && appVersion === "new" && (
