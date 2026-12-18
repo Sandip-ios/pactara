@@ -46,5 +46,5 @@
 - What's new: pure rules in `src/lib/whats-new.ts` (cutoff vs `profiles.created_at`, seen in `profiles.whats_new_seen` + localStorage); Home's `useWhatsNewOnHome` skips the visit if any sheet or layout paywall (`app-overlays.ts`) is up. Why: never stack on overlays or reach new signups.
 
 - Library posts share new-only composers and atomic audience RPCs. Why: privacy stays enforced without changing classic.
-- Links into `/post/<id>` carry `from` (`withPostFrom` / `usePostOrigin`); Back and delete use `usePostBack` (pure `src/lib/post-back.ts`: history, then safe `from`, then /home). Why: after a reload there may be no history, and Back must still return to the origin.
-- Failed screen code (stale after a publish) is retried once in `src/router.tsx` (`retryScreenCode`, relies on the router clearing `component.preload` on success; recheck on router upgrades), then reloaded in place with the launch screen skipped via `src/lib/chunk-recovery.ts` + SplashScreen's inline script. The app layout shows no bottom nav until app prefs resolve. Why: a publish must not show the logo or the classic nav mid-navigation.
+- Post links carry `from`; Back uses `usePostBack` (`src/lib/post-back.ts`: history, safe `from`, /home). Why: a reload can drop history.
+- Stale screen code: one retry in `src/router.tsx` (relies on router clearing `component.preload`), then in-place reload skipping the launch screen (`src/lib/chunk-recovery.ts`). Why: no logo mid-navigation after a publish.
