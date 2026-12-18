@@ -35,7 +35,7 @@ export function DailyWorkoutCard() {
   const todayFocus = cards?.find((c) => c.isToday)?.focus ?? cards?.[0]?.focus ?? [];
 
   return (
-    <section ref={sectionRef} id={DAILY_WORKOUT_ANCHOR} aria-label="Your workouts today" aria-busy={loading} className="mx-4 mt-3 scroll-mt-4 overflow-hidden rounded-[22px] bg-white pb-4" style={{ color: "#1C1917" }}>
+    <section ref={sectionRef} id={DAILY_WORKOUT_ANCHOR} aria-label="Your workouts today" aria-busy={loading} className="mx-3 mt-3 scroll-mt-4 overflow-hidden rounded-[22px] bg-white pb-4" style={{ color: "#1C1917" }}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pl-4 pr-2 pt-2">
         <div className="truncate text-[12px] font-extrabold uppercase tracking-[0.8px]" style={{ color: "#6D28D9" }}>Your workouts today</div>
         <button

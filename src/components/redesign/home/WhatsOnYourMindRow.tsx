@@ -12,12 +12,12 @@ export function WhatsOnYourMindRow() {
   // Same cache entry the bottom tabs read for the profile photo.
   const { data: status } = useQuery({ queryKey: ["my-group-status"], queryFn: () => getMyGroupStatus(), staleTime: 60_000 });
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 pl-4 pr-2 pt-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 pb-3 pl-4 pr-2 pt-3">
       <button type="button" onClick={openCreateSheet} className="flex min-h-11 min-w-0 items-center gap-3 text-left">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full" style={{ background: "#E4DAFB", color: "#F8F5FF" }}>
           {status?.avatarUrl ? <img src={status.avatarUrl} alt="" className="h-full w-full object-cover" /> : <NewAvatarFallback />}
         </span>
-        <span className="truncate text-[17px] text-[var(--new-ink)]">What's on your mind?</span>
+        <span className="truncate text-[15px] text-[#78716C]">What's on your mind?</span>
       </button>
       <button
         type="button"
