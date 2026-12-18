@@ -1,3 +1,8 @@
+# Check in sheet redesign
+- [x] Move video check-in and Build a workout into the two approved grouped sections; preserve plan, video, build, edit and start actions.
+- [x] Add pure recency ordering, four-workout preview and expansion-label rules with focused tests.
+- [x] Verify 0, 3 and 9 saved workouts at 390px and 440px, including expansion and collapse; no data/schema files, QA folder or publishing.
+
 # Discover redesign (new version only)
 - [x] Four tabs (For you, Plans, Meals, Workouts), hero pair, muscle tiles, plan rows, meal grid, community workouts; header search button opens the same search; tab and per-tab scroll remembered.
 - [x] Bottom bar hides on scroll and a solid band covers the status bar. Hero rules pure in `discover-for-you.ts` with tests.
