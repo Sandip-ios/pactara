@@ -14,6 +14,7 @@ import { reportConfirmation, reportReasons, type SafetyReport } from '@/lib/safe
 import { blockConfirmBody, followedByLine, memberFirstName } from '@/lib/redesign-profile';
 import { memberInfoParts, profileState, type ProfileState } from '@/lib/profile-state';
 import { stabilizeSignedUrls } from '@/lib/stable-urls';
+import { viewPhotoLabel } from '@/lib/photo-viewer';
 import { useOpenAtTop } from '@/lib/use-open-at-top';
 import { useStatusBarScrollToTop } from '@/lib/status-bar-scroll';
 import { useHideBottomTabs } from '@/hooks/use-hide-bottom-tabs';
@@ -168,7 +169,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
     <P51Header title={<span className="inline-flex max-w-full items-center gap-1">{profile.isPrivate && <Lock size={14} aria-label="Private account" className="shrink-0" />}<span className="truncate">{profile.username || first}</span></span>} left={<P51Back onClick={back} />} right={<P51More label={`Options for ${first}`} onClick={() => setSheet('menu')} />} />
     <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-member-profile'], ['member-social-posts', profile.id], ['profile-checkins', profile.id], ['profile-workouts'], ['profile-plans'], ['profile-meal-plans'], ['profile-meals', profile.id], ...profile.sharedCrews.map(c => ['home-crew', c.id])])}>
     <section className="new-profile-identity">
-      <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} label={first} /><P51Stats userId={profile.id} posts={profile.posts} followers={profile.followers} following={profile.following} listsOpen={canSeeLists} /></div>
+      <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} largeUrl={profile.avatarLargeUrl} label={`${first}'s photo`} viewLabel={viewPhotoLabel(first)} /><P51Stats userId={profile.id} posts={profile.posts} followers={profile.followers} following={profile.following} listsOpen={canSeeLists} /></div>
       <div>
         <h2 className="new-profile-name">{profile.name.trim() || profile.username}</h2>
         {profile.bio && <p className="new-profile-bio">{profile.bio}</p>}

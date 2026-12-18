@@ -17,13 +17,14 @@ export const getOwnRedesignProfile = createServerFn({ method: 'GET' }).middlewar
   if (!p) throw new Error('Profile not found');
   const preferences = prefs.data?.[0];
   if (!relation.data) throw new Error('Profile not found');
-  const { completeFollowProfile } = await import('./follows.server');
-  const fullProfile = await completeFollowProfile(relation.data as unknown as import('./follows.server').FollowProfile, userId);
+  const { completeFollowProfile, signLargeAvatar } = await import('./follows.server');
+  const rawProfile = relation.data as unknown as import('./follows.server').FollowProfile;
+  const [fullProfile, avatarLargeUrl] = await Promise.all([completeFollowProfile(rawProfile, userId), signLargeAvatar(rawProfile.avatar)]);
   const plan = activePlan.data?.plans;
   return {
     id: userId, name: p.name, username: preferences?.username ?? null, bio: preferences?.bio ?? null,
     isPrivate: preferences?.is_private ?? true,
-    avatarUrl: fullProfile.avatar,
+    avatarUrl: fullProfile.avatar, avatarLargeUrl: fullProfile.avatar ? avatarLargeUrl : null,
     followers: fullProfile.follower_count, following: fullProfile.following_count,
     streak: fullProfile.current_streak ?? 0, badges: fullProfile.badge_count ?? 0, freezes: p.streak_freezes_available,
     crews: (crews.data ?? []).map(row => ({ id: row.group_id, name: row.groups.name, emoji: row.groups.emoji })),
@@ -65,8 +66,8 @@ export const getRedesignMemberProfile = createServerFn({ method: 'GET' }).middle
       ]);
       return { isSelf: false as const, blocked: true as const, id: base.id, username: base.username, name: base.name, avatarUrl: null as string | null, posts: posts.count ?? 0, followers: followers.count ?? 0, following: following.count ?? 0 };
     }
-    const { completeFollowProfile } = await import('./follows.server');
-    const profile = await completeFollowProfile(base, userId);
+    const { completeFollowProfile, signLargeAvatar } = await import('./follows.server');
+    const [profile, avatarLargeUrl] = await Promise.all([completeFollowProfile(base, userId), signLargeAvatar(base.avatar)]);
     const [mine, followsMe, myFollowing, postCount] = await Promise.all([
       supabase.from('group_members').select('group_id, groups!inner(id, name, ended_at)').eq('user_id', userId).is('groups.ended_at', null),
       supabase.from('follows').select('follower_id').eq('follower_id', base.id).eq('following_id', userId).eq('status', 'accepted').maybeSingle(),
@@ -98,7 +99,7 @@ export const getRedesignMemberProfile = createServerFn({ method: 'GET' }).middle
     }
     return {
       isSelf: false as const, blocked: false as const, id: base.id, name: profile.name ?? '', username: profile.username, bio: profile.bio,
-      avatarUrl: profile.avatar, followers: profile.follower_count, following: profile.following_count,
+      avatarUrl: profile.avatar, avatarLargeUrl: profile.avatar ? avatarLargeUrl : null, followers: profile.follower_count, following: profile.following_count,
       isPrivate: profile.is_private, canFollow: profile.can_follow, relationship: profile.relationship,
       followsMe: Boolean(followsMe.data), streak: 'current_streak' in profile ? profile.current_streak ?? null : null,
       sharedCrews, followedBy, posts: postCount.count ?? 0,

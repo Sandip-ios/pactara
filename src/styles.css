@@ -192,6 +192,17 @@
 .new-profile-avatar.avatar-84 { width: 84px; height: 84px; }
 .new-profile-avatar.avatar-96 { width: 96px; height: 96px; }
 .new-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.new-profile-avatar.is-button { padding: 0; border: 0; cursor: pointer; appearance: none; }
+.new-profile-avatar.is-button:focus-visible { outline: 2px solid var(--new-ink); outline-offset: 2px; }
+/* Expanded profile photo: tap anywhere, swipe down or Escape closes. */
+.new-photo-viewer { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(28,25,23,0.55); backdrop-filter: blur(14px); opacity: 0; transition: opacity 200ms ease; touch-action: none; user-select: none; outline: none; cursor: pointer; }
+.new-photo-viewer.is-open { opacity: 1; }
+.new-photo-viewer-img { width: min(300px, 80vw); height: min(300px, 80vw); border-radius: 50%; object-fit: cover; background: var(--new-profile-avatar-bg); box-shadow: 0 20px 60px rgba(0,0,0,.35); pointer-events: none; transform: translate(var(--pv-x, 0px), var(--pv-y, 0px)) scale(var(--pv-s, .28)); transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+.new-photo-viewer.is-open .new-photo-viewer-img { transform: translateY(var(--pv-drag, 0px)) scale(1); }
+.new-photo-viewer.is-dragging, .new-photo-viewer.is-dragging .new-photo-viewer-img { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .new-photo-viewer .new-photo-viewer-img, .new-photo-viewer.is-open .new-photo-viewer-img { transform: translateY(var(--pv-drag, 0px)); transition: none; }
+}
 .new-profile-counts { display: flex; flex: 1; justify-content: space-evenly; gap: 12px; }
 .new-profile-counts div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .new-profile-counts strong { font-size: 20px; font-weight: 800; line-height: 1.1; }

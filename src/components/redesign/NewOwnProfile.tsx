@@ -9,6 +9,7 @@ import { completeProfileSteps, ownInfoLine } from '@/lib/profile-state';
 import { useAvatarPicker } from '@/components/profile/use-avatar-picker';
 import { Camera, Check, Pencil, Plus } from 'lucide-react';
 import { useOpenAtTop } from '@/lib/use-open-at-top';
+import { viewPhotoLabel } from '@/lib/photo-viewer';
 import { useStatusBarScrollToTop } from '@/lib/status-bar-scroll';
 import { useHideBottomTabs } from '@/hooks/use-hide-bottom-tabs';
 import { getMySocialPosts } from '@/lib/posts.functions';
@@ -42,7 +43,7 @@ export function NewOwnProfile({ tab, onTab }: { tab: ProfileTab; onTab: (t: Prof
     <P51Header title={handle} left={null} right={<Button variant="ghost" className="p51-round" aria-label="Profile menu" onClick={() => setMenu(true)}><Menu size={22} /></Button>} />
     <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-own-profile'], ['my-social-posts'], ['profile-checkins', 'me'], ['profile-workouts'], ['profile-plans'], ['profile-meal-plans'], ['my-meals']])}>
     <section className="new-profile-identity">
-      <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} label="Your photo" /><P51Stats userId={profile.id} posts={posts?.length ?? 0} followers={profile.followers} following={profile.following} listsOpen /></div>
+      <div className="new-profile-avatar-row"><P51Avatar url={profile.avatarUrl} largeUrl={profile.avatarLargeUrl} label="Your photo" viewLabel={viewPhotoLabel(null)} /><P51Stats userId={profile.id} posts={posts?.length ?? 0} followers={profile.followers} following={profile.following} listsOpen /></div>
       <div>
         <h2 className="new-profile-name">{profile.name.trim() || profile.username}</h2>
         {profile.bio && <p className="new-profile-bio">{profile.bio}</p>}

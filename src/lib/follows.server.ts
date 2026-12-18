@@ -1,5 +1,6 @@
 import { followNotificationText, followProfileStats, type FollowActivity } from './follow-profile';
 import { signAvatarThumbs } from './media-urls';
+import { PROFILE_PHOTO_LARGE } from './photo-viewer';
 import { activityOpenUrl } from './activity-deeplink';
 
 export type FollowProfile = {
@@ -22,6 +23,14 @@ export async function completeFollowProfile(profile: FollowProfile, viewerId: st
     return limited;
   }
   return { ...result, ...followProfileStats(data as unknown as FollowActivity) };
+}
+
+/** Larger signed copy of a profile photo for the expanded view; takes the stored path, not a signed URL. */
+export async function signLargeAvatar(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  if (path.startsWith('https://')) return path;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return (await signAvatarThumbs(supabaseAdmin, [path], PROFILE_PHOTO_LARGE)).get(path) ?? null;
 }
 
 // Same dispatch pattern as crew join requests. Durable in-app events are

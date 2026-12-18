@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { MealsProfileTab } from './MealViews';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { PostGridTile } from './NewSaved';
 import { NewSheet, NewSheetMenuIcon, NewSheetRow } from './NewSheet';
 import { NewConfirm } from './NewConfirm';
 import { NewAvatarFallback } from './NewAvatarFallback';
+import { NewPhotoViewer } from './NewPhotoViewer';
 import { newToastApi as toast } from './new-toast';
 
 import { parseProfileTab, profileSections, type ProfileTab } from '@/lib/profile-plans';
@@ -34,9 +35,25 @@ export function P51More({ label, onClick }: { label: string; onClick: () => void
   return <Button variant="ghost" className="p51-round" aria-label={label} onClick={onClick}><MoreHorizontal size={22} /></Button>;
 }
 
-export function P51Avatar({ url, label }: { url: string | null; label: string }) {
+/**
+ * Profile photo. With `viewLabel` and a real photo it is a button that opens the photo expanded;
+ * without a photo (or on the blocked view, which passes no `viewLabel`) it is a plain image.
+ */
+export function P51Avatar({ url, label, largeUrl = null, viewLabel }: { url: string | null; label: string; largeUrl?: string | null; viewLabel?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  return <span className="new-profile-avatar avatar-84" aria-label={label}>{url && url !== failed ? <img src={url} alt="" onError={() => setFailed(url)} /> : <NewAvatarFallback />}</span>;
+  const [origin, setOrigin] = useState<DOMRect | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const photo = url && url !== failed ? url : null;
+  if (!photo || !viewLabel) return <span className="new-profile-avatar avatar-84" aria-label={label}>{photo ? <img src={photo} alt="" onError={() => setFailed(photo)} /> : <NewAvatarFallback />}</span>;
+  return <>
+    <button ref={button} type="button" className="new-profile-avatar avatar-84 is-button" aria-label={viewLabel} aria-haspopup="dialog"
+      onClick={e => { setOrigin(e.currentTarget.getBoundingClientRect()); setViewing(true); }}>
+      <img src={photo} alt="" onError={() => setFailed(photo)} />
+    </button>
+    {viewing && <NewPhotoViewer thumbUrl={photo} largeUrl={largeUrl} label={label} origin={origin}
+      onClose={() => { setViewing(false); button.current?.focus({ preventScroll: true }); }} />}
+  </>;
 }
 
 /** posts / followers / following; the two lists open only when `listsOpen`. */
