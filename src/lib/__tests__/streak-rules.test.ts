@@ -123,9 +123,24 @@ describe("rest days and freezes never start a streak", () => {
     expect(bestStreak(["2026-12-16"], ["2026-12-17"])).toBe(2);
   });
 
-  it("a rest day then a check-in today is 2", () => {
-    expect(currentStreak(new Set(["2026-12-17"]), ["2026-12-16"], "2026-12-17")).toBe(2);
-    expect(bestStreak(["2026-12-17"], ["2026-12-16"])).toBe(2);
+  it("a rest day then a check-in today is 1", () => {
+    expect(currentStreak(new Set(["2026-12-17"]), ["2026-12-16"], "2026-12-17")).toBe(1);
+    expect(bestStreak(["2026-12-17"], ["2026-12-16"])).toBe(1);
+    expect(bestStreakRun(["2026-12-17"], ["2026-12-16"])).toEqual({ count: 1, start: "2026-12-17", end: "2026-12-17" });
+  });
+
+  it("rest, rest, check-in, rest today is 2", () => {
+    const covered = ["2026-12-14", "2026-12-15", "2026-12-17"];
+    expect(currentStreak(new Set(["2026-12-16"]), covered, "2026-12-17")).toBe(2);
+    expect(bestStreak(["2026-12-16"], covered)).toBe(2);
+    expect(bestStreakRun(["2026-12-16"], covered)).toEqual({ count: 2, start: "2026-12-16", end: "2026-12-17" });
+  });
+
+  it("check-in, rest, check-in is still 3", () => {
+    const checkIns = ["2026-12-15", "2026-12-17"];
+    expect(currentStreak(new Set(checkIns), ["2026-12-16"], "2026-12-17")).toBe(3);
+    expect(bestStreak(checkIns, ["2026-12-16"])).toBe(3);
+    expect(bestStreakRun(checkIns, ["2026-12-16"])).toEqual({ count: 3, start: "2026-12-15", end: "2026-12-17" });
   });
 
   it("freezes only across several days is 0", () => {
@@ -145,6 +160,13 @@ describe("rest days and freezes never start a streak", () => {
     expect(groupStreak([rested, { ...rested }], "2026-12-17")).toBe(0);
     const active = { joinedOn: "2026-12-15", kept: new Set(["2026-12-16", "2026-12-17"]), checkIns: new Set(["2026-12-16"]) };
     expect(groupStreak([rested, active], "2026-12-17")).toBe(2);
+  });
+
+  it("a crew drops rest-only days before anyone checked in", () => {
+    const rested = { joinedOn: "2026-12-14", kept: new Set(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]), checkIns: new Set<string>() };
+    expect(groupStreak([rested, { ...rested, checkIns: new Set(["2026-12-17"]) }], "2026-12-17")).toBe(1);
+    expect(groupStreak([rested, { ...rested, checkIns: new Set(["2026-12-16"]) }], "2026-12-17")).toBe(2);
+    expect(groupStreak([rested, { ...rested, checkIns: new Set(["2026-12-15", "2026-12-17"]) }], "2026-12-17")).toBe(3);
   });
 });
 
