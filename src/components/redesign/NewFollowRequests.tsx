@@ -28,7 +28,7 @@ export function NewFollowRequests() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Please try again.'); } finally { setBusy(false); }
   };
   const pending = pages.data?.pages.flatMap(p => p.people) ?? [];
-  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
+  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
     <SocialHeader title="Follow requests" />
     <p className="new-social-private-strip">Your account is private. Only people you confirm can see your progress.</p>
     {[...confirmed, ...pending.filter(p => !confirmed.some(c => c.id === p.id))].map(person => <div className="new-social-row" key={person.id}>

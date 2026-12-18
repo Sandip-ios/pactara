@@ -38,7 +38,7 @@ export function NewSocialList({ target, tab, onTab }: { target: string; tab: 'fo
     return <Button variant="ghost" disabled={busy} className={`new-social-action ${action === 'Follow' ? 'primary' : 'quiet'}`} onClick={() => action === 'Follow' ? void run(() => follow({ data: { target: p.id } })) : setSheet(p)}>{action}</Button>;
   };
   const firstName = (p: SocialPerson) => p.name.trim().split(/\s+/)[0] || p.username || 'Member';
-  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
+  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
     <SocialHeader title={first.profile.username || first.profile.name} />
     <div className="new-social-tabs" role="tablist" aria-label="Profile connections">{(['followers', 'following'] as const).map(direction => <Button key={direction} variant="ghost" role="tab" aria-selected={tab === direction} className={tab === direction ? 'active' : ''} onClick={() => { setSearch(''); setQuery(''); onTab(direction); }}>{direction === 'followers' ? first.profile.follower_count : first.profile.following_count} {direction}</Button>)}</div>
     <div className="new-social-search-wrap"><label className="new-social-search"><Search size={18} aria-hidden /><input aria-label="Search" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} /></label></div>

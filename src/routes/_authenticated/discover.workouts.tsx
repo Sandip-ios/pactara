@@ -119,7 +119,7 @@ function NewWorkoutsList() {
     <div
       ref={scrollRoot}
       data-scroll-root
-      className="redesign-step3 p5-discover fixed inset-0 w-full overflow-y-auto overscroll-none"
+      className="redesign-step3 p5-discover p5-sub fixed inset-0 w-full overflow-y-auto overscroll-none"
     >
       <div className="bg-white px-4 pb-3 pt-new-top">
         <div className="relative flex h-11 items-center justify-center">
@@ -161,7 +161,7 @@ function NewWorkoutsList() {
         </label>
       </div>
       <PullToRefresh scrollRef={scrollRoot} onRefresh={() => refetchKeys(queryClient, [["discover-workouts"]])}>
-      <div className="flex flex-col gap-3 px-4 pb-[130px] pt-[14px]">
+      <div className="flex flex-col gap-3 px-4 pt-[14px]">
         <MuscleChips
           value={q.muscle}
           onChange={(m) =>

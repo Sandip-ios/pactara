@@ -1,7 +1,8 @@
-import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ChevronRight, MoreHorizontal, Plus, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, Plus, Trophy } from "lucide-react";
+import { useAppVersion } from "@/hooks/use-app-version";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { usePlans, useMyPlans } from "@/components/plans/PlanBits";
@@ -61,6 +62,13 @@ function WorkoutsTab() {
 
   // "/workouts?edit=<id>" (a workout just saved from a shared link) opens it in Edit workout.
   const navigate = useNavigate();
+  const router = useRouter();
+  // New version: this screen has no bottom nav, so it carries its own way back.
+  const isNew = useAppVersion() === "new";
+  const goBack = () => {
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/profile" });
+  };
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const editId = new URLSearchParams(searchStr).get("edit");
   useEffect(() => {
@@ -81,10 +89,21 @@ function WorkoutsTab() {
 
   return (
     <div ref={scrollRef} className="fixed inset-0 w-full overflow-y-auto overscroll-none" data-scroll-root style={{ background: W.bg, color: W.ink, fontFamily: FONT }}>
-      <header className="px-4 pb-1" style={{ paddingTop: "calc(env(safe-area-inset-top) + 8px)" }}>
+      <header className={isNew ? "px-4 pb-1 pt-new-top" : "px-4 pb-1"} style={isNew ? undefined : { paddingTop: "calc(env(safe-area-inset-top) + 8px)" }}>
+        {isNew && (
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={goBack}
+            className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-white"
+            style={{ color: W.ink }}
+          >
+            <ChevronLeft size={24} aria-hidden />
+          </button>
+        )}
         <h1 className="m-0 text-[28px] font-extrabold tracking-[-0.6px]">Workouts</h1>
       </header>
-      <div className="flex flex-col gap-[22px] px-4 pb-[130px] pt-[14px]">
+      <div className={`flex flex-col gap-[22px] px-4 pt-[14px] ${isNew ? "pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]" : "pb-[130px]"}`}>
         {active && plan && day ? (
           <div className="relative rounded-[20px] text-white" style={{ background: W.violetDeep }}>
             <Link to="/plans/$slug/day" params={{ slug: plan.slug }} className="flex flex-col gap-3.5 p-[18px]" aria-label={`Today's plan workout: ${day.title}`}>

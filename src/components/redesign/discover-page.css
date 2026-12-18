@@ -3,6 +3,10 @@
   color: var(--new-ink);
   padding-bottom: calc(104px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px));
 }
+/* See all lists have no bottom nav: a normal bottom gap, plus the Resume bar. */
+.p5-discover.p5-sub {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px));
+}
 .p5-discover button {
   box-shadow: none;
   letter-spacing: 0;

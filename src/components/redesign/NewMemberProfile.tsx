@@ -42,7 +42,7 @@ function MemberPosts({ target, name }: { target: string; name: string }) {
 }
 
 function Shell({ title, state, onBack, onMore, moreLabel, children }: { title: string; state: ProfileState; onBack: () => void; onMore?: () => void; moreLabel?: string; children: React.ReactNode }) {
-  return <div data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
+  return <div data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
     <P51Header title={title} left={<P51Back onClick={onBack} />} right={state.header.right === 'more' && onMore ? <P51More label={moreLabel ?? 'Options'} onClick={onMore} /> : null} />
     {children}
   </div>;
@@ -165,7 +165,7 @@ function MemberProfileBody({ profile, tab, onTab, onBack: back }: { profile: Loa
   const doFollow = () => run(() => follow({ data: { target: profile.id } }));
   const sent = nudged || nudgedAlready;
 
-  return <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
+  return <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
     <P51Header title={<span className="inline-flex max-w-full items-center gap-1">{profile.isPrivate && <Lock size={14} aria-label="Private account" className="shrink-0" />}<span className="truncate">{profile.username || first}</span></span>} left={<P51Back onClick={back} />} right={<P51More label={`Options for ${first}`} onClick={() => setSheet('menu')} />} />
     <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-member-profile'], ['member-social-posts', profile.id], ['profile-checkins', profile.id], ['profile-workouts'], ['profile-plans'], ['profile-meal-plans'], ['profile-meals', profile.id], ...profile.sharedCrews.map(c => ['home-crew', c.id])])}>
     <section className="new-profile-identity">

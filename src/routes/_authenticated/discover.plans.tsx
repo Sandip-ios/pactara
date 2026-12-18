@@ -60,7 +60,7 @@ function NewPlansList() {
     <div
       ref={scroll}
       data-scroll-root
-      className="redesign-step3 p5-discover fixed inset-0 overflow-y-auto overscroll-none"
+      className="redesign-step3 p5-discover p5-sub fixed inset-0 overflow-y-auto overscroll-none"
     >
       <DiscoverHeader title="Plans" />
       <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(queryClient, [["plans"], ["my-plans"]])}>

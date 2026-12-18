@@ -19,6 +19,7 @@ import { parseVersionParam, previewOverrideAllowed } from "@/lib/app-version";
 import { hasActiveMembership } from "@/lib/membership";
 import { didStartupChecksRun, useLaunchHold } from "@/lib/launch-screen";
 import { setLayoutOverlayState } from "@/lib/app-overlays";
+import { showsBottomNav } from "@/lib/bottom-nav-visibility";
 import { useApplyPendingFollow } from "@/hooks/use-apply-pending-follow";
 
 const TRIAL_DAYS = 7;
@@ -111,30 +112,24 @@ function AuthLayout() {
   const appPrefs = useAppPrefs();
   // A "Join free to follow" profile link, applied once after signup or login.
   useApplyPendingFollow(pactChecked && !onPactRoute);
+  // New version: the nav shows only on the four tab roots (allow-list); every
+  // other screen relies on its back button. Classic keeps its hide list.
   const hideTabs =
     tabsHiddenByModal ||
-    (appVersion === "new" && (
-      pathname === "/account-settings" ||
-      pathname.startsWith("/account-settings/") ||
-      // Meal plan quiz and Plan preferences (meal_plans_enabled only).
-      pathname === "/find-meal-plan" ||
-      pathname === "/profile/preferences" ||
-      pathname.startsWith("/meal-plans/") ||
-      // Phase 4 full-screen pages (workout page, builder): only Discover keeps the nav.
-      pathname.startsWith("/workouts/")
-    )) ||
-    pathname.startsWith("/check-in/") ||
-    pathname.startsWith("/pact/") ||
-    pathname.startsWith("/goal/") ||
-    pathname === "/partner" ||
-    pathname === "/new-pactara" ||
-    pathname === "/find-plan" ||
-    pathname === "/match" ||
-    pathname.startsWith("/plans/") ||
-    pathname === "/workout" ||
-    pathname.startsWith("/workout/") ||
-    pathname.startsWith("/exercises/") ||
-    pathname.startsWith("/chat");
+    (appVersion === "new"
+      ? !showsBottomNav(pathname)
+      : pathname.startsWith("/check-in/") ||
+        pathname.startsWith("/pact/") ||
+        pathname.startsWith("/goal/") ||
+        pathname === "/partner" ||
+        pathname === "/new-pactara" ||
+        pathname === "/find-plan" ||
+        pathname === "/match" ||
+        pathname.startsWith("/plans/") ||
+        pathname === "/workout" ||
+        pathname.startsWith("/workout/") ||
+        pathname.startsWith("/exercises/") ||
+        pathname.startsWith("/chat"));
 
   const [trialState, setTrialState] = useState<{
     expired: boolean;

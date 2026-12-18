@@ -1,4 +1,5 @@
 .new-crews-page { background:var(--new-bg); color:var(--new-ink); font-family:Inter,system-ui,sans-serif; padding-bottom:calc(104px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px)); }
+.new-crews-page.new-crews-all { padding-bottom:calc(24px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px)); }
 .new-crews-header { background:var(--new-white); padding-left:16px; padding-right:16px; padding-bottom:12px; }
 .new-crews-new, .new-crews-new:hover { height:40px; padding:0 16px; border-radius:999px; background:var(--new-soft); color:var(--new-purple-text); font-size:15px; font-weight:700; }
 .new-crews-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--new-white); border-bottom:1px solid var(--new-handle); }

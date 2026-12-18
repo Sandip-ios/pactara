@@ -63,8 +63,8 @@ const SKELETON_ROWS: { lines: [string, string]; time: string; side?: 'thumb' | '
 ];
 
 function ActivitySkeleton() {
-  return <div data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
-    <SocialHeader title="Activity" />
+  return <div data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
+    <SocialHeader title="Activity" fallback="/home" />
     <div aria-busy="true" className="new-activity-skeleton">
       <span className="sr-only">Loading activity</span>
       {SKELETON_ROWS.map((group, g) => <section key={g} aria-hidden="true">
@@ -200,8 +200,8 @@ function ActivityList({ data }: { data: ActivityData }) {
   };
 
   const firstPending = data.pending[0];
-  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(104px+env(safe-area-inset-bottom))]">
-    <SocialHeader title="Activity" />
+  return <div ref={scroll} data-scroll-root className="redesign-step3 new-social-page fixed inset-0 overflow-y-auto overscroll-none pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]">
+    <SocialHeader title="Activity" fallback="/home" />
     <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(qc, [['new-activity'], ['new-activity-unread'], ['unread-notification-count']])}>
     {data.isPrivate && firstPending && <Button variant="ghost" className="new-activity-requests" onClick={() => void navigate({ to: '/follow-requests' })}>
       <CrewAvatarOverlap members={data.pending.map(p => ({ id: p.id, name: p.name, avatarUrl: p.avatar, avatarColor: '' }))} size={32} limit={2} />

@@ -36,7 +36,7 @@ function MealPlansList() {
   const chips = useRef<HTMLDivElement>(null);
   useEffect(() => { chips.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [chosen]);
   const list = visibleMealPlans(query.data?.plans ?? [], teen).filter(p => chosen === 'all' || p.primaryDiet === chosen);
-  return <div ref={scroll} data-scroll-root className="redesign-step3 p5-discover fixed inset-0 overflow-y-auto overscroll-none">
+  return <div ref={scroll} data-scroll-root className="redesign-step3 p5-discover p5-sub fixed inset-0 overflow-y-auto overscroll-none">
     <DiscoverHeader title="Meal plans" />
     <PullToRefresh scrollRef={scroll} onRefresh={() => refetchKeys(queryClient, [['meal-discover'], ['plan-answers']])}>
     <div ref={chips} className="p5-rail p5-goal-rail" aria-label="Way of eating">{MEAL_DISCOVER_DIETS.filter(d => !teen || d !== 'keto').map(d => <Button variant="ghost" key={d} aria-pressed={chosen === d} className={`p5-chip ${chosen === d ? 'p5-purple' : 'p5-white'}`} onClick={() => void navigate({ search: d === 'all' ? {} : { diet: d }, replace: true })}>{d === 'all' ? 'All' : MEAL_DIETS.find(o => o.value === d)?.label}</Button>)}</div>
