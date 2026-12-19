@@ -7,7 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { PactaraCamera } from "@pactara/camera";
 import type { CameraFacing, CameraRecording } from "@pactara/camera";
 import { isNative, nativePlatform } from "./native";
-import { probeNativeCamera } from "./native-camera-flow";
+import { nativeCameraVersionOk, probeNativeCamera } from "./native-camera-flow";
 import { readNativeFileChunks } from "./native-file-read";
 
 const PLUGIN = "PactaraCamera";
@@ -22,7 +22,15 @@ export function nativeCameraPossible(): boolean {
 }
 
 export function nativeCameraAvailable(): Promise<boolean> {
-  return probeNativeCamera({ possible: nativeCameraPossible, isAvailable: () => PactaraCamera.isAvailable() });
+  return probeNativeCamera({
+    possible: nativeCameraPossible,
+    isAvailable: async () => {
+      const { App } = await import("@capacitor/app");
+      const info = await App.getInfo();
+      if (!nativeCameraVersionOk(info.version)) return { available: false };
+      return PactaraCamera.isAvailable();
+    },
+  });
 }
 
 export const nativeCamera = PactaraCamera;

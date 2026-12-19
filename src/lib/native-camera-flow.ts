@@ -21,6 +21,23 @@ export function cameraChoice(input: { version: AppVersion; possible: boolean; av
   return input.available ? "native" : "web";
 }
 
+/** App Store 1.6's native camera preview lags; 1.6.1 fixes it natively, so older builds use the web camera. */
+export const NATIVE_CAMERA_MIN_VERSION = "1.6.1";
+
+/** Compares dotted numeric app versions; a missing or malformed version is too old. */
+export function nativeCameraVersionOk(version: string | null | undefined): boolean {
+  if (!version || !/^\d+(?:\.\d+)*$/.test(version.trim())) return false;
+  const parts = version.trim().split(".").map(Number);
+  const minimum = NATIVE_CAMERA_MIN_VERSION.split(".").map(Number);
+  for (let index = 0; index < Math.max(parts.length, minimum.length); index += 1) {
+    const part = parts[index] ?? 0;
+    const required = minimum[index] ?? 0;
+    if (!Number.isSafeInteger(part)) return false;
+    if (part !== required) return part > required;
+  }
+  return true;
+}
+
 /** How long the phone gets to answer before the web camera is used instead. */
 export const NATIVE_CAMERA_ANSWER_MS = 1500;
 

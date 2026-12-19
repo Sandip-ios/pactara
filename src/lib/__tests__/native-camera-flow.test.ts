@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREAM, DAY_LOOKS } from "@/lib/day-filter";
 import { rowOffset } from "@/lib/day-filter-ui";
 import {
-  CAMERA_ROW_BIG, CAMERA_SECONDS,
+  CAMERA_ROW_BIG, CAMERA_SECONDS, NATIVE_CAMERA_MIN_VERSION,
   afterRecordingRoute, cameraChoice, cameraPill, cameraRowSize, cameraRowTop, clampFilter, composeBackRoute, filterPayload, isNativeClip,
-  markNativeClip, previewRequest, probeNativeCamera, recordingOver, recordingShare, secondsLeft, startFailure, swipeFilter,
+  markNativeClip, nativeCameraVersionOk, previewRequest, probeNativeCamera, recordingOver, recordingShare, secondsLeft, startFailure, swipeFilter,
 } from "@/lib/native-camera-flow";
 
 const at = (key: string) => DAY_LOOKS.findIndex((l) => l.key === key);
@@ -21,6 +21,23 @@ describe("which camera the check-in uses", () => {
     expect(cameraChoice({ version: "new", possible: true, available: null })).toBe("checking");
     expect(cameraChoice({ version: "new", possible: true, available: true })).toBe("native");
     expect(cameraChoice({ version: "new", possible: true, available: false })).toBe("web");
+  });
+});
+
+describe("the minimum native camera app version", () => {
+  it("rejects 1.6 and allows 1.6.1 or newer, comparing dotted numbers in order", () => {
+    expect(nativeCameraVersionOk("1.6")).toBe(false);
+    expect(nativeCameraVersionOk("1.6.0")).toBe(false);
+    expect(nativeCameraVersionOk(NATIVE_CAMERA_MIN_VERSION)).toBe(true);
+    expect(nativeCameraVersionOk("1.6.2")).toBe(true);
+    expect(nativeCameraVersionOk("1.7")).toBe(true);
+    expect(nativeCameraVersionOk("2.0")).toBe(true);
+    expect(nativeCameraVersionOk("1.10")).toBe(true);
+  });
+  it("rejects missing, empty and malformed versions", () => {
+    for (const version of [null, undefined, "", " ", "junk", "1.6.x", "1.6-beta", "1..6", ".1.6.1", "1.6.1."]) {
+      expect(nativeCameraVersionOk(version)).toBe(false);
+    }
   });
 });
 
