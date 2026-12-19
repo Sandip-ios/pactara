@@ -288,7 +288,10 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
             // The front camera is mirrored like a mirror; the word is drawn afterwards, so it always reads the right way round.
             connection.isVideoMirrored = position == .front
         }
-        if connection.isVideoStabilizationSupported { connection.preferredVideoStabilizationMode = .auto }
+        if connection.isVideoStabilizationSupported {
+            // Off: .auto picks cinematic stabilization, which delays every frame by ~0.5s, and the preview is drawn from these frames.
+            connection.preferredVideoStabilizationMode = .off
+        }
     }
 
     @objc private func sessionWasInterrupted(_ notification: Notification) {

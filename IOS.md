@@ -165,6 +165,8 @@ up to 1.5, Android, browsers and the classic version keep today's web camera
 and review step. So it is safe to publish the web app first and ship 1.6 to
 TestFlight afterwards.
 
+Native 1.6.1 turns camera video stabilization off: automatic cinematic stabilization delayed each preview frame by about half a second.
+
 ### Steps on José's Mac
 
 1. **Get the code.** Download or pull the project so that
