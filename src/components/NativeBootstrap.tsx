@@ -245,7 +245,7 @@ export function NativeBootstrap() {
             // invite they never tapped.
             const { data: auth } = await supabase.auth.getSession();
             if (!auth.session) {
-              void claimReferralInstall();
+              const referralCrew = claimReferralInstall();
               try {
                 const claimed = await claimDeferredInvite();
                 if (claimed) trackInvite("deferred_deeplink_received", { group_id: claimed, app_install_state: "native" });
@@ -255,6 +255,15 @@ export function NativeBootstrap() {
                 }
               } catch {
                 // network unavailable
+              }
+              // Installed from a creator's crew link: open that crew, unless
+              // an invite they tapped is already waiting.
+              if (!pending) {
+                const crew = await referralCrew;
+                if (crew && !wasInviteConsumed(crew)) {
+                  pending = crew;
+                  setPendingInvite(crew);
+                }
               }
             }
           }

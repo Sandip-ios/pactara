@@ -75,3 +75,5 @@
 
 - Post links carry `from`; Back uses `usePostBack` (`src/lib/post-back.ts`: history, safe `from`, /home). Why: a reload can drop history.
 - Stale screen code: one retry in `src/router.tsx` (relies on router clearing `component.preload`), then in-place reload skipping the launch screen (`src/lib/chunk-recovery.ts`). Why: no logo mid-navigation after a publish.
+
+- Creator revenue share: the RevenueCat webhook records one `referral_payments` row per event through `recordReferralPayment` (`src/lib/referral-revenue.server.ts`); which events count and the net/share math are pure in `src/lib/referral-revenue.ts`; dashboard wording, planner rate and name rules are pure in `src/lib/creator-payout.ts`, with totals summed by `referral_partner_earnings`. A partner's `crew_id` makes `/r/<slug>` redirect to `/join/<crew>`, and the referral install answer carries that crew for a fresh install. Why: payouts must be idempotent and testable, flat partners stay unchanged, and crew links reuse the invite flow.

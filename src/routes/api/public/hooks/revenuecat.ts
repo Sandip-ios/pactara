@@ -103,6 +103,16 @@ export const Route = createFileRoute("/api/public/hooks/revenuecat")({
           return new Response("Failed to persist subscription", { status: 500 });
         }
 
+        // Creator revenue share: one row per payment or refund from a referred member.
+        try {
+          const { recordReferralPayment } = await import("@/lib/referral-revenue.server");
+          await recordReferralPayment(supabaseAdmin, userId, event);
+        } catch (err) {
+          // Fail the delivery so RevenueCat retries; the write is idempotent.
+          console.error("[revenuecat-hook] referral payment failed", err);
+          return new Response("Failed to record referral payment", { status: 500 });
+        }
+
         return Response.json({ ok: true, userId, isActive, type });
       },
     },

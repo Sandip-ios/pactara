@@ -32,7 +32,14 @@ export const Route = createFileRoute("/api/public/referral/install")({
             .insert({ partner_id: ev.partner_id })
             .select("id")
             .single();
-          return Response.json({ installId: inst?.id ?? null });
+          // A partner with a crew: the fresh install opens that crew after sign-up.
+          let crewId: string | null = null;
+          const { data: partner } = await supabaseAdmin.from("referral_partners").select("crew_id").eq("id", ev.partner_id).maybeSingle();
+          if (partner?.crew_id) {
+            const { data: crew } = await supabaseAdmin.from("groups").select("id").eq("id", partner.crew_id).is("ended_at", null).maybeSingle();
+            crewId = crew?.id ?? null;
+          }
+          return Response.json({ installId: inst?.id ?? null, crewId });
         } catch (err) {
           console.warn("[referral] install failed", err);
           return Response.json({ installId: null });

@@ -1303,6 +1303,13 @@
       "when": 1797493142736,
       "tag": "0185_cheer_people_list",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797642039687,
+      "tag": "0186_referral_revenue_share",
+      "breakpoints": true
     }
   ]
 }

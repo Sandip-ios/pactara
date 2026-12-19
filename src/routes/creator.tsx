@@ -5,7 +5,7 @@ import { Copy, ArrowDown, MousePointerClick, Smartphone, UserPlus, Flame, Crown,
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { getCreatorStats, saveCreatorFollowers } from "@/lib/referral.functions";
-import { RATE, PRICE, STORE_FEE, CUT, PLAN_MONTHS, PLAN_CHURN } from "@/lib/creator-payout";
+import { RATE, PRICE, STORE_FEE, CUT, PLAN_MONTHS, PLAN_CHURN, shareRate, sharePercent, shareSentence } from "@/lib/creator-payout";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/creator")({
@@ -115,6 +115,9 @@ function CreatorPage() {
   const first = d.name.split(" ")[0];
   const paying = d.lifetime.paying;
   const monthly = paying * RATE;
+  // Revenue share partners see what they actually earned; flat partners keep the per-member view.
+  const share = d.share;
+  const rate = share ? shareRate(share.bps) : RATE;
 
   return (
     <div className="creator min-h-screen bg-cr-bg text-cr-ink">
@@ -129,10 +132,19 @@ function CreatorPage() {
           <div className="min-w-0">
             <p className="text-cr-muted">Hey {first} 👋</p>
             <h1 className={cn("mt-1 text-[34px] font-extrabold leading-[1.02] min-[901px]:text-[58px]", display)}>
-              You're earning <span className={monthly > 0 ? "text-cr-accent" : "text-cr-faint"}>{usd2(monthly)}</span> a month
+              {share ? (
+                <>You've earned <span className={share.earnedCents > 0 ? "text-cr-accent" : "text-cr-faint"}>{usd2(share.earnedCents / 100)}</span></>
+              ) : (
+                <>You're earning <span className={monthly > 0 ? "text-cr-accent" : "text-cr-faint"}>{usd2(monthly)}</span> a month</>
+              )}
             </h1>
             <p className="mt-3 text-sm text-cr-muted">
-              {paying > 0 ? (
+              {share ? (
+                <>
+                  This month <b className="text-cr-ink">{usd2(share.monthCents / 100)}</b> · <b className="text-cr-ink">{int(paying)}</b> paying members · <b className="text-cr-ink">{int(d.lifetime.members)}</b> joined all-time
+                  <span className="mt-1.5 block">{shareSentence(share.bps, share.endsAt)}</span>
+                </>
+              ) : paying > 0 ? (
                 <><b className="text-cr-ink">{int(paying)}</b> paying members · <b className="text-cr-ink">{usd2(RATE)}</b> each, every month · <b className="text-cr-ink">{int(d.lifetime.members)}</b> joined all-time</>
               ) : (
                 <>Each paying member you bring in adds <b className="text-cr-ink">{usd2(RATE)}</b> to this, every month.</>
@@ -153,8 +165,8 @@ function CreatorPage() {
           </div>
         </section>
 
-        <Planner keyStr={key!} initial={d.followers} />
-        <ShareKit link={d.link} />
+        <Planner keyStr={key!} initial={d.followers} rate={rate} cutLabel={share ? sharePercent(share.bps) : `${CUT * 100}%`} />
+        <ShareKit link={d.link} crewName={d.crewName} />
 
         <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -175,7 +187,7 @@ function CreatorPage() {
           {[
             ["Share your link", "Put it in your bio, stories and captions. Every tap is counted here."],
             ["They join Pactara", "When someone installs the app within 24 hours of tapping, they're matched to you."],
-            ["You get paid monthly", `You get ${usd2(RATE)} every month for each member who keeps their subscription.`],
+            ["You get paid monthly", share ? shareSentence(share.bps, share.endsAt) : `You get ${usd2(RATE)} every month for each member who keeps their subscription.`],
           ].map(([t, s], i) => (
             <div key={t} className="p-5">
               <p className="font-cr-mono text-xs text-cr-accent">STEP {i + 1}</p>
@@ -184,7 +196,7 @@ function CreatorPage() {
             </div>
           ))}
         </section>
-        <p className="text-center text-[12.5px] text-cr-faint">Only first names are shown. Planner figures are estimates, not a promise of earnings.</p>
+        <p className="text-center text-[12.5px] text-cr-faint">{share ? "Only first names and last initials are shown." : "Only first names are shown."} Planner figures are estimates, not a promise of earnings.</p>
       </div>
     </div>
   );
@@ -206,7 +218,7 @@ function Segmented<T extends number>({ options, value, onChange, full }: { optio
   );
 }
 
-function Planner({ keyStr, initial }: { keyStr: string; initial: { instagram: number; tiktok: number } }) {
+function Planner({ keyStr, initial, rate: perMember, cutLabel }: { keyStr: string; initial: { instagram: number; tiktok: number }; rate: number; cutLabel: string }) {
   const [ig, setIg] = useState(initial.instagram);
   const [tt, setTt] = useState(initial.tiktok);
   const [rate, setRate] = useState(0.01);
@@ -229,12 +241,12 @@ function Planner({ keyStr, initial }: { keyStr: string; initial: { instagram: nu
     const now = new Date();
     for (let m = 1; m <= PLAN_MONTHS; m++) {
       active = active * (1 - PLAN_CHURN) + perMonth;
-      const income = active * RATE;
+      const income = active * perMember;
       yearOne += income;
       months.push({ date: new Date(now.getFullYear(), now.getMonth() + m, 1), active, income });
     }
     return { total, months, yearOne };
-  }, [followers, rate]);
+  }, [followers, rate, perMember]);
   const last = proj.months[PLAN_MONTHS - 1];
   const head = useCount(last.income);
   const yr = useCount(proj.yearOne);
@@ -269,7 +281,7 @@ function Planner({ keyStr, initial }: { keyStr: string; initial: { instagram: nu
           <Segmented full options={[{ v: 0.005, label: "0.5%" }, { v: 0.01, label: "1%" }, { v: 0.02, label: "2%" }]} value={rate} onChange={setRate} />
         </div>
         <p className="mt-4 rounded-xl bg-cr-accent-soft p-3 text-sm text-cr-muted">
-          That's about <b className="text-cr-accent">{int(proj.total)} people</b> subscribing over the next year, each adding <b className="text-cr-accent">{usd2(RATE)}</b> to your monthly income.
+          That's about <b className="text-cr-accent">{int(proj.total)} people</b> subscribing over the next year, each adding <b className="text-cr-accent">{usd2(perMember)}</b> to your monthly income.
         </p>
       </div>
       <div className="min-w-0 p-5">
@@ -324,8 +336,8 @@ function Planner({ keyStr, initial }: { keyStr: string; initial: { instagram: nu
               <p className="flex flex-wrap gap-x-2 gap-y-1">
                 <span>Subscription <b className="text-cr-ink">{usd2(PRICE)}/mo</b></span>→
                 <span>After {STORE_FEE * 100}% store fee <b className="text-cr-ink">{usd2(PRICE * (1 - STORE_FEE))}</b></span>→
-                <span>Your share <b className="text-cr-ink">{CUT * 100}%</b></span>→
-                <span>Per member <b className="text-cr-accent">{usd2(RATE)}/mo</b></span>
+                <span>Your share <b className="text-cr-ink">{cutLabel}</b></span>→
+                <span>Per member <b className="text-cr-accent">{usd2(perMember)}/mo</b></span>
               </p>
               <p className="mt-2">We assume the people who subscribe join evenly over the next 12 months and that about {PLAN_CHURN * 100}% of members cancel each month. You're paid every month a member stays subscribed. Actual earnings depend on your audience and where members subscribe.</p>
             </div>
@@ -336,16 +348,16 @@ function Planner({ keyStr, initial }: { keyStr: string; initial: { instagram: nu
   );
 }
 
-function ShareKit({ link }: { link: string }) {
+function ShareKit({ link, crewName }: { link: string; crewName: string | null }) {
   const [qr, setQr] = useState("");
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     QRCode.toDataURL(`https://${link}`, { margin: 0, width: 240, color: { dark: "#14132b", light: "#ffffff" } }).then(setQr);
   }, [link]);
   const caps = [
-    ["Instagram story", "Pair with the story card", `You keep asking how I never miss a session. Now you can train alongside me 💪 Check in with me on Pactara after every workout: ${link}`],
+    ["Instagram story", "Pair with the story card", `You keep asking how I never miss a session. Now you can train alongside me 💪 ${crewName ? `Join my crew ${crewName} on Pactara and check in with me` : "Check in with me on Pactara"} after every workout: ${link}`],
     ["TikTok caption", "For your next gym video", `The question I get most: "how are you this consistent?" Showing up is easier when someone's expecting you. So I'm bringing you with me. Join me on Pactara, check in after every workout, and let's keep each other honest. Link in bio 🏋️`],
-    ["Bio link", "Instagram and TikTok", `Train with me on Pactara 💪 → ${link}`],
+    ["Bio link", "Instagram and TikTok", crewName ? `Train with me in ${crewName} on Pactara 💪 → ${link}` : `Train with me on Pactara 💪 → ${link}`],
   ];
   const [texts, setTexts] = useState(caps.map((c) => c[2]));
 
@@ -373,6 +385,7 @@ function ShareKit({ link }: { link: string }) {
               <span className="grid size-5 place-items-center rounded-md bg-cr-accent-ink text-[10px] text-cr-accent">P</span> Pactara
             </div>
             <p className={cn("mt-10 text-[34px] font-extrabold leading-[0.98]", display)}>Check in with me after every workout</p>
+            {crewName && <p className="mt-3 text-[13px] font-semibold leading-snug">Join my crew: {crewName}</p>}
             <div className="mt-auto">
               <div className="grid size-[120px] place-items-center rounded-2xl bg-white p-3">{qr && <img src={qr} alt="QR code for your link" className="size-full" />}</div>
               <p className="mt-3 font-cr-mono text-[10px] leading-snug">Scan or tap the link<br />{link}</p>

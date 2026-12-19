@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { chicagoMonthStart, memberLabel } from "./creator-payout";
 
 const DAY = 86400000;
 
@@ -9,7 +10,7 @@ export const getCreatorStats = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: partner } = await supabaseAdmin
       .from("referral_partners")
-      .select("id, name, slug, payout_per_member_cents, instagram_followers, tiktok_followers, short_link")
+      .select("id, name, slug, payout_per_member_cents, instagram_followers, tiktok_followers, short_link, revenue_share_bps, share_ends_at, crew_id")
       .eq("dashboard_key", data.key)
       .maybeSingle();
     if (!partner) throw new Error("Invalid link");
@@ -29,7 +30,28 @@ export const getCreatorStats = createServerFn({ method: "POST" })
       : [{ data: [] }, { data: [] }, { data: [] }];
     const checked = new Set((checks ?? []).map((c) => c.user_id));
     const paying = new Set((subs ?? []).filter((s) => s.is_active && s.store !== "manual").map((s) => s.user_id));
-    const nameOf = new Map((profiles ?? []).map((p) => [p.id, (p.name ?? "").split(" ")[0] || "New member"]));
+    const bps = partner.revenue_share_bps;
+    const nameOf = new Map((profiles ?? []).map((p) => [p.id, memberLabel(p.name, !!bps)]));
+
+    // Revenue share partners: earnings are summed in the database from recorded payments.
+    let share: { bps: number; endsAt: string | null; earnedCents: number; monthCents: number } | null = null;
+    if (bps) {
+      const { data: sums, error: sumsError } = await supabaseAdmin
+        .rpc("referral_partner_earnings", { p_partner: partner.id, p_month_start: chicagoMonthStart(new Date()).toISOString() })
+        .maybeSingle();
+      if (sumsError) throw new Error("Could not load earnings");
+      share = {
+        bps,
+        endsAt: partner.share_ends_at,
+        earnedCents: Number(sums?.lifetime_cents ?? 0),
+        monthCents: Number(sums?.month_cents ?? 0),
+      };
+    }
+    let crewName: string | null = null;
+    if (partner.crew_id) {
+      const { data: crew } = await supabaseAdmin.from("groups").select("name").eq("id", partner.crew_id).is("ended_at", null).maybeSingle();
+      crewName = crew?.name ?? null;
+    }
 
     const inRange = (iso: string | null) => !!iso && new Date(iso) >= since;
     const ev = events ?? [];
@@ -58,6 +80,8 @@ export const getCreatorStats = createServerFn({ method: "POST" })
       },
       lifetime: { members: userIds.length, paying: allPaying, earnedCents: allPaying * partner.payout_per_member_cents },
       payoutCents: partner.payout_per_member_cents,
+      share,
+      crewName,
       followers: { instagram: partner.instagram_followers, tiktok: partner.tiktok_followers },
       series,
       recent: inst
