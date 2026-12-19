@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { crewRuleLabel } from "@/lib/streak-rules";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
-import { Users, CalendarDays, CheckCircle2, ChevronRight, CheckSquare, Flame } from "lucide-react";
-import { getGroupPreview, joinGroupById } from "@/lib/groups.functions";
+import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Flame, Globe, Lock, UserPlus, Users, Video } from "lucide-react";
+import { joinGroupById } from "@/lib/groups.functions";
+import { getCrewInvitePage } from "@/lib/crew-invite-page.functions";
+import { clipLength, daysToGoLabel, inviteJoinTile, inviteMode, inviteShareText, inviteSteps, type CrewInvitePage } from "@/lib/crew-invite-page";
 import { getInviteContext, getInviteGroup } from "@/lib/invite.functions";
 import { decideInviteResolution, type InviteResolution } from "@/lib/invite-resolver";
 import { trackInvite } from "@/lib/invite-analytics";
@@ -14,36 +15,56 @@ import { setPendingInvite, clearPendingInvite, rememberSavedInvite } from "@/lib
 import { recordDeferredInvite } from "@/lib/deferred-invite";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { getCrewPreview } from "@/lib/crew-join.functions";
-import { inviteCrewRow } from "@/lib/invite-copy";
 import { afterInviteJoin, inviteDestination, markInviteJoined, type InviteDestination } from "@/lib/invite-route";
 
 
 
-const PURPLE = "#7C3AED";
-const PURPLE_DEEP = "#5B21B6";
-const PURPLE_SOFT = "#EFE6FF";
-const BG = "#F5F2EE";
+const PURPLE = "#6D28D9";
+const PURPLE_SOFT = "#EDE7FB";
+const BG = "#F3F1ED";
+const TEXT = "#1C1917";
 const TEXT_MUTED = "#6B6660";
+const FONT = "Inter, system-ui, sans-serif";
+const BRAND_GRADIENT = "linear-gradient(135deg, #6D28D9 0%, #A21CAF 55%, #EC4899 100%)";
 
 export const Route = createFileRoute("/join/$groupId")({
   component: JoinPage,
-  head: ({ params }) => {
+  // `via` = partner link slug (/r/<slug>), `from` = the member who shared the link.
+  validateSearch: (search: Record<string, unknown>): { via?: string; from?: string } => {
+    const via = typeof search["via"] === "string" ? search["via"].slice(0, 40) : "";
+    const from = typeof search["from"] === "string" ? search["from"].slice(0, 40) : "";
+    return { ...(via ? { via } : {}), ...(from ? { from } : {}) };
+  },
+  loaderDeps: ({ search }) => ({ via: search.via, from: search.from }),
+  // Never throws: a missing crew or a failed read falls through to the invite
+  // resolver below, which owns the "no longer available" screens.
+  loader: async ({ params, deps }): Promise<CrewInvitePage | null> => {
+    try {
+      return await getCrewInvitePage({
+        data: { groupId: params.groupId, ...(deps.via ? { via: deps.via } : {}), ...(deps.from ? { from: deps.from } : {}) },
+      });
+    } catch {
+      return null;
+    }
+  },
+  head: ({ params, loaderData }) => {
     const ogImage = `https://pactara.lovable.app/api/public/og/invite/${params.groupId}`;
     const url = `https://pactara.lovable.app/join/${params.groupId}`;
+    const { title, description } = inviteShareText(loaderData?.name, loaderData?.about);
     return {
       meta: [
-        { title: "Add me on Pactara 💜" },
-        { name: "description", content: "You've been invited to join an accountability crew on Pactara." },
-        { property: "og:title", content: "Add me on Pactara 💜" },
-        { property: "og:description", content: "Daily check-ins with friends keeping each other accountable." },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
         { property: "og:image", content: ogImage },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "Add me on Pactara 💜" },
-        { name: "twitter:description", content: "Daily check-ins with friends keeping each other accountable." },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: url }],
@@ -69,6 +90,7 @@ const APP_STORE_URL = "https://apps.apple.com/us/app/pactara/id6779681656";
 
 function JoinPage() {
   const { groupId } = Route.useParams();
+  const page = Route.useLoaderData();
   const navigate = useNavigate();
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
@@ -93,12 +115,6 @@ function JoinPage() {
   }, []);
 
   const join = useServerFn(joinGroupById);
-  const fetchPreview = useServerFn(getGroupPreview);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["group-preview", groupId],
-    queryFn: () => fetchPreview({ data: { groupId } }),
-  });
 
   useEffect(() => {
     let mounted = true;
@@ -341,13 +357,8 @@ function JoinPage() {
     }
   };
 
-  const inviterName = data?.inviter?.fullName?.trim() || data?.inviter?.name || "Someone";
-  const groupName = data?.name ?? ctx?.group?.name ?? "this crew";
-  const emoji = data?.emoji ?? ctx?.group?.emoji ?? "🔥";
-  // Public or private wording; held back until the crew is known so it never flips.
-  const crewIsPublic = data?.isPublic ?? ctx?.group?.isPublic ?? null;
-  const crewRowPending = crewIsPublic === null && (isLoading || (!ctx && !ctxError));
-  const crewRow = inviteCrewRow(crewIsPublic === true);
+  const groupName = page?.name ?? ctx?.group?.name ?? "this crew";
+  const isMember = resolution === "ALREADY_MEMBER" || !!(ctx?.group?.active && ctx.isMember);
 
   // Signed in, in the app or on desktop: show nothing until we know which
   // version's screen to open, so new-version members never see the classic page.
@@ -359,9 +370,9 @@ function JoinPage() {
   if (resolution === "ALREADY_MEMBER") {
     return (
       <StatusScreen
-        title="You're already in 🔥"
+        title="You're already in"
         text={`You're already a member of ${groupName}.`}
-        ctaLabel={`Open ${groupName}`}
+        ctaLabel="Open the crew"
         onCta={() => navigate({ to: version === "new" ? "/crews/$groupId" : "/groups/$groupId", params: { groupId }, replace: true })}
       />
     );
@@ -400,195 +411,203 @@ function JoinPage() {
     );
   }
 
+  const mode = page?.mode ?? inviteMode(ctx?.group?.isPublic ? "Public" : "Invite only");
+  const access = page?.access ?? (ctx?.group?.isPublic ? { label: "Public crew", icon: "globe" as const } : null);
+  const AccessIcon = access?.icon === "globe" ? Globe : access?.icon === "user-plus" ? UserPlus : Lock;
+  const joinTile = inviteJoinTile(mode);
+  const steps = inviteSteps(mode);
+  const memberCount = page?.memberCount ?? ctx?.group?.memberCount ?? null;
+  const stepIcons = [
+    { bg: PURPLE_SOFT, icon: <Users size={17} color={PURPLE} strokeWidth={2.4} /> },
+    { bg: "#DCFCE7", icon: <Video size={17} color="#15803D" strokeWidth={2.4} /> },
+    { bg: "#FFEDD5", icon: <Flame size={17} color="#EA580C" strokeWidth={2.4} /> },
+  ];
+
   return (
-    <div className="min-h-[100dvh] w-full pb-32" style={{ background: BG, fontFamily: "Inter, system-ui, sans-serif" }}>
-      {/* Header */}
-      <header className="bg-white px-6 pt-5 pb-4 flex items-center gap-2">
-        <div
-          className="h-8 w-8 rounded-lg flex items-center justify-center text-[18px]"
-          style={{ background: PURPLE }}
-        >
-          🔥
-        </div>
-        <div className="text-[22px] font-black tracking-tight">Pactara</div>
-      </header>
+    <div className="min-h-[100dvh] w-full" style={{ background: BG, fontFamily: FONT, color: TEXT }}>
+      <div className="mx-auto w-full max-w-[520px] pb-[152px]">
+        {/* Hero */}
+        <header className="relative h-[430px] overflow-hidden" style={{ background: BRAND_GRADIENT }}>
+          {page?.coverUrl && (
+            <img
+              src={page.coverUrl}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
+          {page?.coverUrl && (
+            <div className="absolute inset-x-0 top-0 h-[110px]" style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)" }} />
+          )}
+          <div
+            className="absolute inset-x-0 bottom-0 h-[60%]"
+            style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0) 100%)" }}
+          />
 
-      {/* Purple banner */}
-      <div className="relative h-[180px] overflow-hidden" style={{ background: PURPLE }}>
-        <div className="absolute -right-10 -top-10 h-[220px] w-[220px] rounded-full" style={{ background: "rgba(255,255,255,0.08)" }} />
-        <div className="absolute right-20 top-20 h-[140px] w-[140px] rounded-full" style={{ background: "rgba(255,255,255,0.06)" }} />
-      </div>
+          <div className="absolute inset-x-0 top-0 px-4 pt-5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div
+                className="h-9 w-9 shrink-0 rounded-[11px] bg-white flex items-center justify-center text-[20px] font-black"
+                style={{ color: PURPLE }}
+                aria-hidden="true"
+              >
+                P
+              </div>
+              <div className="text-[20px] font-black tracking-tight text-white">Pactara</div>
+            </div>
+            {access && (
+              <div
+                className="shrink-0 flex items-center gap-1.5 rounded-full px-3 h-8 text-[13px] font-bold text-white backdrop-blur-md"
+                style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.3)" }}
+              >
+                <AccessIcon size={14} strokeWidth={2.5} />
+                {access.label}
+              </div>
+            )}
+          </div>
 
-      {/* Card */}
-      <section className="px-4 -mt-16 relative z-10">
-        <div className="rounded-2xl bg-white p-5" style={{ boxShadow: "0 10px 30px -16px rgba(0,0,0,0.15)" }}>
-          <div className="flex items-start gap-3 -mt-12">
-            <div
-              className="h-20 w-20 rounded-2xl flex items-center justify-center text-[36px] border-4 border-white shrink-0"
-              style={{ background: PURPLE }}
+          <div className={`absolute inset-x-0 bottom-0 px-5 ${page?.inviter ? "pb-14" : "pb-6"}`}>
+            {page?.daysToGo != null && (
+              <div
+                className="inline-flex items-center rounded-full px-3 h-7 text-[13px] font-extrabold mb-3"
+                style={{ background: "#FACC15", color: TEXT }}
+              >
+                {daysToGoLabel(page.daysToGo)}
+              </div>
+            )}
+            <h1 className="text-[34px] font-black leading-[1.05] tracking-tight text-white break-words">{groupName}</h1>
+            {page?.about && (
+              <p className="mt-2.5 text-[15px] leading-snug text-white/90 line-clamp-3">{page.about}</p>
+            )}
+          </div>
+        </header>
+
+        <main className="px-4">
+          {/* Inviter */}
+          {page?.inviter && (
+            <section
+              className="relative z-10 -mt-9 rounded-[20px] bg-white p-3.5 flex items-center gap-3"
+              style={{ boxShadow: "0 12px 30px -14px rgba(28, 25, 23, 0.28)" }}
             >
-              {emoji}
-            </div>
-            <div className="flex-1 pt-12 min-w-0">
-              <div className="text-[20px] font-extrabold leading-tight truncate">
-                🥇 {groupName}
+              <Face url={page.inviter.avatarUrl} name={page.inviter.firstName} size={46} gradient />
+              <div className="min-w-0">
+                <div className="text-[16px] font-extrabold leading-tight break-words">{page.inviter.firstName} invited you</div>
+                <div className="text-[13px] leading-snug mt-0.5" style={{ color: TEXT_MUTED }}>
+                  Train with them and the crew all the way to the finish
+                </div>
               </div>
-              <div className="text-[13px] flex items-center gap-1 mt-1" style={{ color: TEXT_MUTED }}>
-                <span>🎯</span>
-                <span className="truncate">{groupName.replace(/\s*Crew$/i, "")}</span>
-              </div>
-            </div>
-          </div>
+            </section>
+          )}
 
-          <p className="mt-4 text-[15px] leading-snug">
-            <span className="font-bold">{inviterName}</span>{" "}
-            <span style={{ color: TEXT_MUTED }}>
-              invited you to join this accountability group on Pactara.
-            </span>
-          </p>
+          {/* Stats */}
+          <section className="mt-4 grid grid-cols-3 gap-2.5" aria-label="Crew at a glance">
+            <StatTile value={memberCount == null ? "" : memberCount.toLocaleString("en-US")} label="Members" />
+            <StatTile value={page ? page.checkInsThisWeek.toLocaleString("en-US") : ""} label="Check-ins this week" />
+            <StatTile value={joinTile.value} label={joinTile.label} accent />
+          </section>
 
-          <div className="mt-4 pt-4 border-t border-neutral-100 grid grid-cols-2">
-            <div className="flex flex-col items-center gap-1 border-r border-neutral-100">
-              <div className="flex items-center gap-1.5">
-                <Users size={16} style={{ color: PURPLE }} />
-                <span className="font-bold text-[16px]">{data?.memberCount ?? 0}</span>
-              </div>
-              <div className="text-[12px]" style={{ color: TEXT_MUTED }}>members</div>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <div className="flex items-center gap-1.5">
-                <CalendarDays size={16} style={{ color: PURPLE }} />
-                <span className="font-bold text-[16px]">
-                  {data ? `${data.durationDays}d` : "—"}
-                </span>
-              </div>
-              <div className="text-[12px]" style={{ color: TEXT_MUTED }}>length</div>
-            </div>
-
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-neutral-100">
-            <div className="text-[11px] font-semibold tracking-wider mb-3" style={{ color: "#9A9690" }}>
-              ALREADY IN THIS GROUP
-            </div>
-            <div className="flex items-start gap-4 overflow-x-auto">
-              {(data?.members ?? []).slice(0, 8).map((m) => (
-                <div key={m.id} className="flex flex-col items-center gap-1 shrink-0 w-16">
-                  <div
-                    className="h-14 w-14 rounded-full flex items-center justify-center text-white text-[20px] font-bold overflow-hidden"
-                    style={{ background: m.avatarColor || PURPLE }}
-                  >
-                    {m.avatarUrl ? (
-                      <img src={m.avatarUrl} alt={m.name} className="h-full w-full object-cover" />
-                    ) : (
-                      (m.name || "U").slice(0, 1).toUpperCase()
-                    )}
+          {/* Inside the crew */}
+          {page && page.mode === "public" && page.clips.length > 0 && (
+            <section className="mt-7">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[18px] font-extrabold tracking-tight shrink-0">Inside the crew</h2>
+                {page.faces.length > 0 && (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex shrink-0">
+                      {page.faces.map((f, i) => (
+                        <div key={i} className={`rounded-full ring-2 ring-[#F3F1ED] ${i ? "-ml-2" : ""}`}>
+                          <Face url={f.avatarUrl} name={f.firstName} size={26} color={f.color} />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="text-[13px] font-semibold truncate" style={{ color: TEXT_MUTED }}>
+                      {page.faces.map((f) => f.firstName).join(", ")}
+                    </div>
                   </div>
-                  <div className="text-[12px] text-center truncate w-full">{m.name}</div>
+                )}
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2.5">
+                {page.clips.map((clip) => (
+                  <ClipCard key={clip.id} clip={clip} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* How it works */}
+          <section className="mt-7">
+            <h2 className="text-[18px] font-extrabold tracking-tight">How it works</h2>
+            <div className="mt-3 grid grid-cols-3 gap-2.5">
+              {steps.map((step, i) => (
+                <div key={step.title} className="rounded-[18px] bg-white p-3 min-w-0">
+                  <div className="h-8 w-8 rounded-[10px] flex items-center justify-center" style={{ background: stepIcons[i]?.bg }}>
+                    {stepIcons[i]?.icon}
+                  </div>
+                  <div className="mt-2.5 text-[13px] font-extrabold leading-[1.2] break-words">{step.title}</div>
+                  <div className="mt-1 text-[12px] leading-[1.3]" style={{ color: TEXT_MUTED }}>{step.text}</div>
                 </div>
               ))}
-              {isLoading && <div className="h-14 w-14 rounded-full bg-neutral-100 animate-pulse" />}
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* How it works */}
-        <div className="rounded-2xl bg-white p-5 mt-4">
-          <div className="text-[11px] font-semibold tracking-wider mb-4" style={{ color: "#9A9690" }}>
-            HOW IT WORKS
-          </div>
-          <HowRow
-            icon={<Users size={20} className="text-[#7C3AED]" />}
-            bg="#F1E9FF"
-            title={crewRow.title}
-            text={crewRow.text}
-            pending={crewRowPending}
-          />
-          <HowRow
-            icon={<CheckSquare size={20} className="text-white" />}
-            bg="#22C55E"
-            title={data ? crewRuleLabel({ frequency: data.frequency, days_per_week: data.daysPerWeek }) : "Check in with your crew"}
-            text="Check in with a quick 5-second video while you work out. Your crew sees you showed up."
-          />
-          <HowRow
-            icon={<Flame size={20} className="text-[#EA580C]" />}
-            bg="#FEE2C7"
-            title="Build your streak"
-            text="Streaks, reactions and real accountability."
-          />
-
-        </div>
-
-        {isMobileWeb && (
-          <div className="text-center mt-5 text-[13px]" style={{ color: TEXT_MUTED }}>
-            Free to join · No credit card required
-            <div className="mt-1">
-              Already have the app?{" "}
-              <button onClick={openInApp} className="font-semibold" style={{ color: PURPLE }}>
-                Open it here
-              </button>
-            </div>
-
-          </div>
-        )}
-
-        {!isMobileWeb && !isSignedIn && authReady && (
-          <div className="text-center mt-5 text-[13px]" style={{ color: TEXT_MUTED }}>
-            Free to join · No credit card required
-            <div className="mt-1">
-              Already have an account?{" "}
-              <button onClick={() => {
-                setPendingInvite(groupId);
-                navigate({ to: "/login" });
-
-              }} className="font-semibold inline-flex items-center gap-0.5" style={{ color: PURPLE }}>
-                Sign in <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-4 rounded-xl bg-red-50 text-red-700 px-4 py-3 text-[14px]">{error}</div>
-        )}
-      </section>
-
-      {/* Sticky CTA */}
-      <div className="fixed z-20 left-0 right-0 bottom-0 px-4 pt-3 pb-6 bg-white border-t border-neutral-100">
-        <button
-          onClick={handleJoin}
-          disabled={joining || (!isMobileWeb && (isLoading || !authReady || !resolution))}
-          className="w-full rounded-2xl py-4 flex items-center justify-center gap-2 text-[17px] font-semibold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
-          style={{
-            background: `linear-gradient(180deg, ${PURPLE} 0%, ${PURPLE_DEEP} 100%)`,
-            boxShadow: "0 14px 34px -14px rgba(124, 58, 237, 0.55)",
-          }}
-        >
-          <CheckCircle2 size={18} />
-          {isMobileWeb
-            ? "Get Pactara to join"
-            : joining
-              ? "Joining…"
-              : `Join ${emoji} ${groupName}`}
-        </button>
-        {!isMobileWeb && isSignedIn && !joining && (
-          <button
-            onClick={() => {
-              trackInvite("invite_declined", { group_id: groupId });
-              // Keep it around so Your crews can offer a way back in.
-              rememberSavedInvite(groupId);
-              clearPendingInvite();
-              navigate({ href: "/home?crews=1", replace: true });
-            }}
-            className="w-full mt-2 py-3 text-[15px] font-medium"
-            style={{ color: TEXT_MUTED }}
-          >
-            Not now
-          </button>
-        )}
+          {error && (
+            <div className="mt-4 rounded-xl bg-red-50 text-red-700 px-4 py-3 text-[14px]" role="alert">{error}</div>
+          )}
+        </main>
       </div>
 
-
+      {/* Sticky join bar */}
+      <div
+        className="fixed z-20 inset-x-0 bottom-0 pointer-events-none"
+        style={{ background: "linear-gradient(180deg, rgba(243,241,237,0) 0%, #F3F1ED 34%)" }}
+      >
+        <div className="pointer-events-auto mx-auto w-full max-w-[520px] px-4 pt-9 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <button
+            onClick={handleJoin}
+            disabled={joining || (!isMobileWeb && (!authReady || !resolution))}
+            className="w-full h-14 rounded-[18px] flex items-center justify-center text-[17px] font-extrabold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
+            style={{ background: PURPLE, boxShadow: "0 14px 30px -12px rgba(109, 40, 217, 0.6)" }}
+          >
+            {isMember ? "Open the crew" : joining ? "Joining…" : "Join the crew"}
+          </button>
+          {!surfaceReady || !authReady ? (
+            <div className="mt-2.5 h-[18px]" aria-hidden="true" />
+          ) : isMobileWeb ? (
+            <div className="mt-2.5 text-center text-[12px] leading-snug" style={{ color: TEXT_MUTED }}>
+              Opens Pactara, or the App Store if you don't have it yet
+            </div>
+          ) : !isSignedIn && authReady ? (
+            <div className="mt-2.5 text-center text-[12px] leading-snug" style={{ color: TEXT_MUTED }}>
+              Already have an account?{" "}
+              <button
+                onClick={() => {
+                  setPendingInvite(groupId);
+                  navigate({ to: "/login" });
+                }}
+                className="font-bold inline-flex items-center gap-0.5 min-h-8"
+                style={{ color: PURPLE }}
+              >
+                Sign in <ChevronRight size={13} />
+              </button>
+            </div>
+          ) : isSignedIn && !joining ? (
+            <button
+              onClick={() => {
+                trackInvite("invite_declined", { group_id: groupId });
+                // Keep it around so Your crews can offer a way back in.
+                rememberSavedInvite(groupId);
+                clearPendingInvite();
+                navigate({ href: "/home?crews=1", replace: true });
+              }}
+              className="w-full mt-1 py-2.5 text-[14px] font-semibold"
+              style={{ color: TEXT_MUTED }}
+            >
+              Not now
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -607,13 +626,14 @@ function StatusScreen({
   return (
     <div
       className="min-h-[100dvh] w-full flex flex-col items-center justify-center px-6 text-center"
-      style={{ background: BG, fontFamily: "Inter, system-ui, sans-serif" }}
+      style={{ background: BG, fontFamily: FONT }}
     >
       <div
-        className="h-16 w-16 rounded-2xl flex items-center justify-center text-[30px] mb-5"
-        style={{ background: PURPLE_SOFT }}
+        className="h-16 w-16 rounded-2xl flex items-center justify-center text-[30px] font-black mb-5"
+        style={{ background: PURPLE_SOFT, color: PURPLE }}
+        aria-hidden="true"
       >
-        🔥
+        P
       </div>
       <div className="text-[22px] font-extrabold leading-tight">{title}</div>
       <p className="mt-2 text-[15px] max-w-[320px]" style={{ color: TEXT_MUTED }}>
@@ -621,11 +641,8 @@ function StatusScreen({
       </p>
       <button
         onClick={onCta}
-        className="mt-7 w-full max-w-[320px] rounded-2xl py-4 text-[17px] font-semibold text-white active:scale-[0.99] transition-transform"
-        style={{
-          background: `linear-gradient(180deg, ${PURPLE} 0%, ${PURPLE_DEEP} 100%)`,
-          boxShadow: "0 14px 34px -14px rgba(124, 58, 237, 0.55)",
-        }}
+        className="mt-7 w-full max-w-[320px] rounded-[18px] py-4 text-[17px] font-extrabold text-white active:scale-[0.99] transition-transform"
+        style={{ background: PURPLE, boxShadow: "0 14px 30px -12px rgba(109, 40, 217, 0.6)" }}
       >
         {ctaLabel}
       </button>
@@ -633,19 +650,135 @@ function StatusScreen({
   );
 }
 
-function HowRow({ icon, bg, title, text, pending }: { icon: React.ReactNode; bg: string; title: string; text: string; pending?: boolean }) {
+function StatTile({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
-    <div className="flex items-start gap-3 py-2">
+    <div className="rounded-[18px] bg-white px-3 py-3.5 min-w-0">
+      <div className="text-[24px] font-black leading-none tracking-tight min-h-6" style={accent ? { color: PURPLE } : undefined}>
+        {value}
+      </div>
+      <div className="mt-1.5 text-[12px] font-medium leading-[1.25]" style={{ color: TEXT_MUTED }}>{label}</div>
+    </div>
+  );
+}
+
+/** A member photo, or a colored circle with their initial. */
+function Face({ url, name, size, color, gradient }: { url: string | null; name: string; size: number; color?: string; gradient?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div
+      className="rounded-full overflow-hidden shrink-0 flex items-center justify-center text-white font-extrabold"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: gradient ? BRAND_GRADIENT : color || PURPLE }}
+    >
+      {url && !failed ? (
+        <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        (name || "P").slice(0, 1).toUpperCase()
+      )}
+    </div>
+  );
+}
+
+type Clip = CrewInvitePage["clips"][number];
+
+/**
+ * One recent check-in. Videos fetch nothing until the card is near the screen,
+ * then only enough to read the length; a tap plays it in place, muted.
+ */
+function ClipCard({ clip }: { clip: Clip }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [near, setNear] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [length, setLength] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || clip.kind !== "video") return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [clip.kind]);
+
+  const toggle = () => {
+    const v = video.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => setPlaying(false));
+    else v.pause();
+  };
+
+  const media = (
+    <>
+      {clip.kind === "video" && clip.videoUrl ? (
+        <video
+          ref={video}
+          src={near ? clip.videoUrl : undefined}
+          {...(clip.imageUrl ? { poster: clip.imageUrl } : {})}
+          preload={near ? "metadata" : "none"}
+          muted
+          loop
+          playsInline
+          controls={false}
+          controlsList="nodownload noplaybackrate noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          onContextMenu={(e) => e.preventDefault()}
+          onLoadedMetadata={(e) => setLength(clipLength(e.currentTarget.duration))}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : clip.imageUrl ? (
+        <img
+          src={clip.imageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+      {length && (
+        <div className="absolute left-2 top-2 rounded-full px-1.5 h-5 flex items-center text-[11px] font-bold text-white" style={{ background: "rgba(0,0,0,0.6)" }}>
+          {length}
+        </div>
+      )}
       <div
-        className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: bg }}
+        className="absolute inset-x-0 bottom-0 h-[46%] flex items-end gap-1.5 p-2"
+        style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 100%)" }}
       >
-        {icon}
+        <div className="rounded-full ring-1 ring-white/70">
+          <Face url={clip.avatarUrl} name={clip.firstName} size={20} color={clip.color} />
+        </div>
+        <div className="text-[12px] font-bold text-white truncate">{clip.firstName}</div>
       </div>
-      <div className={`flex-1 min-w-0${pending ? " invisible" : ""}`}>
-        <div className="text-[15px] font-bold leading-tight">{title}</div>
-        <div className="text-[13px] mt-0.5" style={{ color: TEXT_MUTED }}>{text}</div>
-      </div>
+    </>
+  );
+
+  const shape = "relative block w-full aspect-[3/4] overflow-hidden rounded-[16px] bg-[#1C1917] text-left";
+  return (
+    <div ref={frame} className="min-w-0">
+      {clip.kind === "video" ? (
+        <button type="button" onClick={toggle} className={shape} aria-label={`${playing ? "Pause" : "Play"} ${clip.firstName}'s check-in`}>
+          {media}
+        </button>
+      ) : (
+        <div className={shape} role="img" aria-label={`${clip.firstName}'s check-in`}>
+          {media}
+        </div>
+      )}
     </div>
   );
 }

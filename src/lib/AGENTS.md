@@ -70,7 +70,7 @@
 
 - Invite links (`/join/$groupId`) choose their screen in pure `src/lib/invite-route.ts`: new version opens `/crews/$groupId` or its preview; only hidden private crews keep the invite join, then goal, pact, crew page. Why: new-version members never land on classic screens.
 
-- Invite page "How it works" first row wording comes from pure `invite-copy.ts` (`inviteCrewRow(isPublic)`). Why: public crews have no member limit, so only private crews say "up to 8".
+- Web invite page (`/join/$groupId`): everything a signed-out visitor sees comes from public `getCrewInvitePage` (`crew-invite-page.server.ts`, loaded in the route loader, which never throws); days-to-go, member count, the clip privacy filter and wording are pure in `crew-invite-page.ts`; `?via=<partner slug>` (set by `/r/<slug>`) or `?from=<member id>` names the inviter. Why: the page is on the open web, so private, under-18, hidden and Pactara-owner content must be filtered in one testable place, and the join flow itself stays untouched.
 - Front-camera check-in clips are mirrored in the saved pixels at record time (`src/lib/camera-mirror.ts` on web, the video output connection in the native camera); only the live web preview carries a CSS flip, and words are drawn afterwards. Never add a CSS flip to review, feed or poster playback. Why: the posted file must match the preview for everyone, and a second flip would undo it.
 
 - Post links carry `from`; Back uses `usePostBack` (`src/lib/post-back.ts`: history, safe `from`, /home). Why: a reload can drop history.

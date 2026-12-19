@@ -32,7 +32,8 @@ export const Route = createFileRoute("/r/$slug")({
           await supabaseAdmin.from("referral_events").insert(rows);
           if (partner.crew_id) {
             const { data: crew } = await supabaseAdmin.from("groups").select("id").eq("id", partner.crew_id).is("ended_at", null).maybeSingle();
-            if (crew) return Response.redirect(new URL(`/join/${crew.id}`, request.url).toString(), 302);
+            // `via` lets the invite page say which partner invited the visitor.
+            if (crew) return Response.redirect(new URL(`/join/${crew.id}?via=${encodeURIComponent(slug)}`, request.url).toString(), 302);
           }
           return Response.redirect(platform === "ios" ? APP_STORE_URL : home, 302);
         } catch (err) {

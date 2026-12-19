@@ -4,10 +4,13 @@ function escapeXml(s: string) {
   return s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]!));
 }
 
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "P";
-  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+/** One line that fits the card: cut on a word, with "..." when shortened. */
+function fit(text: string, max: number): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 3);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}...`;
 }
 
 export const Route = createFileRoute("/api/public/og/invite/$groupId")({
@@ -15,33 +18,25 @@ export const Route = createFileRoute("/api/public/og/invite/$groupId")({
     handlers: {
       GET: async ({ params }) => {
         const groupId = String(params.groupId ?? "").trim();
-        let inviterName = "Someone";
-        let groupName = "their Pactara crew";
+        let crewName = "Join a crew on Pactara";
+        let about = "Check in with a 5-second video and keep your streak going.";
 
         if (groupId) {
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { data: group } = await supabaseAdmin
               .from("groups")
-              .select("name, owner_id").is("ended_at", null)
+              .select("name, about").is("ended_at", null)
               .eq("id", groupId)
               .maybeSingle();
             if (group) {
-              groupName = (group.name as string) || groupName;
-              const { data: profile } = await supabaseAdmin
-                .from("profiles")
-                .select("name")
-                .eq("id", group.owner_id as string)
-                .maybeSingle();
-              if (profile?.name) inviterName = profile.name as string;
+              crewName = ((group.name as string) ?? "").trim() || crewName;
+              about = ((group as { about?: string | null }).about ?? "").trim() || about;
             }
           } catch {
             // fall through to defaults
           }
         }
-
-        const initials = initialsFromName(inviterName);
-
 
         const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
@@ -58,27 +53,30 @@ export const Route = createFileRoute("/api/public/og/invite/$groupId")({
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
 
-  <!-- Initials circle -->
-  <g transform="translate(600 250)">
-    <circle r="140" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
-    <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
+  <!-- Logo tile -->
+  <g transform="translate(600 170)">
+    <rect x="-70" y="-70" width="140" height="140" rx="36" fill="#ffffff"/>
+    <text x="0" y="4" text-anchor="middle" dominant-baseline="central"
           font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-          font-size="112" font-weight="800" fill="#ffffff">${escapeXml(initials)}</text>
+          font-size="96" font-weight="900" fill="#6D28D9">P</text>
   </g>
 
-  <!-- Headline -->
-  <text x="600" y="470" text-anchor="middle"
+  <!-- Crew name -->
+  <text x="600" y="350" text-anchor="middle"
         font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-        font-size="52" font-weight="800" fill="#ffffff">
-    Accept your invite to my Pactara group!
-  </text>
+        font-size="64" font-weight="900" fill="#ffffff">${escapeXml(fit(crewName, 30))}</text>
+
+  <!-- About -->
+  <text x="600" y="420" text-anchor="middle"
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+        font-size="30" font-weight="500" fill="#ffffff" fill-opacity="0.85">${escapeXml(fit(about, 64))}</text>
 
   <!-- Footer pill -->
-  <g transform="translate(600 585)">
-    <rect x="-170" y="-28" width="340" height="56" rx="28" fill="#FDE047"/>
+  <g transform="translate(600 540)">
+    <rect x="-170" y="-34" width="340" height="68" rx="34" fill="#FACC15"/>
     <text x="0" y="2" text-anchor="middle" dominant-baseline="central"
           font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-          font-size="24" font-weight="800" fill="#000000">Open</text>
+          font-size="28" font-weight="800" fill="#1C1917">Join the crew</text>
   </g>
 
 </svg>`;
