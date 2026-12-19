@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,8 @@ import { commentsQueryOptions, socialCommentsQueryOptions, type CommentScope } f
 import { firstVisibleComment, type CommentPreview } from "@/lib/first-comment";
 import { canOpenCheers, cheerCountLabel, type CheerTarget } from "@/lib/cheers-list";
 import { CheersSheet } from "./CheersSheet";
-import { CheerFlameBurst } from "./CheerFlame";
+import { CheerFlameBurst, type CheerPopHandle } from "./CheerFlame";
+import { afterNextPaint } from "@/lib/cheer-flame-motion";
 
 export function useCheckInFirstComment(postId: string, count: number, scope: CommentScope = null) {
   const query = useQuery({ ...commentsQueryOptions(postId, scope), enabled: count > 0 });
@@ -40,12 +41,20 @@ export function FeedCardActions({ cheer, cheered, cheers, comments, openComments
   const [cheersOpen, setCheersOpen] = useState(false);
   const [cheersMounted, setCheersMounted] = useState(false);
   const listable = canOpenCheers(cheers, cheerList);
+  const pop = useRef<CheerPopHandle | null>(null);
+  // Adding a cheer: start the pop first, then cheer once that frame is out. Removing one is immediate.
+  const onCheer = () => {
+    if (!cheer) return;
+    if (cheered) { cheer(); return; }
+    pop.current?.play();
+    afterNextPaint(cheer);
+  };
   const hit = "relative h-[22px] min-h-0 min-w-0 rounded-none p-0 after:absolute after:-inset-y-[11px] after:content-[''] hover:bg-transparent";
   return <>
     <div className={`relative flex items-center gap-4 px-3.5 pt-2.5 text-[var(--new-ink-deep)] ${visiblePreview ? "pb-2.5" : "pb-3"}`}>
       {cheer && <span className="flex items-center gap-[5px]">
-        <Button variant="ghost" aria-label="Cheer" aria-pressed={cheered} onClick={cheer} className={`${hit} ${cheers > 0 ? "after:-left-[11px] after:-right-[2.5px]" : "after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2"}`}>
-          <CheerFlameBurst cheered={cheered} />
+        <Button variant="ghost" aria-label="Cheer" aria-pressed={cheered} onPointerDown={() => { if (!cheered) pop.current?.arm(); }} onClick={onCheer} className={`${hit} ${cheers > 0 ? "after:-left-[11px] after:-right-[2.5px]" : "after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2"}`}>
+          <CheerFlameBurst cheered={cheered} handle={pop} />
         </Button>
         {cheers > 0 && (listable
           ? <Button variant="ghost" aria-label={cheerCountLabel(cheers)} aria-haspopup="dialog" onClick={() => { setCheersMounted(true); setCheersOpen(true); }} className={`${hit} text-[14px] font-bold tabular-nums text-[var(--new-ink-deep)] after:-left-[2.5px] after:-right-2`}>{cheers}</Button>

@@ -1,34 +1,21 @@
+/*
+ * Cheer flames. Nothing here is animated by CSS: CheerFlame.tsx drives transform and opacity
+ * with the Web Animations API on layers that are promoted before the animation starts.
+ * No element in this file may carry a CSS filter (iOS re-rasterises filtered layers every frame).
+ */
+
 /* Row flame: pop + dot burst when a cheer is added. */
 .cheer-flame { position: relative; display: inline-flex; }
-.cheer-flame.cheer-pop > svg { animation: cheer-pop 450ms both; }
+.cheer-flame-icon { display: inline-flex; }
 .cheer-dots { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
-.cheer-dots > i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #EA580C; opacity: 0; transform: rotate(var(--cheer-a)) translateY(-8px); }
+.cheer-dots > i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #EA580C; opacity: 0; }
 .cheer-dots > i:nth-child(even) { background: #FDBA74; }
-.cheer-flame.cheer-pop .cheer-dots > i { animation: cheer-dot 500ms ease-out both; }
-@keyframes cheer-pop {
-  0% { transform: scale(1); animation-timing-function: ease-out; }
-  33.333% { transform: scale(1.4); animation-timing-function: ease-in-out; }
-  100% { transform: scale(1); }
-}
-@keyframes cheer-dot {
-  0% { opacity: 1; transform: rotate(var(--cheer-a)) translateY(-8px); }
-  60% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--cheer-a)) translateY(-26px); }
-}
+.cheer-flame[data-armed] .cheer-flame-icon,
+.cheer-flame[data-armed] .cheer-dots > i { will-change: transform, opacity; backface-visibility: hidden; }
+.cheer-flame[data-armed] .cheer-flame-icon { transform: translateZ(0); }
 
-/* Big flame over the media on double-tap. */
+/* Big flame over the media on double-tap. The glow is drawn inside the SVG, not with a filter. */
 .cheer-media { position: relative; user-select: none; touch-action: manipulation; }
-.cheer-big { position: absolute; left: 50%; top: 50%; z-index: 5; width: 120px; height: 120px; margin: -60px 0 0 -60px; pointer-events: none; filter: drop-shadow(0 6px 16px rgba(234, 88, 12, 0.45)); animation: cheer-big 1100ms both; }
-@keyframes cheer-big {
-  0% { opacity: 0; transform: scale(0) rotate(-8deg); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
-  18% { opacity: 1; transform: scale(1.14) rotate(-3deg); animation-timing-function: ease-in-out; }
-  29% { opacity: 1; transform: scale(1) rotate(0deg); }
-  68% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); animation-timing-function: ease-in; }
-  100% { opacity: 0; transform: translateY(-40px) scale(1.15) rotate(0deg); }
-}
-@keyframes cheer-big-fade { 0% { opacity: 0; } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .cheer-flame.cheer-pop > svg, .cheer-flame.cheer-pop .cheer-dots > i { animation: none; }
-  .cheer-big { animation: cheer-big-fade 600ms both; }
-}
+.cheer-big { position: absolute; left: 50%; top: 50%; z-index: 5; display: none; width: 168px; height: 168px; margin: -84px 0 0 -84px; pointer-events: none; opacity: 0.01; transform: translate3d(0, 0, 0) scale(0.01) rotate(-8deg); will-change: transform, opacity; backface-visibility: hidden; }
+.cheer-big[data-armed] { display: block; }
+.cheer-big > svg { display: block; width: 100%; height: 100%; }
