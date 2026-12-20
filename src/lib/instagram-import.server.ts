@@ -2,15 +2,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { getRequest } from "@tanstack/react-start/server";
 import { foodRelevance, foodWords } from "./food-search";
-import { buildSnapshot, canSeeNutrition, type MealFood, type Nutrition } from "./meals";
+import { buildSnapshot, canSeeNutrition, type Food, type MealFood } from "./meals";
 import {
   FOOD_UNITS,
+  IMPORT_RESULT_VERSION,
   creatorCredit,
   importedMealFood,
   isShortcode,
   matchExercise,
   parseInstagramUrl,
+  pickLookupFood,
   shapeImportResult,
+  withLookupNutrition,
   type ImportFood,
   type ImportResult,
   type ImportView,
@@ -19,7 +22,8 @@ import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, type 
 
 /**
  * Server half of "Import from Instagram": the reel is fetched once through
- * Apify, read once by the AI model, and cached by shortcode in
+ * Apify, read once by the AI model (which only names what is in it), given
+ * its calories and macros from the food database, and cached by shortcode in
  * `instagram_imports` (service role only), so the same reel is never paid
  * for twice. New imports are limited per hour per member (or per hashed IP
  * when signed out); cached reels and the sheet's preview never count.
@@ -139,17 +143,14 @@ const RESULT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "amount", "unit", "grams", "section", "calories", "protein", "carbs", "fat"],
+        required: ["name", "lookup", "amount", "unit", "grams", "section"],
         properties: {
           name: { type: "string" },
+          lookup: { type: "string" },
           amount: { type: "number" },
           unit: { type: "string", enum: [...FOOD_UNITS] },
           grams: nullableNumber,
           section: { type: "string" },
-          calories: nullableNumber,
-          protein: nullableNumber,
-          carbs: nullableNumber,
-          fat: nullableNumber,
         },
       },
     },
@@ -162,19 +163,23 @@ Rules:
 - kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, or a full day of eating), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
 - Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
-- Meal: ONE meal made of foods. For each food give a plain name, amount and unit (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving), grams (your best estimate of the weight of that whole amount, or null), and estimated calories, protein, carbs and fat for that whole amount (null only when you truly cannot estimate). When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
+- Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
 - Never invent foods or exercises that are not in the reel.
 - complete: false when part of the workout or day is clearly referenced but you could not read it (for example "full plan in the video" with nothing legible). missing: one short plain sentence saying what is missing, or "".
 - For a meal leave muscles and exercises empty; for a workout leave foods empty.`;
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };
 
-/** One streamed model call; the answer is the concatenated JSON text. */
-async function askModel(parts: Part[]): Promise<unknown> {
+type Ask = { system: string; name: string; schema: Record<string, unknown> };
+const READ_REEL: Ask = { system: SYSTEM, name: "reel_import", schema: RESULT_SCHEMA };
+
+/** One streamed model call at temperature 0, so the same reel reads the same way; the answer is the concatenated JSON text. */
+async function askModel(parts: Part[], ask: Ask = READ_REEL): Promise<unknown> {
   const stream = await streamChatCompletion({
     model: MODEL,
-    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: parts }],
-    response_format: { type: "json_schema", json_schema: { name: "reel_import", strict: true, schema: RESULT_SCHEMA } },
+    temperature: 0,
+    messages: [{ role: "system", content: ask.system }, { role: "user", content: parts }],
+    response_format: { type: "json_schema", json_schema: { name: ask.name, strict: true, schema: ask.schema } },
   });
   let out = "";
   for await (const event of stream) {
@@ -187,45 +192,74 @@ async function askModel(parts: Part[]): Promise<unknown> {
   }
 }
 
-const MAX_INLINE_VIDEO = 12_000_000;
+const MAX_INLINE_VIDEO = 20_000_000;
+const VIDEO_TIMEOUT_MS = 20_000;
+const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-/** The reel's bytes as a data URL, for when the model cannot fetch Instagram's link itself. Small reels only: server memory is limited. */
-async function inlineVideo(url: string): Promise<string | null> {
+/**
+ * The reel's bytes as a data URL: the model cannot fetch Instagram's link
+ * itself. Stops at 20 MB (server memory is limited) and after 20 seconds.
+ * Returns why it gave up otherwise; the link is never logged (it is signed).
+ */
+async function inlineVideo(url: string): Promise<{ dataUrl: string; bytes: number } | { skipped: string }> {
+  if (!/^https:\/\//.test(url)) return { skipped: "no video link" };
   try {
-    const res = await fetch(url);
-    const size = Number(res.headers.get("content-length") ?? 0);
-    if (!res.ok || !size || size > MAX_INLINE_VIDEO) return null;
-    const bytes = await res.arrayBuffer();
-    if (bytes.byteLength > MAX_INLINE_VIDEO) return null;
+    const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS) });
+    if (!res.ok || !res.body) return { skipped: `download status ${res.status}` };
+    const declared = Number(res.headers.get("content-length") ?? 0);
+    if (declared > MAX_INLINE_VIDEO) {
+      await res.body.cancel();
+      return { skipped: `too big (${mb(declared)})` };
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_INLINE_VIDEO) {
+        await reader.cancel();
+        return { skipped: `too big (over ${mb(MAX_INLINE_VIDEO)})` };
+      }
+      chunks.push(value);
+    }
+    if (!size) return { skipped: "empty download" };
     const { Buffer } = await import("node:buffer");
-    return `data:video/mp4;base64,${Buffer.from(bytes).toString("base64")}`;
-  } catch {
-    return null;
+    const type = (res.headers.get("content-type") ?? "").split(";")[0]?.trim();
+    return { dataUrl: `data:${type?.startsWith("video/") ? type : "video/mp4"};base64,${Buffer.concat(chunks).toString("base64")}`, bytes: size };
+  } catch (e) {
+    return { skipped: e instanceof Error && e.name === "TimeoutError" ? "download timed out" : "download failed" };
   }
 }
 
 /** Out of credits, rate limited or not allowed: another call would fail the same way. */
 const terminal = (e: unknown) => e instanceof GatewayError && [401, 402, 403, 429].includes(e.httpStatus ?? 0);
 
-async function analyzeReel(row: Row, thumbnailPublicUrl: string | null): Promise<unknown> {
+/** Reads the reel: the video itself when it can be downloaded and sent inline, otherwise caption, transcript and cover. */
+async function analyzeReel(row: Row, thumbnailPublicUrl: string | null): Promise<{ raw: unknown; read: "video" | "text" }> {
   const s = row.scrape;
   const brief: Part = {
     type: "text",
     text: [`Creator: @${row.creator_username ?? "unknown"}`, `Caption:\n${s?.caption || "(none)"}`, `Transcript:\n${s?.transcript || "(none)"}`].join("\n\n"),
   };
+  let why = "no video link";
   if (s?.videoUrl) {
-    // 1) Let the model fetch the video. 2) If it cannot, send a small reel inline. 3) Otherwise read caption, transcript and cover.
-    for (const source of [async () => s.videoUrl, () => inlineVideo(s.videoUrl ?? "")]) {
+    const video = await inlineVideo(s.videoUrl);
+    if ("dataUrl" in video) {
       try {
-        const url = await source();
-        if (url) return await askModel([brief, { type: "video_url", video_url: { url } }]);
+        const raw = await askModel([brief, { type: "video_url", video_url: { url: video.dataUrl } }]);
+        console.log(`[instagram-import] ${row.shortcode} read from: video sent inline (${mb(video.bytes)})`);
+        return { raw, read: "video" };
       } catch (e) {
         if (terminal(e)) throw e;
-        console.warn("[instagram-import] video pass failed", e instanceof GatewayError ? `${e.code} ${e.httpStatus ?? ""}` : e instanceof Error ? e.message : "");
+        why = `model refused the video (${e instanceof GatewayError ? `${e.code} ${e.httpStatus ?? ""}`.trim() : e instanceof Error ? e.message : "error"})`;
       }
-    }
+    } else why = video.skipped;
   }
-  return askModel(thumbnailPublicUrl ? [brief, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [brief]);
+  const raw = await askModel(thumbnailPublicUrl ? [brief, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [brief]);
+  console.log(`[instagram-import] ${row.shortcode} read from: caption, transcript${thumbnailPublicUrl ? " and cover" : ""} (${why})`);
+  return { raw, read: "text" };
 }
 
 /* ── Matching and nutrition ────────────────────────────────────────── */
@@ -245,26 +279,105 @@ async function matchLibrary(admin: SupabaseClient, result: ImportResult): Promis
   };
 }
 
-/** Where a shared food from the food database clearly is the same food, its numbers replace the model's estimate. */
-async function refineNutrition(admin: SupabaseClient, result: ImportResult): Promise<ImportResult> {
+/* Nutrition: the numbers come from the food database the meal builder searches (USDA FoodData Central), computed from each food's weight. */
+
+const LOOKUP_TIMEOUT_MS = 8000;
+const LOOKUPS_AT_ONCE = 4;
+
+/** Shared foods already saved from earlier searches: the stand-in when a live search is refused or fails. */
+async function savedFoods(admin: SupabaseClient, term: string): Promise<Food[]> {
+  const word = foodWords(term)[0];
+  if (!word) return [];
+  const { data } = await admin.from("meal_foods").select("id, name, portions, nutrition").is("owner_id", null).ilike("name", `%${word}%`).order("id").limit(150);
+  return ((data ?? []) as Pick<Food, "id" | "name" | "portions" | "nutrition">[])
+    .map((r) => ({ r, rel: foodRelevance(r.name.split(" · ")[0] ?? r.name, term) }))
+    .filter((x) => x.rel.match && x.rel.score <= 1)
+    .sort((a, b) => a.rel.score - b.rel.score || a.r.id.localeCompare(b.r.id))
+    .map(({ r }) => ({ ...r, portions: r.portions ?? [], yours: false }));
+}
+
+/** The meal builder's own search for one term (stored per term once complete, so the same term keeps giving the same list). */
+async function findFood(admin: SupabaseClient, term: string): Promise<Food | null> {
+  try {
+    const { remoteMealFoods } = await import("./meal-food-search.server");
+    const search = () => remoteMealFoods(admin, term, false, new AbortController().signal, undefined, LOOKUP_TIMEOUT_MS);
+    let found = await search();
+    // A half-answered search is not stored and could rank differently next time, so it gets one more try.
+    if (found.incomplete && !found.limited) found = await search();
+    return pickLookupFood(term, found.foods) ?? pickLookupFood(term, await savedFoods(admin, term));
+  } catch (e) {
+    console.warn("[instagram-import] food lookup failed", e instanceof Error ? e.message : "");
+    return null;
+  }
+}
+
+const ESTIMATE: Ask = {
+  name: "food_estimates",
+  system: `You estimate nutrition for foods a nutrition database could not match. For each numbered food return its index, grams (the weight of the whole amount) and calories, protein, carbs and fat in grams for the whole amount. Use null only when you truly cannot estimate. Return JSON only.`,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["foods"],
+    properties: {
+      foods: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["index", "grams", "calories", "protein", "carbs", "fat"],
+          properties: { index: { type: "integer" }, grams: nullableNumber, calories: nullableNumber, protein: nullableNumber, carbs: nullableNumber, fat: nullableNumber },
+        },
+      },
+    },
+  },
+};
+
+/** The fallback for foods the database could not match: one extra model call for just those foods, marked as estimates. */
+async function estimateFoods(foods: ImportFood[]): Promise<ImportFood[]> {
+  if (!foods.length) return foods;
+  try {
+    const raw = await askModel([{ type: "text", text: foods.map((f, i) => `${i}. ${f.amount} ${f.unit} ${f.name}${f.grams ? ` (${f.grams} g)` : ""}`).join("\n") }], ESTIMATE);
+    const rows = (raw && typeof raw === "object" && Array.isArray((raw as { foods?: unknown }).foods) ? (raw as { foods: unknown[] }).foods : []) as Record<string, unknown>[];
+    const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v * 10) / 10 : null);
+    return foods.map((f, i) => {
+      const e = rows.find((r) => r?.["index"] === i);
+      const nutrition = { calories: number(e?.["calories"]), protein: number(e?.["protein"]), carbs: number(e?.["carbs"]), fat: number(e?.["fat"]) };
+      if (!e || Object.values(nutrition).every((v) => v === null)) return f;
+      return { ...f, grams: f.grams ?? (number(e["grams"]) || null), nutrition, estimated: true };
+    });
+  } catch (e) {
+    if (terminal(e)) throw e;
+    console.warn("[instagram-import] estimate for unmatched foods failed", e instanceof GatewayError ? e.code : "");
+    return foods;
+  }
+}
+
+/** Gives every food its calories and macros: from the food database by weight where it matches, otherwise a marked estimate. Whatever numbers the model volunteered are dropped first. */
+async function lookupNutrition(admin: SupabaseClient, result: ImportResult): Promise<ImportResult> {
   if (result.kind !== "meal") return result;
-  const foods = await Promise.all(result.foods.map(async (f): Promise<ImportFood> => {
-    const word = foodWords(f.name)[0];
-    if (!word || !f.grams) return f;
-    try {
-      const { data } = await admin.from("meal_foods").select("name, nutrition").is("owner_id", null).ilike("name", `%${word}%`).limit(150);
-      const best = ((data ?? []) as { name: string; nutrition: Nutrition | null }[])
-        .map((r) => ({ r, rel: foodRelevance(r.name.split(" · ")[0] ?? r.name, f.name) }))
-        .filter((x) => x.rel.match && x.rel.score <= 1 && x.r.nutrition?.calories != null && !x.r.name.includes(" · "))
-        .sort((a, b) => a.rel.score - b.rel.score)[0];
-      if (!best?.r.nutrition) return f;
-      const n = best.r.nutrition;
-      const scale = (v: number | null) => (v == null ? null : Math.round(((v * (f.grams ?? 0)) / 100) * 10) / 10);
-      return { ...f, nutrition: { calories: scale(n.calories), protein: scale(n.protein), carbs: scale(n.carbs), fat: scale(n.fat) } };
-    } catch {
-      return f;
+  const blank = { calories: null, protein: null, carbs: null, fat: null };
+  const matches = new Map<string, Food | null>();
+  const find = async (terms: string[]) => {
+    const fresh = [...new Set(terms)].filter((t) => t && !matches.has(t));
+    for (let i = 0; i < fresh.length; i += LOOKUPS_AT_ONCE) {
+      await Promise.all(fresh.slice(i, i + LOOKUPS_AT_ONCE).map(async (term) => matches.set(term, await findFood(admin, term))));
     }
-  }));
+  };
+  // The database-style name first; the reel's own name is the second try.
+  const first = (f: ImportFood) => (f.lookup || f.name).toLowerCase();
+  const second = (f: ImportFood) => f.name.toLowerCase();
+  await find(result.foods.map(first));
+  await find(result.foods.filter((f) => !matches.get(first(f))).map(second));
+  const looked = result.foods.map((f) => {
+    const bare: ImportFood = { ...f, nutrition: blank };
+    const match = matches.get(first(f)) ?? matches.get(second(f));
+    return (match && withLookupNutrition(bare, match)) || null;
+  });
+  const missing = result.foods.filter((_, i) => !looked[i]).map((f): ImportFood => ({ ...f, nutrition: blank }));
+  const estimated = await estimateFoods(missing);
+  let next = 0;
+  const foods = looked.map((f) => f ?? estimated[next++]).filter((f): f is ImportFood => !!f);
+  console.log(`[instagram-import] nutrition: ${looked.filter(Boolean).length} of ${foods.length} foods from the food database, ${foods.filter((f) => f.estimated).length} estimated`);
   return { ...result, foods };
 }
 
@@ -321,7 +434,7 @@ export async function previewReel(url: string): Promise<ReelPreview | null> {
   return row ? preview(row) : null;
 }
 
-/** The whole import: fetch (or reuse) the reel, read it, match it, cache it. Only a reel that isn't cached yet counts toward the hourly limit. */
+/** The whole import: fetch (or reuse) the reel, read it, match it, cache it. Only a reel that isn't cached yet counts toward the hourly limit. A stored result is returned as it is, whichever version made it; only new imports use the current logic. */
 export async function importReel(url: string, caller: ImportCaller): Promise<ImportView> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
@@ -333,8 +446,8 @@ export async function importReel(url: string, caller: ImportCaller): Promise<Imp
   if (countsTowardLimit(cached)) await claimImport(admin, caller);
   const row = await ensureScraped(admin, link, cached);
   if (row.result) return view(row, row.result);
-  const raw = await analyzeReel(row, publicThumbUrl(row.thumbnail_url));
-  const result = await refineNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)));
+  const { raw, read } = await analyzeReel(row, publicThumbUrl(row.thumbnail_url));
+  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)))), version: IMPORT_RESULT_VERSION, read };
   const { error } = await admin.from("instagram_imports").update({ result, updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
   if (error) console.error("[instagram-import] caching the result failed", error.message);
   return view(row, result);
@@ -368,14 +481,14 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
   const raw = await askModel([
     {
       type: "text",
-      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, exercises: partial.exercises.map(({ name, sets, reps, notes }) => ({ name, sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "", ...f.nutrition })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind and title, and set complete to true unless something is still clearly missing.`,
+      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, exercises: partial.exercises.map(({ name, sets, reps, notes }) => ({ name, sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind and title, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
   const shaped = shapeImportResult(raw);
   // Screenshots can only complete the same kind of import, never swap it.
   if (shaped.kind !== partial.kind) throw new ImportError("unreadable");
-  const result = await refineNutrition(admin, await matchLibrary(admin, { ...shaped, title: partial.title }));
+  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, { ...shaped, title: partial.title }))), version: IMPORT_RESULT_VERSION, ...(partial.read ? { read: partial.read } : {}) };
   const { error } = await admin.from("instagram_import_fills").upsert({ shortcode, user_id: userId, result }, { onConflict: "shortcode,user_id" });
   if (error) throw new ImportError("failed", error.message);
   return view(row, result);

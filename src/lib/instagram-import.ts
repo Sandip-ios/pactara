@@ -1,5 +1,6 @@
 import { estimateMinutes, clampSets } from "./workout-builder";
-import type { MealFood, Nutrition } from "./meals";
+import { foodRelevance } from "./food-search";
+import { foodNutrition, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
 
 /**
  * Import a workout or a meal from an Instagram reel: the pure rules.
@@ -71,10 +72,24 @@ export type ImportFood = {
   /** Weight of the whole amount, when it could be estimated. */
   grams: number | null;
   section?: string;
+  /** Plain name to look the food up by in the food database ("chicken breast", "white rice"). */
+  lookup?: string;
   /** For the whole amount, not per 100 g. */
   nutrition: Nutrition;
+  /** True when the numbers are the model's estimate because the food database had no match. */
+  estimated?: true;
 };
+/**
+ * How a result was made. Version 2: the model only names foods and amounts,
+ * and the numbers come from the food database. Results saved before that
+ * carry no version and are kept as they are.
+ */
+export const IMPORT_RESULT_VERSION = 2;
 export type ImportResult = {
+  /** Missing on results saved before versions existed. */
+  version?: number;
+  /** What the model was given: the video itself, or only caption, transcript and cover. */
+  read?: "video" | "text";
   kind: ImportKind;
   title: string;
   complete: boolean;
@@ -139,12 +154,14 @@ export function shapeImportResult(raw: unknown): ImportResult {
     const amount = num(x["amount"]);
     const grams = num(x["grams"]);
     const section = cleanSection(x["section"]);
+    const lookup = text(x["lookup"], 60);
     return [{
       name,
       amount: amount && amount > 0 ? round1(amount) : 1,
       unit,
       grams: grams && grams > 0 ? round1(grams) : unit === "g" && amount ? round1(amount) : null,
       ...(section ? { section } : {}),
+      ...(lookup ? { lookup } : {}),
       nutrition: { calories: num(x["calories"]), protein: num(x["protein"]), carbs: num(x["carbs"]), fat: num(x["fat"]) },
     }];
   }).slice(0, MAX_ITEMS);
@@ -224,8 +241,13 @@ export function importTotals(foods: readonly Pick<ImportFood, "nutrition">[]): N
   })) as Nutrition;
 }
 
+/** "Meal 1" to "Meal 5" follow the day in order: breakfast, lunch, snack, dinner, evening. */
+const NUMBERED_MEAL = ["🍳", "🥗", "🍎", "🍽️", "🥛"];
+
 export function sectionEmoji(section: string | null | undefined): string {
   const s = (section ?? "").toLowerCase();
+  const numbered = s.match(/^meal\s*#?\s*(\d+)\b/);
+  if (numbered) return NUMBERED_MEAL[Number(numbered[1]) - 1] ?? "🍴";
   if (/breakfast|morning/.test(s)) return "🍳";
   if (/lunch/.test(s)) return "🥗";
   if (/dinner|supper|evening/.test(s)) return "🍽️";
@@ -265,9 +287,52 @@ export const mealFoodSections = (foods: readonly MealFood[]) =>
   foodSections(foods, (f) => (f.nutrition?.calories != null && f.grams > 0 ? (f.nutrition.calories * f.grams) / 100 : null));
 
 const UNIT_PLURAL: Record<string, string> = { cup: "cups", scoop: "scoops", piece: "pieces", serving: "servings", slice: "slices" };
+const FRACTIONS: [number, string][] = [[0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"]];
+/** "½ cup", "1½ cups", "2 tbsp", "200 g": household amounts read as fractions, weights and volumes stay numbers. */
 export function importFoodAmount(f: Pick<ImportFood, "amount" | "unit">): string {
   const n = round1(f.amount);
-  return `${n} ${n === 1 ? f.unit : UNIT_PLURAL[f.unit] ?? f.unit}`;
+  const whole = Math.floor(f.amount);
+  const fraction = f.unit === "g" || f.unit === "ml" ? undefined : FRACTIONS.find(([v]) => Math.abs(f.amount - whole - v) < 0.04)?.[1];
+  const shown = fraction ? `${whole || ""}${fraction}` : String(n);
+  return `${shown} ${n <= 1 ? f.unit : UNIT_PLURAL[f.unit] ?? f.unit}`;
+}
+
+/* ── Nutrition from the food database ──────────────────────────────── */
+
+const OZ = 28.349523125;
+const UNIT_WORDS: Record<string, RegExp> = {
+  cup: /^cups?\b/, tbsp: /^(tbsp|tablespoons?)\b/, tsp: /^(tsp|teaspoons?)\b/, slice: /^slices?\b/, scoop: /^scoops?\b/, piece: /^(piece|whole|each)s?\b/,
+};
+/** Rough weights for when neither the reel nor the food database says (a scoop is a protein powder scoop). */
+const ROUGH_GRAMS: Record<string, number> = { ml: 1, cup: 240, tbsp: 15, tsp: 5, scoop: 30 };
+
+/**
+ * Weight of the whole amount, worked out the same way every time: grams and
+ * ounces are plain maths, then the matched food's own portion for that unit
+ * ("cup", "tbsp"), then the weight read from the reel, then a rough weight for the unit.
+ */
+export function importFoodGrams(f: Pick<ImportFood, "amount" | "unit" | "grams">, portions: readonly Portion[] = []): number | null {
+  if (f.unit === "g") return round1(f.amount);
+  if (f.unit === "oz") return round1(f.amount * OZ);
+  const word = UNIT_WORDS[f.unit];
+  const portion = word ? portions.find((p) => p.grams > 0 && word.test(p.unit.toLowerCase().trim())) : undefined;
+  if (portion) return round1(f.amount * portion.grams);
+  if (f.grams && f.grams > 0) return round1(f.grams);
+  const rough = ROUGH_GRAMS[f.unit];
+  return rough ? round1(f.amount * rough) : null;
+}
+
+/** The food database entry to take numbers from: the first generic (unbranded) result with calories that really is this food. The list arrives ranked the way the meal builder shows it. */
+export function pickLookupFood(query: string, foods: readonly Food[]): Food | null {
+  return foods.find((f) => !f.yours && !f.name.includes(" · ") && f.nutrition?.calories != null && foodRelevance(f.name, query).match) ?? null;
+}
+
+/** A food with its numbers computed from a food database entry and its weight. Without a weight there is nothing to compute, so the food stays as it is. */
+export function withLookupNutrition(f: ImportFood, match: Food): ImportFood | null {
+  const grams = importFoodGrams(f, match.portions);
+  if (!grams || !match.nutrition) return null;
+  const { estimated: _estimated, ...rest } = f;
+  return { ...rest, grams, nutrition: foodNutrition(match.nutrition, grams) };
 }
 
 export function importSetCount(exercises: readonly Pick<ImportExercise, "sets">[]): number {

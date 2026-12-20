@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
+  IMPORT_RESULT_VERSION, importFoodAmount, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
 } from "../instagram-import";
+import type { Food } from "../meals";
 
 describe("Instagram link validation and shortcode parsing", () => {
   it("accepts reel, reels and post links and strips query params", () => {
@@ -122,5 +124,71 @@ describe("creator credit", () => {
     expect(creatorCredit("@@some.coach")).toBe("@some.coach");
     expect(creatorCredit("bad name!")).toBeNull();
     expect(creatorCredit(null)).toBeNull();
+  });
+});
+
+describe("nutrition from the food database", () => {
+  const food = (id: string, name: string, calories: number | null, protein: number, portions: Food["portions"] = []): Food => ({ id, name, portions, nutrition: { calories, protein, carbs: 0, fat: 0 }, yours: false });
+  const chicken = food("usda:1", "Chicken breast, cooked, grilled", 151, 30.54);
+  const item = (over: Partial<ImportFood>): ImportFood => ({ name: "Chicken", amount: 6, unit: "oz", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null }, ...over });
+
+  it("takes the first generic result with calories that is the same food", () => {
+    const list = [food("usda:9", "Chicken breast tenders · Some Brand", 250, 15), food("usda:8", "Chicken breast, raw", null, 22), chicken, food("usda:2", "Chicken breast, cooked, roasted", 165, 31)];
+    expect(pickLookupFood("chicken breast", list)?.id).toBe("usda:1");
+    expect(pickLookupFood("black coffee", [food("usda:7", "Black coffee · Cold Brew Co", 0, 0)])).toBeNull();
+    expect(pickLookupFood("white rice", [chicken])).toBeNull();
+  });
+
+  it("works out the weight in code: grams and ounces, then the food's own portion, then the reel, then a rough weight", () => {
+    expect(importFoodGrams({ amount: 200, unit: "g", grams: 150 })).toBe(200);
+    expect(importFoodGrams({ amount: 6, unit: "oz", grams: null })).toBe(170.1);
+    expect(importFoodGrams({ amount: 0.5, unit: "cup", grams: 90 }, [{ unit: "g", grams: 1 }, { unit: "cup, chopped", grams: 140 }])).toBe(70);
+    expect(importFoodGrams({ amount: 2, unit: "tbsp", grams: null }, [{ unit: "tablespoon", grams: 16 }])).toBe(32);
+    expect(importFoodGrams({ amount: 1, unit: "piece", grams: 120 }, [{ unit: "cup", grams: 140 }])).toBe(120);
+    expect(importFoodGrams({ amount: 0.5, unit: "cup", grams: null })).toBe(120);
+    expect(importFoodGrams({ amount: 1, unit: "scoop", grams: null })).toBe(30);
+    expect(importFoodGrams({ amount: 1, unit: "serving", grams: null })).toBeNull();
+  });
+
+  it("computes the numbers from the weight and ignores whatever the model guessed", () => {
+    const guessed = item({ nutrition: { calories: 999, protein: 99, carbs: 9, fat: 9 }, estimated: true });
+    const out = withLookupNutrition(guessed, chicken);
+    expect(out).toMatchObject({ grams: 170.1, nutrition: { calories: 256.9, protein: 51.9, carbs: 0, fat: 0 } });
+    expect(out && "estimated" in out).toBe(false);
+    expect(withLookupNutrition(item({ amount: 1, unit: "serving" }), chicken)).toBeNull();
+  });
+
+  it("gives the same totals every time for the same foods and amounts", () => {
+    const reel = () => [item({}), item({ name: "Chicken, again", amount: 200, unit: "g" })].map((f) => withLookupNutrition(f, chicken)!);
+    expect(importTotals(reel())).toEqual(importTotals(reel()));
+    expect(importTotals(reel())).toEqual({ calories: 559, protein: 113, carbs: 0, fat: 0 });
+  });
+
+  it("reads only name, amount and unit from the model: foods arrive without numbers and keep their lookup name", () => {
+    const r = shapeImportResult({ kind: "meal", title: "Lunch", complete: true, missing: "", foods: [{ name: "96/4 ground beef", lookup: "ground beef 95% lean", amount: 6, unit: "oz", grams: null, section: "Meal 4" }] });
+    expect(r.foods[0]).toMatchObject({ lookup: "ground beef 95% lean", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null } });
+    expect(r.version).toBeUndefined();
+    expect(IMPORT_RESULT_VERSION).toBe(2);
+  });
+});
+
+describe("amount and section wording", () => {
+  it("shows household amounts as fractions and weights as numbers", () => {
+    expect(importFoodAmount({ amount: 0.5, unit: "cup" })).toBe("½ cup");
+    expect(importFoodAmount({ amount: 1.5, unit: "cup" })).toBe("1½ cups");
+    expect(importFoodAmount({ amount: 0.25, unit: "tsp" })).toBe("¼ tsp");
+    expect(importFoodAmount({ amount: 0.33, unit: "cup" })).toBe("⅓ cup");
+    expect(importFoodAmount({ amount: 2, unit: "scoop" })).toBe("2 scoops");
+    expect(importFoodAmount({ amount: 1, unit: "slice" })).toBe("1 slice");
+    expect(importFoodAmount({ amount: 6, unit: "oz" })).toBe("6 oz");
+    expect(importFoodAmount({ amount: 62.5, unit: "g" })).toBe("62.5 g");
+  });
+
+  it("gives numbered meals an emoji by their place in the day, and named ones their own", () => {
+    expect(["Meal 1", "Meal 2", "meal 3", "MEAL 4", "Meal 5", "Meal 6"].map(sectionEmoji)).toEqual(["🍳", "🥗", "🍎", "🍽️", "🥛", "🍴"]);
+    expect(sectionEmoji("Breakfast")).toBe("🍳");
+    expect(sectionEmoji("Dinner")).toBe("🍽️");
+    expect(sectionEmoji("Something else")).toBe("🍴");
+    expect(sectionEmoji(null)).toBe("🍴");
   });
 });
