@@ -1338,6 +1338,13 @@
       "when": 1797755977371,
       "tag": "0190_instagram_import_workout_days",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797785593870,
+      "tag": "0191_instagram_import_meal_ideas",
+      "breakpoints": true
     }
   ]
 }

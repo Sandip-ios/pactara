@@ -73,6 +73,19 @@
 .imp-day-focus{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:800;text-transform:uppercase;color:#6D28D9}
 .imp-day h3{margin:8px 0 0;font-size:18px;font-weight:800;line-height:1.2}
 .imp-day-line{margin:2px 0 4px;font-size:13px;color:var(--new-muted)}
+.imp-note{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:#FEF3C7;color:#92400E;font-size:13px;line-height:1.45}
+.imp-note b{font-weight:800}
+.imp-ideas{list-style:none;margin:0;padding:0}
+.imp-ideas li{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--new-divider)}
+.imp-ideas li:first-child{padding-top:0}
+.imp-ideas li:last-child{border-bottom:0;padding-bottom:0}
+.imp-idea-tile{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#FFEDE0,#FFE4E6);font-size:26px;flex-shrink:0}
+.imp-ideas strong{display:block;font-size:16px;font-weight:800;line-height:1.25}
+.imp-ideas small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--new-muted)}
+.imp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.imp-chips span{padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.imp-chips .is-cal{background:#FFF7ED;color:#9A3412}
+.imp-chips .is-protein{background:#EDE4FF;color:#5B21B6}
 .imp-footer{position:fixed;left:0;right:0;bottom:0;z-index:46;padding:14px 16px max(20px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(245,242,238,0),var(--new-bg) 26%)}
 .imp-footer-inner{max-width:448px;margin:0 auto}
 .imp-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:26px;background:var(--new-purple);color:var(--new-white);font-size:17px;font-weight:700}

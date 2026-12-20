@@ -3,6 +3,7 @@ import {
   findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
   collageExercises, dayLabel, dayTitle, importDayLine, importKicker, isMultiDay, mapImportExercises, retitleDays, savedFromInstagram, workoutsToSave,
+  hasEstimatedAmounts, ideaChips, ideaEmoji, ideaFoodsLine, isMealIdeas, mealsToSave, needsHelpCopy,
   IMPORT_RESULT_VERSION, importFoodAmount, type LibraryExercise, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
 } from "../instagram-import";
 import liveLibrary from "./fixtures/exercise-library.json";
@@ -167,7 +168,7 @@ describe("a workout reel split into days", () => {
     expect(foundSoFar(r, 1)).toBe("Found 3 exercises so far");
     expect(foundSoFar(r, 2)).toBe("Found 5 exercises so far");
     expect(savedFromInstagram("workout", 2)).toEqual({ toast: "2 workouts saved from Instagram", tab: "workouts", button: "Save 2 workouts", note: "Saved to Workouts on your profile as 2 workouts." });
-    expect(savedFromInstagram("meal", 2).toast).toBe("Meal saved from Instagram");
+    expect(savedFromInstagram("meal").toast).toBe("Meal saved from Instagram");
   });
 
   it("fills the collage with the first exercises across the days", () => {
@@ -339,7 +340,7 @@ describe("nutrition from the food database", () => {
     const r = shapeImportResult({ kind: "meal", title: "Lunch", complete: true, missing: "", foods: [{ name: "96/4 ground beef", lookup: "ground beef 95% lean", amount: 6, unit: "oz", grams: null, section: "Meal 4" }] });
     expect(r.foods[0]).toMatchObject({ lookup: "ground beef 95% lean", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null } });
     expect(r.version).toBeUndefined();
-    expect(IMPORT_RESULT_VERSION).toBe(4);
+    expect(IMPORT_RESULT_VERSION).toBe(5);
   });
 });
 
@@ -361,5 +362,112 @@ describe("amount and section wording", () => {
     expect(sectionEmoji("Dinner")).toBe("🍽️");
     expect(sectionEmoji("Something else")).toBe("🍴");
     expect(sectionEmoji(null)).toBe("🍴");
+  });
+});
+
+const idea = (title: string, foods: Record<string, unknown>[], emoji = "") => ({ title, emoji, foods });
+const food = (name: string, amount: number, unit: string, grams: number | null, estimated: boolean, numbers: Record<string, number> = {}) => ({ name, lookup: name.toLowerCase(), amount, unit, grams, estimated, ...numbers });
+const rotation = {
+  kind: "meal", title: "Healthy food rotation", complete: true, missing: "", foods: [],
+  mealIdeas: [
+    idea("Steak & veggies", [
+      food("Sirloin steak", 200, "g", 200, true, { calories: 400, protein: 46, carbs: 0, fat: 22 }),
+      food("Roast potatoes", 150, "g", 150, true, { calories: 140, protein: 3, carbs: 30, fat: 1 }),
+      food("Asparagus", 6, "piece", 96, true, { calories: 20, protein: 3, carbs: 4, fat: 0 }),
+    ], "🥩"),
+    idea("Wild salmon tacos", [food("Wild salmon", 150, "g", 150, false, { calories: 280, protein: 30, carbs: 0, fat: 17 }), food("Corn tortillas", 2, "piece", 52, false, { calories: 110, protein: 3, carbs: 22, fat: 1 })]),
+    idea("Nothing on the plate", []),
+    idea("", [food("Egg whites", 1, "cup", 243, true), food("Kiwi", 1, "piece", 70, false)], "not an emoji"),
+  ],
+};
+
+describe("a meal reel: one meal, a full day, or meal ideas", () => {
+  it("keeps a single meal as one meal", () => {
+    const r = shapeImportResult({ kind: "meal", title: "Protein oats", foods: [{ name: "Oats", amount: 80, unit: "g", grams: 80, section: "" }], mealIdeas: [] });
+    expect(r.kind).toBe("meal");
+    expect(isMealIdeas(r)).toBe(false);
+    expect(r.mealIdeas).toBeUndefined();
+    expect(importKicker(r)).toBe("MEAL");
+    expect(mealsToSave(r)).toEqual([{ idea: null, name: "Protein oats", foods: r.foods }]);
+    expect(savedFromInstagram("meal").button).toBe("Save meal");
+  });
+
+  it("keeps a full day of eating as ONE meal with sections, even when the reading also lists ideas", () => {
+    const r = shapeImportResult({ ...day, mealIdeas: [] });
+    expect(isMealIdeas(r)).toBe(false);
+    expect(importFoodSections(r.foods).map((g) => g.section)).toEqual(["Breakfast", "Lunch"]);
+    expect(mealsToSave(r)).toHaveLength(1);
+    const both = shapeImportResult({ ...day, mealIdeas: rotation.mealIdeas });
+    expect(isMealIdeas(both)).toBe(false);
+    expect(both.foods).toHaveLength(4);
+    expect(importSummaryLine(both)).toBe("Full day · 750 cal · 96 g protein");
+  });
+
+  it("turns several separate meals into meal ideas, in order, dropping empty ones", () => {
+    const r = shapeImportResult(rotation);
+    expect(r.kind).toBe("meal");
+    expect(isMealIdeas(r)).toBe(true);
+    expect(r.foods).toEqual([]);
+    expect(r.mealIdeas?.map((i) => [i.ideaNumber, i.title, i.emoji, i.foods.length])).toEqual([[1, "Steak & veggies", "🥩", 3], [2, "Wild salmon tacos", "🌮", 2], [3, "Meal 3", "🍳", 2]]);
+    expect(importKicker(r)).toBe("3 MEALS · MEAL IDEAS");
+    expect(importSummaryLine(r)).toBe("3 meal ideas");
+    expect(revealRows(r)).toEqual([
+      { type: "section", emoji: "🥩", title: "Steak & veggies", subtitle: "Sirloin steak, Roast potatoes, Asparagus" },
+      { type: "section", emoji: "🌮", title: "Wild salmon tacos", subtitle: "Wild salmon, Corn tortillas" },
+      { type: "section", emoji: "🍳", title: "Meal 3", subtitle: "Egg whites, Kiwi" },
+    ]);
+    expect(foundSoFar(r, 2)).toBe("Found 2 meals so far");
+    expect(needsHelpCopy({ ...r, missing: "The last plate is cut off" }).subtitle).toBe("We found 3 meals. The last plate is cut off.");
+  });
+
+  it("treats a lone idea as one meal and nothing but empty ideas as unclear", () => {
+    const one = shapeImportResult({ kind: "meal", title: "Steak night", foods: [], mealIdeas: [rotation.mealIdeas[0]] });
+    expect(isMealIdeas(one)).toBe(false);
+    expect(one.foods.map((f) => f.name)).toEqual(["Sirloin steak", "Roast potatoes", "Asparagus"]);
+    expect(one.foods.every((f) => !("estimated" in f))).toBe(true);
+    expect(shapeImportResult({ kind: "meal", foods: [], mealIdeas: [idea("Empty", [])] }).kind).toBe("unclear");
+  });
+
+  it("marks only the amounts the reel did not show, and words them with '~'", () => {
+    const r = shapeImportResult(rotation);
+    const [steak, tacos, eggs] = r.mealIdeas!;
+    expect(steak!.foods.map((f) => f.estimated)).toEqual([true, true, true]);
+    expect(tacos!.foods.map((f) => f.estimated)).toEqual([false, false]);
+    expect(eggs!.foods.map((f) => f.estimated)).toEqual([true, false]);
+    expect(hasEstimatedAmounts(r)).toBe(true);
+    expect(ideaFoodsLine(steak!)).toBe("Sirloin steak ~200 g · roast potatoes ~150 g · asparagus ~6 pieces");
+    expect(ideaFoodsLine(tacos!)).toBe("Wild salmon 150 g · corn tortillas 2 pieces");
+    expect(ideaChips(steak!)).toEqual({ calories: "~560 cal", protein: "~52 g protein" });
+    expect(ideaChips(tacos!)).toEqual({ calories: "390 cal", protein: "33 g protein" });
+    const shown = shapeImportResult({ ...rotation, mealIdeas: [rotation.mealIdeas[1], rotation.mealIdeas[1]] });
+    expect(hasEstimatedAmounts(shown)).toBe(false);
+    expect(hasEstimatedAmounts(shapeImportResult(day))).toBe(false);
+  });
+
+  it("saves one normal meal per idea in order, with the amounts and without the estimate marks", () => {
+    const plan = mealsToSave(shapeImportResult(rotation));
+    expect(plan.map((m) => [m.idea, m.name, m.foods.length])).toEqual([[1, "Steak & veggies", 3], [2, "Wild salmon tacos", 2], [3, "Meal 3", 2]]);
+    expect(plan.flatMap((m) => m.foods).every((f) => !("estimated" in f) && !("estimatedNumbers" in f))).toBe(true);
+    const saved = importedMealFood(plan[0]!.foods[0]!, { key: "k", foodId: "own:1" }, false);
+    expect(saved.food).toMatchObject({ name: "Sirloin steak", amount: 200, unit: "g", grams: 200 });
+    expect(saved.per100.calories).toBe(200);
+    expect(savedFromInstagram("meal", 5)).toEqual({ toast: "5 meals saved from Instagram", tab: "meals", button: "Save 5 meals", note: "Saved to Meals on your profile as 5 meals." });
+  });
+
+  it("keeps the under-18 rule: no calorie or protein chips, the list stays", () => {
+    const adult = shapeImportResult(rotation);
+    expect(showImportNutrition(adult)).toBe(true);
+    const teen = importForViewer(adult, true);
+    expect(teen.mealIdeas?.map((i) => ideaChips(i))).toEqual(Array(3).fill({ calories: null, protein: null }));
+    expect(showImportNutrition(teen)).toBe(false);
+    expect(ideaFoodsLine(teen.mealIdeas![0]!)).toBe(ideaFoodsLine(adult.mealIdeas![0]!));
+    expect(hasEstimatedAmounts(teen)).toBe(true);
+  });
+
+  it("picks a fitting emoji from the title, then the foods", () => {
+    expect(ideaEmoji("Wild salmon tacos")).toBe("🌮");
+    expect(ideaEmoji("Slow cooked beef & veggies")).toBe("🍲");
+    expect(ideaEmoji("Meal 4", [{ name: "Beef mince" }, { name: "Rice" }])).toBe("🍚");
+    expect(ideaEmoji("Something else")).toBe("🍽️");
   });
 });

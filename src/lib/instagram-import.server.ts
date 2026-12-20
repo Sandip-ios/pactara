@@ -15,11 +15,14 @@ import {
   mapImportExercises,
   retitleDays,
   workoutsToSave,
+  mealsToSave,
+  isMealIdeas,
   parseInstagramUrl,
   pickLookupFood,
   shapeImportResult,
   withLookupNutrition,
   type ImportFood,
+  type ImportIdeaFood,
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
@@ -127,7 +130,7 @@ const nullableNumber = { type: ["number", "null"] };
 const RESULT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "title", "complete", "missing", "muscles", "days", "exercises", "foods"],
+  required: ["kind", "title", "complete", "missing", "muscles", "days", "exercises", "foods", "mealIdeas"],
   properties: {
     kind: { type: "string", enum: ["workout", "meal", "unclear"] },
     title: { type: "string" },
@@ -170,20 +173,50 @@ const RESULT_SCHEMA = {
         },
       },
     },
+    mealIdeas: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["title", "emoji", "foods"],
+        properties: {
+          title: { type: "string" },
+          emoji: { type: "string" },
+          foods: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["name", "lookup", "amount", "unit", "grams", "estimated"],
+              properties: {
+                name: { type: "string" },
+                lookup: { type: "string" },
+                amount: { type: "number" },
+                unit: { type: "string", enum: [...FOOD_UNITS] },
+                grams: nullableNumber,
+                estimated: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 } as const;
 
 const SYSTEM = `You turn one Instagram reel into either a workout or a meal for a fitness app. Use everything you are given: the caption, the spoken transcript, and the video (including text shown on screen). Return JSON only.
 
 Rules:
-- kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, or a full day of eating), otherwise "unclear".
+- kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, a full day of eating, or a set of separate meal ideas), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
 - Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
 - Days: when the reel splits the workout into separate days or sessions ("Day 1 / Day 2", "Session A / B", "Workout 1 / 2", "Monday / Thursday"), keep them apart: number them 1, 2, 3 in the reel's order, set day on each exercise to the day it belongs to, and list each one in days with its number and a short focus of 1 to 3 words for what that day trains ("Quads", "Hamstrings & Glutes"). The title is then the name of the whole routine, without a day. When the reel is one workout (supersets, circuits and rounds are still one workout), day is 1 on every exercise and days is empty. For a meal days is empty.
+- A meal reel is one of three shapes. (1) One meal or recipe: list it in foods, section "" on every food, mealIdeas empty. (2) A full day of eating ("what I eat in a day", "full day of eating", a day's meals that add up to one day's total): still ONE meal in foods, with section set on each food, mealIdeas empty. (3) Meal ideas: the reel presents two or more separate, independent meals to choose from or rotate through, not one day's intake ("my food rotation", "5 high protein dinners", "meals I eat on repeat", several different plates shown one after another): leave foods empty and list each meal in mealIdeas, in the reel's order. Use shape 3 only when the meals stand on their own; when in doubt between 2 and 3, a reel that walks through one day (breakfast, then lunch, then dinner) is shape 2.
+- Meal ideas: for each meal give title (the dish in 2 to 5 plain words, for example "Steak & veggies", "Wild salmon tacos"), emoji (one food emoji that fits that meal) and its foods with name, lookup, amount, unit and grams as described for a meal below. When the reel states or shows an amount, use it and set estimated to false. When the reel shows the plate but not the portion, estimate a typical single-serving portion from what is visible, always give grams for it, and set estimated to true. The title of the result is then a name for the whole set ("Healthy food rotation").
 - Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
 - Never invent foods or exercises that are not in the reel.
 - complete: false when part of the workout or day is clearly referenced but you could not read it (for example "full plan in the video" with nothing legible). missing: one short plain sentence saying what is missing, or "".
-- For a meal leave muscles and exercises empty; for a workout leave foods empty.`;
+- For a meal leave muscles and exercises empty; for a workout leave foods and mealIdeas empty.`;
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };
 
@@ -369,6 +402,24 @@ async function estimateFoods(foods: ImportFood[]): Promise<ImportFood[]> {
 /** Gives every food its calories and macros: from the food database by weight where it matches, otherwise a marked estimate. Whatever numbers the model volunteered are dropped first. */
 async function lookupNutrition(admin: SupabaseClient, result: ImportResult): Promise<ImportResult> {
   if (result.kind !== "meal") return result;
+  if (!isMealIdeas(result)) return { ...result, foods: await nutritionFor(admin, result.foods) };
+  // Every idea's foods go through the same lookup together; the amount marks stay, and a number the database could not give is marked apart.
+  const done = await nutritionFor(admin, result.mealIdeas.flatMap((i) => i.foods).map(({ estimated: _amount, estimatedNumbers: _numbers, ...f }): ImportFood => f));
+  let at = 0;
+  const mealIdeas = result.mealIdeas.map((i) => ({
+    ...i,
+    foods: i.foods.map((f): ImportIdeaFood => {
+      const d = done[at++];
+      if (!d) return f;
+      const { estimated: guessed, ...rest } = d;
+      return { ...rest, estimated: f.estimated, ...(guessed ? { estimatedNumbers: true as const } : {}) };
+    }),
+  }));
+  return { ...result, mealIdeas };
+}
+
+async function nutritionFor(admin: SupabaseClient, list: ImportFood[]): Promise<ImportFood[]> {
+  const result = { foods: list };
   const blank = { calories: null, protein: null, carbs: null, fat: null };
   const matches = new Map<string, Food | null>();
   const find = async (terms: string[]) => {
@@ -392,7 +443,7 @@ async function lookupNutrition(admin: SupabaseClient, result: ImportResult): Pro
   let next = 0;
   const foods = looked.map((f) => f ?? estimated[next++]).filter((f): f is ImportFood => !!f);
   console.log(`[instagram-import] nutrition: ${looked.filter(Boolean).length} of ${foods.length} foods from the food database, ${foods.filter((f) => f.estimated).length} estimated`);
-  return { ...result, foods };
+  return foods;
 }
 
 function publicThumbUrl(path: string | null): string | null {
@@ -512,7 +563,7 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
   const raw = await askModel([
     {
       type: "text",
-      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, and set complete to true unless something is still clearly missing.`,
+      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
@@ -528,7 +579,7 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
 /* ── Saving ────────────────────────────────────────────────────────── */
 
 type Ctx = { supabase: SupabaseClient; userId: string };
-/** `ids` are the workouts or meal this call created (what Undo removes); when everything was saved before, the copies already there. */
+/** `ids` are the workouts or meals this call created (what Undo removes); when everything was saved before, the copies already there. */
 export type SaveImportResult = { status: "saved" | "exists"; kind: "workout" | "meal"; id: string; ids: string[] } | { status: "missing" | "unclear" };
 
 const MUSCLE_KEY: Record<string, string> = { back: "back", chest: "chest", legs: "quads", quads: "quads", glutes: "glutes", shoulders: "shoulders", arms: "biceps", biceps: "biceps", triceps: "triceps", core: "abs", abs: "abs", hamstrings: "hamstrings", calves: "calves" };
@@ -586,31 +637,58 @@ async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
   return now.length ? exists(now) : { status: "unclear" };
 }
 
+/** One normal meal per meal idea, in the reel's order (a one-meal reel is one meal with no idea number). Meals saved before are left alone. */
 async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
   const { mealAccess } = await import("./meals.server");
   const { admin, under18 } = await mealAccess(ctx);
-  const existing = await admin.from("meals").select("id").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl).maybeSingle();
-  if (existing.data?.id) return { status: "exists", kind: "meal", id: existing.data.id as string, ids: [existing.data.id as string] };
-  const built = v.result.foods.map((f) => importedMealFood(f, { key: crypto.randomUUID(), foodId: `own:${crypto.randomUUID()}` }, under18));
-  const foods: MealFood[] = built.map((b) => b.food);
-  const { error: foodError } = await admin.from("meal_foods").insert(built.map((b) => ({ id: b.food.foodId, owner_id: ctx.userId, name: b.food.name, portions: JSON.parse(JSON.stringify(b.food.portions)), nutrition: JSON.parse(JSON.stringify(b.per100)) })));
-  if (foodError) throw new Error("Could not save foods");
-  const insert = (title: string) =>
-    admin.from("meals").insert({ user_id: ctx.userId, name: title, snapshot: JSON.parse(JSON.stringify(buildSnapshot(title, null, foods, null))), source_name: creatorCredit(v.creator), source_url: v.sourceUrl }).select("id").maybeSingle();
-  let saved = await insert(v.result.title.slice(0, 60));
-  if (saved.error?.code === "23505") {
-    const again = await admin.from("meals").select("id").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl).maybeSingle();
-    if (again.data?.id) {
-      await admin.from("meal_foods").delete().in("id", foods.map((f) => f.foodId)).eq("owner_id", ctx.userId);
-      return { status: "exists", kind: "meal", id: again.data.id as string, ids: [again.data.id as string] };
+  const plan = mealsToSave(v.result);
+  const savedBefore = async () => {
+    const { data } = await admin.from("meals").select("id, source_idea").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl);
+    return new Map((data ?? []).map((m) => [(m.source_idea as number | null) ?? null, m.id as string]));
+  };
+  const have = await savedBefore();
+  const todo = plan.filter((m) => !have.has(m.idea));
+  const exists = (ids: string[]): SaveImportResult => ({ status: "exists", kind: "meal", id: ids[0] ?? "", ids });
+  if (plan.length && !todo.length) return exists(plan.flatMap((m) => have.get(m.idea) ?? []));
+  const created: string[] = [];
+  const madeFoods: string[] = [];
+  const dropFoods = (ids: string[]) => (ids.length ? admin.from("meal_foods").delete().in("id", ids).eq("owner_id", ctx.userId) : null);
+  // All meals or none: a half-saved set would be confusing and Undo could not reach it.
+  const takeBack = async () => {
+    if (created.length) await admin.from("meals").delete().in("id", created).eq("user_id", ctx.userId);
+    await dropFoods(madeFoods);
+  };
+  for (const m of todo) {
+    if (!m.foods.length) continue;
+    const built = m.foods.map((f) => importedMealFood(f, { key: crypto.randomUUID(), foodId: `own:${crypto.randomUUID()}` }, under18));
+    const foods: MealFood[] = built.map((b) => b.food);
+    const foodIds = foods.map((f) => f.foodId);
+    const { error: foodError } = await admin.from("meal_foods").insert(built.map((b) => ({ id: b.food.foodId, owner_id: ctx.userId, name: b.food.name, portions: JSON.parse(JSON.stringify(b.food.portions)), nutrition: JSON.parse(JSON.stringify(b.per100)) })));
+    if (foodError) {
+      await takeBack();
+      throw new Error("Could not save foods");
     }
+    const insert = (title: string) =>
+      admin.from("meals").insert({ user_id: ctx.userId, name: title, snapshot: JSON.parse(JSON.stringify(buildSnapshot(title, null, foods, null))), source_name: creatorCredit(v.creator), source_url: v.sourceUrl, source_idea: m.idea }).select("id").maybeSingle();
+    let saved = await insert(m.name || "Imported meal");
+    // A title the word filter refuses must not block the save.
+    if (saved.error && saved.error.code !== "23505") saved = await insert(m.idea ? `Imported meal ${m.idea}` : "Imported meal");
+    if (saved.error?.code === "23505") {
+      // Saved at the same moment from somewhere else: that copy stands.
+      await dropFoods(foodIds);
+      continue;
+    }
+    if (saved.error || !saved.data) {
+      await dropFoods(foodIds);
+      await takeBack();
+      throw new Error("Couldn't save the meal. Try again.");
+    }
+    created.push(saved.data.id as string);
+    madeFoods.push(...foodIds);
   }
-  if (saved.error) saved = await insert("Imported meal");
-  if (saved.error || !saved.data) {
-    await admin.from("meal_foods").delete().in("id", foods.map((f) => f.foodId)).eq("owner_id", ctx.userId);
-    throw new Error("Couldn't save the meal. Try again.");
-  }
-  return { status: "saved", kind: "meal", id: saved.data.id as string, ids: [saved.data.id as string] };
+  if (created.length) return { status: "saved", kind: "meal", id: created[0] ?? "", ids: created };
+  const now = [...(await savedBefore()).values()];
+  return now.length ? exists(now) : { status: "unclear" };
 }
 
 /** Creates a normal workout or meal owned by the member, credited to "@creator" with the reel link. Saving the same reel twice returns the first copy. */

@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("Instagram import cache refresh", () => {
-  it.each([undefined, 1, 3])("re-runs version %s from the stored scrape and overwrites the base without a rate-limit charge", async (version) => {
+  it.each([undefined, 1, 4])("re-runs version %s from the stored scrape and overwrites the base without a rate-limit charge", async (version) => {
     row.result = { ...shapeImportResult({ kind: "workout", exercises: [{ name: "Bodyweight Squat" }] }), ...(version === undefined ? {} : { version }) };
     // Even a new-version fill must be discarded when its base is old.
     fills = [{ user_id: "member", result: fresh() }, { user_id: "other", result: fresh() }];

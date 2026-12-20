@@ -37,6 +37,7 @@ describe("pending Instagram import handoff", () => {
   it("lands new-version members on the right profile tab with Undo", () => {
     expect(pendingImportLanding("new", "meal")).toEqual({ toast: "Meal saved from Instagram", to: "/profile", tab: "meals", undo: true });
     expect(pendingImportLanding("new", "workout")).toEqual({ toast: "Workout saved from Instagram", to: "/profile", tab: "workouts", undo: true });
+    expect(pendingImportLanding("new", "meal", 5)).toEqual({ toast: "5 meals saved from Instagram", to: "/profile", tab: "meals", undo: true });
   });
 
   it("still saves for classic members: a workout opens My workouts, a meal stays put", () => {

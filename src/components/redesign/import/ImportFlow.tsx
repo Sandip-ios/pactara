@@ -9,7 +9,7 @@ import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
 import { ImportBody, ImportHero, ImportStats, ReelThumb } from "./ImportCards";
 import { reelPreviewKey } from "./ImportSheet";
-import { foundSoFar, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
+import { foundSoFar, isMealIdeas, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
 import { IMPORT_LIMITED } from "@/lib/import-rate-limit";
 import { getMyInstagramImport, importInstagramReel, importInstagramScreenshots, previewInstagramReel, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
@@ -218,8 +218,8 @@ export function useImportSaved() {
     newToast(copy.toast, {
       success: true,
       undo: () => {
-        // Undo takes back everything this save made: every day of a reel split into days.
-        void (saved.kind === "meal" ? removeMealFn({ data: { id: saved.id } }) : Promise.all(saved.ids.map((workoutId) => deleteWorkoutFn({ data: { workoutId } }))))
+        // Undo takes back everything this save made: every day of a reel split into days, every meal of a set of meal ideas.
+        void (saved.kind === "meal" ? Promise.all(saved.ids.map((id) => removeMealFn({ data: { id } }))) : Promise.all(saved.ids.map((workoutId) => deleteWorkoutFn({ data: { workoutId } }))))
           .then(refresh)
           .catch(() => newToast("Couldn't undo. Remove it from your profile instead."));
       },
@@ -267,7 +267,7 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
       </div>
     );
   }
-  const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : 1);
+  const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : isMealIdeas(view.result) ? view.result.mealIdeas.length : 1);
   return (
     <div className="redesign-step3 imp-page has-footer" data-scroll-root>
       <TopBar title="Review import" onClose={onClose} />

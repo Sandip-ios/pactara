@@ -5,6 +5,10 @@ import {
   collageExercises,
   creatorCredit,
   hasSections,
+  hasEstimatedAmounts,
+  ideaChips,
+  ideaFoodsLine,
+  isMealIdeas,
   importDayLine,
   importKicker,
   isMultiDay,
@@ -67,7 +71,7 @@ export function ImportHero({ view }: { view: ImportView }) {
 
 /** Equal-height stat tiles. Meals show none when there are no numbers to show (always the case under 18); a reel split into days shows its numbers on each day's card instead. */
 export function ImportStats({ result }: { result: ImportResult }) {
-  if (isMultiDay(result)) return null;
+  if (isMultiDay(result) || isMealIdeas(result)) return null;
   if (result.kind === "workout") {
     const s = importWorkoutStats(result.exercises);
     return <div className="imp-stats is-3"><div><b>{s.exercises}</b><span>Exercises</span></div><div><b>{s.sets}</b><span>Sets</span></div><div><b>{s.minutes}</b><span>Minutes</span></div></div>;
@@ -92,7 +96,44 @@ function ExerciseRows({ exercises }: { exercises: readonly ImportExercise[] }) {
   );
 }
 
-/** "What's in it" (meal), the numbered exercise list (workout), or one card per day when the reel splits the workout into days. */
+/** Meal ideas: the note when amounts were filled in, then one row per meal. Rows are not tappable. */
+function MealIdeas({ result }: { result: ImportResult }) {
+  if (!isMealIdeas(result)) return null;
+  return (
+    <>
+      {hasEstimatedAmounts(result) && (
+        <p className="imp-note" role="note">
+          <span aria-hidden>✏️</span>
+          <span><b>Amounts are estimated.</b> The reel shows the plates but not the portions, so we filled in typical amounts. You can change them after saving.</span>
+        </p>
+      )}
+      <section className="imp-card">
+        <ul className="imp-ideas">
+          {result.mealIdeas.map((idea) => {
+            const chips = ideaChips(idea);
+            return (
+              <li key={idea.ideaNumber}>
+                <span className="imp-idea-tile" aria-hidden>{idea.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <strong>{idea.title}</strong>
+                  <small>{ideaFoodsLine(idea)}</small>
+                  {(chips.calories || chips.protein) && (
+                    <span className="imp-chips">
+                      {chips.calories && <span className="is-cal">{chips.calories}</span>}
+                      {chips.protein && <span className="is-protein">{chips.protein}</span>}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/** "What's in it" (meal), one row per meal (meal ideas), the numbered exercise list (workout), or one card per day when the reel splits the workout into days. */
 export function ImportBody({ result }: { result: ImportResult }) {
   if (isMultiDay(result)) {
     return (
@@ -115,6 +156,7 @@ export function ImportBody({ result }: { result: ImportResult }) {
       </section>
     );
   }
+  if (isMealIdeas(result)) return <MealIdeas result={result} />;
   const groups = importFoodSections(result.foods);
   const sectioned = hasSections(groups);
   const numbers = showImportNutrition(result);

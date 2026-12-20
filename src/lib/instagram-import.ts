@@ -90,13 +90,27 @@ export type ImportFood = {
   /** True when the numbers are the model's estimate because the food database had no match. */
   estimated?: true;
 };
+/** A food of a meal idea. `estimated` is about the amount: true when the reel showed the plate but not the portion, so a typical one was filled in. */
+export type ImportIdeaFood = Omit<ImportFood, "estimated" | "section"> & {
+  estimated: boolean;
+  /** True when the calories and macros are the model's estimate because the food database had no match. */
+  estimatedNumbers?: true;
+};
+/** One meal of a reel that presents several separate meals (a food rotation, "5 dinner ideas"). */
+export type ImportIdea = {
+  ideaNumber: number;
+  title: string;
+  emoji: string;
+  foods: ImportIdeaFood[];
+};
 /**
  * How a result was made. Version 2: the model only names foods and amounts,
  * and the numbers come from the food database. Version 3: exercises match
  * the library by equipment and movement. Version 4: a workout split into
- * days keeps them apart. Older cached results are refreshed on their next read.
+ * days keeps them apart. Version 5: a reel of several separate meals
+ * comes back as meal ideas. Older cached results are refreshed on their next read.
  */
-export const IMPORT_RESULT_VERSION = 4;
+export const IMPORT_RESULT_VERSION = 5;
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
   version?: number;
@@ -111,7 +125,10 @@ export type ImportResult = {
   exercises: ImportExercise[];
   /** Only for a workout the reel splits into two or more days; a one-day reel has none. */
   days?: ImportDay[];
+  /** The foods of one meal (a full day keeps them under sections); empty for meal ideas. */
   foods: ImportFood[];
+  /** Only for a reel that presents two or more separate meals; each one saves as its own meal. */
+  mealIdeas?: ImportIdea[];
 };
 
 /** Missing versions and older results need the current import logic, not a cache hit. */
@@ -171,28 +188,15 @@ export function shapeImportResult(raw: unknown): ImportResult {
   }).slice(0, MAX_ITEMS);
   const focusOf = new Map(list(rec(r["workout"])["days"] ?? r["days"]).map((d) => [Math.round(Number(rec(d)["number"] ?? rec(d)["dayNumber"])), text(rec(d)["focus"], 30)]));
   const exercises: ImportExercise[] = tagged.map(({ day: _day, ...e }) => e);
-  const foods: ImportFood[] = list(rec(r["meal"])["foods"] ?? r["foods"]).flatMap((f) => {
-    const x = rec(f);
-    const name = text(x["name"], 200);
-    if (!name) return [];
-    const unit = (FOOD_UNITS as readonly string[]).includes(String(x["unit"])) ? String(x["unit"]) : "serving";
-    const amount = num(x["amount"]);
-    const grams = num(x["grams"]);
-    const section = cleanSection(x["section"]);
-    const lookup = text(x["lookup"], 60);
-    return [{
-      name,
-      amount: amount && amount > 0 ? round1(amount) : 1,
-      unit,
-      grams: grams && grams > 0 ? round1(grams) : unit === "g" && amount ? round1(amount) : null,
-      ...(section ? { section } : {}),
-      ...(lookup ? { lookup } : {}),
-      nutrition: { calories: num(x["calories"]), protein: num(x["protein"]), carbs: num(x["carbs"]), fat: num(x["fat"]) },
-    }];
-  }).slice(0, MAX_ITEMS);
+  const foods: ImportFood[] = list(rec(r["meal"])["foods"] ?? r["foods"]).flatMap((f) => shapeFood(f) ?? []).slice(0, MAX_ITEMS);
+  const ideas = shapeIdeas(rec(r["meal"])["mealIdeas"] ?? r["mealIdeas"]);
   const asked = r["kind"] === "workout" || r["kind"] === "meal" ? r["kind"] : "unclear";
   // The kind must have something behind it; otherwise there is nothing to save.
-  const kind: ImportKind = asked === "workout" && exercises.length ? "workout" : asked === "meal" && foods.length ? "meal" : "unclear";
+  // Several separate meals are meal ideas; foods listed directly are one meal (or one full day), and that reading wins when both arrive.
+  const mealIdeas = !foods.length && ideas.length >= 2 ? ideas : null;
+  // A lone idea is simply one meal.
+  const single: ImportFood[] = foods.length || mealIdeas ? foods : (ideas[0]?.foods ?? []).map(plainFood);
+  const kind: ImportKind = asked === "workout" && exercises.length ? "workout" : asked === "meal" && (single.length || mealIdeas) ? "meal" : "unclear";
   const muscles = list(rec(r["workout"])["muscles"] ?? r["muscles"]).map((m) => text(m, 20)).filter(Boolean).slice(0, 4);
   const title = text(r["title"], 60) || (kind === "workout" ? "Imported workout" : kind === "meal" ? "Imported meal" : "");
   const days = kind === "workout" ? splitDays(title, tagged, focusOf) : null;
@@ -204,8 +208,111 @@ export function shapeImportResult(raw: unknown): ImportResult {
     muscles: kind === "workout" ? muscles : [],
     exercises: kind === "workout" ? (days ? days.flatMap((d) => d.exercises) : exercises) : [],
     ...(days ? { days } : {}),
-    foods: kind === "meal" ? foods : [],
+    foods: kind === "meal" ? single : [],
+    ...(kind === "meal" && mealIdeas ? { mealIdeas } : {}),
   };
+}
+
+function shapeFood(f: unknown): ImportFood | null {
+  const x = rec(f);
+  const name = text(x["name"], 200);
+  if (!name) return null;
+  const unit = (FOOD_UNITS as readonly string[]).includes(String(x["unit"])) ? String(x["unit"]) : "serving";
+  const amount = num(x["amount"]);
+  const grams = num(x["grams"]);
+  const section = cleanSection(x["section"]);
+  const lookup = text(x["lookup"], 60);
+  return {
+    name,
+    amount: amount && amount > 0 ? round1(amount) : 1,
+    unit,
+    grams: grams && grams > 0 ? round1(grams) : unit === "g" && amount ? round1(amount) : null,
+    ...(section ? { section } : {}),
+    ...(lookup ? { lookup } : {}),
+    nutrition: { calories: num(x["calories"]), protein: num(x["protein"]), carbs: num(x["carbs"]), fat: num(x["fat"]) },
+  };
+}
+
+/* ── Meal ideas ────────────────────────────────────────────────────── */
+
+const MAX_IDEAS = 12;
+const MAX_IDEA_FOODS = 12;
+
+const EMOJI_BY_WORD: [RegExp, string][] = [
+  [/taco|burrito|wrap|fajita/, "🌮"], [/salmon|fish|tuna|cod|prawn|shrimp|seafood/, "🐟"], [/steak|sirloin|ribeye/, "🥩"],
+  [/egg|omelet/, "🍳"], [/chicken|turkey/, "🍗"], [/salad/, "🥗"], [/pasta|spaghetti|noodle/, "🍝"], [/burger/, "🍔"], [/pizza/, "🍕"],
+  [/soup|stew|slow cook|curry|chili/, "🍲"], [/oat|porridge|yogurt|yoghurt|granola|cereal/, "🥣"], [/smoothie|shake/, "🥤"],
+  [/sandwich|toast|bagel/, "🥪"], [/rice|bowl/, "🍚"], [/beef|mince|lamb|pork|meat/, "🥩"], [/fruit|berry|berries/, "🍓"],
+];
+/** An emoji that fits a meal, going by its title first and then by its foods; used when the reel's reading gave none. */
+export function ideaEmoji(title: string, foods: readonly { name: string }[] = []): string {
+  for (const words of [title, foods.map((f) => f.name).join(" ")]) {
+    const hit = EMOJI_BY_WORD.find(([re]) => new RegExp(`\\b(?:${re.source})`).test(words.toLowerCase()));
+    if (hit) return hit[1];
+  }
+  return "🍽️";
+}
+
+function shapeIdeas(raw: unknown): ImportIdea[] {
+  return list(raw).flatMap((i) => {
+    const x = rec(i);
+    const foods: ImportIdeaFood[] = list(x["foods"]).flatMap((f) => {
+      const food = shapeFood(f);
+      if (!food) return [];
+      const { section: _section, ...rest } = food;
+      return [{ ...rest, estimated: rec(f)["estimated"] === true }];
+    }).slice(0, MAX_IDEA_FOODS);
+    if (!foods.length) return [];
+    const emoji = text(x["emoji"], 8);
+    return [{ title: text(x["title"], NAME_MAX), emoji: /\p{Extended_Pictographic}/u.test(emoji) ? emoji : "", foods }];
+  }).slice(0, MAX_IDEAS).map((idea, i) => {
+    const title = idea.title || `Meal ${i + 1}`;
+    return { ideaNumber: i + 1, title, emoji: idea.emoji || ideaEmoji(title, idea.foods), foods: idea.foods };
+  });
+}
+
+/** An idea's food as a normal imported food: the amount stays, the "estimated" marks do not. */
+function plainFood(f: ImportIdeaFood): ImportFood {
+  const { estimated: _estimated, estimatedNumbers: _numbers, ...rest } = f;
+  return rest;
+}
+
+/** A reel that saves as several meals. */
+export function isMealIdeas(result: Pick<ImportResult, "kind" | "mealIdeas">): result is Pick<ImportResult, "kind"> & { mealIdeas: ImportIdea[] } {
+  return result.kind === "meal" && (result.mealIdeas?.length ?? 0) >= 2;
+}
+
+/** True when any amount was filled in because the reel did not show it (the yellow note). */
+export function hasEstimatedAmounts(result: ImportResult): boolean {
+  return isMealIdeas(result) && result.mealIdeas.some((i) => i.foods.some((f) => f.estimated));
+}
+
+const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/** "Sirloin steak ~200 g · roast potatoes ~150 g · asparagus ~6 pieces": "~" only before an estimated amount. */
+export function ideaFoodsLine(idea: Pick<ImportIdea, "foods">): string {
+  return idea.foods.map((f, i) => `${i ? lowerFirst(f.name) : f.name} ${f.estimated ? "~" : ""}${importFoodAmount(f)}`).join(" · ");
+}
+
+/** The two chips of a meal idea, "~560 cal" and "~52 g protein"; "~" when an amount or a number behind them is estimated. Null where there is no number (always under 18). */
+export function ideaChips(idea: Pick<ImportIdea, "foods">): { calories: string | null; protein: string | null } {
+  const t = importTotals(idea.foods);
+  const about = idea.foods.some((f) => f.estimated || f.estimatedNumbers) ? "~" : "";
+  return {
+    calories: t.calories != null ? `${about}${t.calories.toLocaleString("en-US")} cal` : null,
+    protein: t.protein != null ? `${about}${t.protein.toLocaleString("en-US")} g protein` : null,
+  };
+}
+
+/** What saving creates: one normal meal per idea in the reel's order, or the single meal of a one-meal reel (no idea number). */
+export function mealsToSave(result: ImportResult): { idea: number | null; name: string; foods: ImportFood[] }[] {
+  if (result.kind !== "meal") return [];
+  if (!isMealIdeas(result)) return [{ idea: null, name: result.title.slice(0, NAME_MAX), foods: result.foods }];
+  return result.mealIdeas.map((i) => ({ idea: i.ideaNumber, name: i.title.slice(0, NAME_MAX), foods: i.foods.map(plainFood) }));
+}
+
+/** The same change applied to every food of every idea (nutrition lookup, under-18 stripping). */
+export function mapIdeaFoods(result: ImportResult, change: (f: ImportIdeaFood) => ImportIdeaFood): ImportResult {
+  return result.mealIdeas ? { ...result, mealIdeas: result.mealIdeas.map((i) => ({ ...i, foods: i.foods.map(change) })) } : result;
 }
 
 /* ── Days ──────────────────────────────────────────────────────────── */
@@ -256,6 +363,7 @@ export function mapImportExercises(result: ImportResult, change: (e: ImportExerc
 
 /** "2 WORKOUTS · 2 DAYS" */
 export function importKicker(result: ImportResult): string {
+  if (isMealIdeas(result)) return `${result.mealIdeas.length} MEALS · MEAL IDEAS`;
   if (result.kind === "meal") return "MEAL";
   const n = isMultiDay(result) ? result.days.length : 1;
   return n > 1 ? `${n} WORKOUTS · ${n} DAYS` : "WORKOUT";
@@ -616,17 +724,21 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** Under 18: no calorie or macro numbers anywhere. */
 export function importForViewer(result: ImportResult, under18: boolean): ImportResult {
   if (!under18) return result;
+  const none = { calories: null, protein: null, carbs: null, fat: null };
+  if (isMealIdeas(result)) return mapIdeaFoods(result, (f) => ({ ...f, nutrition: none }));
   return { ...result, foods: result.foods.map((f) => ({ ...f, nutrition: { calories: null, protein: null, carbs: null, fat: null } })) };
 }
 /** Stat tiles and section calories show only when there is at least one number (never for under 18). */
 export function showImportNutrition(result: ImportResult): boolean {
-  return result.kind === "meal" && Object.values(importTotals(result.foods)).some((v) => v !== null);
+  const foods = isMealIdeas(result) ? result.mealIdeas.flatMap((i) => i.foods) : result.foods;
+  return result.kind === "meal" && Object.values(importTotals(foods)).some((v) => v !== null);
 }
 
 /** Public page line: "Full day · 2,160 cal · 177 g protein" or "6 exercises · 20 sets". */
 export function importSummaryLine(result: ImportResult): string {
   if (isMultiDay(result)) return `${count(result.days.length, "workout")} · ${count(result.exercises.length, "exercise")}`;
   if (result.kind === "workout") return `${count(result.exercises.length, "exercise")} · ${count(importSetCount(result.exercises), "set")}`;
+  if (isMealIdeas(result)) return count(result.mealIdeas.length, "meal idea");
   const t = importTotals(result.foods);
   const fullDay = importFoodSections(result.foods).filter((g) => g.section !== null).length >= 2;
   return [
@@ -651,6 +763,7 @@ export function revealRows(result: ImportResult): RevealRow[] {
   }
   if (result.kind === "workout") return result.exercises.map((e) => ({ type: "exercise", name: e.name, subtitle: importDose(e), image: e.image, primary: e.primary }));
   if (result.kind !== "meal") return [];
+  if (isMealIdeas(result)) return result.mealIdeas.map((i) => ({ type: "section", emoji: i.emoji, title: i.title, subtitle: i.foods.map((f) => f.name).join(", ") }));
   const groups = importFoodSections(result.foods);
   if (!hasSections(groups)) return result.foods.map((f) => ({ type: "section", emoji: "🍴", title: f.name, subtitle: importFoodAmount(f) }));
   return groups.map((g) => ({ type: "section", emoji: g.emoji, title: g.section ?? "Other", subtitle: g.foods.map((f) => f.name).join(", ") }));
@@ -660,6 +773,7 @@ export function foundSoFar(result: ImportResult | null, shownRows: number): stri
   if (!result || result.kind === "unclear") return "This takes about a minute";
   if (isMultiDay(result)) return `Found ${count(result.days.slice(0, shownRows).reduce((n, d) => n + d.exercises.length, 0), "exercise")} so far`;
   if (result.kind === "workout") return `Found ${count(Math.min(shownRows, result.exercises.length), "exercise")} so far`;
+  if (isMealIdeas(result)) return `Found ${count(Math.min(shownRows, result.mealIdeas.length), "meal")} so far`;
   const groups = importFoodSections(result.foods);
   const foods = hasSections(groups) ? groups.slice(0, shownRows).reduce((n, g) => n + g.foods.length, 0) : Math.min(shownRows, result.foods.length);
   return `Found ${count(foods, "food")} so far`;
@@ -671,17 +785,20 @@ export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: 
   const found = workout
     ? result.exercises.map((e) => `${e.name} · ${importDose(e)}`)
     : revealRows(result).map((r) => (r.type === "section" ? `${r.title} · ${r.subtitle}` : r.name));
-  const got = workout ? count(result.exercises.length, "exercise") : count(result.foods.length, "food");
+  const ideas = isMealIdeas(result) ? result.mealIdeas.length : 0;
+  const got = workout ? count(result.exercises.length, "exercise") : ideas ? count(ideas, "meal") : count(result.foods.length, "food");
   const missing = result.missing ? `${result.missing.replace(/[.!\s]+$/, "")}.` : workout ? "Some exercises are only shown on screen." : "The rest is only shown on screen.";
   return {
     subtitle: `We found ${got}. ${missing.charAt(0).toUpperCase()}${missing.slice(1)}`,
-    slots: workout ? "Add screenshots of the missing exercises" : "Add screenshots of the rest of the day",
+    slots: workout ? "Add screenshots of the missing exercises" : ideas ? "Add screenshots of the missing meals" : "Add screenshots of the rest of the day",
     found,
   };
 }
 
-/** Wording around saving; `workouts` is how many workouts the reel saves as (one per day). */
-export function savedFromInstagram(kind: "workout" | "meal", workouts = 1) {
+/** Wording around saving; `saved` is how many workouts (one per day) or meals (one per meal idea) the reel saves as. */
+export function savedFromInstagram(kind: "workout" | "meal", saved = 1) {
+  const workouts = saved;
+  if (kind === "meal" && saved > 1) return { toast: `${saved} meals saved from Instagram`, tab: "meals" as const, button: `Save ${saved} meals`, note: `Saved to Meals on your profile as ${saved} meals.` };
   if (kind === "meal") return { toast: "Meal saved from Instagram", tab: "meals" as const, button: "Save meal", note: "Saved to Meals on your profile, where you can edit it." };
   if (workouts > 1) return { toast: `${workouts} workouts saved from Instagram`, tab: "workouts" as const, button: `Save ${workouts} workouts`, note: `Saved to Workouts on your profile as ${workouts} workouts.` };
   return { toast: "Workout saved from Instagram", tab: "workouts" as const, button: "Save workout", note: "Saved to Workouts on your profile, where you can edit it." };

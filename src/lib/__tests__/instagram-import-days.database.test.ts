@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { shapeImportResult, type ImportResult } from "../instagram-import";
+import { IMPORT_RESULT_VERSION, shapeImportResult, type ImportResult } from "../instagram-import";
 
 const base = "http://127.0.0.1:8001";
 const key = () => process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
@@ -17,9 +17,9 @@ const twoDays: ImportResult = {
     days: [{ number: 1, focus: "Quads" }, { number: 2, focus: "Hamstrings & Glutes" }],
     exercises: [ex(1, "Test Quad Move A"), ex(1, "Test Quad Move B"), ex(2, "Test Ham Move A")],
   }),
-  version: 4,
+  version: IMPORT_RESULT_VERSION,
 };
-const oneDay: ImportResult = { ...shapeImportResult({ kind: "workout", title: "Quick arms", exercises: [ex(1, "Test Arm Move A")] }), version: 4 };
+const oneDay: ImportResult = { ...shapeImportResult({ kind: "workout", title: "Quick arms", exercises: [ex(1, "Test Arm Move A")] }), version: IMPORT_RESULT_VERSION };
 
 // Draft-local only: runs the real save against this draft's own database.
 describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KEY"])("saving a reel split into days", () => {
