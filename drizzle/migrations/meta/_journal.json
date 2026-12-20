@@ -1324,6 +1324,13 @@
       "when": 1797725230428,
       "tag": "0188_instagram_import_fills",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797728930690,
+      "tag": "0189_instagram_import_rate_limit",
+      "breakpoints": true
     }
   ]
 }

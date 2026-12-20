@@ -1036,6 +1036,24 @@ export type Database = {
         }
         Relationships: []
       }
+      instagram_import_claims: {
+        Row: {
+          bucket: string
+          hour: string
+          imports: number
+        }
+        Insert: {
+          bucket: string
+          hour: string
+          imports?: number
+        }
+        Update: {
+          bucket?: string
+          hour?: string
+          imports?: number
+        }
+        Relationships: []
+      }
       instagram_import_fills: {
         Row: {
           created_at: string
@@ -3455,6 +3473,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_instagram_import: {
+        Args: { _bucket: string; _limit?: number }
+        Returns: boolean
       }
       claim_meal_food_warm_run: {
         Args: { _terms: string[]; _token: string }

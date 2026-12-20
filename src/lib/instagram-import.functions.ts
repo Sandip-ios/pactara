@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { importForViewer, isShortcode, parseInstagramUrl, type ImportView } from "./instagram-import";
-import { ImportError, fillFromScreenshots, importReel, loadImport, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
+import { ImportError, fillFromScreenshots, importCaller, importReel, loadImport, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
 
 const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
 const codeInput = (i: unknown) => z.object({ shortcode: z.string().refine(isShortcode) }).parse(i);
@@ -14,10 +14,10 @@ const failed = (e: unknown, where: string): Failed => {
   return { ok: false, error: "failed" };
 };
 
-/** Thumbnail, caption and creator for the import sheet's "Copied link" card. Open to signed-out visitors (the public /import page). */
+/** Thumbnail, caption and creator for the "Copied link" card, only when the reel was imported before (null otherwise). Free: it never fetches the reel. */
 export const previewInstagramReel = createServerFn({ method: "POST" })
   .inputValidator(urlInput)
-  .handler(async ({ data }): Promise<{ ok: true; preview: ReelPreview } | Failed> => {
+  .handler(async ({ data }): Promise<{ ok: true; preview: ReelPreview | null } | Failed> => {
     try {
       return { ok: true, preview: await previewReel(data.url) };
     } catch (e) {
@@ -25,12 +25,12 @@ export const previewInstagramReel = createServerFn({ method: "POST" })
     }
   });
 
-/** Turns a reel link into a workout or a meal. No sign-in needed; results are cached by reel so a repeat costs nothing. */
+/** Turns a reel link into a workout or a meal. No sign-in needed; results are cached by reel so a repeat costs nothing, and new reels are limited to 10 an hour per member (per IP when signed out). */
 export const importInstagramReel = createServerFn({ method: "POST" })
   .inputValidator(urlInput)
   .handler(async ({ data }): Promise<{ ok: true; view: ImportView } | Failed> => {
     try {
-      return { ok: true, view: await importReel(data.url) };
+      return { ok: true, view: await importReel(data.url, await importCaller()) };
     } catch (e) {
       return failed(e, "import");
     }

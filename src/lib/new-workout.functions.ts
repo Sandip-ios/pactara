@@ -31,6 +31,8 @@ export type WorkoutPage = {
   savedWorkoutId: string | null;
   /** Own workouts: gym / dumbbells / home, when set. */
   equipment: "gym" | "dumbbells" | "home" | null;
+  /** Imported from an Instagram reel: the "@creator" credit and the reel link. */
+  source?: { name: string | null; url: string };
   exercises: WorkoutPageExercise[];
 };
 
@@ -89,7 +91,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
 
 async function ownPage(supabase: SupabaseClient, userId: string, id: string): Promise<WorkoutPage | null> {
   const [{ data: wk }, { data: me }] = await Promise.all([
-    supabase.from("workouts").select("id, name, exercises, equipment, match_minutes").eq("id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("workouts").select("id, name, exercises, equipment, match_minutes, source_name, source_url").eq("id", id).eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("avatar_url, avatar_color").eq("id", userId).maybeSingle(),
   ]);
   if (!wk) return null;
@@ -113,6 +115,7 @@ async function ownPage(supabase: SupabaseClient, userId: string, id: string): Pr
     author: { kind: "you", name: "you", avatarUrl, avatarColor: (me?.avatar_color as string | undefined) ?? "#7C3AED" },
     savedWorkoutId: null,
     equipment: wk.equipment === "gym" || wk.equipment === "dumbbells" || wk.equipment === "home" ? wk.equipment : null,
+    ...(typeof wk.source_url === "string" && wk.source_url ? { source: { name: (wk.source_name as string | null) ?? null, url: wk.source_url } } : {}),
     exercises: items.map((i) => ({
       exerciseId: i.exerciseId,
       sets: i.sets,

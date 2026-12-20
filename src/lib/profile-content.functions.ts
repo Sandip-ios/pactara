@@ -27,15 +27,15 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
     const { estimateMinutes } = await import('./workout-builder');
     const { musclesOf, MUSCLE_CHIPS } = await import('./discover-workouts');
     type Item = { exerciseId: string; sets: number };
-    let rows: { id: string; code: string | null; name: string; items: Item[]; sourceUser: string | null }[];
+    let rows: { id: string; code: string | null; name: string; items: Item[]; sourceUser: string | null; sourceName?: string | null }[];
     if (target === userId) {
-      const { data: mine, error } = await supabase.from('workouts').select('id, name, exercises, source_user_id, created_at').eq('user_id', userId).order('created_at', { ascending: false });
+      const { data: mine, error } = await supabase.from('workouts').select('id, name, exercises, source_user_id, source_name, created_at').eq('user_id', userId).order('created_at', { ascending: false });
       if (error) throw new Error('Could not load workouts');
       const ids = (mine ?? []).map((w: any) => w.id);
       const { data: shares } = ids.length ? await admin.from('shared_workouts').select('code, workout_id').in('workout_id', ids) : { data: [] };
       const codeOf = new Map<string, string>();
       for (const s of shares ?? []) if (s.workout_id && !codeOf.has(s.workout_id)) codeOf.set(s.workout_id, s.code);
-      rows = (mine ?? []).map((w: any) => ({ id: w.id, code: codeOf.get(w.id) ?? null, name: w.name, items: Array.isArray(w.exercises) ? w.exercises : [], sourceUser: w.source_user_id }));
+      rows = (mine ?? []).map((w: any) => ({ id: w.id, code: codeOf.get(w.id) ?? null, name: w.name, items: Array.isArray(w.exercises) ? w.exercises : [], sourceUser: w.source_user_id, sourceName: w.source_name }));
     } else {
       const { data: shares, error } = await admin.from('shared_workouts').select('code, name, exercises, workout_id, created_at').eq('owner_id', target).eq('discover', true).not('workout_id', 'is', null).order('created_at', { ascending: false });
       if (error) throw new Error('Could not load workouts');
@@ -59,7 +59,7 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
       const sets = r.items.reduce((a, i) => a + Math.max(0, Number(i.sets) || 0), 0);
       return {
         id: r.id, code: r.code, name: r.name, exercises: r.items.length, minutes: estimateMinutes(sets),
-        fromName: r.sourceUser ? names.get(r.sourceUser) || null : null,
+        fromName: r.sourceUser ? names.get(r.sourceUser) || null : r.sourceName || null,
         saves: r.code ? saves.get(r.code) ?? 0 : 0,
         muscle: muscles.length === 1 || muscles.length === 2 ? label(muscles[0] ?? "") : 'Full body',
         myCopyId: r.code ? myCopy.get(r.code) ?? null : null,

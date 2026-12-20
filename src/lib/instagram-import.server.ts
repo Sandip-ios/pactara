@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
+import { getRequest } from "@tanstack/react-start/server";
 import { foodRelevance, foodWords } from "./food-search";
 import { buildSnapshot, canSeeNutrition, type MealFood, type Nutrition } from "./meals";
 import {
@@ -14,15 +15,17 @@ import {
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
+import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, type ImportCaller } from "./import-rate-limit";
 
 /**
  * Server half of "Import from Instagram": the reel is fetched once through
  * Apify, read once by the AI model, and cached by shortcode in
  * `instagram_imports` (service role only), so the same reel is never paid
- * for twice.
+ * for twice. New imports are limited per hour per member (or per hashed IP
+ * when signed out); cached reels and the sheet's preview never count.
  */
 
-export type ImportErrorCode = "invalid_link" | "not_configured" | "not_found" | "unreadable" | "failed";
+export type ImportErrorCode = "invalid_link" | "not_configured" | "not_found" | "unreadable" | "limited" | "failed";
 export class ImportError extends Error {
   constructor(public code: ImportErrorCode, message?: string) {
     super(message ?? code);
@@ -272,8 +275,35 @@ function publicThumbUrl(path: string | null): string | null {
 
 /* ── Entry points ──────────────────────────────────────────────────── */
 
-async function ensureScraped(admin: SupabaseClient, link: { shortcode: string; url: string }): Promise<Row> {
-  const cached = await loadRow(admin, link.shortcode);
+/** Who is importing: the signed-in member when the request carries a valid session, otherwise the visitor's hashed IP. */
+export async function importCaller(): Promise<ImportCaller> {
+  const headers = getRequest()?.headers;
+  const header = (name: string) => headers?.get(name) ?? null;
+  const token = (header("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (token.split(".").length === 3) {
+    try {
+      const { data } = await (await adminClient()).auth.getClaims(token);
+      const sub = data?.claims?.sub;
+      if (typeof sub === "string" && sub) return { userId: sub, ipHash: null };
+    } catch {
+      /* not a valid session: counted by IP below */
+    }
+  }
+  const ip = clientIp(header);
+  if (!ip) return { userId: null, ipHash: null };
+  // Salted with a server-only value so the stored code can't be turned back into an address.
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? ""}`));
+  return { userId: null, ipHash: [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40) };
+}
+
+/** One atomic count per new import; refuses past the hourly limit. */
+async function claimImport(admin: SupabaseClient, caller: ImportCaller): Promise<void> {
+  const { data, error } = await admin.rpc("claim_instagram_import", { _bucket: importBucket(caller), _limit: IMPORT_LIMIT_PER_HOUR });
+  if (error) throw new ImportError("failed", error.message);
+  if (data !== true) throw new ImportError("limited");
+}
+
+async function ensureScraped(admin: SupabaseClient, link: { shortcode: string; url: string }, cached: Row | null): Promise<Row> {
   if (cached?.scrape) return cached;
   const { scrape, creator, image } = await scrapeReel(link.url);
   const thumbnail = await storeThumbnail(admin, link.shortcode, image);
@@ -283,19 +313,25 @@ async function ensureScraped(admin: SupabaseClient, link: { shortcode: string; u
   return { ...row, result: cached?.result ?? null };
 }
 
-/** The sheet's preview card. Fetches the reel once; importing afterwards reuses it. */
-export async function previewReel(url: string): Promise<ReelPreview> {
+/** The sheet's "Copied link" card: only what an earlier import already cached. Never fetches the reel, so it costs nothing and never counts toward the limit. */
+export async function previewReel(url: string): Promise<ReelPreview | null> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
-  return preview(await ensureScraped(await adminClient(), link));
+  const row = await loadRow(await adminClient(), link.shortcode);
+  return row ? preview(row) : null;
 }
 
-/** The whole import: fetch (or reuse) the reel, read it, match it, cache it. */
-export async function importReel(url: string): Promise<ImportView> {
+/** The whole import: fetch (or reuse) the reel, read it, match it, cache it. Only a reel that isn't cached yet counts toward the hourly limit. */
+export async function importReel(url: string, caller: ImportCaller): Promise<ImportView> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
   const admin = await adminClient();
-  const row = await ensureScraped(admin, link);
+  const cached = await loadRow(admin, link.shortcode);
+  if (cached?.result) return view(cached, cached.result);
+  // Nothing can be fetched without the key, so that never uses up someone's hour.
+  if (!cached?.scrape && !process.env["APIFY_API_TOKEN"]) throw new ImportError("not_configured");
+  if (countsTowardLimit(cached)) await claimImport(admin, caller);
+  const row = await ensureScraped(admin, link, cached);
   if (row.result) return view(row, row.result);
   const raw = await analyzeReel(row, publicThumbUrl(row.thumbnail_url));
   const result = await refineNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)));

@@ -218,6 +218,12 @@ export function NewWorkoutPage({ id }: { id: string }) {
           <AuthorAvatar author={page.author} />
           <span>by <b className="font-bold" style={{ color: INK }}>{page.author.name}</b></span>
         </div>
+        {page.source && (
+          <p className="mt-1.5 text-[14px]" style={{ color: "#57534E" }}>
+            {page.source.name ? `from ${page.source.name} · ` : ""}
+            <a href={page.source.url} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--new-purple-text)]">View reel</a>
+          </p>
+        )}
         <div className="mt-4 grid grid-cols-3 gap-2">
           <NewStatBox value={`${stats.minutes} min`} label="time" />
           <NewStatBox value={String(stats.exercises)} label="exercises" />

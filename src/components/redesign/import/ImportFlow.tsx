@@ -10,6 +10,7 @@ import { newToast } from "../new-toast";
 import { ImportBody, ImportHero, ImportStats, ReelThumb } from "./ImportCards";
 import { reelPreviewKey } from "./ImportSheet";
 import { foundSoFar, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
+import { IMPORT_LIMITED } from "@/lib/import-rate-limit";
 import { getMyInstagramImport, importInstagramReel, importInstagramScreenshots, previewInstagramReel, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
 import { deleteSavedWorkout } from "@/lib/lifts.functions";
@@ -20,6 +21,7 @@ const ERRORS: Record<string, { title: string; body: string }> = {
   not_configured: { title: "Importing isn't ready yet", body: "We couldn't reach Instagram right now. Try again in a little while." },
   not_found: { title: "We couldn't open that reel", body: "It may be private or deleted. Check the link and try again." },
   unclear: { title: "No workout or meal found", body: "We watched the reel but couldn't find exercises or foods in it. Try a different reel." },
+  limited: IMPORT_LIMITED,
   failed: { title: "Something went wrong", body: "We couldn't finish reading the reel. Try again." },
 };
 const errorCopy = (code: string) => ERRORS[code] ?? ERRORS["failed"]!;
@@ -57,8 +59,8 @@ export function ImportingScreen({ url, onDone, onClose }: { url: string; onDone:
   const previewFn = useServerFn(previewInstagramReel);
   const importFn = useServerFn(importInstagramReel);
   const preview = useQuery({ queryKey: reelPreviewKey(code), queryFn: () => previewFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
-  const previewOk = preview.data?.ok === true;
-  const imported = useQuery({ queryKey: ["reel-import", code], queryFn: () => importFn({ data: { url: link?.url ?? "" } }), enabled: !!link && previewOk, staleTime: Infinity, retry: false });
+  // The preview is only the cached thumbnail (free); the import itself fetches the reel.
+  const imported = useQuery({ queryKey: ["reel-import", code], queryFn: () => importFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
 
   const view = imported.data?.ok ? imported.data.view : null;
   const usable = view && view.result.kind !== "unclear" ? view : null;
@@ -81,17 +83,15 @@ export function ImportingScreen({ url, onDone, onClose }: { url: string; onDone:
   }, [usable, rows.length, shown]);
 
   const failure = !link ? "invalid_link"
-    : preview.isError || imported.isError ? "failed"
-    : preview.data && !preview.data.ok ? preview.data.error
+    : imported.isError ? "failed"
     : imported.data && !imported.data.ok ? imported.data.error
     : view && view.result.kind === "unclear" ? "unclear"
     : null;
   const retry = () => {
     setShown(0);
-    void qc.resetQueries({ queryKey: reelPreviewKey(code) });
     void qc.resetQueries({ queryKey: ["reel-import", code] });
   };
-  const thumb = (preview.data?.ok ? preview.data.preview.thumbnailUrl : null) ?? view?.thumbnailUrl;
+  const thumb = (preview.data?.ok ? preview.data.preview?.thumbnailUrl : null) ?? view?.thumbnailUrl;
   const finished = !!usable && shown >= rows.length;
 
   return (
@@ -105,7 +105,7 @@ export function ImportingScreen({ url, onDone, onClose }: { url: string; onDone:
           <div className="imp-error" role="alert">
             <h2>{errorCopy(failure).title}</h2>
             <p>{errorCopy(failure).body}</p>
-            {failure !== "invalid_link" && failure !== "unclear" && <button type="button" className="imp-primary mt-4" onClick={retry}>Try again</button>}
+            {failure !== "invalid_link" && failure !== "unclear" && failure !== "limited" && <button type="button" className="imp-primary mt-4" onClick={retry}>Try again</button>}
             <button type="button" className="imp-secondary" onClick={onClose}>Close</button>
           </div>
         ) : (

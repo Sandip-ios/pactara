@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Link as LinkIcon } from "lucide-react";
+import { Instagram, Link as LinkIcon } from "lucide-react";
 import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
 import { ReelThumb } from "./ImportCards";
-import { creatorCredit, findInstagramLink, parseInstagramUrl, type ReelLink } from "@/lib/instagram-import";
+import { creatorCredit, findInstagramLink, parseInstagramUrl, shortReelUrl, type ReelLink } from "@/lib/instagram-import";
 import { previewInstagramReel } from "@/lib/instagram-import.functions";
 import "./import.css";
 
@@ -70,10 +70,11 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
       {clip && (
         <>
           <div className="imp-clip">
-            <ReelThumb path={found?.thumbnailUrl} width={84} height={120} radius={14} play />
+            {/* Imported before: the saved thumbnail, caption and creator. Otherwise the link alone; the reel is only fetched on Import. */}
+            {found ? <ReelThumb path={found.thumbnailUrl} width={84} height={120} radius={14} play /> : <span className="imp-ig-tile" aria-hidden><Instagram size={24} /></span>}
             <div className="min-w-0 flex-1">
               <span className="imp-pill">Copied link</span>
-              <strong>{found?.caption || (preview.isPending ? "Looking up the reel…" : clip.url.replace(/^https:\/\/www\./, ""))}</strong>
+              <strong>{found?.caption || shortReelUrl(clip)}</strong>
               {creatorCredit(found?.creator) && <small>{creatorCredit(found?.creator)}</small>}
             </div>
           </div>

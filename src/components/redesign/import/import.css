@@ -104,3 +104,4 @@
 .imp-public-intro .imp-kicker{color:#C2410C}
 .imp-public-intro h1{margin:4px 0 0;font-size:24px;font-weight:800;line-height:1.15}
 .imp-public-intro p.imp-line{margin:6px 0 0;font-size:14px;font-weight:600;color:#44403C}
+.imp-ig-tile{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:14px;flex-shrink:0;color:#fff;background:linear-gradient(45deg,#F58529,#DD2A7B 50%,#8134AF 75%,#515BD4)}

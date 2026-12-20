@@ -38,6 +38,11 @@ export function parseInstagramUrl(input: unknown): ReelLink | null {
   return { shortcode: code, url: `https://www.instagram.com/${type === "p" ? "p" : "reel"}/${code}/` };
 }
 
+/** "instagram.com/reel/Dg_cYhMx55z": the link as the "Copied link" card shows it before anything is fetched. */
+export function shortReelUrl(link: Pick<ReelLink, "url">): string {
+  return link.url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "");
+}
+
 /** The first Instagram reel link inside copied text (people often copy a caption with the link). */
 export function findInstagramLink(text: unknown): ReelLink | null {
   if (typeof text !== "string") return null;
