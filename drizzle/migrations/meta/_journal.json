@@ -1331,6 +1331,13 @@
       "when": 1797728930690,
       "tag": "0189_instagram_import_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797755977371,
+      "tag": "0190_instagram_import_workout_days",
+      "breakpoints": true
     }
   ]
 }

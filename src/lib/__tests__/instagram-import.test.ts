@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
+  collageExercises, dayLabel, dayTitle, importDayLine, importKicker, isMultiDay, mapImportExercises, retitleDays, savedFromInstagram, workoutsToSave,
   IMPORT_RESULT_VERSION, importFoodAmount, type LibraryExercise, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
 } from "../instagram-import";
 import liveLibrary from "./fixtures/exercise-library.json";
@@ -96,6 +97,91 @@ describe("exercise matching", () => {
     expect(matchExercise("Cable crunches", library)?.id).toBe("3");
     expect(matchExercise("Zercher carry", library)).toBeNull();
     expect(matchExercise("", library)).toBeNull();
+  });
+});
+
+describe("a workout reel split into days", () => {
+  const ex = (day: number, name: string, sets = 3) => ({ day, name, equipment: "", sets, reps: "6-10", notes: "" });
+  const raw = {
+    kind: "workout", title: "Optimal leg routine", complete: true, missing: "", muscles: ["Legs", "Glutes"],
+    days: [{ number: 1, focus: "Quads" }, { number: 2, focus: "Hamstrings & Glutes" }],
+    exercises: [ex(1, "Hack Squat"), ex(2, "Romanian Deadlift"), ex(1, "Leg Extension"), ex(1, "Walking Lunge"), ex(2, "Seated Leg Curl", 4)],
+  };
+  const r = shapeImportResult(raw);
+
+  it("keeps the days apart, in order, each with its focus and title", () => {
+    expect(isMultiDay(r)).toBe(true);
+    expect(r.days?.map((d) => [d.dayNumber, d.title, d.focus, d.exercises.map((e) => e.name)])).toEqual([
+      [1, "Optimal leg routine: Day 1", "Quads", ["Hack Squat", "Leg Extension", "Walking Lunge"]],
+      [2, "Optimal leg routine: Day 2", "Hamstrings & Glutes", ["Romanian Deadlift", "Seated Leg Curl"]],
+    ]);
+    // The flat list is every day one after the other.
+    expect(r.exercises.map((e) => e.name)).toEqual(["Hack Squat", "Leg Extension", "Walking Lunge", "Romanian Deadlift", "Seated Leg Curl"]);
+    expect(r.exercises[0]).not.toHaveProperty("day");
+  });
+
+  it("numbers days 1, 2, 3 whatever the reel called them, and a missing focus stays empty", () => {
+    const ab = shapeImportResult({ kind: "workout", title: "Upper lower", days: [{ number: 3, focus: "Upper" }], exercises: [ex(5, "Squat"), ex(3, "Bench Press")] });
+    expect(ab.days?.map((d) => [d.dayNumber, d.focus, d.exercises[0]?.name])).toEqual([[1, "Upper", "Bench Press"], [2, "", "Squat"]]);
+    expect(dayLabel(ab.days![0]!)).toBe("Day 1 · Upper");
+    expect(dayLabel(ab.days![1]!)).toBe("Day 2");
+  });
+
+  it("leaves a one-day reel exactly as before", () => {
+    for (const one of [
+      shapeImportResult({ ...raw, days: [], exercises: raw.exercises.map((e) => ({ ...e, day: 1 })) }),
+      shapeImportResult({ kind: "workout", title: "Legs", days: [{ number: 1, focus: "Quads" }], exercises: [{ name: "Hack Squat", sets: 3, reps: "10" }] }),
+    ]) {
+      expect(one.days).toBeUndefined();
+      expect(isMultiDay(one)).toBe(false);
+      expect(importKicker(one)).toBe("WORKOUT");
+      expect(workoutsToSave(one)).toEqual([{ day: null, name: one.title, exercises: one.exercises }]);
+      expect(revealRows(one).every((row) => row.type === "exercise")).toBe(true);
+    }
+    expect(savedFromInstagram("workout")).toMatchObject({ toast: "Workout saved from Instagram", button: "Save workout" });
+    expect(shapeImportResult({ kind: "meal", days: [{ number: 1, focus: "x" }], foods: [{ name: "Oats", amount: 1, unit: "cup" }] }).days).toBeUndefined();
+  });
+
+  it("titles each day '<routine title>: Day N' and keeps the name within a workout name", () => {
+    expect(dayTitle("Optimal legs", 1)).toBe("Optimal legs: Day 1");
+    const long = dayTitle("A".repeat(80), 2);
+    expect(long).toHaveLength(60);
+    expect(long.endsWith(": Day 2")).toBe(true);
+    expect(dayTitle("", 3)).toBe("Imported workout: Day 3");
+    expect(retitleDays(r, "Optimal legs").days?.map((d) => d.title)).toEqual(["Optimal legs: Day 1", "Optimal legs: Day 2"]);
+  });
+
+  it("saves one workout per day in day order", () => {
+    expect(workoutsToSave(r).map((w) => [w.day, w.name, w.exercises.length])).toEqual([[1, "Optimal leg routine: Day 1", 3], [2, "Optimal leg routine: Day 2", 2]]);
+    expect(workoutsToSave(shapeImportResult({ kind: "meal", foods: [{ name: "Oats" }] }))).toEqual([]);
+  });
+
+  it("words the review, progress and save for several workouts", () => {
+    expect(importKicker(r)).toBe("2 WORKOUTS · 2 DAYS");
+    expect(importDayLine(r.days![0]!)).toMatch(/^3 exercises · 9 sets · ~\d+ min$/);
+    expect(importSummaryLine(r)).toBe("2 workouts · 5 exercises");
+    expect(revealRows(r).map((row) => row.type === "day" && [row.title, row.subtitle])).toEqual([
+      ["Day 1 · Quads", "Hack Squat, Leg Extension, Walking Lunge"],
+      ["Day 2 · Hamstrings & Glutes", "Romanian Deadlift, Seated Leg Curl"],
+    ]);
+    expect(foundSoFar(r, 1)).toBe("Found 3 exercises so far");
+    expect(foundSoFar(r, 2)).toBe("Found 5 exercises so far");
+    expect(savedFromInstagram("workout", 2)).toEqual({ toast: "2 workouts saved from Instagram", tab: "workouts", button: "Save 2 workouts", note: "Saved to Workouts on your profile as 2 workouts." });
+    expect(savedFromInstagram("meal", 2).toast).toBe("Meal saved from Instagram");
+  });
+
+  it("fills the collage with the first exercises across the days", () => {
+    expect(collageExercises(r).map((e) => e.name)).toEqual(["Hack Squat", "Romanian Deadlift", "Leg Extension", "Seated Leg Curl"]);
+  });
+
+  it("matches every day against the library and keeps the flat list in step", () => {
+    const matched = mapImportExercises(r, (e) => ({ ...e, exerciseId: matchExercise(e.name, liveLibrary as LibraryExercise[])?.id ?? null }));
+    expect(matched.days?.flatMap((d) => d.exercises)).toEqual(matched.exercises);
+    expect(matched.exercises.every((e) => e.exerciseId)).toBe(true);
+  });
+
+  it("keeps the under-18 rule: a workout has no nutrition to hide and comes through unchanged", () => {
+    expect(importForViewer(r, true)).toEqual(r);
   });
 });
 
@@ -253,7 +339,7 @@ describe("nutrition from the food database", () => {
     const r = shapeImportResult({ kind: "meal", title: "Lunch", complete: true, missing: "", foods: [{ name: "96/4 ground beef", lookup: "ground beef 95% lean", amount: 6, unit: "oz", grams: null, section: "Meal 4" }] });
     expect(r.foods[0]).toMatchObject({ lookup: "ground beef 95% lean", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null } });
     expect(r.version).toBeUndefined();
-    expect(IMPORT_RESULT_VERSION).toBe(3);
+    expect(IMPORT_RESULT_VERSION).toBe(4);
   });
 });
 

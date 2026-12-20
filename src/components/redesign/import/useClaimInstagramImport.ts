@@ -36,7 +36,7 @@ export function useClaimInstagramImport() {
         if (!keepPendingAfter(res.status)) clearPendingInstagramImport();
         if (res.status !== "saved" && res.status !== "exists") return;
         if (version === "new") { afterSave(res); return; }
-        const landing = pendingImportLanding("classic", res.kind);
+        const landing = pendingImportLanding("classic", res.kind, res.ids.length);
         void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
         showTopMessage(landing.toast, "classic");
         if (landing.to === "/workouts") void navigate({ to: "/workouts" });

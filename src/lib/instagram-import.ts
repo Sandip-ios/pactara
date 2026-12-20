@@ -67,6 +67,15 @@ export type ImportExercise = {
   image: string | null;
   primary: string[];
 };
+/** One day of a reel that splits its workout into days or sessions. */
+export type ImportDay = {
+  dayNumber: number;
+  /** "<routine title>: Day N", the name the day is saved under. */
+  title: string;
+  /** Short label from the reel, "Quads" or "Hamstrings & Glutes"; may be empty. */
+  focus: string;
+  exercises: ImportExercise[];
+};
 export type ImportFood = {
   name: string;
   amount: number;
@@ -84,10 +93,10 @@ export type ImportFood = {
 /**
  * How a result was made. Version 2: the model only names foods and amounts,
  * and the numbers come from the food database. Version 3: exercises match
- * the library by equipment and movement. Results saved before a version
- * are kept as they are.
+ * the library by equipment and movement. Version 4: a workout split into
+ * days keeps them apart. Results saved before a version are kept as they are.
  */
-export const IMPORT_RESULT_VERSION = 3;
+export const IMPORT_RESULT_VERSION = 4;
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
   version?: number;
@@ -98,7 +107,10 @@ export type ImportResult = {
   complete: boolean;
   missing: string;
   muscles: string[];
+  /** Every exercise in order; for a reel split into days, all days one after the other. */
   exercises: ImportExercise[];
+  /** Only for a workout the reel splits into two or more days; a one-day reel has none. */
+  days?: ImportDay[];
   foods: ImportFood[];
 };
 export type ImportView = {
@@ -142,14 +154,17 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  */
 export function shapeImportResult(raw: unknown): ImportResult {
   const r = rec(raw);
-  const exercises: ImportExercise[] = list(rec(r["workout"])["exercises"] ?? r["exercises"]).flatMap((e) => {
+  const tagged: (ImportExercise & { day: number })[] = list(rec(r["workout"])["exercises"] ?? r["exercises"]).flatMap((e) => {
     const x = rec(e);
     const name = text(x["name"], 80);
     if (!name) return [];
     const notes = text(x["notes"], 120);
     const equipment = text(x["equipment"], 20).toLowerCase();
-    return [{ name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
+    const day = Math.round(Number(x["day"]));
+    return [{ day: day >= 1 && day <= 99 ? day : 1, name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
   }).slice(0, MAX_ITEMS);
+  const focusOf = new Map(list(rec(r["workout"])["days"] ?? r["days"]).map((d) => [Math.round(Number(rec(d)["number"] ?? rec(d)["dayNumber"])), text(rec(d)["focus"], 30)]));
+  const exercises: ImportExercise[] = tagged.map(({ day: _day, ...e }) => e);
   const foods: ImportFood[] = list(rec(r["meal"])["foods"] ?? r["foods"]).flatMap((f) => {
     const x = rec(f);
     const name = text(x["name"], 200);
@@ -173,15 +188,102 @@ export function shapeImportResult(raw: unknown): ImportResult {
   // The kind must have something behind it; otherwise there is nothing to save.
   const kind: ImportKind = asked === "workout" && exercises.length ? "workout" : asked === "meal" && foods.length ? "meal" : "unclear";
   const muscles = list(rec(r["workout"])["muscles"] ?? r["muscles"]).map((m) => text(m, 20)).filter(Boolean).slice(0, 4);
+  const title = text(r["title"], 60) || (kind === "workout" ? "Imported workout" : kind === "meal" ? "Imported meal" : "");
+  const days = kind === "workout" ? splitDays(title, tagged, focusOf) : null;
   return {
     kind,
-    title: text(r["title"], 60) || (kind === "workout" ? "Imported workout" : kind === "meal" ? "Imported meal" : ""),
+    title,
     complete: kind !== "unclear" && r["complete"] !== false,
     missing: text(r["missing"], 160),
     muscles: kind === "workout" ? muscles : [],
-    exercises: kind === "workout" ? exercises : [],
+    exercises: kind === "workout" ? (days ? days.flatMap((d) => d.exercises) : exercises) : [],
+    ...(days ? { days } : {}),
     foods: kind === "meal" ? foods : [],
   };
+}
+
+/* ── Days ──────────────────────────────────────────────────────────── */
+
+const MAX_DAYS = 7;
+const NAME_MAX = 60;
+
+/** "Optimal legs: Day 1": the routine title, shortened if needed so the whole name fits a workout name. */
+export function dayTitle(routine: string, dayNumber: number): string {
+  const tail = `: Day ${dayNumber}`;
+  return `${routine.trim().slice(0, NAME_MAX - tail.length).trim() || "Imported workout"}${tail}`;
+}
+
+/**
+ * The days of a workout reel, in the reel's order and numbered 1, 2, 3…
+ * Null when everything belongs to one day: that reel stays one workout.
+ */
+function splitDays(routine: string, exercises: readonly (ImportExercise & { day: number })[], focusOf: ReadonlyMap<number, string>): ImportDay[] | null {
+  const numbers = [...new Set(exercises.map((e) => e.day))].sort((a, b) => a - b);
+  if (numbers.length < 2) return null;
+  // More days than a routine has means the reel was misread; keep the extra ones in the last day rather than dropping them.
+  const kept = numbers.slice(0, MAX_DAYS);
+  const last = kept[kept.length - 1] ?? 1;
+  return kept.map((n, i) => ({
+    dayNumber: i + 1,
+    title: dayTitle(routine, i + 1),
+    focus: focusOf.get(n) ?? "",
+    exercises: exercises.filter((e) => (n === last ? e.day >= n : e.day === n)).map(({ day: _day, ...e }) => e),
+  }));
+}
+
+/** The days again under another routine title (the screenshots fallback keeps the first title). */
+export function retitleDays(result: ImportResult, title: string): ImportResult {
+  return { ...result, title, ...(result.days ? { days: result.days.map((d) => ({ ...d, title: dayTitle(title, d.dayNumber) })) } : {}) };
+}
+
+/** A reel that saves as several workouts. */
+export function isMultiDay(result: Pick<ImportResult, "kind" | "days">): result is Pick<ImportResult, "kind"> & { days: ImportDay[] } {
+  return result.kind === "workout" && (result.days?.length ?? 0) >= 2;
+}
+
+/** The same change applied to every exercise, wherever it sits (the flat list and each day stay in step). */
+export function mapImportExercises(result: ImportResult, change: (e: ImportExercise) => ImportExercise): ImportResult {
+  if (!result.days) return { ...result, exercises: result.exercises.map(change) };
+  const days = result.days.map((d) => ({ ...d, exercises: d.exercises.map(change) }));
+  return { ...result, days, exercises: days.flatMap((d) => d.exercises) };
+}
+
+/** "2 WORKOUTS · 2 DAYS" */
+export function importKicker(result: ImportResult): string {
+  if (result.kind === "meal") return "MEAL";
+  const n = isMultiDay(result) ? result.days.length : 1;
+  return n > 1 ? `${n} WORKOUTS · ${n} DAYS` : "WORKOUT";
+}
+
+/** "3 exercises · 9 sets · ~40 min" */
+export function importDayLine(day: Pick<ImportDay, "exercises">): string {
+  const s = importWorkoutStats(day.exercises);
+  return `${count(s.exercises, "exercise")} · ${count(s.sets, "set")} · ~${s.minutes} min`;
+}
+
+/** "Day 1 · Quads", or just "Day 1" when the reel gave the day no focus. */
+export function dayLabel(day: Pick<ImportDay, "dayNumber" | "focus">): string {
+  return `Day ${day.dayNumber}${day.focus ? ` · ${day.focus}` : ""}`;
+}
+
+/** Up to four exercises for the hero collage: the first of each day, then the second of each, and so on. */
+export function collageExercises(result: ImportResult): ImportExercise[] {
+  if (!isMultiDay(result)) return result.exercises.slice(0, 4);
+  const out: ImportExercise[] = [];
+  for (let i = 0; out.length < 4 && result.days.some((d) => d.exercises.length > i); i++) {
+    for (const d of result.days) {
+      const e = d.exercises[i];
+      if (e && out.length < 4) out.push(e);
+    }
+  }
+  return out;
+}
+
+/** What saving creates: one workout per day in day order, or the single workout of a one-day reel (no day number). */
+export function workoutsToSave(result: ImportResult): { day: number | null; name: string; exercises: ImportExercise[] }[] {
+  if (result.kind !== "workout") return [];
+  if (!isMultiDay(result)) return [{ day: null, name: result.title.slice(0, NAME_MAX), exercises: result.exercises }];
+  return result.days.map((d) => ({ day: d.dayNumber, name: d.title.slice(0, NAME_MAX), exercises: d.exercises }));
 }
 
 /* ── Exercise matching ─────────────────────────────────────────────── */
@@ -517,6 +619,7 @@ export function showImportNutrition(result: ImportResult): boolean {
 
 /** Public page line: "Full day · 2,160 cal · 177 g protein" or "6 exercises · 20 sets". */
 export function importSummaryLine(result: ImportResult): string {
+  if (isMultiDay(result)) return `${count(result.days.length, "workout")} · ${count(result.exercises.length, "exercise")}`;
   if (result.kind === "workout") return `${count(result.exercises.length, "exercise")} · ${count(importSetCount(result.exercises), "set")}`;
   const t = importTotals(result.foods);
   const fullDay = importFoodSections(result.foods).filter((g) => g.section !== null).length >= 2;
@@ -529,10 +632,17 @@ export function importSummaryLine(result: ImportResult): string {
 
 export type RevealRow =
   | { type: "section"; emoji: string; title: string; subtitle: string }
+  | { type: "day"; title: string; subtitle: string; name: string; image: string | null; primary: string[] }
   | { type: "exercise"; name: string; subtitle: string; image: string | null; primary: string[] };
 
 /** The rows the Importing screen reveals one by one. */
 export function revealRows(result: ImportResult): RevealRow[] {
+  if (isMultiDay(result)) {
+    return result.days.map((d) => {
+      const first = d.exercises[0];
+      return { type: "day", title: dayLabel(d), subtitle: d.exercises.map((e) => e.name).join(", "), name: first?.name ?? d.title, image: first?.image ?? null, primary: first?.primary ?? [] };
+    });
+  }
   if (result.kind === "workout") return result.exercises.map((e) => ({ type: "exercise", name: e.name, subtitle: importDose(e), image: e.image, primary: e.primary }));
   if (result.kind !== "meal") return [];
   const groups = importFoodSections(result.foods);
@@ -542,6 +652,7 @@ export function revealRows(result: ImportResult): RevealRow[] {
 /** "Found 3 foods so far" / "Found 1 exercise so far", counting what the shown rows hold. */
 export function foundSoFar(result: ImportResult | null, shownRows: number): string {
   if (!result || result.kind === "unclear") return "This takes about a minute";
+  if (isMultiDay(result)) return `Found ${count(result.days.slice(0, shownRows).reduce((n, d) => n + d.exercises.length, 0), "exercise")} so far`;
   if (result.kind === "workout") return `Found ${count(Math.min(shownRows, result.exercises.length), "exercise")} so far`;
   const groups = importFoodSections(result.foods);
   const foods = hasSections(groups) ? groups.slice(0, shownRows).reduce((n, g) => n + g.foods.length, 0) : Math.min(shownRows, result.foods.length);
@@ -563,10 +674,11 @@ export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: 
   };
 }
 
-export function savedFromInstagram(kind: "workout" | "meal") {
-  return kind === "meal"
-    ? { toast: "Meal saved from Instagram", tab: "meals" as const, button: "Save meal", note: "Saved to Meals on your profile, where you can edit it." }
-    : { toast: "Workout saved from Instagram", tab: "workouts" as const, button: "Save workout", note: "Saved to Workouts on your profile, where you can edit it." };
+/** Wording around saving; `workouts` is how many workouts the reel saves as (one per day). */
+export function savedFromInstagram(kind: "workout" | "meal", workouts = 1) {
+  if (kind === "meal") return { toast: "Meal saved from Instagram", tab: "meals" as const, button: "Save meal", note: "Saved to Meals on your profile, where you can edit it." };
+  if (workouts > 1) return { toast: `${workouts} workouts saved from Instagram`, tab: "workouts" as const, button: `Save ${workouts} workouts`, note: `Saved to Workouts on your profile as ${workouts} workouts.` };
+  return { toast: "Workout saved from Instagram", tab: "workouts" as const, button: "Save workout", note: "Saved to Workouts on your profile, where you can edit it." };
 }
 
 /** "@creator", the credit saved with the workout or meal. */

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ImportBody, ImportStats, ReelThumb } from "@/components/redesign/import/ImportCards";
 import { ImportingScreen } from "@/components/redesign/import/ImportFlow";
-import { creatorCredit, importSummaryLine, type ImportView } from "@/lib/instagram-import";
+import { creatorCredit, importSummaryLine, isMultiDay, type ImportView } from "@/lib/instagram-import";
 import { setPendingInstagramImport } from "@/lib/pending-instagram-import";
 import "@/components/shared-link-page.css";
 
@@ -77,7 +77,7 @@ function PublicImportPage() {
         <ImportBody result={view.result} />
       </div>
       <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col px-4 pt-[14px]" style={{ background: "linear-gradient(180deg, rgba(245,242,238,0) 0%, #F5F2EE 30%)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-        <button type="button" className="imp-primary" style={{ boxShadow: "0 8px 20px rgba(109,40,217,.3)" }} onClick={() => keepAnd("/signup")}>Create account to save it</button>
+        <button type="button" className="imp-primary" style={{ boxShadow: "0 8px 20px rgba(109,40,217,.3)" }} onClick={() => keepAnd("/signup")}>{isMultiDay(view.result) ? "Create account to save them" : "Create account to save it"}</button>
         <button type="button" className="imp-secondary" onClick={() => keepAnd("/login")}>Already have an account? Log in</button>
       </div>
     </div>

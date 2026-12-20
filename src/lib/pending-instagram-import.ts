@@ -43,8 +43,8 @@ export function keepPendingAfter(outcome: "saved" | "exists" | "missing" | "uncl
  * Workouts tab, with Undo. Classic has no Meals screen and no profile tabs,
  * so a workout opens My workouts and a meal stays put; both still save.
  */
-export function pendingImportLanding(version: "new" | "classic", kind: "workout" | "meal"): { toast: string; to: "/profile" | "/workouts" | null; tab?: "meals" | "workouts"; undo: boolean } {
-  const copy = savedFromInstagram(kind);
+export function pendingImportLanding(version: "new" | "classic", kind: "workout" | "meal", workouts = 1): { toast: string; to: "/profile" | "/workouts" | null; tab?: "meals" | "workouts"; undo: boolean } {
+  const copy = savedFromInstagram(kind, workouts);
   if (version === "new") return { toast: copy.toast, to: "/profile", tab: copy.tab, undo: true };
   return { toast: copy.toast, to: kind === "workout" ? "/workouts" : null, undo: false };
 }

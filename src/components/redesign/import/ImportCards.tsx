@@ -2,14 +2,19 @@ import { Fragment } from "react";
 import { Play } from "lucide-react";
 import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import {
+  collageExercises,
   creatorCredit,
   hasSections,
+  importDayLine,
+  importKicker,
+  isMultiDay,
   importDose,
   importFoodAmount,
   importFoodSections,
   importTotals,
   importWorkoutStats,
   showImportNutrition,
+  type ImportExercise,
   type ImportResult,
   type ImportView,
 } from "@/lib/instagram-import";
@@ -41,7 +46,7 @@ export function ImportHero({ view }: { view: ImportView }) {
   return (
     <section className={`imp-hero ${workout ? "is-workout" : "is-meal"}`}>
       <div className="min-w-0 flex-1">
-        <p className="imp-kicker">{workout ? "WORKOUT" : "MEAL"}</p>
+        <p className="imp-kicker">{importKicker(result)}</p>
         <h2>{result.title}</h2>
         {workout && result.muscles.length > 0 && <div className="imp-pills">{result.muscles.map((m) => <span key={m}>{m}</span>)}</div>}
         <p className="imp-credit">
@@ -51,7 +56,7 @@ export function ImportHero({ view }: { view: ImportView }) {
       </div>
       {workout ? (
         <div className="imp-collage" aria-hidden>
-          {result.exercises.slice(0, 4).map((e, i) => <ExerciseThumb key={i} name={e.name} primary={e.primary} image={e.image} size={47} radius={0} loading="eager" />)}
+          {collageExercises(result).map((e, i) => <ExerciseThumb key={i} name={e.name} primary={e.primary} image={e.image} size={47} radius={0} loading="eager" />)}
         </div>
       ) : (
         <ReelThumb path={view.thumbnailUrl} width={62} height={96} radius={12} />
@@ -60,8 +65,9 @@ export function ImportHero({ view }: { view: ImportView }) {
   );
 }
 
-/** Equal-height stat tiles. Meals show none when there are no numbers to show (always the case under 18). */
+/** Equal-height stat tiles. Meals show none when there are no numbers to show (always the case under 18); a reel split into days shows its numbers on each day's card instead. */
 export function ImportStats({ result }: { result: ImportResult }) {
+  if (isMultiDay(result)) return null;
   if (result.kind === "workout") {
     const s = importWorkoutStats(result.exercises);
     return <div className="imp-stats is-3"><div><b>{s.exercises}</b><span>Exercises</span></div><div><b>{s.sets}</b><span>Sets</span></div><div><b>{s.minutes}</b><span>Minutes</span></div></div>;
@@ -71,20 +77,41 @@ export function ImportStats({ result }: { result: ImportResult }) {
   return <div className="imp-stats is-4"><div><b>{fmt(t.calories)}</b><span>Cal</span></div><div><b>{fmt(t.protein, " g")}</b><span>Protein</span></div><div><b>{fmt(t.carbs, " g")}</b><span>Carbs</span></div><div><b>{fmt(t.fat, " g")}</b><span>Fat</span></div></div>;
 }
 
-/** "What's in it" (meal) or the numbered exercise list (workout). Rows are not tappable. */
+/** The numbered exercise rows. Not tappable. */
+function ExerciseRows({ exercises }: { exercises: readonly ImportExercise[] }) {
+  return (
+    <ol className="imp-exercises">
+      {exercises.map((e, i) => (
+        <li key={i}>
+          <span className="imp-n">{i + 1}</span>
+          <ExerciseThumb name={e.name} primary={e.primary} image={e.image} size={48} />
+          <span className="min-w-0 flex-1"><strong>{e.name}</strong><small>{importDose(e)}</small></span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** "What's in it" (meal), the numbered exercise list (workout), or one card per day when the reel splits the workout into days. */
 export function ImportBody({ result }: { result: ImportResult }) {
+  if (isMultiDay(result)) {
+    return (
+      <div className="imp-days">
+        {result.days.map((d) => (
+          <section key={d.dayNumber} className="imp-day">
+            <p className="imp-day-top"><span className="imp-day-pill">DAY {d.dayNumber}</span>{d.focus && <span className="imp-day-focus">{d.focus}</span>}</p>
+            <h3>{d.title}</h3>
+            <p className="imp-day-line">{importDayLine(d)}</p>
+            <ExerciseRows exercises={d.exercises} />
+          </section>
+        ))}
+      </div>
+    );
+  }
   if (result.kind === "workout") {
     return (
       <section className="imp-card">
-        <ol className="imp-exercises">
-          {result.exercises.map((e, i) => (
-            <li key={i}>
-              <span className="imp-n">{i + 1}</span>
-              <ExerciseThumb name={e.name} primary={e.primary} image={e.image} size={48} />
-              <span className="min-w-0 flex-1"><strong>{e.name}</strong><small>{importDose(e)}</small></span>
-            </li>
-          ))}
-        </ol>
+        <ExerciseRows exercises={result.exercises} />
       </section>
     );
   }

@@ -9,7 +9,7 @@ import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
 import { ImportBody, ImportHero, ImportStats, ReelThumb } from "./ImportCards";
 import { reelPreviewKey } from "./ImportSheet";
-import { foundSoFar, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
+import { foundSoFar, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
 import { IMPORT_LIMITED } from "@/lib/import-rate-limit";
 import { getMyInstagramImport, importInstagramReel, importInstagramScreenshots, previewInstagramReel, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
@@ -40,7 +40,7 @@ function Row({ row }: { row: RevealRow }) {
   return (
     <div className="imp-row">
       {row.type === "section" ? <span className="imp-emoji" aria-hidden>{row.emoji}</span> : <ExerciseThumb name={row.name} primary={row.primary} image={row.image} size={40} radius={12} loading="eager" />}
-      <span className="imp-text"><strong>{row.type === "section" ? row.title : row.name}</strong><small>{row.subtitle}</small></span>
+      <span className="imp-text"><strong>{row.type === "exercise" ? row.name : row.title}</strong><small>{row.subtitle}</small></span>
       <span className="imp-check" aria-hidden><Check size={14} strokeWidth={3.5} /></span>
     </div>
   );
@@ -204,8 +204,8 @@ export function useImportSaved() {
   const qc = useQueryClient();
   const removeMealFn = useServerFn(removeMeal);
   const deleteWorkoutFn = useServerFn(deleteSavedWorkout);
-  return useCallback((saved: { status: "saved" | "exists"; kind: "workout" | "meal"; id: string }) => {
-    const copy = savedFromInstagram(saved.kind);
+  return useCallback((saved: { status: "saved" | "exists"; kind: "workout" | "meal"; id: string; ids: string[] }) => {
+    const copy = savedFromInstagram(saved.kind, saved.ids.length);
     const refresh = () => {
       for (const key of saved.kind === "meal" ? [["my-meals"], ["profile-meals"]] : [["my-workouts"], ["profile-workouts"]]) void qc.invalidateQueries({ queryKey: key });
     };
@@ -218,7 +218,8 @@ export function useImportSaved() {
     newToast(copy.toast, {
       success: true,
       undo: () => {
-        void (saved.kind === "meal" ? removeMealFn({ data: { id: saved.id } }) : deleteWorkoutFn({ data: { workoutId: saved.id } }))
+        // Undo takes back everything this save made: every day of a reel split into days.
+        void (saved.kind === "meal" ? removeMealFn({ data: { id: saved.id } }) : Promise.all(saved.ids.map((workoutId) => deleteWorkoutFn({ data: { workoutId } }))))
           .then(refresh)
           .catch(() => newToast("Couldn't undo. Remove it from your profile instead."));
       },
@@ -266,7 +267,7 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
       </div>
     );
   }
-  const copy = savedFromInstagram(view.result.kind);
+  const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : 1);
   return (
     <div className="redesign-step3 imp-page has-footer" data-scroll-root>
       <TopBar title="Review import" onClose={onClose} />

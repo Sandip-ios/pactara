@@ -10,6 +10,10 @@ import {
   importedMealFood,
   isShortcode,
   matchExercise,
+  dayTitle,
+  mapImportExercises,
+  retitleDays,
+  workoutsToSave,
   parseInstagramUrl,
   pickLookupFood,
   shapeImportResult,
@@ -122,20 +126,25 @@ const nullableNumber = { type: ["number", "null"] };
 const RESULT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "title", "complete", "missing", "muscles", "exercises", "foods"],
+  required: ["kind", "title", "complete", "missing", "muscles", "days", "exercises", "foods"],
   properties: {
     kind: { type: "string", enum: ["workout", "meal", "unclear"] },
     title: { type: "string" },
     complete: { type: "boolean" },
     missing: { type: "string" },
     muscles: { type: "array", items: { type: "string" } },
+    days: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["number", "focus"], properties: { number: { type: "integer" }, focus: { type: "string" } } },
+    },
     exercises: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "equipment", "sets", "reps", "notes"],
+        required: ["day", "name", "equipment", "sets", "reps", "notes"],
         properties: {
+          day: { type: "integer" },
           name: { type: "string" },
           equipment: { type: "string", enum: ["barbell", "dumbbell", "kettlebell", "cable", "machine", "smith machine", "band", "bodyweight", ""] },
           sets: { type: "integer" },
@@ -169,6 +178,7 @@ Rules:
 - kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, or a full day of eating), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
 - Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
+- Days: when the reel splits the workout into separate days or sessions ("Day 1 / Day 2", "Session A / B", "Workout 1 / 2", "Monday / Thursday"), keep them apart: number them 1, 2, 3 in the reel's order, set day on each exercise to the day it belongs to, and list each one in days with its number and a short focus of 1 to 3 words for what that day trains ("Quads", "Hamstrings & Glutes"). The title is then the name of the whole routine, without a day. When the reel is one workout (supersets, circuits and rounds are still one workout), day is 1 on every exercise and days is empty. For a meal days is empty.
 - Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
 - Never invent foods or exercises that are not in the reel.
 - complete: false when part of the workout or day is clearly referenced but you could not read it (for example "full plan in the video" with nothing legible). missing: one short plain sentence saying what is missing, or "".
@@ -276,13 +286,10 @@ async function matchLibrary(admin: SupabaseClient, result: ImportResult): Promis
   if (result.kind !== "workout") return result;
   const { data } = await admin.from("exercises").select("id, name, equipment, image_start, primary_muscles").is("owner_id", null).order("name").range(0, 2999);
   const library = (data ?? []) as LibraryRow[];
-  return {
-    ...result,
-    exercises: result.exercises.map((e) => {
+  return mapImportExercises(result, (e) => {
       const hit = matchExercise(e.name, library, { equipment: e.equipment, muscles: result.muscles });
       return hit ? { ...e, name: hit.name, exerciseId: hit.id, image: hit.image_start, primary: hit.primary_muscles ?? [] } : e;
-    }),
-  };
+  });
 }
 
 /* Nutrition: the numbers come from the food database the meal builder searches (USDA FoodData Central), computed from each food's weight. */
@@ -487,14 +494,14 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
   const raw = await askModel([
     {
       type: "text",
-      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, exercises: partial.exercises.map(({ name, sets, reps, notes }) => ({ name, sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind and title, and set complete to true unless something is still clearly missing.`,
+      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
   const shaped = shapeImportResult(raw);
   // Screenshots can only complete the same kind of import, never swap it.
   if (shaped.kind !== partial.kind) throw new ImportError("unreadable");
-  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, { ...shaped, title: partial.title }))), version: IMPORT_RESULT_VERSION, ...(partial.read ? { read: partial.read } : {}) };
+  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, retitleDays(shaped, partial.title)))), version: IMPORT_RESULT_VERSION, ...(partial.read ? { read: partial.read } : {}) };
   const { error } = await admin.from("instagram_import_fills").upsert({ shortcode, user_id: userId, result }, { onConflict: "shortcode,user_id" });
   if (error) throw new ImportError("failed", error.message);
   return view(row, result);
@@ -503,16 +510,26 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
 /* ── Saving ────────────────────────────────────────────────────────── */
 
 type Ctx = { supabase: SupabaseClient; userId: string };
-export type SaveImportResult = { status: "saved" | "exists"; kind: "workout" | "meal"; id: string } | { status: "missing" | "unclear" };
+/** `ids` are the workouts or meal this call created (what Undo removes); when everything was saved before, the copies already there. */
+export type SaveImportResult = { status: "saved" | "exists"; kind: "workout" | "meal"; id: string; ids: string[] } | { status: "missing" | "unclear" };
 
 const MUSCLE_KEY: Record<string, string> = { back: "back", chest: "chest", legs: "quads", quads: "quads", glutes: "glutes", shoulders: "shoulders", arms: "biceps", biceps: "biceps", triceps: "triceps", core: "abs", abs: "abs", hamstrings: "hamstrings", calves: "calves" };
 
+/** One workout per day of the reel, in day order (a one-day reel is one workout with no day number). Days saved before are left alone. */
 async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
   const { supabase, userId } = ctx;
-  const existing = await supabase.from("workouts").select("id").eq("user_id", userId).eq("source_url", v.sourceUrl).maybeSingle();
-  if (existing.data?.id) return { status: "exists", kind: "workout", id: existing.data.id as string };
+  const plan = workoutsToSave(v.result);
+  const savedBefore = async () => {
+    const { data } = await supabase.from("workouts").select("id, source_day").eq("user_id", userId).eq("source_url", v.sourceUrl);
+    return new Map((data ?? []).map((w) => [(w.source_day as number | null) ?? null, w.id as string]));
+  };
+  const have = await savedBefore();
+  const todo = plan.filter((w) => !have.has(w.day));
+  const already = plan.flatMap((w) => have.get(w.day) ?? []);
+  const exists = (ids: string[]): SaveImportResult => ({ status: "exists", kind: "workout", id: ids[0] ?? "", ids });
+  if (plan.length && !todo.length) return exists(already);
   // Exercises the library doesn't have become the member's own exercises (initials tile), once per name.
-  const unmatched = [...new Set(v.result.exercises.filter((e) => !e.exerciseId).map((e) => e.name))];
+  const unmatched = [...new Set(todo.flatMap((w) => w.exercises).filter((e) => !e.exerciseId).map((e) => e.name))];
   const own = new Map<string, string>();
   if (unmatched.length) {
     const { data: mine } = await supabase.from("exercises").select("id, name").eq("owner_id", userId).in("name", unmatched);
@@ -525,28 +542,37 @@ async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
       for (const m of made ?? []) own.set(String(m.name).toLowerCase(), m.id as string);
     }
   }
-  const exercises = v.result.exercises.flatMap((e) => {
-    const exerciseId = e.exerciseId ?? own.get(e.name.toLowerCase());
-    return exerciseId ? [{ exerciseId, sets: e.sets, ...(e.reps ? { reps: e.reps } : {}), ...(e.notes ? { tip: e.notes } : {}) }] : [];
-  });
-  if (!exercises.length) return { status: "unclear" };
-  const base = { user_id: userId, exercises, source_name: creatorCredit(v.creator), source_url: v.sourceUrl };
-  let saved = await supabase.from("workouts").insert({ ...base, name: v.result.title.slice(0, 60) }).select("id").maybeSingle();
-  if (saved.error?.code === "23505") {
-    const again = await supabase.from("workouts").select("id").eq("user_id", userId).eq("source_url", v.sourceUrl).maybeSingle();
-    if (again.data?.id) return { status: "exists", kind: "workout", id: again.data.id as string };
+  const created: string[] = [];
+  for (const w of todo) {
+    const exercises = w.exercises.flatMap((e) => {
+      const exerciseId = e.exerciseId ?? own.get(e.name.toLowerCase());
+      return exerciseId ? [{ exerciseId, sets: e.sets, ...(e.reps ? { reps: e.reps } : {}), ...(e.notes ? { tip: e.notes } : {}) }] : [];
+    });
+    if (!exercises.length) continue;
+    const base = { user_id: userId, exercises, source_name: creatorCredit(v.creator), source_url: v.sourceUrl, source_day: w.day };
+    let saved = await supabase.from("workouts").insert({ ...base, name: w.name }).select("id").maybeSingle();
+    // Saved at the same moment from somewhere else: that copy stands.
+    if (saved.error?.code === "23505") continue;
+    // A title the word filter refuses must not block the save.
+    if (saved.error) saved = await supabase.from("workouts").insert({ ...base, name: w.day ? dayTitle("Imported workout", w.day) : "Imported workout" }).select("id").maybeSingle();
+    if (saved.error?.code === "23505") continue;
+    if (saved.error || !saved.data) {
+      // All days or none: a half-saved routine would be confusing and Undo could not reach it.
+      if (created.length) await supabase.from("workouts").delete().in("id", created).eq("user_id", userId);
+      throw new Error(saved.error?.message ?? "Could not save");
+    }
+    created.push(saved.data.id as string);
   }
-  // A title the word filter refuses must not block the save.
-  if (saved.error) saved = await supabase.from("workouts").insert({ ...base, name: "Imported workout" }).select("id").maybeSingle();
-  if (saved.error || !saved.data) throw new Error(saved.error?.message ?? "Could not save");
-  return { status: "saved", kind: "workout", id: saved.data.id as string };
+  if (created.length) return { status: "saved", kind: "workout", id: created[0] ?? "", ids: created };
+  const now = [...(await savedBefore()).values()];
+  return now.length ? exists(now) : { status: "unclear" };
 }
 
 async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
   const { mealAccess } = await import("./meals.server");
   const { admin, under18 } = await mealAccess(ctx);
   const existing = await admin.from("meals").select("id").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl).maybeSingle();
-  if (existing.data?.id) return { status: "exists", kind: "meal", id: existing.data.id as string };
+  if (existing.data?.id) return { status: "exists", kind: "meal", id: existing.data.id as string, ids: [existing.data.id as string] };
   const built = v.result.foods.map((f) => importedMealFood(f, { key: crypto.randomUUID(), foodId: `own:${crypto.randomUUID()}` }, under18));
   const foods: MealFood[] = built.map((b) => b.food);
   const { error: foodError } = await admin.from("meal_foods").insert(built.map((b) => ({ id: b.food.foodId, owner_id: ctx.userId, name: b.food.name, portions: JSON.parse(JSON.stringify(b.food.portions)), nutrition: JSON.parse(JSON.stringify(b.per100)) })));
@@ -558,7 +584,7 @@ async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
     const again = await admin.from("meals").select("id").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl).maybeSingle();
     if (again.data?.id) {
       await admin.from("meal_foods").delete().in("id", foods.map((f) => f.foodId)).eq("owner_id", ctx.userId);
-      return { status: "exists", kind: "meal", id: again.data.id as string };
+      return { status: "exists", kind: "meal", id: again.data.id as string, ids: [again.data.id as string] };
     }
   }
   if (saved.error) saved = await insert("Imported meal");
@@ -566,7 +592,7 @@ async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
     await admin.from("meal_foods").delete().in("id", foods.map((f) => f.foodId)).eq("owner_id", ctx.userId);
     throw new Error("Couldn't save the meal. Try again.");
   }
-  return { status: "saved", kind: "meal", id: saved.data.id as string };
+  return { status: "saved", kind: "meal", id: saved.data.id as string, ids: [saved.data.id as string] };
 }
 
 /** Creates a normal workout or meal owned by the member, credited to "@creator" with the reel link. Saving the same reel twice returns the first copy. */
