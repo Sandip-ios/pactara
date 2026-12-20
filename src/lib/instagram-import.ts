@@ -94,7 +94,7 @@ export type ImportFood = {
  * How a result was made. Version 2: the model only names foods and amounts,
  * and the numbers come from the food database. Version 3: exercises match
  * the library by equipment and movement. Version 4: a workout split into
- * days keeps them apart. Results saved before a version are kept as they are.
+ * days keeps them apart. Older cached results are refreshed on their next read.
  */
 export const IMPORT_RESULT_VERSION = 4;
 export type ImportResult = {
@@ -113,6 +113,12 @@ export type ImportResult = {
   days?: ImportDay[];
   foods: ImportFood[];
 };
+
+/** Missing versions and older results need the current import logic, not a cache hit. */
+export function isCurrentImportResult(result: ImportResult | null | undefined): result is ImportResult {
+  return typeof result?.version === "number" && result.version >= IMPORT_RESULT_VERSION;
+}
+
 export type ImportView = {
   shortcode: string;
   sourceUrl: string;

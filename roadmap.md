@@ -1,3 +1,7 @@
+# Instagram import cache refresh
+- [x] Refresh missing/older result versions using the stored scrape/video when present; do not charge the hourly limit for refreshes; drop fills based on outdated results across open, screenshot and save paths.
+- [ ] Run focused cache tests, full suite and typecheck. No UI, example data, QA folder or publishing.
+
 # Check in sheet redesign
 - [x] Move video check-in and Build a workout into the two approved grouped sections; preserve plan, video, build, edit and start actions.
 - [x] Add pure recency ordering, four-workout preview and expansion-label rules with focused tests.

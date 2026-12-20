@@ -6,6 +6,7 @@ import { buildSnapshot, canSeeNutrition, type Food, type MealFood } from "./meal
 import {
   FOOD_UNITS,
   IMPORT_RESULT_VERSION,
+  isCurrentImportResult,
   creatorCredit,
   importedMealFood,
   isShortcode,
@@ -28,9 +29,9 @@ import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, type 
  * Server half of "Import from Instagram": the reel is fetched once through
  * Apify, read once by the AI model (which only names what is in it), given
  * its calories and macros from the food database, and cached by shortcode in
- * `instagram_imports` (service role only), so the same reel is never paid
- * for twice. New imports are limited per hour per member (or per hashed IP
- * when signed out); cached reels and the sheet's preview never count.
+ * `instagram_imports` (service role only). Older results are re-read using
+ * the stored scrape when present. New imports are limited per hour per member
+ * (or per hashed IP when signed out); cache refreshes and previews never count.
  */
 
 export type ImportErrorCode = "invalid_link" | "not_configured" | "not_found" | "unreadable" | "limited" | "failed";
@@ -447,34 +448,51 @@ export async function previewReel(url: string): Promise<ReelPreview | null> {
   return row ? preview(row) : null;
 }
 
-/** The whole import: fetch (or reuse) the reel, read it, match it, cache it. Only a reel that isn't cached yet counts toward the hourly limit. A stored result is returned as it is, whichever version made it; only new imports use the current logic. */
+/** Fetch (or reuse) the reel, read it, match it, cache it. Refreshing an older result never counts toward the hourly limit. */
 export async function importReel(url: string, caller: ImportCaller): Promise<ImportView> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
   const admin = await adminClient();
   const cached = await loadRow(admin, link.shortcode);
-  if (cached?.result) return view(cached, cached.result);
+  if (cached && isCurrentImportResult(cached.result)) return view(cached, cached.result);
   // Nothing can be fetched without the key, so that never uses up someone's hour.
   if (!cached?.scrape && !process.env["APIFY_API_TOKEN"]) throw new ImportError("not_configured");
   if (countsTowardLimit(cached)) await claimImport(admin, caller);
   const row = await ensureScraped(admin, link, cached);
-  if (row.result) return view(row, row.result);
   const { raw, read } = await analyzeReel(row, publicThumbUrl(row.thumbnail_url));
   const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)))), version: IMPORT_RESULT_VERSION, read };
+  if (cached?.result) {
+    // Even a version-current fill can have been built on the outdated base.
+    // Remove all of that base's fills before publishing its replacement.
+    const { error } = await admin.from("instagram_import_fills").delete().eq("shortcode", link.shortcode);
+    if (error) throw new ImportError("failed", error.message);
+  }
   const { error } = await admin.from("instagram_imports").update({ result, updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
-  if (error) console.error("[instagram-import] caching the result failed", error.message);
+  if (error) throw new ImportError("failed", error.message);
   return view(row, result);
+}
+
+/** Every result consumer (open, fill and save) must use a current base. */
+async function currentBase(admin: SupabaseClient, shortcode: string, userId: string | null): Promise<Row | null> {
+  const row = await loadRow(admin, shortcode);
+  if (!row?.result || isCurrentImportResult(row.result)) return row;
+  await importReel(row.source_url, { userId, ipHash: null });
+  return loadRow(admin, shortcode);
 }
 
 /** A finished import by shortcode; a member's screenshot-completed version wins for that member. */
 export async function loadImport(shortcode: string, userId: string | null): Promise<ImportView | null> {
   if (!isShortcode(shortcode)) return null;
   const admin = await adminClient();
-  const row = await loadRow(admin, shortcode);
+  const row = await currentBase(admin, shortcode, userId);
   if (!row?.result) return null;
   if (userId) {
     const { data } = await admin.from("instagram_import_fills").select("result").eq("shortcode", shortcode).eq("user_id", userId).maybeSingle();
-    if (data?.result) return view(row, data.result as ImportResult);
+    if (data && isCurrentImportResult(data.result as ImportResult | undefined)) return view(row, data.result as ImportResult);
+    if (data?.result) {
+      const { error } = await admin.from("instagram_import_fills").delete().eq("shortcode", shortcode).eq("user_id", userId);
+      if (error) throw new ImportError("failed", error.message);
+    }
   }
   return view(row, row.result);
 }
@@ -488,7 +506,7 @@ export function validScreenshot(v: unknown): v is string {
 /** Screenshots fallback: the partial result plus up to 3 screenshots go back to the model, and the completed version is kept for this member only. */
 export async function fillFromScreenshots(userId: string, shortcode: string, images: string[]): Promise<ImportView> {
   const admin = await adminClient();
-  const row = await loadRow(admin, shortcode);
+  const row = await currentBase(admin, shortcode, userId);
   if (!row?.result || row.result.kind === "unclear") throw new ImportError("not_found");
   const partial = row.result;
   const raw = await askModel([
