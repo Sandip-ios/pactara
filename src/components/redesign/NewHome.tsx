@@ -38,7 +38,7 @@ import { WhatsOnYourMindRow } from "./home/WhatsOnYourMindRow";
 import { newToast } from "./new-toast";
 import { GetStartedCard } from "./home/GetStartedCard";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
-import { WorkoutMatchIntroOnHome } from "./intro/WorkoutMatchIntroSheet";
+import { FeatureIntrosOnHome } from "./intro/FeatureIntrosOnHome";
 
 export function NewHome() {
   const navigate = useNavigate();
@@ -194,7 +194,7 @@ export function NewHome() {
       <HomeSocialFeed tab={tab} />
       </PullToRefresh>
       <WidgetPromptSheet />
-      <WorkoutMatchIntroOnHome />
+      <FeatureIntrosOnHome />
     </div>
   );
 }

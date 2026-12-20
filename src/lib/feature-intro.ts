@@ -4,6 +4,7 @@
  * localStorage fallback.
  */
 export const WORKOUT_MATCH_INTRO = "workout-match-2026-12";
+export const INSTAGRAM_IMPORT_INTRO = "instagram-import-2026-12";
 
 export function featureIntroLocalKey(userId: string, introId: string): string {
   return `feature-intro-seen:${introId}:${userId}`;
@@ -25,6 +26,15 @@ export function shouldShowFeatureIntro(s: FeatureIntroState, introId: string): b
   if (!s.seenOnProfile) return false; // not loaded yet: never guess
   if (s.seenOnProfile.includes(introId)) return false;
   return !s.overlayUp;
+}
+
+/** First eligible intro in priority order; one queue decision per Home visit. */
+export function firstFeatureIntroToShow(
+  introIds: readonly string[],
+  state: Omit<FeatureIntroState, "seenLocally">,
+  locallySeenIds: readonly string[],
+): string | null {
+  return introIds.find((introId) => shouldShowFeatureIntro({ ...state, seenLocally: locallySeenIds.includes(introId) }, introId)) ?? null;
 }
 
 /** Opening the feature on your own counts as seeing its intro. */

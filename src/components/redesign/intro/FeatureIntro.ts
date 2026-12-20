@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { launchScreenUp } from "@/lib/launch-screen";
 import { anyOverlayOnScreen, getLayoutOverlayState } from "@/lib/app-overlays";
-import { featureIntroLocalKey, shouldShowFeatureIntro } from "@/lib/feature-intro";
+import { featureIntroLocalKey, firstFeatureIntroToShow } from "@/lib/feature-intro";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { unfinishedStep } from "@/lib/first-open";
 
@@ -44,17 +44,21 @@ export function useMarkFeatureIntroSeen() {
  * only when nothing else is up (same timing as useWhatsNewOnHome). If
  * something is, skip this visit.
  */
-export function useFeatureIntroOnHome(introId: string) {
+export function useFeatureIntroOnHome(introId: string | readonly string[]) {
   const userId = useRouteContext({ from: "/_authenticated" }).user.id;
   const version = useAppVersion();
+  const introIds = useMemo<readonly string[]>(() => typeof introId === "string" ? [introId] : introId, [introId]);
   const { data: seen } = useQuery({ queryKey: introsKey(userId), queryFn: loadSeen, staleTime: 5 * 60_000, enabled: version === "new" });
   const prefs = useAppPrefs();
   const p = prefs.data;
   // The first-open flow (incl. its What's new screen) must be finished first.
   const firstOpenDone = prefs.isSuccess && !!p && unfinishedStep(p.new_version_seen_at ?? null, p.username ?? null, p.birthday ?? null, p.privacy_chosen_at ?? null) === null;
   const [open, setOpen] = useState(false);
+  const [activeIntroId, setActiveIntroId] = useState<string | null>(null);
   const decided = useRef(false);
-  const candidate = shouldShowFeatureIntro({ version, seenOnProfile: seen, seenLocally: readLocal(userId, introId), overlayUp: !firstOpenDone }, introId);
+  const locallySeenIds = introIds.filter((id) => readLocal(userId, id));
+  const eligibleIntroId = firstFeatureIntroToShow(introIds, { version, seenOnProfile: seen, overlayUp: !firstOpenDone }, locallySeenIds);
+  const candidate = eligibleIntroId !== null;
 
   useEffect(() => {
     if (decided.current || !candidate) return;
@@ -72,14 +76,22 @@ export function useFeatureIntroOnHome(introId: string) {
       }
       decided.current = true;
       const overlayUp = getLayoutOverlayState().blocking || anyOverlayOnScreen();
-      if (shouldShowFeatureIntro({ version, seenOnProfile: seen, seenLocally: readLocal(userId, introId), overlayUp }, introId)) setOpen(true);
+      const nextIntroId = firstFeatureIntroToShow(
+        introIds,
+        { version, seenOnProfile: seen, overlayUp },
+        introIds.filter((id) => readLocal(userId, id)),
+      );
+      if (nextIntroId) {
+        setActiveIntroId(nextIntroId);
+        setOpen(true);
+      }
     };
     tick(false);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [candidate, version, seen, userId, introId]);
+  }, [candidate, version, seen, userId, introIds]);
 
-  return { open, setOpen };
+  return { open, setOpen, introId: activeIntroId ?? eligibleIntroId };
 }
