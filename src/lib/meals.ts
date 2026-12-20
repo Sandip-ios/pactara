@@ -7,11 +7,11 @@ export type MealType = typeof MEAL_TYPES[number];
 export type Nutrition = { calories: number | null; protein: number | null; carbs: number | null; fat: number | null };
 export type Portion = { unit: string; grams: number };
 export type Food = { id: string; name: string; portions: Portion[]; nutrition?: Nutrition; yours: boolean };
-export type MealFood = { key: string; foodId: string; name: string; amount: number; unit: string; grams: number; note: string; portions?: Portion[]; nutrition?: Nutrition };
+export type MealFood = { key: string; foodId: string; name: string; amount: number; unit: string; grams: number; note: string; portions?: Portion[]; nutrition?: Nutrition; /** Optional label when a meal covers a whole day (Breakfast, Lunch...). Imported meals set it; older meals have none. */ section?: string };
 export type MealSnapshot = { title: string; type: MealType | null; foods: MealFood[]; items: { name: string; amount: string }[]; totals?: Nutrition; override?: Nutrition | null; calories?: number | null; protein?: number | null; carbs?: number | null; fat?: number | null; mealId?: string; fromName?: string | null; missingCalories?: number };
-export type Meal = { id: string; name: string; userId: string; author: string; fromName: string | null; sourceMealId: string | null; myCopyId: string | null; added: number; snapshot: MealSnapshot };
+export type Meal = { id: string; name: string; userId: string; author: string; fromName: string | null; /** The reel an imported meal came from. */ sourceUrl?: string | null; sourceMealId: string | null; myCopyId: string | null; added: number; snapshot: MealSnapshot };
 export const nutritionSchema = z.object({ calories: z.number().min(0).max(100000).nullable(), protein: z.number().min(0).max(100000).nullable(), carbs: z.number().min(0).max(100000).nullable(), fat: z.number().min(0).max(100000).nullable() });
-export const mealInputSchema = z.object({ id: z.string().uuid().nullable(), name: z.string().trim().min(1).max(60), type: z.enum(MEAL_TYPES).nullable(), foods: z.array(z.object({ key: z.string().min(1).max(100), foodId: z.string().min(1).max(100), amount: z.number().positive().max(100000), unit: z.string().min(1).max(50), note: z.string().max(100) })).min(1).max(30), override: nutritionSchema.nullable() });
+export const mealInputSchema = z.object({ id: z.string().uuid().nullable(), name: z.string().trim().min(1).max(60), type: z.enum(MEAL_TYPES).nullable(), foods: z.array(z.object({ key: z.string().min(1).max(100), foodId: z.string().min(1).max(100), amount: z.number().positive().max(100000), unit: z.string().min(1).max(50), note: z.string().max(100), section: z.string().trim().max(30).optional() })).min(1).max(30), override: nutritionSchema.nullable() });
 export type MealInput = z.infer<typeof mealInputSchema>;
 const keys = ['calories', 'protein', 'carbs', 'fat'] as const;
 export const roundNutrition = (n: number) => Math.round((n + Number.EPSILON) * 10) / 10;
@@ -57,7 +57,7 @@ export function foodSearchLine(food:Food) {
 export function uniqueFoodResults(foods:Food[]):Food[] {
  const seen=new Set<string>();return foods.filter(f=>{const p=defaultPortion(f,'en-GB');const n=f.nutrition?foodNutrition(f.nutrition,p.grams*initialAmount(p,f)):null;const key=JSON.stringify([f.name.toLowerCase(),n?keys.map(k=>n[k]===null?null:Math.round(n[k]??0)):null,p.unit]);if(seen.has(key))return false;seen.add(key);return true;});
 }
-export function mealItems(snapshot:MealSnapshot) { return snapshot.items.map((item,i)=>{const food=snapshot.foods?.[i];return {...item,amount:food&&food.grams>0?foodAmount(food.amount,food.unit):item.amount.replace(/^(\d+(?:\.\d+)?) (cup|scoop|piece|serving)$/,(_,n:string,u:string)=>foodAmount(Number(n),u))};}); }
+export function mealItems(snapshot:MealSnapshot) { return snapshot.items.map((item,i)=>{const food=snapshot.foods?.[i];return {...item,...(food?.section?{section:food.section}:{}),...(food?.note?{note:food.note}:{}),amount:food&&food.grams>0?foodAmount(food.amount,food.unit):item.amount.replace(/^(\d+(?:\.\d+)?) (cup|scoop|piece|serving)$/,(_,n:string,u:string)=>foodAmount(Number(n),u))};}); }
 export function mealsCountLine(count:number,type:string) { const noun=type==='All'?'meal':type.toLowerCase().replace(/s$/,'');return `${count} ${noun}${count===1?'':'s'}, most added first`; }
 export function buildSnapshot(title: string, type: MealType | null, foods: MealFood[], override: Nutrition | null): MealSnapshot { const totals = effectiveTotals(foods,override); return { title, type, foods, items: foods.map(f => ({ name:f.name, amount:foodAmount(f.amount,f.unit) })), totals, override, ...totals, missingCalories: foods.filter(f => f.nutrition?.calories == null).length }; }
 export function mealNumbers(m: MealSnapshot) { return m.totals ?? { calories:m.calories ?? null, protein:m.protein ?? null, carbs:m.carbs ?? null, fat:m.fat ?? null }; }
@@ -72,3 +72,10 @@ export function mealForViewer<T>(value:T, under18:boolean):T { return under18 ? 
 export function mealCopyCredit(previous:MealSnapshot, next:MealSnapshot, name:string|null) { return JSON.stringify(previous.foods)!==JSON.stringify(next.foods) ? null : name; }
 export function defaultPortion(food:Food, region:string):Portion { const usable=food.portions.filter(p=>p.grams>0&&!vaguePortion(p.unit));const usual=sortPortions(usable)[0];if(!usable.some(p=>!['g','oz'].includes(p.unit)))return {unit:'g',grams:1}; if(usual && !['g','oz'].includes(usual.unit)) return usual; const imperial=/^(?:en-US|en-LR|en-MM)(?:$|-)/i.test(region); return food.portions.find(p=>p.unit===(imperial?'oz':'g')) ?? usual ?? {unit:'g',grams:1}; }
 export function initialAmount(portion:Portion,food:Food) { return portion.unit==='g' && food.portions.every(p=>['g','oz'].includes(p.unit)||vaguePortion(p.unit)) ? 100 : 1; }
+
+/** Meal rows grouped under section headers ("Breakfast", "Lunch"...) in first-seen order; meals without labels come back as one unnamed group. Section calories follow the viewer's snapshot, so under-18 viewers get none. */
+export function mealItemSections(snapshot:MealSnapshot) {
+ const items=mealItems(snapshot) as {name:string;amount:string;section?:string;note?:string}[];const out:{section:string|null;calories:number|null;items:typeof items}[]=[];
+ items.forEach((item,i)=>{const name=item.section?.trim()||null;let group=out.find(g=>g.section===name);if(!group){group={section:name,calories:null,items:[]};out.push(group);}group.items.push(item);const food=snapshot.foods?.[i];const cal=food?.nutrition?.calories;if(cal!=null&&food&&food.grams>0)group.calories=Math.round((group.calories??0)+cal*food.grams/100);});
+ return out;
+}

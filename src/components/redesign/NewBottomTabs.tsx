@@ -1,7 +1,7 @@
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Home, Compass, Users, Plus, Zap, Camera, Dumbbell, Utensils } from "lucide-react";
+import { Home, Compass, Users, Plus, Zap, Camera, Dumbbell, Utensils, Link as LinkIcon } from "lucide-react";
 import { getMyGroupStatus, listMyGroups } from "@/lib/groups.functions";
 import { createCheckInLabel } from "@/lib/create-check-in-label";
 import { checkInSkipsStartScreen, getActiveWorkout, markCameraDirect } from "@/lib/active-workout";
@@ -12,6 +12,7 @@ import { useMealBuilderNavigation } from "@/lib/use-meal-builder-navigation";
 import { resetDraft } from "@/lib/post-draft";
 import { onOpenCreateSheet } from "@/lib/create-sheet";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
+import { ImportSheet } from "./import/ImportSheet";
 import "./bottom-tabs.css";
 
 const ACTIVE = "#1C1917";
@@ -28,6 +29,7 @@ export function NewBottomTabs() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   // Home's "What's on your mind?" row opens this same sheet.
   useEffect(() => onOpenCreateSheet(() => setCreateOpen(true)), []);
   const { data: status } = useQuery({ queryKey: ["my-group-status"], queryFn: () => getMyGroupStatus(), staleTime: 60_000 });
@@ -91,8 +93,10 @@ export function NewBottomTabs() {
           <CreateRow icon={<Camera size={20} />} title="New post" subtitle="Photo or video, with a workout or meal if you want" onClick={() => { setCreateOpen(false); resetDraft(); navigate({ to: "/post/new" }); }} />
           <CreateRow icon={<Dumbbell size={20} />} title="Build a workout" subtitle="One session people can save and do" onClick={() => { setCreateOpen(false); navigate({ to: "/workouts/new" }); }} />
           <CreateRow icon={<Utensils size={20} />} title="Build a meal" subtitle="One meal people can save and eat" tone="meal" onClick={() => { setCreateOpen(false); void openMealBuilder(); }} />
+          <CreateRow icon={<LinkIcon size={20} />} title={<>Import from Instagram<span className="imp-new">New</span></>} subtitle="Paste a reel link. We turn it into a workout or meal." onClick={() => { setCreateOpen(false); setImportOpen(true); }} />
         </div>
       </NewSheet>
+      <ImportSheet open={importOpen} onOpenChange={setImportOpen} />
     </>
   );
 }
@@ -108,7 +112,7 @@ function Tab({ icon, label, active, onClick, onPointerDown }: { icon: ReactNode;
   );
 }
 
-function CreateRow({ icon, title, subtitle, onClick, soon, tone = "soft" }: { icon: ReactNode; title: string; subtitle: string; onClick?: () => void; soon?: boolean; tone?: "soft" | "primary" | "meal" }) {
+function CreateRow({ icon, title, subtitle, onClick, soon, tone = "soft" }: { icon: ReactNode; title: ReactNode; subtitle: string; onClick?: () => void; soon?: boolean; tone?: "soft" | "primary" | "meal" }) {
   return <NewSheetRow disabled={soon} onClick={onClick} title={title} subtitle={subtitle}
     leading={<NewSheetIcon tone={tone}>{icon}</NewSheetIcon>}
     trailing={soon ? <span className="shrink-0 rounded-full bg-[var(--new-control)] px-2 py-0.5 text-[11px] font-semibold text-[var(--new-muted)]">Soon</span> : <NewSheetChevron />} />;

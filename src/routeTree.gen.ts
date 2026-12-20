@@ -15,6 +15,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as BadgePreviewRouteImport } from './routes/badge-preview'
 import { Route as CreatorRouteImport } from './routes/creator'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as ImportRouteImport } from './routes/import'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PaywallPreviewRouteImport } from './routes/paywall-preview'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -30,6 +31,7 @@ import { Route as AuthenticatedFindMealPlanRouteImport } from './routes/_authent
 import { Route as AuthenticatedFindPlanRouteImport } from './routes/_authenticated/find-plan'
 import { Route as AuthenticatedFollowRequestsRouteImport } from './routes/_authenticated/follow-requests'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedImportReelRouteImport } from './routes/_authenticated/import-reel'
 import { Route as AuthenticatedMatchRouteImport } from './routes/_authenticated/match'
 import { Route as AuthenticatedNewPactaraRouteImport } from './routes/_authenticated/new-pactara'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
@@ -166,6 +168,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportRoute = ImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -243,6 +250,11 @@ const AuthenticatedFollowRequestsRoute =
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedImportReelRoute = AuthenticatedImportReelRouteImport.update({
+  id: '/import-reel',
+  path: '/import-reel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMatchRoute = AuthenticatedMatchRouteImport.update({
@@ -844,6 +856,7 @@ export interface FileRoutesByFullPath {
   '/badge-preview': typeof BadgePreviewRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
   '/privacy': typeof PrivacyRoute
@@ -859,6 +872,7 @@ export interface FileRoutesByFullPath {
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/import-reel': typeof AuthenticatedImportReelRoute
   '/match': typeof AuthenticatedMatchRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
@@ -971,6 +985,7 @@ export interface FileRoutesByTo {
   '/badge-preview': typeof BadgePreviewRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
   '/privacy': typeof PrivacyRoute
@@ -985,6 +1000,7 @@ export interface FileRoutesByTo {
   '/find-plan': typeof AuthenticatedFindPlanRoute
   '/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/import-reel': typeof AuthenticatedImportReelRoute
   '/match': typeof AuthenticatedMatchRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
@@ -1100,6 +1116,7 @@ export interface FileRoutesById {
   '/badge-preview': typeof BadgePreviewRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
   '/privacy': typeof PrivacyRoute
@@ -1115,6 +1132,7 @@ export interface FileRoutesById {
   '/_authenticated/find-plan': typeof AuthenticatedFindPlanRoute
   '/_authenticated/follow-requests': typeof AuthenticatedFollowRequestsRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/import-reel': typeof AuthenticatedImportReelRoute
   '/_authenticated/match': typeof AuthenticatedMatchRoute
   '/_authenticated/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
@@ -1230,6 +1248,7 @@ export interface FileRouteTypes {
     | '/badge-preview'
     | '/creator'
     | '/forgot-password'
+    | '/import'
     | '/login'
     | '/paywall-preview'
     | '/privacy'
@@ -1245,6 +1264,7 @@ export interface FileRouteTypes {
     | '/find-plan'
     | '/follow-requests'
     | '/home'
+    | '/import-reel'
     | '/match'
     | '/new-pactara'
     | '/notifications'
@@ -1357,6 +1377,7 @@ export interface FileRouteTypes {
     | '/badge-preview'
     | '/creator'
     | '/forgot-password'
+    | '/import'
     | '/login'
     | '/paywall-preview'
     | '/privacy'
@@ -1371,6 +1392,7 @@ export interface FileRouteTypes {
     | '/find-plan'
     | '/follow-requests'
     | '/home'
+    | '/import-reel'
     | '/match'
     | '/new-pactara'
     | '/notifications'
@@ -1485,6 +1507,7 @@ export interface FileRouteTypes {
     | '/badge-preview'
     | '/creator'
     | '/forgot-password'
+    | '/import'
     | '/login'
     | '/paywall-preview'
     | '/privacy'
@@ -1500,6 +1523,7 @@ export interface FileRouteTypes {
     | '/_authenticated/find-plan'
     | '/_authenticated/follow-requests'
     | '/_authenticated/home'
+    | '/_authenticated/import-reel'
     | '/_authenticated/match'
     | '/_authenticated/new-pactara'
     | '/_authenticated/notifications'
@@ -1615,6 +1639,7 @@ export interface RootRouteChildren {
   BadgePreviewRoute: typeof BadgePreviewRoute
   CreatorRoute: typeof CreatorRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  ImportRoute: typeof ImportRoute
   LoginRoute: typeof LoginRoute
   PaywallPreviewRoute: typeof PaywallPreviewRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1698,6 +1723,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/import': {
+      id: '/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof ImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1803,6 +1835,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/import-reel': {
+      id: '/_authenticated/import-reel'
+      path: '/import-reel'
+      fullPath: '/import-reel'
+      preLoaderRoute: typeof AuthenticatedImportReelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/match': {
@@ -2592,6 +2631,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFindPlanRoute: typeof AuthenticatedFindPlanRoute
   AuthenticatedFollowRequestsRoute: typeof AuthenticatedFollowRequestsRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedImportReelRoute: typeof AuthenticatedImportReelRoute
   AuthenticatedMatchRoute: typeof AuthenticatedMatchRoute
   AuthenticatedNewPactaraRoute: typeof AuthenticatedNewPactaraRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
@@ -2661,6 +2701,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFindPlanRoute: AuthenticatedFindPlanRoute,
   AuthenticatedFollowRequestsRoute: AuthenticatedFollowRequestsRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedImportReelRoute: AuthenticatedImportReelRoute,
   AuthenticatedMatchRoute: AuthenticatedMatchRoute,
   AuthenticatedNewPactaraRoute: AuthenticatedNewPactaraRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
@@ -2773,6 +2814,7 @@ const rootRouteChildren: RootRouteChildren = {
   BadgePreviewRoute: BadgePreviewRoute,
   CreatorRoute: CreatorRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  ImportRoute: ImportRoute,
   LoginRoute: LoginRoute,
   PaywallPreviewRoute: PaywallPreviewRoute,
   PrivacyRoute: PrivacyRoute,

@@ -1,0 +1,65 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { importForViewer, isShortcode, parseInstagramUrl, type ImportView } from "./instagram-import";
+import { ImportError, fillFromScreenshots, importReel, loadImport, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
+
+const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
+const codeInput = (i: unknown) => z.object({ shortcode: z.string().refine(isShortcode) }).parse(i);
+
+type Failed = { ok: false; error: ImportErrorCode };
+const failed = (e: unknown, where: string): Failed => {
+  if (e instanceof ImportError) return { ok: false, error: e.code };
+  console.error(`[instagram-import] ${where} failed`, e instanceof Error ? e.message : e);
+  return { ok: false, error: "failed" };
+};
+
+/** Thumbnail, caption and creator for the import sheet's "Copied link" card. Open to signed-out visitors (the public /import page). */
+export const previewInstagramReel = createServerFn({ method: "POST" })
+  .inputValidator(urlInput)
+  .handler(async ({ data }): Promise<{ ok: true; preview: ReelPreview } | Failed> => {
+    try {
+      return { ok: true, preview: await previewReel(data.url) };
+    } catch (e) {
+      return failed(e, "preview");
+    }
+  });
+
+/** Turns a reel link into a workout or a meal. No sign-in needed; results are cached by reel so a repeat costs nothing. */
+export const importInstagramReel = createServerFn({ method: "POST" })
+  .inputValidator(urlInput)
+  .handler(async ({ data }): Promise<{ ok: true; view: ImportView } | Failed> => {
+    try {
+      return { ok: true, view: await importReel(data.url) };
+    } catch (e) {
+      return failed(e, "import");
+    }
+  });
+
+/** A finished import for the signed-in member: their screenshot-completed version when they made one, and no calorie or macro numbers under 18. */
+export const getMyInstagramImport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(codeInput)
+  .handler(async ({ context, data }): Promise<{ view: ImportView | null; under18: boolean }> => {
+    const [view, under18] = await Promise.all([loadImport(data.shortcode, context.userId), viewerUnder18(context)]);
+    return { view: view ? { ...view, result: importForViewer(view.result, under18) } : null, under18 };
+  });
+
+/** Screenshots fallback: up to 3 images fill in what the reel only showed on screen. */
+export const importInstagramScreenshots = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ shortcode: z.string().refine(isShortcode), images: z.array(z.string().refine(validScreenshot, "Use a JPEG, PNG or WebP screenshot")).min(1).max(3) }).parse(i))
+  .handler(async ({ context, data }): Promise<{ ok: true; view: ImportView } | Failed> => {
+    try {
+      const [view, under18] = await Promise.all([fillFromScreenshots(context.userId, data.shortcode, data.images), viewerUnder18(context)]);
+      return { ok: true, view: { ...view, result: importForViewer(view.result, under18) } };
+    } catch (e) {
+      return failed(e, "screenshots");
+    }
+  });
+
+/** Saves the import as a normal workout or meal on the member's profile. */
+export const saveImport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(codeInput)
+  .handler(({ context, data }): Promise<SaveImportResult> => saveImportServer(context, data.shortcode));

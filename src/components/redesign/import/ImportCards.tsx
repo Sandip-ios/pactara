@@ -1,0 +1,112 @@
+import { Fragment } from "react";
+import { Play } from "lucide-react";
+import { ExerciseThumb } from "@/components/workout/WorkoutBits";
+import {
+  creatorCredit,
+  hasSections,
+  importDose,
+  importFoodAmount,
+  importFoodSections,
+  importTotals,
+  importWorkoutStats,
+  showImportNutrition,
+  type ImportResult,
+  type ImportView,
+} from "@/lib/instagram-import";
+import "./import.css";
+
+/** Reel thumbnails are copied into public storage at import time (Instagram's own links expire and refuse to embed). */
+export function reelThumbSrc(path: string | null | undefined): string | null {
+  const base = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  return path && base ? `${base}/storage/v1/object/public/instagram-imports/${path}` : null;
+}
+
+export function ReelThumb({ path, width, height, radius, play = false, className = "" }: { path: string | null | undefined; width: number; height: number; radius: number; play?: boolean; className?: string }) {
+  const src = reelThumbSrc(path);
+  return (
+    <span className={`imp-thumb ${className}`} style={{ width, height, borderRadius: radius }}>
+      {src && <img src={src} alt="" loading="eager" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      {play && <span className="imp-play" aria-hidden><Play size={14} fill="currentColor" /></span>}
+    </span>
+  );
+}
+
+const fmt = (n: number | null, unit = "") => (n == null ? "–" : `${n.toLocaleString("en-US")}${unit}`);
+
+/** Hero card: kicker, title, credit and the reel thumbnail (meal) or a 2x2 exercise collage (workout). */
+export function ImportHero({ view }: { view: ImportView }) {
+  const { result } = view;
+  const workout = result.kind === "workout";
+  const credit = creatorCredit(view.creator);
+  return (
+    <section className={`imp-hero ${workout ? "is-workout" : "is-meal"}`}>
+      <div className="min-w-0 flex-1">
+        <p className="imp-kicker">{workout ? "WORKOUT" : "MEAL"}</p>
+        <h2>{result.title}</h2>
+        {workout && result.muscles.length > 0 && <div className="imp-pills">{result.muscles.map((m) => <span key={m}>{m}</span>)}</div>}
+        <p className="imp-credit">
+          <span className="imp-ig" aria-hidden />
+          <span>{credit ? `${credit} · ` : ""}<a href={view.sourceUrl} target="_blank" rel="noopener noreferrer">View reel</a></span>
+        </p>
+      </div>
+      {workout ? (
+        <div className="imp-collage" aria-hidden>
+          {result.exercises.slice(0, 4).map((e, i) => <ExerciseThumb key={i} name={e.name} primary={e.primary} image={e.image} size={47} radius={0} loading="eager" />)}
+        </div>
+      ) : (
+        <ReelThumb path={view.thumbnailUrl} width={62} height={96} radius={12} />
+      )}
+    </section>
+  );
+}
+
+/** Equal-height stat tiles. Meals show none when there are no numbers to show (always the case under 18). */
+export function ImportStats({ result }: { result: ImportResult }) {
+  if (result.kind === "workout") {
+    const s = importWorkoutStats(result.exercises);
+    return <div className="imp-stats is-3"><div><b>{s.exercises}</b><span>Exercises</span></div><div><b>{s.sets}</b><span>Sets</span></div><div><b>{s.minutes}</b><span>Minutes</span></div></div>;
+  }
+  if (!showImportNutrition(result)) return null;
+  const t = importTotals(result.foods);
+  return <div className="imp-stats is-4"><div><b>{fmt(t.calories)}</b><span>Cal</span></div><div><b>{fmt(t.protein, " g")}</b><span>Protein</span></div><div><b>{fmt(t.carbs, " g")}</b><span>Carbs</span></div><div><b>{fmt(t.fat, " g")}</b><span>Fat</span></div></div>;
+}
+
+/** "What's in it" (meal) or the numbered exercise list (workout). Rows are not tappable. */
+export function ImportBody({ result }: { result: ImportResult }) {
+  if (result.kind === "workout") {
+    return (
+      <section className="imp-card">
+        <ol className="imp-exercises">
+          {result.exercises.map((e, i) => (
+            <li key={i}>
+              <span className="imp-n">{i + 1}</span>
+              <ExerciseThumb name={e.name} primary={e.primary} image={e.image} size={48} />
+              <span className="min-w-0 flex-1"><strong>{e.name}</strong><small>{importDose(e)}</small></span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
+  const groups = importFoodSections(result.foods);
+  const sectioned = hasSections(groups);
+  const numbers = showImportNutrition(result);
+  return (
+    <section className="imp-card">
+      <h3>What's in it</h3>
+      <ul className="imp-foods">
+        {groups.map((g, gi) => (
+          <Fragment key={gi}>
+            {sectioned && (
+              <li className="imp-section">
+                <span><span aria-hidden>{g.emoji}</span> {(g.section ?? "Other").toUpperCase()}</span>
+                {numbers && g.calories != null && <small>{g.calories.toLocaleString("en-US")} cal</small>}
+              </li>
+            )}
+            {g.foods.map((f, i) => <li key={i}><span>{f.name}</span><strong>{importFoodAmount(f)}</strong></li>)}
+          </Fragment>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -31,7 +31,7 @@ export async function loadMeals(context:Context,target:string|null,q='',type:str
  const ids=(rows??[]).map(r=>r.id); const owners=[...new Set((rows??[]).map(r=>r.user_id))];
  const [{data:copies},{data:names},allowed]=await Promise.all([ids.length?admin.from('meals').select('id,user_id,source_meal_id').in('source_meal_id',ids):Promise.resolve({data:[]}),owners.length?admin.from('profiles').select('id,name').in('id',owners):Promise.resolve({data:[]}),Promise.all(owners.map(async id=>{ if(!discover) return [id,true] as const; const {data:visible,error:err}=await admin.rpc('discover_author_visible',{_owner:id,_viewer:context.userId}); return [id,!err&&!!visible] as const; }))]);
  const permitted=new Map(allowed);const author=new Map((names??[]).map(p=>[p.id,p.name?.trim()||'Member']));
- let meals=(rows??[]).filter(r=>permitted.get(r.user_id)).map(r=>({id:r.id,name:r.name,userId:r.user_id,author:author.get(r.user_id)||'Member',fromName:r.source_name,sourceMealId:r.source_meal_id,myCopyId:(copies??[]).find(c=>c.source_meal_id===r.id&&c.user_id===context.userId)?.id??null,added:(copies??[]).filter(c=>c.source_meal_id===r.id).length,snapshot:normalizeMealSnapshot(r.snapshot as unknown as MealSnapshot)}));
+ let meals=(rows??[]).filter(r=>permitted.get(r.user_id)).map(r=>({id:r.id,name:r.name,userId:r.user_id,author:author.get(r.user_id)||'Member',fromName:r.source_name,sourceUrl:r.source_url,sourceMealId:r.source_meal_id,myCopyId:(copies??[]).find(c=>c.source_meal_id===r.id&&c.user_id===context.userId)?.id??null,added:(copies??[]).filter(c=>c.source_meal_id===r.id).length,snapshot:normalizeMealSnapshot(r.snapshot as unknown as MealSnapshot)}));
  if(type) meals=meals.filter(m=>m.snapshot.type===type);
  if(discover) meals.sort((a,b)=>b.added-a.added);
  return {under18,meals:mealForViewer(meals,under18)};
@@ -43,10 +43,11 @@ export async function saveMealServer(context:Context,input:MealInput) {
  const ids=[...new Set(input.foods.map(f=>f.foodId))];const {data:rows,error}=await admin.from('meal_foods').select('*').in('id',ids);if(error) throw new Error('Could not save');
  const previous=old?normalizeMealSnapshot(old.snapshot as unknown as MealSnapshot):null;
  const foods:MealFood[]=input.foods.map(item=>{const row=(rows??[]).find(f=>f.id===item.foodId);const past=previous?.foods.find(f=>f.foodId===item.foodId);
- if(!row && past?.foodId.startsWith('legacy-')) return {...past,key:item.key,amount:item.amount,unit:item.unit,note:item.note};
+ const section=item.section?{section:item.section}:{};
+ if(!row && past?.foodId.startsWith('legacy-')) {const {section:_old,...rest}=past;return {...rest,key:item.key,amount:item.amount,unit:item.unit,note:item.note,...section};}
  if(!row || row.owner_id&&row.owner_id!==context.userId&&!past) throw new Error('Food unavailable');
  const portion=foodPortions({id:row.id,name:row.name,yours:!!row.owner_id,portions:row.portions as unknown as Food['portions']}).find(p=>p.unit===item.unit);if(!portion||!Number.isFinite(portion.grams)||portion.grams<=0) throw new Error('Invalid portion');
- return {key:item.key,foodId:row.id,name:row.name,amount:item.amount,unit:item.unit,grams:item.amount*portion.grams,note:item.note,portions:row.portions as unknown as Food['portions'],nutrition:row.nutrition as unknown as Nutrition}; });
+ return {key:item.key,foodId:row.id,name:row.name,amount:item.amount,unit:item.unit,grams:item.amount*portion.grams,note:item.note,portions:row.portions as unknown as Food['portions'],nutrition:row.nutrition as unknown as Nutrition,...section}; });
  const snapshot=buildSnapshot(input.name,input.type,foods,under18?previous?.override??null:input.override);
  const fromName=previous?mealCopyCredit(previous,snapshot,old?.source_name??null):null;
  const payload={name:input.name,snapshot:JSON.parse(JSON.stringify(snapshot)),source_name:fromName,updated_at:new Date().toISOString()};
