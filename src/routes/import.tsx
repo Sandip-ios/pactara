@@ -62,7 +62,7 @@ function PublicImportPage() {
   };
   const credit = creatorCredit(view.creator);
   return (
-    <div className="shared-link-page imp-public">
+    <div className="redesign-step3 shared-link-page imp-public">
       <header className="imp-public-head"><Wordmark /></header>
       <div className="imp-public-intro">
         <ReelThumb path={view.thumbnailUrl} width={84} height={128} radius={14} play />
