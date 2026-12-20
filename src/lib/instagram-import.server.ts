@@ -134,8 +134,14 @@ const RESULT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "sets", "reps", "notes"],
-        properties: { name: { type: "string" }, sets: { type: "integer" }, reps: { type: "string" }, notes: { type: "string" } },
+        required: ["name", "equipment", "sets", "reps", "notes"],
+        properties: {
+          name: { type: "string" },
+          equipment: { type: "string", enum: ["barbell", "dumbbell", "kettlebell", "cable", "machine", "smith machine", "band", "bodyweight", ""] },
+          sets: { type: "integer" },
+          reps: { type: "string" },
+          notes: { type: "string" },
+        },
       },
     },
     foods: {
@@ -162,7 +168,7 @@ const SYSTEM = `You turn one Instagram reel into either a workout or a meal for 
 Rules:
 - kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, or a full day of eating), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
-- Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
+- Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
 - Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
 - Never invent foods or exercises that are not in the reel.
 - complete: false when part of the workout or day is clearly referenced but you could not read it (for example "full plan in the video" with nothing legible). missing: one short plain sentence saying what is missing, or "".
@@ -264,16 +270,16 @@ async function analyzeReel(row: Row, thumbnailPublicUrl: string | null): Promise
 
 /* ── Matching and nutrition ────────────────────────────────────────── */
 
-type LibraryRow = { id: string; name: string; image_start: string | null; primary_muscles: string[] | null };
+type LibraryRow = { id: string; name: string; equipment: string | null; image_start: string | null; primary_muscles: string[] | null };
 
 async function matchLibrary(admin: SupabaseClient, result: ImportResult): Promise<ImportResult> {
   if (result.kind !== "workout") return result;
-  const { data } = await admin.from("exercises").select("id, name, image_start, primary_muscles").is("owner_id", null).order("name").range(0, 2999);
+  const { data } = await admin.from("exercises").select("id, name, equipment, image_start, primary_muscles").is("owner_id", null).order("name").range(0, 2999);
   const library = (data ?? []) as LibraryRow[];
   return {
     ...result,
     exercises: result.exercises.map((e) => {
-      const hit = matchExercise(e.name, library);
+      const hit = matchExercise(e.name, library, { equipment: e.equipment, muscles: result.muscles });
       return hit ? { ...e, name: hit.name, exerciseId: hit.id, image: hit.image_start, primary: hit.primary_muscles ?? [] } : e;
     }),
   };

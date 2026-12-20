@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
-  IMPORT_RESULT_VERSION, importFoodAmount, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
+  IMPORT_RESULT_VERSION, importFoodAmount, type LibraryExercise, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
 } from "../instagram-import";
+import liveLibrary from "./fixtures/exercise-library.json";
 import type { Food } from "../meals";
 
 describe("Instagram link validation and shortcode parsing", () => {
@@ -91,9 +92,93 @@ describe("exercise matching", () => {
     expect(matchExercise("Pushups", library)?.id).toBe("6");
   });
   it("leaves an exercise unmatched rather than picking a different movement", () => {
-    expect(matchExercise("Cable row", library)?.id).not.toBe("3");
+    expect(matchExercise("Cable row", library)?.id).toBe("4");
+    expect(matchExercise("Cable crunches", library)?.id).toBe("3");
     expect(matchExercise("Zercher carry", library)).toBeNull();
     expect(matchExercise("", library)).toBeNull();
+  });
+});
+
+describe("exercise matching against the real library", () => {
+  // A copy of the live library's names, equipment and main muscles.
+  const live = liveLibrary as LibraryExercise[];
+  const to = (name: string, equipment?: string) => matchExercise(name, live, { equipment, muscles: ["Shoulders"] })?.name ?? null;
+
+  it("maps the shoulder reel to the same equipment and the same movement", () => {
+    expect(to("Machine Lateral Raise")).toBe("Plate-Loaded Lateral Raise");
+    expect(to("Dumbbell Front Raise")).toBe("Dumbbell Front Raise");
+    expect(to("Dumbbell Rear Delt Fly")).toBe("Rear Delt Fly");
+    expect(to("Smith Machine Military Press")).toBe("Smith Machine Shoulder Press");
+    expect(to("Single Arm Cable Lateral Raise")).toBe("Cable Lateral Raise");
+  });
+
+  it("never crosses equipment, and leaves it unmatched when the library lacks that version", () => {
+    const noMachine = live.filter((e) => !/plate-loaded/i.test(e.name));
+    expect(matchExercise("Machine Lateral Raise", noMachine)).toBeNull();
+    expect(to("Barbell Bench Press")).toBe("Barbell Bench Press");
+    expect(to("Dumbbell Bench Press")).toBe("Dumbbell Bench Press");
+    expect(to("DB bench")).toBe("Dumbbell Bench Press");
+    expect(to("Smith Machine Bench Press")).toBe("Smith Machine Bench Press");
+    expect(to("Kettlebell Bench Press")).toBeNull();
+    expect(to("Machine Row")).toBeNull();
+    expect(to("Cable Lateral Raise")).toBe("Cable Lateral Raise");
+    expect(to("Cable Shoulder Press")).toBeNull();
+  });
+
+  it("treats synonyms as one movement and keeps different presses apart", () => {
+    expect(to("Barbell Military Press")).toBe("Barbell Overhead Press");
+    expect(to("Dumbbell Overhead Press")).toBe("Dumbbell Shoulder Press");
+    expect(to("Smith Machine Overhead Press")).toBe("Smith Machine Shoulder Press");
+    expect(to("Smith Machine Incline Press")).toBe("Smith Machine Incline Bench Press");
+    expect(to("Reverse Pec Deck")).toBe("Machine Reverse Fly");
+    expect(to("Cable Rear Delt Fly")).toBe("Cable Reverse Fly");
+    expect(to("RDL")).toBe("Romanian Deadlift");
+    expect(to("Dumbbell RDLs")).toBe("Dumbbell Romanian Deadlift");
+    expect(to("Smith RDL")).toBe("Smith Machine Romanian Deadlift");
+    expect(to("Single Leg RDL")).toBe("Single Leg Romanian Deadlift");
+    expect(to("Barbell Bicep Curls")).toBe("Barbell Curl");
+    expect(to("Incline Dumbbell Bench Press")).toBe("Incline Dumbbell Press");
+  });
+
+  it("keeps lat pulldown variants apart", () => {
+    expect(to("Lat Pulldowns")).toBe("Lat Pulldown");
+    expect(to("Cable Lat Pulldown")).toBe("Lat Pulldown");
+    expect(to("Machine Lat Pulldown")).toBe("Lat Pulldown");
+    expect(to("Wide Grip Lat Pulldown")).toBe("Lat Pulldown");
+    expect(to("Close-Grip Lat Pulldown")).toBe("Close Grip Lat Pulldown");
+    expect(to("Underhand Lat Pulldown")).toBe("Reverse Grip Lat Pulldown");
+    expect(to("Single Arm Lat Pulldown")).toBe("One-Arm Lat Pulldown");
+    expect(to("Straight Arm Pulldown")).toBe("Straight-Arm Pulldown");
+    expect(to("Neutral Grip Lat Pulldown")).toBeNull();
+  });
+
+  it("goes by the equipment seen in the video when the name leaves it out, and does not guess without it", () => {
+    expect(to("Lateral Raises")).toBeNull();
+    expect(to("Lateral Raises", "dumbbell")).toBe("Dumbbell Lateral Raise");
+    expect(to("Lateral Raises", "machine")).toBe("Plate-Loaded Lateral Raise");
+    expect(to("Shoulder Press", "smith machine")).toBe("Smith Machine Shoulder Press");
+    expect(to("Romanian Deadlift", "dumbbell")).toBe("Dumbbell Romanian Deadlift");
+    expect(to("Lat Pulldown", "machine")).toBe("Lat Pulldown");
+    // The name wins over what was seen.
+    expect(to("Cable Lateral Raise", "dumbbell")).toBe("Cable Lateral Raise");
+    expect(to("Bench Press")).toBe("Barbell Bench Press");
+    expect(to("Bench Press", "dumbbell")).toBe("Dumbbell Bench Press");
+    expect(to("Dips")).toBeNull();
+    expect(to("Pull ups")).toBe("Pull-Up");
+  });
+
+  it("only ever returns the same equipment as the reel names", () => {
+    const named = ["Machine", "Cable", "Smith Machine", "Barbell", "Dumbbell", "Kettlebell"];
+    const moves = ["Lateral Raise", "Shoulder Press", "Bench Press", "Row", "Curl", "Squat", "Romanian Deadlift", "Front Raise", "Reverse Fly", "Calf Raise"];
+    for (const gear of named) {
+      for (const move of moves) {
+        const hit = matchExercise(`${gear} ${move}`, live);
+        if (!hit) continue;
+        const isSmith = /smith/i.test(hit.name);
+        const kind = isSmith ? "smith machine" : /plate-loaded/i.test(hit.name) ? "machine" : /ez-bar/i.test(hit.name) ? "barbell" : hit.equipment;
+        expect(`${gear} ${move} → ${kind}`).toBe(`${gear} ${move} → ${gear.toLowerCase()}`);
+      }
+    }
   });
 });
 
@@ -168,7 +253,7 @@ describe("nutrition from the food database", () => {
     const r = shapeImportResult({ kind: "meal", title: "Lunch", complete: true, missing: "", foods: [{ name: "96/4 ground beef", lookup: "ground beef 95% lean", amount: 6, unit: "oz", grams: null, section: "Meal 4" }] });
     expect(r.foods[0]).toMatchObject({ lookup: "ground beef 95% lean", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null } });
     expect(r.version).toBeUndefined();
-    expect(IMPORT_RESULT_VERSION).toBe(2);
+    expect(IMPORT_RESULT_VERSION).toBe(3);
   });
 });
 

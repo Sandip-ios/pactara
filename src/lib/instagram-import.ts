@@ -61,6 +61,8 @@ export type ImportExercise = {
   sets: number;
   reps: string;
   notes?: string;
+  /** What the reel does it with, as the model saw it; only used to pick the library exercise. */
+  equipment?: string;
   exerciseId: string | null;
   image: string | null;
   primary: string[];
@@ -81,10 +83,11 @@ export type ImportFood = {
 };
 /**
  * How a result was made. Version 2: the model only names foods and amounts,
- * and the numbers come from the food database. Results saved before that
- * carry no version and are kept as they are.
+ * and the numbers come from the food database. Version 3: exercises match
+ * the library by equipment and movement. Results saved before a version
+ * are kept as they are.
  */
-export const IMPORT_RESULT_VERSION = 2;
+export const IMPORT_RESULT_VERSION = 3;
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
   version?: number;
@@ -144,7 +147,8 @@ export function shapeImportResult(raw: unknown): ImportResult {
     const name = text(x["name"], 80);
     if (!name) return [];
     const notes = text(x["notes"], 120);
-    return [{ name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), exerciseId: null, image: null, primary: [] }];
+    const equipment = text(x["equipment"], 20).toLowerCase();
+    return [{ name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
   }).slice(0, MAX_ITEMS);
   const foods: ImportFood[] = list(rec(r["meal"])["foods"] ?? r["foods"]).flatMap((f) => {
     const x = rec(f);
@@ -187,9 +191,12 @@ const ALIAS: Record<string, string> = {
   pulldown: "pull down", pulldowns: "pull down", pushup: "push up", pushups: "push up", pullup: "pull up", pullups: "pull up",
   chinup: "chin up", chinups: "chin up", situp: "sit up", situps: "sit up", stepup: "step up", stepups: "step up",
   rdl: "romanian deadlift", ohp: "overhead press", deadlifts: "deadlift", flyes: "fly", flye: "fly", flies: "fly",
-  "bodyweight": "", "bw": "", "weighted": "",
+  bw: "bodyweight", banded: "band", ups: "up", rdls: "romanian deadlift", skullcrusher: "skull crusher", skullcrushers: "skull crusher",
 };
 const FILLER = new Set(["the", "a", "an", "with", "on", "to", "and", "of", "for", "exercise", "variation"]);
+
+const singular = (w: string) =>
+  w.length > 4 && /(?:ch|sh|ss|x)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w;
 
 /** Lower-case words with plurals, punctuation and common gym shorthand ironed out. */
 export function exerciseWords(name: string): string[] {
@@ -198,36 +205,186 @@ export function exerciseWords(name: string): string[] {
     .replace(/[^a-z0-9]+/g, " ")
     .split(/\s+/)
     .flatMap((w) => (w in ALIAS ? (ALIAS[w] ?? "").split(" ") : [w]))
-    .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
+    .map(singular)
     .filter((w) => w && !FILLER.has(w));
 }
 
-/**
- * Best library exercise for a name from a reel. Exact (after ironing out)
- * wins; otherwise the closest by shared words, and only when most words
- * agree, so "Cable row" never becomes "Cable crunch".
- */
-export function matchExercise<T extends { id: string; name: string }>(name: string, library: readonly T[]): T | null {
-  const want = exerciseWords(name);
-  if (!want.length) return null;
-  const key = want.join(" ");
-  let best: T | null = null;
-  let bestScore = 0;
-  for (const ex of library) {
-    const have = exerciseWords(ex.name);
-    if (!have.length) continue;
-    if (have.join(" ") === key) return ex;
-    const shared = want.filter((w) => have.includes(w)).length;
-    if (!shared) continue;
-    // The movement itself is usually the last word ("row", "press", "curl").
-    const lastAgrees = have.includes(want[want.length - 1] ?? "");
-    const score = shared / new Set([...want, ...have]).size + (lastAgrees ? 0.1 : -0.2);
-    if (score > bestScore || (score === bestScore && best && ex.name.length < best.name.length)) {
-      best = ex;
-      bestScore = score;
-    }
+/** What an exercise is done with. Smith is its own kind: a Smith press is never a machine press. */
+export type Gear = "barbell" | "dumbbell" | "kettlebell" | "cable" | "machine" | "smith" | "band" | "bodyweight";
+const GEAR_WORD: Record<string, Gear> = {
+  barbell: "barbell", dumbbell: "dumbbell", kettlebell: "kettlebell", cable: "cable", pulley: "cable",
+  machine: "machine", smith: "smith", band: "band", bodyweight: "bodyweight",
+};
+/** Bars that are a barbell but also a different lift, so the word stays part of the movement. */
+const BAR_KIND = new Set(["ez", "hexbar"]);
+
+type Swap = [RegExp, string];
+/** Whole-word phrase swaps; lookarounds keep the single spaces between words. */
+const swap = (phrases: string, to: string): Swap => [new RegExp(`(?<= )(?:${phrases})(?= )`, "g"), to];
+const run = (words: readonly string[], swaps: readonly Swap[]) =>
+  swaps.reduce((s, [re, to]) => s.replace(re, to).replace(/ +/g, " "), ` ${words.join(" ")} `).trim().split(" ").filter(Boolean);
+
+/** Equipment wording, ironed out before the equipment words are taken out of the name. */
+const GEAR_PHRASES: Swap[] = [
+  swap("body weight", "bodyweight"),
+  swap("resistance band", "band"),
+  swap("smith machine", "smith"),
+  swap("plate loaded", "machine"),
+  swap("reverse pec deck fly|reverse pec deck", "machine reverse fly"),
+  swap("pec deck fly|pec deck|pec dec", "machine fly"),
+  swap("ez curl bar|ez bar", "ez"),
+  swap("hex bar|trap bar", "hexbar"),
+  swap("t bar", "tbar"),
+  swap("v bar", "vbar"),
+  swap("straight bar", "straightbar"),
+];
+/** Different names for the same movement end up as the same words. */
+const MOVE_PHRASES: Swap[] = [
+  swap("single arm|one arm|1 arm|unilateral|single handed|one handed", "onearm"),
+  swap("single legged|single leg|one leg|1 leg", "oneleg"),
+  swap("wide grip", "widegrip"),
+  swap("close grip|narrow grip", "closegrip"),
+  swap("reverse grip|underhand grip|underhand|supinated grip|supinated", "reversegrip"),
+  swap("neutral grip", "neutralgrip"),
+  swap("overhand grip|overhand|pronated grip|pronated|flat|conventional|regular|standard|classic|traditional", ""),
+  swap("alternate", "alternating"),
+  swap("bent over lateral raise|bent over reverse fly|bent over fly|rear delt reverse fly|rear deltoid fly|rear delt fly|rear delt raise|rear fly", "reverse fly"),
+  swap("bent over", "bentover"),
+  swap("side lateral raise|side lateral|side raise|lat raise", "lateral raise"),
+  swap("military press|overhead press|strict press|shoulder press", "shoulder press"),
+  swap("straight arm lat pull down", "straight arm pull down"),
+  [/(?<= )(?<!lat |arm )pull down(?= )/g, "lat pull down"],
+  swap("push down|press down|pressdown", "pushdown"),
+  swap("chest fly|pec fly", "fly"),
+  swap("bicep curl", "curl"),
+  swap("hamstring curl", "leg curl"),
+  swap("quad extension", "leg extension"),
+  swap("back squat", "squat"),
+  swap("stiff legged", "stiff leg"),
+];
+
+/** Posture words that do not change the movement, on either side. */
+const POSTURE = new Set(["seated", "standing", "bentover"]);
+/** Detail a reel may add that the library's plain version leaves out; never the other way round. */
+const REEL_DETAIL = new Set(["onearm", "alternating", "widegrip", "rope"]);
+/** Lifts everyone means with a barbell unless they say otherwise. */
+const BARBELL_BY_DEFAULT = new Set(["bench press", "bench incline press", "bench decline press", "deadlift"]);
+
+type Parsed = { raw: string[]; gear: Gear | null; usual: Gear | null; core: string; posture: Set<string>; detail: Set<string> };
+
+function parseExercise(name: string): Parsed {
+  const raw = exerciseWords(name);
+  const words = run(raw, GEAR_PHRASES);
+  const gears = words.flatMap((w) => (GEAR_WORD[w] ? [GEAR_WORD[w]] : BAR_KIND.has(w) ? ["barbell" as const] : []));
+  const gear = gears.includes("smith") ? "smith" : gears[0] ?? null;
+  const move = new Set(run(words.filter((w) => !GEAR_WORD[w]), MOVE_PHRASES));
+  const posture = new Set([...move].filter((w) => POSTURE.has(w)));
+  const detail = new Set([...move].filter((w) => REEL_DETAIL.has(w)));
+  const core = new Set([...move].filter((w) => !POSTURE.has(w) && !REEL_DETAIL.has(w)));
+  // "Incline dumbbell press" is an incline bench press, and "DB bench" a bench press.
+  const tilted = core.has("incline") || core.has("decline");
+  if (core.size === (tilted ? 2 : 1) && core.has("bench")) core.add("press");
+  if (core.size === 2 && core.has("press") && tilted) core.add("bench");
+  const key = [...core].sort().join(" ");
+  const usual = BARBELL_BY_DEFAULT.has(key) || (key === "squat" && raw.includes("back")) ? "barbell" : null;
+  return { raw, gear, usual, core: key, posture, detail };
+}
+
+const COLUMN_GEAR: Record<string, Gear> = {
+  barbell: "barbell", dumbbell: "dumbbell", kettlebell: "kettlebell", cable: "cable", machine: "machine", band: "band", bodyweight: "bodyweight",
+};
+
+/** The equipment the model saw in the video ("smith machine", "dumbbells"); anything unclear is no hint. */
+export function gearFromText(v: string | null | undefined): Gear | null {
+  return parseExercise(v ?? "").gear;
+}
+
+/** Same equipment. A plain-named cable exercise ("Lat Pulldown") also answers to "machine"; nothing else crosses over. */
+function sameGear(want: Gear, lib: { gear: Gear | null; named: boolean }): boolean {
+  if (lib.gear === want) return true;
+  if (want === "machine") return lib.gear === "cable" && !lib.named;
+  if (want === "bodyweight") return lib.gear === null && !lib.named;
+  return false;
+}
+
+const MUSCLE_GROUP: Record<string, string[]> = {
+  legs: ["quads", "hamstrings", "glutes", "calves", "adductors", "abductors"],
+  arms: ["biceps", "triceps", "forearms"],
+  core: ["abs", "obliques", "lower back"],
+};
+function sharesMuscle(wanted: readonly string[], primary: readonly string[] | null | undefined): boolean {
+  const want = wanted.flatMap((m) => [m.toLowerCase(), ...(MUSCLE_GROUP[m.toLowerCase()] ?? [])]);
+  return (primary ?? []).some((p) => want.includes(p.toLowerCase()));
+}
+
+type ParsedLibrary<T> = { ex: T; p: Parsed; lib: { gear: Gear | null; named: boolean } }[];
+const PARSED = new WeakMap<readonly LibraryExercise[], ParsedLibrary<LibraryExercise>>();
+/** The library is read once per list, not once per exercise in the reel. */
+function parseLibrary<T extends LibraryExercise>(library: readonly T[]): ParsedLibrary<T> {
+  let parsed = PARSED.get(library);
+  if (!parsed) {
+    parsed = library.map((ex) => {
+      const p = parseExercise(ex.name);
+      return { ex, p, lib: { gear: p.gear ?? COLUMN_GEAR[ex.equipment ?? ""] ?? null, named: p.gear !== null } };
+    });
+    PARSED.set(library, parsed);
   }
-  return bestScore >= 0.6 ? best : null;
+  return parsed as ParsedLibrary<T>;
+}
+
+export type LibraryExercise = { id: string; name: string; equipment?: string | null; primary_muscles?: readonly string[] | null };
+export type MatchHint = { equipment?: string | null | undefined; muscles?: readonly string[] | undefined };
+
+/**
+ * The library exercise a reel's exercise is, or null when none is certain.
+ * A match needs the same equipment (whenever the reel names it) and the same
+ * movement once synonyms are ironed out; posture words and reel-only detail
+ * ("single arm", "seated") may differ. Among several that qualify, the
+ * equipment seen in the video, then the plain library version, then shared
+ * muscles and the closest wording decide. A tie stays unmatched.
+ */
+export function matchExercise<T extends LibraryExercise>(name: string, library: readonly T[], hint: MatchHint = {}): T | null {
+  const want = parseExercise(name);
+  if (!want.raw.length) return null;
+  const key = want.raw.join(" ");
+  const parsed = parseLibrary(library);
+  const exact = parsed.find(({ p }) => p.raw.join(" ") === key);
+  const seen = gearFromText(hint.equipment);
+  // The same name is the same exercise, unless the video showed other equipment and the library has that version.
+  if (exact && (!seen || sameGear(seen, exact.lib))) return exact.ex;
+  if (!want.core) return exact?.ex ?? null;
+
+  let pool = parsed.flatMap(({ ex, p, lib }) => {
+    if (p.core !== want.core) return [];
+    if ([...p.detail].some((w) => !want.detail.has(w))) return [];
+    if (want.gear && !sameGear(want.gear, lib)) return [];
+    const diffs =
+      [...want.detail].filter((w) => !p.detail.has(w)).length +
+      [...want.posture].filter((w) => !p.posture.has(w)).length +
+      [...p.posture].filter((w) => !want.posture.has(w)).length;
+    const words = new Set([...want.raw, ...p.raw]);
+    const closeness = want.raw.filter((w) => p.raw.includes(w)).length / words.size;
+    return [{ ex, lib, diffs, closeness, muscle: sharesMuscle(hint.muscles ?? [], ex.primary_muscles) }];
+  });
+
+  if (!want.gear) {
+    // The reel's name did not say what it is done with: go by what the video showed, else the same name, else the library's
+    // plain version, else only when the library has it with one kind of equipment and nothing else differs.
+    const shownWith = seen ?? want.usual;
+    const shown = shownWith ? pool.filter((c) => sameGear(shownWith, c.lib)) : [];
+    const plain = pool.filter((c) => !c.lib.named);
+    if (shown.length) pool = shown;
+    else if (exact) return exact.ex;
+    else if (plain.length) pool = plain;
+    else if (new Set(pool.map((c) => c.lib.gear)).size > 1 || pool.every((c) => c.diffs > 0)) return null;
+  }
+
+  const rank = (c: (typeof pool)[number]) => [-c.diffs, c.muscle ? 1 : 0, c.closeness];
+  const order = (a: number[], b: number[]) => a.reduce((d, v, i) => d || (b[i] ?? 0) - v, 0);
+  const sorted = [...pool].sort((a, b) => order(rank(a), rank(b)));
+  const [first, second] = sorted;
+  if (!first || (second && order(rank(first), rank(second)) === 0)) return null;
+  return first.ex;
 }
 
 /* ── Totals and wording ────────────────────────────────────────────── */
