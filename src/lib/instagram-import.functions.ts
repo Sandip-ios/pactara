@@ -58,8 +58,8 @@ export const importInstagramScreenshots = createServerFn({ method: "POST" })
     }
   });
 
-/** Saves the import as a normal workout or meal on the member's profile. */
+/** Saves the import as a normal workout or meal on the member's profile. A batch recipe is saved for `servings` of what it makes (1 when not given). */
 export const saveImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(codeInput)
-  .handler(({ context, data }): Promise<SaveImportResult> => saveImportServer(context, data.shortcode));
+  .inputValidator((i: unknown) => z.object({ shortcode: z.string().refine(isShortcode), servings: z.number().int().min(1).max(100).optional() }).parse(i))
+  .handler(({ context, data }): Promise<SaveImportResult> => saveImportServer(context, data.shortcode, data.servings ?? 1));

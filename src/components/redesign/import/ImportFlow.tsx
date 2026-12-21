@@ -7,9 +7,9 @@ import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
-import { ImportBody, ImportHero, ImportStats, ReelThumb } from "./ImportCards";
+import { ImportBody, ImportCreatorLine, ImportHero, ImportServings, ImportStats, ReelThumb } from "./ImportCards";
 import { reelPreviewKey } from "./ImportSheet";
-import { foundSoFar, isMealIdeas, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
+import { clampServings, foundSoFar, importServings, isMealIdeas, scaleImportResult, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
 import { IMPORT_LIMITED } from "@/lib/import-rate-limit";
 import { getMyInstagramImport, importInstagramReel, importInstagramScreenshots, previewInstagramReel, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
@@ -235,6 +235,8 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
   const saveFn = useServerFn(saveImport);
   const afterSave = useImportSaved();
   const [busy, setBusy] = useState(false);
+  // How many servings of a batch recipe to save; a single meal is always 1.
+  const [servings, setServings] = useState(1);
   const mine = useQuery({ queryKey: myImportKey(shortcode), queryFn: () => loadFn({ data: { shortcode } }), staleTime: 60_000 });
   const view = mine.data?.view ?? null;
 
@@ -242,7 +244,7 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
     if (busy) return;
     setBusy(true);
     try {
-      const res = await saveFn({ data: { shortcode } });
+      const res = await saveFn({ data: { shortcode, servings: view ? clampServings(servings, importServings(view.result)) : 1 } });
       if (res.status === "saved" || res.status === "exists") afterSave(res);
       else { newToast("This import isn't available anymore. Import the reel again."); setBusy(false); }
     } catch {
@@ -267,14 +269,19 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
       </div>
     );
   }
-  const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : isMealIdeas(view.result) ? view.result.mealIdeas.length : 1);
+  const chosen = clampServings(servings, importServings(view.result));
+  // Everything on the screen follows the chosen count: tiles, section calories and each amount.
+  const shown = scaleImportResult(view.result, chosen);
+  const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : isMealIdeas(view.result) ? view.result.mealIdeas.length : 1, chosen);
   return (
     <div className="redesign-step3 imp-page has-footer" data-scroll-root>
       <TopBar title="Review import" onClose={onClose} />
       <div className="imp-body">
         <ImportHero view={view} />
-        <ImportStats result={view.result} />
-        <ImportBody result={view.result} />
+        <ImportServings result={view.result} chosen={chosen} onChange={setServings} />
+        <ImportStats result={shown} />
+        <ImportCreatorLine result={view.result} />
+        <ImportBody result={shown} />
       </div>
       <div className="imp-footer">
         <div className="imp-footer-inner">

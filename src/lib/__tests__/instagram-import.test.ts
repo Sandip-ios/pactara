@@ -340,7 +340,7 @@ describe("nutrition from the food database", () => {
     const r = shapeImportResult({ kind: "meal", title: "Lunch", complete: true, missing: "", foods: [{ name: "96/4 ground beef", lookup: "ground beef 95% lean", amount: 6, unit: "oz", grams: null, section: "Meal 4" }] });
     expect(r.foods[0]).toMatchObject({ lookup: "ground beef 95% lean", grams: null, nutrition: { calories: null, protein: null, carbs: null, fat: null } });
     expect(r.version).toBeUndefined();
-    expect(IMPORT_RESULT_VERSION).toBe(5);
+    expect(IMPORT_RESULT_VERSION).toBe(6);
   });
 });
 

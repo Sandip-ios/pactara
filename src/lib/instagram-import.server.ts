@@ -21,6 +21,15 @@ import {
   pickLookupFood,
   shapeImportResult,
   withLookupNutrition,
+  lookupNeeds,
+  lookupQueries,
+  farFromCreator,
+  largestContributors,
+  importServings,
+  importTotals,
+  isFullDay,
+  scaleImportResult,
+  type LookupNeeds,
   type ImportFood,
   type ImportIdeaFood,
   type ImportResult,
@@ -130,8 +139,12 @@ const nullableNumber = { type: ["number", "null"] };
 const RESULT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "title", "complete", "missing", "muscles", "days", "exercises", "foods", "mealIdeas"],
+  required: ["kind", "title", "complete", "missing", "muscles", "days", "exercises", "foods", "sectionKind", "servings", "servingsSource", "creatorPerServing", "mealIdeas"],
   properties: {
+    sectionKind: { type: "string", enum: ["day", "recipe", ""] },
+    servings: { type: "integer" },
+    servingsSource: { type: "string", enum: ["stated", "estimated", ""] },
+    creatorPerServing: { type: "object", additionalProperties: false, required: ["calories", "protein"], properties: { calories: nullableNumber, protein: nullableNumber } },
     kind: { type: "string", enum: ["workout", "meal", "unclear"] },
     title: { type: "string" },
     complete: { type: "boolean" },
@@ -211,9 +224,13 @@ Rules:
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
 - Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
 - Days: when the reel splits the workout into separate days or sessions ("Day 1 / Day 2", "Session A / B", "Workout 1 / 2", "Monday / Thursday"), keep them apart: number them 1, 2, 3 in the reel's order, set day on each exercise to the day it belongs to, and list each one in days with its number and a short focus of 1 to 3 words for what that day trains ("Quads", "Hamstrings & Glutes"). The title is then the name of the whole routine, without a day. When the reel is one workout (supersets, circuits and rounds are still one workout), day is 1 on every exercise and days is empty. For a meal days is empty.
-- A meal reel is one of three shapes. (1) One meal or recipe: list it in foods, section "" on every food, mealIdeas empty. (2) A full day of eating ("what I eat in a day", "full day of eating", a day's meals that add up to one day's total): still ONE meal in foods, with section set on each food, mealIdeas empty. (3) Meal ideas: the reel presents two or more separate, independent meals to choose from or rotate through, not one day's intake ("my food rotation", "5 high protein dinners", "meals I eat on repeat", several different plates shown one after another): leave foods empty and list each meal in mealIdeas, in the reel's order. Use shape 3 only when the meals stand on their own; when in doubt between 2 and 3, a reel that walks through one day (breakfast, then lunch, then dinner) is shape 2.
+- A meal reel is one of three shapes. (1) One meal or recipe: list it in foods, mealIdeas empty; section is "" on every food unless the recipe is made of separate parts (see Recipe parts). (2) A full day of eating ("what I eat in a day", "full day of eating", a day's meals that add up to one day's total): still ONE meal in foods, with section set on each food, mealIdeas empty. (3) Meal ideas: the reel presents two or more separate, independent meals to choose from or rotate through, not one day's intake ("my food rotation", "5 high protein dinners", "meals I eat on repeat", several different plates shown one after another): leave foods empty and list each meal in mealIdeas, in the reel's order. Use shape 3 only when the meals stand on their own; when in doubt between 2 and 3, a reel that walks through one day (breakfast, then lunch, then dinner) is shape 2.
 - Meal ideas: for each meal give title (the dish in 2 to 5 plain words, for example "Steak & veggies", "Wild salmon tacos"), emoji (one food emoji that fits that meal) and its foods with name, lookup, amount, unit and grams as described for a meal below. When the reel states or shows an amount, use it and set estimated to false. When the reel shows the plate but not the portion, estimate a typical single-serving portion from what is visible, always give grams for it, and set estimated to true. The title of the result is then a name for the whole set ("Healthy food rotation").
-- Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "".
+- Meal: ONE meal made of foods. For each food give: name (plain, as the reel calls it); amount and unit exactly as the reel gives them (g, oz, ml, cup, tbsp, tsp, piece, slice, scoop or serving; write fractions as decimals, so half a cup is 0.5 cup); grams (the weight of that whole amount when the reel states it or it converts reliably, otherwise null); and lookup (the food as a nutrition database lists it: 1 to 4 plain lower-case words, no brand, no flavour, no amount, for example "chicken breast", "white rice", "egg white", "whey protein"). Keep in lookup only what changes the numbers: the fat level ("nonfat greek yogurt", "whole milk"); for ground meat the nearest of 70, 75, 80, 85, 90, 93, 95 or 97 percent lean ("ground beef 95% lean"); and "dry" for cereals and grains weighed uncooked ("cream of rice dry"). Use "whey protein" for any whey powder. Do not give calories or macros: they are looked up afterwards. When the reel shows a full day of eating, set section on each food to the part of the day it belongs to (Breakfast, Lunch, Snack, Dinner, or the reel's own labels such as "Meal 1"); otherwise section is "" (except for Recipe parts). sectionKind is "day" when the sections are parts of a day.
+- Recipe parts: when ONE recipe is made of separate components that are prepared apart (for example the chicken, the potatoes and a creamy sauce of a meal prep), set section on each food to the component it belongs to, in 1 to 3 plain words ("Chicken", "Potatoes", "Creamy sauce"), and set sectionKind to "recipe". A recipe made in one go has section "" on every food and sectionKind "".
+- State and modifier words: when the reel says a food is raw or uncooked, or weighs it before cooking, keep "raw" in its name and in lookup ("chicken breast raw", "potatoes raw"); when it says cooked or grilled, keep "cooked". Keep "sugar free", "light", "reduced fat", "fat free", "low fat", "zero sugar" and "unsweetened" in the name and in lookup whenever the reel says them ("barbecue sauce sugar free", "cream cheese light"). Never drop these words: they change the numbers.
+- Servings (shape 1 only): servings is the number of servings the WHOLE recipe makes, and the amounts in foods stay the amounts for the whole batch, never divided. When the reel, the on-screen text or the caption says it ("makes 5 servings", "serves 4", "5 meal preps"), use that number and set servingsSource to "stated". When it is clearly a batch but no number is given, estimate it from the number of containers or plates shown and set servingsSource to "estimated". For a single plated meal, a full day of eating and meal ideas, servings is 1 and servingsSource is "".
+- creatorPerServing (shape 1 only): the calories and the grams of protein per serving that the reel, the on-screen text or the caption states ("580 CALS | 55G PROTEIN"). Give only what is stated and null for the rest; never work them out yourself.
 - Never invent foods or exercises that are not in the reel.
 - complete: false when part of the workout or day is clearly referenced but you could not read it (for example "full plan in the video" with nothing legible). missing: one short plain sentence saying what is missing, or "".
 - For a meal leave muscles and exercises empty; for a workout leave foods and mealIdeas empty.`;
@@ -344,14 +361,19 @@ async function savedFoods(admin: SupabaseClient, term: string): Promise<Food[]> 
 }
 
 /** The meal builder's own search for one term (stored per term once complete, so the same term keeps giving the same list). */
-async function findFood(admin: SupabaseClient, term: string): Promise<Food | null> {
+async function findFood(admin: SupabaseClient, term: string, needs: LookupNeeds, strict = false): Promise<Food | null> {
   try {
     const { remoteMealFoods } = await import("./meal-food-search.server");
-    const search = () => remoteMealFoods(admin, term, false, new AbortController().signal, undefined, LOOKUP_TIMEOUT_MS);
-    let found = await search();
-    // A half-answered search is not stored and could rank differently next time, so it gets one more try.
-    if (found.incomplete && !found.limited) found = await search();
-    return pickLookupFood(term, found.foods) ?? pickLookupFood(term, await savedFoods(admin, term));
+    // A food that must be raw, cooked or "sugar free" is never given the other version: no entry means no match, and the estimate takes over.
+    for (const query of lookupQueries(term, needs)) {
+      const search = () => remoteMealFoods(admin, query, false, new AbortController().signal, undefined, LOOKUP_TIMEOUT_MS);
+      let found = await search();
+      // A half-answered search is not stored and could rank differently next time, so it gets one more try.
+      if (found.incomplete && !found.limited) found = await search();
+      const hit = pickLookupFood(query, found.foods, needs, strict) ?? pickLookupFood(query, await savedFoods(admin, query), needs, strict);
+      if (hit) return hit;
+    }
+    return null;
   } catch (e) {
     console.warn("[instagram-import] food lookup failed", e instanceof Error ? e.message : "");
     return null;
@@ -402,7 +424,7 @@ async function estimateFoods(foods: ImportFood[]): Promise<ImportFood[]> {
 /** Gives every food its calories and macros: from the food database by weight where it matches, otherwise a marked estimate. Whatever numbers the model volunteered are dropped first. */
 async function lookupNutrition(admin: SupabaseClient, result: ImportResult): Promise<ImportResult> {
   if (result.kind !== "meal") return result;
-  if (!isMealIdeas(result)) return { ...result, foods: await nutritionFor(admin, result.foods) };
+  if (!isMealIdeas(result)) return { ...result, foods: await recheckAgainstCreator(admin, result, await nutritionFor(admin, result.foods)) };
   // Every idea's foods go through the same lookup together; the amount marks stay, and a number the database could not give is marked apart.
   const done = await nutritionFor(admin, result.mealIdeas.flatMap((i) => i.foods).map(({ estimated: _amount, estimatedNumbers: _numbers, ...f }): ImportFood => f));
   let at = 0;
@@ -418,21 +440,55 @@ async function lookupNutrition(admin: SupabaseClient, result: ImportResult): Pro
   return { ...result, mealIdeas };
 }
 
+/** The words that decide the entry are read from the reel's name and the lookup term together. */
+const needsOf = (f: ImportFood) => lookupNeeds(f.name, f.lookup);
+// The database-style name first; the reel's own name is the second try.
+const firstTerm = (f: ImportFood) => (f.lookup || f.name).toLowerCase();
+const secondTerm = (f: ImportFood) => f.name.toLowerCase();
+
+/**
+ * When the creator states calories per serving and ours are more than a
+ * quarter away, the three biggest foods are looked up once more, taking only
+ * an entry that is plainly that food in the stated state. Our numbers stay
+ * our own either way: the creator's are never copied in.
+ */
+async function recheckAgainstCreator(admin: SupabaseClient, result: ImportResult, foods: ImportFood[]): Promise<ImportFood[]> {
+  const stated = result.creatorPerServing?.calories;
+  const servings = importServings(result);
+  if (isFullDay(result) || !farFromCreator(foods, servings, stated)) return foods;
+  const out = [...foods];
+  let changed = 0;
+  for (const i of largestContributors(foods)) {
+    const f = foods[i];
+    if (!f) continue;
+    const needs = needsOf(f);
+    const match = (await findFood(admin, firstTerm(f), needs, true)) ?? (secondTerm(f) !== firstTerm(f) ? await findFood(admin, secondTerm(f), needs, true) : null);
+    const again = match && withLookupNutrition({ ...f, nutrition: { calories: null, protein: null, carbs: null, fat: null } }, match);
+    if (again && again.nutrition.calories !== f.nutrition.calories) {
+      out[i] = again;
+      changed++;
+    }
+  }
+  const per = (list: ImportFood[]) => Math.round((importTotals(list).calories ?? 0) / servings);
+  console.log(`[instagram-import] creator states ${stated} cal per serving, ours ${per(foods)}: rechecked the biggest foods, ${changed} changed, now ${per(out)}`);
+  return out;
+}
+
 async function nutritionFor(admin: SupabaseClient, list: ImportFood[]): Promise<ImportFood[]> {
   const result = { foods: list };
   const blank = { calories: null, protein: null, carbs: null, fat: null };
   const matches = new Map<string, Food | null>();
-  const find = async (terms: string[]) => {
-    const fresh = [...new Set(terms)].filter((t) => t && !matches.has(t));
+  const keyOf = (term: string, needs: LookupNeeds) => `${term}|${needs.state ?? ""}|${needs.modifiers.join(",")}`;
+  const find = async (asks: { term: string; needs: LookupNeeds }[]) => {
+    const fresh = [...new Map(asks.filter((a) => a.term && !matches.has(keyOf(a.term, a.needs))).map((a) => [keyOf(a.term, a.needs), a])).values()];
     for (let i = 0; i < fresh.length; i += LOOKUPS_AT_ONCE) {
-      await Promise.all(fresh.slice(i, i + LOOKUPS_AT_ONCE).map(async (term) => matches.set(term, await findFood(admin, term))));
+      await Promise.all(fresh.slice(i, i + LOOKUPS_AT_ONCE).map(async (a) => matches.set(keyOf(a.term, a.needs), await findFood(admin, a.term, a.needs))));
     }
   };
-  // The database-style name first; the reel's own name is the second try.
-  const first = (f: ImportFood) => (f.lookup || f.name).toLowerCase();
-  const second = (f: ImportFood) => f.name.toLowerCase();
-  await find(result.foods.map(first));
-  await find(result.foods.filter((f) => !matches.get(first(f))).map(second));
+  const first = (f: ImportFood) => keyOf(firstTerm(f), needsOf(f));
+  const second = (f: ImportFood) => keyOf(secondTerm(f), needsOf(f));
+  await find(result.foods.map((f) => ({ term: firstTerm(f), needs: needsOf(f) })));
+  await find(result.foods.filter((f) => !matches.get(first(f))).map((f) => ({ term: secondTerm(f), needs: needsOf(f) })));
   const looked = result.foods.map((f) => {
     const bare: ImportFood = { ...f, nutrition: blank };
     const match = matches.get(first(f)) ?? matches.get(second(f));
@@ -563,7 +619,7 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
   const raw = await askModel([
     {
       type: "text",
-      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, and set complete to true unless something is still clearly missing.`,
+      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), sectionKind: partial.recipeParts ? "recipe" : isFullDay(partial) ? "day" : "", servings: importServings(partial), servingsSource: partial.servings ? partial.servingsSource ?? "estimated" : "", creatorPerServing: { calories: partial.creatorPerServing?.calories ?? null, protein: partial.creatorPerServing?.protein ?? null }, mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, keep servings, servingsSource, creatorPerServing and sectionKind unless the screenshots state them, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
@@ -638,10 +694,11 @@ async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
 }
 
 /** One normal meal per meal idea, in the reel's order (a one-meal reel is one meal with no idea number). Meals saved before are left alone. */
-async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
+async function saveMeal(ctx: Ctx, v: ImportView, servings: number): Promise<SaveImportResult> {
   const { mealAccess } = await import("./meals.server");
   const { admin, under18 } = await mealAccess(ctx);
-  const plan = mealsToSave(v.result);
+  // A batch recipe is saved for the chosen number of servings; everything else is saved whole.
+  const plan = mealsToSave(scaleImportResult(v.result, servings));
   const savedBefore = async () => {
     const { data } = await admin.from("meals").select("id, source_idea").eq("user_id", ctx.userId).eq("source_url", v.sourceUrl);
     return new Map((data ?? []).map((m) => [(m.source_idea as number | null) ?? null, m.id as string]));
@@ -692,11 +749,11 @@ async function saveMeal(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
 }
 
 /** Creates a normal workout or meal owned by the member, credited to "@creator" with the reel link. Saving the same reel twice returns the first copy. */
-export async function saveImportServer(ctx: Ctx, shortcode: string): Promise<SaveImportResult> {
+export async function saveImportServer(ctx: Ctx, shortcode: string, servings = 1): Promise<SaveImportResult> {
   const v = await loadImport(shortcode, ctx.userId);
   if (!v) return { status: "missing" };
   if (v.result.kind === "workout") return saveWorkout(ctx, v);
-  if (v.result.kind === "meal") return saveMeal(ctx, v);
+  if (v.result.kind === "meal") return saveMeal(ctx, v, servings);
   return { status: "unclear" };
 }
 

@@ -1,9 +1,13 @@
 import { Fragment } from "react";
-import { Play } from "lucide-react";
+import { Minus, Play, Plus } from "lucide-react";
 import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import {
+  clampServings,
   collageExercises,
   creatorCredit,
+  creatorNumbers,
+  importServings,
+  servingsLine,
   hasSections,
   hasEstimatedAmounts,
   ideaChips,
@@ -79,6 +83,30 @@ export function ImportStats({ result }: { result: ImportResult }) {
   if (!showImportNutrition(result)) return null;
   const t = importTotals(result.foods);
   return <div className="imp-stats is-4"><div><b>{fmt(t.calories)}</b><span>Cal</span></div><div><b>{fmt(t.protein, " g")}</b><span>Protein</span></div><div><b>{fmt(t.carbs, " g")}</b><span>Carbs</span></div><div><b>{fmt(t.fat, " g")}</b><span>Fat</span></div></div>;
+}
+
+/** Batch recipes only: how many servings the recipe makes, and a stepper for how many of them to save (1 up to all of them). */
+export function ImportServings({ result, chosen, onChange }: { result: ImportResult; chosen: number; onChange: (n: number) => void }) {
+  const max = importServings(result);
+  if (max <= 1) return null;
+  const count = clampServings(chosen, max);
+  return (
+    <section className="imp-servings">
+      <div className="min-w-0 flex-1"><strong>Servings</strong><small>{servingsLine(result)}</small></div>
+      <div className="imp-stepper" role="group" aria-label="Servings to save">
+        <button type="button" aria-label="One serving less" disabled={count <= 1} onClick={() => onChange(clampServings(count - 1, max))}><Minus size={18} strokeWidth={2.5} /></button>
+        <b aria-live="polite">{count}</b>
+        <button type="button" aria-label="One serving more" disabled={count >= max} onClick={() => onChange(clampServings(count + 1, max))}><Plus size={18} strokeWidth={2.5} /></button>
+      </div>
+    </section>
+  );
+}
+
+/** "Creator says 580 cal · 55 g protein per serving": only what the reel stated, under the stat tiles. Never shown under 18 (the numbers are stripped before they get here). */
+export function ImportCreatorLine({ result }: { result: ImportResult }) {
+  const numbers = creatorNumbers(result);
+  if (!numbers) return null;
+  return <p className="imp-creator"><span className="imp-ig" aria-hidden /><span>Creator says <b>{numbers}</b> per serving</span></p>;
 }
 
 /** The numbered exercise rows. Not tappable. */

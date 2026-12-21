@@ -108,9 +108,13 @@ export type ImportIdea = {
  * and the numbers come from the food database. Version 3: exercises match
  * the library by equipment and movement. Version 4: a workout split into
  * days keeps them apart. Version 5: a reel of several separate meals
- * comes back as meal ideas. Older cached results are refreshed on their next read.
+ * comes back as meal ideas. Version 6: a batch recipe carries how many
+ * servings it makes, the creator's own numbers and its parts, and lookups
+ * respect raw, cooked and "sugar free" style words. Older cached results are
+ * refreshed on their next read.
  */
-export const IMPORT_RESULT_VERSION = 5;
+export const IMPORT_RESULT_VERSION = 6;
+export type ServingsSource = "stated" | "estimated";
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
   version?: number;
@@ -129,6 +133,14 @@ export type ImportResult = {
   foods: ImportFood[];
   /** Only for a reel that presents two or more separate meals; each one saves as its own meal. */
   mealIdeas?: ImportIdea[];
+  /** Only for one meal that is a batch: how many servings the WHOLE recipe makes (2 or more). The foods stay whole-batch amounts. */
+  servings?: number;
+  /** "stated" when the reel or caption gives the number, "estimated" when it was counted from the containers shown. */
+  servingsSource?: ServingsSource;
+  /** What the creator says one serving has, when the reel or caption states it. Never used for our own numbers. */
+  creatorPerServing?: { calories?: number; protein?: number };
+  /** True when the sections are the parts of one recipe ("Chicken", "Potatoes"), not the meals of a day. */
+  recipeParts?: true;
 };
 
 /** Missing versions and older results need the current import logic, not a cache hit. */
@@ -147,6 +159,7 @@ export type ImportView = {
 
 export const FOOD_UNITS = ["g", "oz", "ml", "cup", "tbsp", "tsp", "piece", "slice", "scoop", "serving"] as const;
 const MAX_ITEMS = 30;
+const MAX_SERVINGS = 50;
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const num = (v: unknown): number | null => {
@@ -200,6 +213,14 @@ export function shapeImportResult(raw: unknown): ImportResult {
   const muscles = list(rec(r["workout"])["muscles"] ?? r["muscles"]).map((m) => text(m, 20)).filter(Boolean).slice(0, 4);
   const title = text(r["title"], 60) || (kind === "workout" ? "Imported workout" : kind === "meal" ? "Imported meal" : "");
   const days = kind === "workout" ? splitDays(title, tagged, focusOf) : null;
+  // Servings, the creator's numbers and recipe parts belong to one meal only: a full day and meal ideas stay as they are.
+  const meal = rec(r["meal"]);
+  const parts = (r["sectionKind"] ?? meal["sectionKind"]) === "recipe" && single.some((f) => f.section);
+  const oneMeal = kind === "meal" && !mealIdeas && (parts || new Set(single.flatMap((f) => f.section ?? [])).size < 2);
+  const servings = oneMeal ? Math.round(num(r["servings"] ?? meal["servings"]) ?? 0) : 0;
+  const says = rec(r["creatorPerServing"] ?? meal["creatorPerServing"]);
+  const stated = (v: unknown) => { const n = num(v); return n && n > 0 ? Math.round(n) : null; };
+  const creator = oneMeal ? { calories: stated(says["calories"]), protein: stated(says["protein"]) } : { calories: null, protein: null };
   return {
     kind,
     title,
@@ -210,6 +231,9 @@ export function shapeImportResult(raw: unknown): ImportResult {
     ...(days ? { days } : {}),
     foods: kind === "meal" ? single : [],
     ...(kind === "meal" && mealIdeas ? { mealIdeas } : {}),
+    ...(servings >= 2 && servings <= MAX_SERVINGS ? { servings, servingsSource: (r["servingsSource"] ?? meal["servingsSource"]) === "stated" ? "stated" as const : "estimated" as const } : {}),
+    ...(creator.calories || creator.protein ? { creatorPerServing: { ...(creator.calories ? { calories: creator.calories } : {}), ...(creator.protein ? { protein: creator.protein } : {}) } } : {}),
+    ...(oneMeal && parts ? { recipeParts: true as const } : {}),
   };
 }
 
@@ -231,6 +255,61 @@ function shapeFood(f: unknown): ImportFood | null {
     ...(lookup ? { lookup } : {}),
     nutrition: { calories: num(x["calories"]), protein: num(x["protein"]), carbs: num(x["carbs"]), fat: num(x["fat"]) },
   };
+}
+
+/* ── Servings of a batch recipe ────────────────────────────────────── */
+
+/** How many servings the whole recipe makes; 1 for a single plated meal, a full day and meal ideas. */
+export function importServings(result: Pick<ImportResult, "kind" | "servings" | "mealIdeas">): number {
+  const n = result.kind === "meal" && !isMealIdeas(result) ? Math.round(result.servings ?? 1) : 1;
+  return n >= 2 ? n : 1;
+}
+
+/** The stepper's range: 1 up to what the recipe makes. Anything else becomes the nearest end, and 1 when there is no number. */
+export function clampServings(chosen: unknown, servings: number): number {
+  const n = Math.round(Number(chosen));
+  return Number.isFinite(n) ? Math.min(Math.max(n, 1), Math.max(1, servings)) : 1;
+}
+
+/** "Recipe makes 5", or "Recipe makes about 5" when the number was counted from the video. */
+export function servingsLine(result: Pick<ImportResult, "kind" | "servings" | "servingsSource" | "mealIdeas">): string {
+  return `Recipe makes ${result.servingsSource === "estimated" ? "about " : ""}${importServings(result)}`;
+}
+
+/** "580 cal · 55 g protein": only the parts the creator stated; null when neither was. */
+export function creatorNumbers(result: Pick<ImportResult, "creatorPerServing">): string | null {
+  const c = result.creatorPerServing;
+  const parts = [c?.calories ? `${c.calories.toLocaleString("en-US")} cal` : null, c?.protein ? `${c.protein.toLocaleString("en-US")} g protein` : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** An amount for part of the batch: grams and ml as whole numbers, everything else to the nearest ¼ (never under ¼). A spoon amount under ½ tbsp is given in teaspoons. */
+export function scaleAmount(amount: number, unit: string, ratio: number): { amount: number; unit: string } {
+  const v = amount * ratio;
+  const quarter = (n: number) => Math.max(0.25, Math.round(n * 4) / 4);
+  if (unit === "g" || unit === "ml") return { amount: Math.max(1, Math.round(v)), unit };
+  if (unit === "oz") return { amount: Math.max(0.1, round1(v)), unit };
+  if (unit === "tbsp" && v < 0.5) return { amount: quarter(v * 3), unit: "tsp" };
+  return { amount: quarter(v), unit };
+}
+
+/** One food of a batch for `chosen` of its `servings`: amount, weight and numbers all scale; the whole batch comes back untouched. */
+export function scaleImportFood(f: ImportFood, chosen: number, servings: number): ImportFood {
+  const ratio = clampServings(chosen, servings) / Math.max(1, servings);
+  if (ratio === 1) return f;
+  const scaled = scaleAmount(f.amount, f.unit, ratio);
+  return {
+    ...f,
+    ...scaled,
+    grams: scaled.unit === "g" ? scaled.amount : f.grams ? round1(f.grams * ratio) : null,
+    nutrition: Object.fromEntries(KEYS.map((k) => [k, f.nutrition[k] == null ? null : round1((f.nutrition[k] ?? 0) * ratio)])) as Nutrition,
+  };
+}
+
+/** What the review shows and what saving stores for the chosen count. A single meal, a full day and meal ideas come back as they are. */
+export function scaleImportResult(result: ImportResult, chosen: number): ImportResult {
+  const servings = importServings(result);
+  return servings > 1 ? { ...result, foods: result.foods.map((f) => scaleImportFood(f, chosen, servings)) } : result;
 }
 
 /* ── Meal ideas ────────────────────────────────────────────────────── */
@@ -655,6 +734,10 @@ export function foodSections<F extends { section?: string | undefined }>(foods: 
 export const hasSections = (groups: readonly { section: string | null }[]) => groups.some((g) => g.section !== null);
 
 export const importFoodSections = (foods: readonly ImportFood[]) => foodSections(foods, (f) => f.nutrition.calories);
+/** A full day of eating: two or more labelled parts of a day. The parts of one recipe are not a day. */
+export function isFullDay(result: Pick<ImportResult, "kind" | "foods" | "recipeParts" | "mealIdeas">): boolean {
+  return result.kind === "meal" && !isMealIdeas(result) && !result.recipeParts && importFoodSections(result.foods).filter((g) => g.section !== null).length >= 2;
+}
 /** Sections of a saved meal; calories are per 100 g there, so they scale by weight. */
 export const mealFoodSections = (foods: readonly MealFood[]) =>
   foodSections(foods, (f) => (f.nutrition?.calories != null && f.grams > 0 ? (f.nutrition.calories * f.grams) / 100 : null));
@@ -696,8 +779,88 @@ export function importFoodGrams(f: Pick<ImportFood, "amount" | "unit" | "grams">
 }
 
 /** The food database entry to take numbers from: the first generic (unbranded) result with calories that really is this food. The list arrives ranked the way the meal builder shows it. */
-export function pickLookupFood(query: string, foods: readonly Food[]): Food | null {
-  return foods.find((f) => !f.yours && !f.name.includes(" · ") && f.nutrition?.calories != null && foodRelevance(f.name, query).match) ?? null;
+export function pickLookupFood(query: string, foods: readonly Food[], needs: LookupNeeds = NO_NEEDS, strict = false): Food | null {
+  const usable = foods.filter((f) => {
+    if (f.yours || f.name.includes(" · ") || f.nutrition?.calories == null) return false;
+    const rel = foodRelevance(f.name, query);
+    return rel.match && (!strict || rel.score < 20) && meetsLookupNeeds(f.name, needs) !== "no";
+  });
+  // An entry that says the state outright comes before one that says nothing; the stricter pass takes only the first kind.
+  return usable.find((f) => meetsLookupNeeds(f.name, needs) === "yes") ?? (strict && needs.state ? null : usable[0] ?? null);
+}
+
+/** What the reel's wording demands of the food database entry: raw or cooked, and words like "sugar free" that change the numbers. */
+export type LookupNeeds = { state: "raw" | "cooked" | null; modifiers: string[] };
+const NO_NEEDS: LookupNeeds = { state: null, modifiers: [] };
+
+const RAW_WORDS = /\b(?:raw|uncooked)\b/;
+const COOKED_WORDS = /\b(?:cooked|grilled|roasted|baked|fried|boiled|steamed|broiled|braised|poached|stewed|seared|sauteed|rotisserie)\b/;
+/** Each modifier: how a reel words it, and how a food database entry may word the same thing. */
+const MODIFIERS: { key: string; asked: RegExp; entry: RegExp }[] = [
+  { key: "sugar free", asked: /\b(?:sugar[- ]?free|zero[- ]sugar|no[- ]sugar|0 sugar)\b/, entry: /\b(?:sugar[- ]?free|zero[- ]sugar|no sugar|without (?:added )?sugar|low[- ]calorie|reduced[- ]calorie|diet|dietetic)\b/ },
+  { key: "unsweetened", asked: /\b(?:unsweetened|no added sugar)\b/, entry: /\b(?:unsweetened|not sweetened|without (?:added )?sugar|no (?:added )?sugar|no sugar added)\b/ },
+  { key: "fat free", asked: /\b(?:fat[- ]free|non[- ]?fat|0% fat|skim)\b/, entry: /\b(?:fat[- ]free|non[- ]?fat|skim|without fat)\b|\b0%/ },
+  { key: "low fat", asked: /\blow[- ]?fat\b/, entry: /\b(?:low[- ]?fat|reduced[- ]?fat|light|lite|part[- ]skim)\b|\b[12]%/ },
+  { key: "reduced fat", asked: /\b(?:reduced|lower|less)[- ]fat\b/, entry: /\b(?:reduced[- ]?fat|low[- ]?fat|light|lite|part[- ]skim)\b|\b[12]%/ },
+  // "Light brown sugar", "light olive oil" and "light tuna" are names, not a lighter version.
+  { key: "light", asked: /\b(?:light|lite)\b(?! (?:brown|olive|soy|corn|tuna|meat|rum|muscovado|tasting|red|kidney))/, entry: /\b(?:light|lite|reduced[- ]?(?:fat|calorie)|low[- ]?(?:fat|calorie)|diet)\b/ },
+];
+const plainWords = (texts: readonly (string | null | undefined)[]) => texts.map((t) => (t ?? "").toLowerCase().replace(/é/g, "e")).join(" | ");
+
+/** Read from the food's own name and its lookup term. "Raw" wins over a cooking word in the same name ("raw chicken for the grilled bowls"). */
+export function lookupNeeds(...texts: (string | null | undefined)[]): LookupNeeds {
+  const s = plainWords(texts);
+  return { state: RAW_WORDS.test(s) ? "raw" : COOKED_WORDS.test(s) ? "cooked" : null, modifiers: MODIFIERS.filter((m) => m.asked.test(s)).map((m) => m.key) };
+}
+
+/** Whether a food database entry is raw, cooked or says neither. */
+function entryState(name: string): "raw" | "cooked" | null {
+  const d = name.toLowerCase().replace(/\bfrom raw\b/g, "");
+  if (/\b(?:cooked|roasted|baked|fried|grilled|broiled|boiled|steamed|braised|stewed|poached|toasted|microwaved|sauteed|rotisserie|heated|dry heat)\b/.test(d)) return "cooked";
+  return /\b(?:raw|uncooked|dry|unprepared)\b/.test(d) ? "raw" : null;
+}
+
+/**
+ * "no": the entry is the wrong food (cooked when raw was asked, or the
+ * regular version when "sugar free" was asked). "yes": it says what was
+ * asked. "maybe": the state was asked and the entry does not say either way.
+ */
+export function meetsLookupNeeds(entryName: string, needs: LookupNeeds): "yes" | "maybe" | "no" {
+  const name = entryName.toLowerCase();
+  if (needs.modifiers.some((key) => !MODIFIERS.find((m) => m.key === key)?.entry.test(name))) return "no";
+  if (!needs.state) return "yes";
+  const state = entryState(name);
+  return state === needs.state ? "yes" : state ? "no" : "maybe";
+}
+
+/**
+ * The searches to try for one food, in order. Without needs it is the term
+ * alone, as before. With needs, the term without its state and modifier words
+ * is tried too (the entry may word them differently), and "raw" is asked for
+ * outright when the plain search shows no raw entry.
+ */
+export function lookupQueries(term: string, needs: LookupNeeds): string[] {
+  const t = term.toLowerCase().trim();
+  if (!needs.state && !needs.modifiers.length) return t ? [t] : [];
+  let bare = ` ${t.replace(/é/g, "e")} `.replace(RAW_WORDS, " ").replace(COOKED_WORDS, " ");
+  if (needs.state === "raw") bare = bare.replace(/\bdry\b/, " ");
+  for (const m of MODIFIERS) if (needs.modifiers.includes(m.key)) bare = bare.replace(m.asked, " ");
+  bare = bare.replace(/\s+/g, " ").trim();
+  // With a state, the plain food is searched first: that list is ranked the way the meal builder shows it, and the entry in the right state is picked from it.
+  const list = needs.state === "raw" ? [bare, bare ? `${bare} raw` : ""] : needs.state ? [bare, t] : [t, bare];
+  return [...new Set(list.filter(Boolean))];
+}
+
+/** True when our calories for one serving are more than a quarter away from what the creator states. */
+export function farFromCreator(foods: readonly Pick<ImportFood, "nutrition">[], servings: number, creatorCalories: number | null | undefined): boolean {
+  const ours = importTotals(foods).calories;
+  if (!creatorCalories || ours == null) return false;
+  return Math.abs(ours / Math.max(1, servings) - creatorCalories) / creatorCalories > 0.25;
+}
+
+/** Where the foods with the most calories sit in the list, biggest first. */
+export function largestContributors(foods: readonly Pick<ImportFood, "nutrition">[], count = 3): number[] {
+  return foods.map((f, i) => ({ i, cal: f.nutrition.calories ?? 0 })).filter((x) => x.cal > 0).sort((a, b) => b.cal - a.cal || a.i - b.i).slice(0, count).map((x) => x.i);
 }
 
 /** A food with its numbers computed from a food database entry and its weight. Without a weight there is nothing to compute, so the food stays as it is. */
@@ -726,7 +889,8 @@ export function importForViewer(result: ImportResult, under18: boolean): ImportR
   if (!under18) return result;
   const none = { calories: null, protein: null, carbs: null, fat: null };
   if (isMealIdeas(result)) return mapIdeaFoods(result, (f) => ({ ...f, nutrition: none }));
-  return { ...result, foods: result.foods.map((f) => ({ ...f, nutrition: { calories: null, protein: null, carbs: null, fat: null } })) };
+  const { creatorPerServing: _creator, ...rest } = result;
+  return { ...rest, foods: result.foods.map((f) => ({ ...f, nutrition: { calories: null, protein: null, carbs: null, fat: null } })) };
 }
 /** Stat tiles and section calories show only when there is at least one number (never for under 18). */
 export function showImportNutrition(result: ImportResult): boolean {
@@ -740,7 +904,7 @@ export function importSummaryLine(result: ImportResult): string {
   if (result.kind === "workout") return `${count(result.exercises.length, "exercise")} · ${count(importSetCount(result.exercises), "set")}`;
   if (isMealIdeas(result)) return count(result.mealIdeas.length, "meal idea");
   const t = importTotals(result.foods);
-  const fullDay = importFoodSections(result.foods).filter((g) => g.section !== null).length >= 2;
+  const fullDay = isFullDay(result);
   return [
     fullDay ? "Full day" : count(result.foods.length, "food"),
     t.calories != null ? `${t.calories.toLocaleString("en-US")} cal` : null,
@@ -796,10 +960,10 @@ export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: 
 }
 
 /** Wording around saving; `saved` is how many workouts (one per day) or meals (one per meal idea) the reel saves as. */
-export function savedFromInstagram(kind: "workout" | "meal", saved = 1) {
+export function savedFromInstagram(kind: "workout" | "meal", saved = 1, servings = 1) {
   const workouts = saved;
   if (kind === "meal" && saved > 1) return { toast: `${saved} meals saved from Instagram`, tab: "meals" as const, button: `Save ${saved} meals`, note: `Saved to Meals on your profile as ${saved} meals.` };
-  if (kind === "meal") return { toast: "Meal saved from Instagram", tab: "meals" as const, button: "Save meal", note: "Saved to Meals on your profile, where you can edit it." };
+  if (kind === "meal") return { toast: "Meal saved from Instagram", tab: "meals" as const, button: servings > 1 ? `Save meal · ${servings} servings` : "Save meal", note: "Saved to Meals on your profile, where you can edit it." };
   if (workouts > 1) return { toast: `${workouts} workouts saved from Instagram`, tab: "workouts" as const, button: `Save ${workouts} workouts`, note: `Saved to Workouts on your profile as ${workouts} workouts.` };
   return { toast: "Workout saved from Instagram", tab: "workouts" as const, button: "Save workout", note: "Saved to Workouts on your profile, where you can edit it." };
 }
