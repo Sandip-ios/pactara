@@ -19,7 +19,7 @@ import "./import.css";
 const ERRORS: Record<string, { title: string; body: string }> = {
   invalid_link: { title: "That isn't a reel link", body: "Copy the link from an Instagram reel or post and try again." },
   not_configured: { title: "Importing isn't ready yet", body: "We couldn't reach Instagram right now. Try again in a little while." },
-  not_found: { title: "We couldn't open that reel", body: "It may be private or deleted. Check the link and try again." },
+  not_found: { title: "Instagram won't share this reel", body: "This happens when a reel is age-restricted, private or deleted. Try a different reel." },
   unclear: { title: "No workout or meal found", body: "We watched the reel but couldn't find exercises or foods in it. Try a different reel." },
   limited: IMPORT_LIMITED,
   failed: { title: "Something went wrong", body: "We couldn't finish reading the reel. Try again." },
