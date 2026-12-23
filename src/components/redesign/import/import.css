@@ -45,7 +45,6 @@
 .imp-credit{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:#44403C;min-height:24px}
 .imp-ig{width:10px;height:10px;border-radius:999px;background:linear-gradient(45deg,#F58529,#DD2A7B 50%,#8134AF 75%,#515BD4);flex-shrink:0}
 .imp-credit a{font-weight:700;color:var(--new-ink);text-decoration:underline;text-underline-offset:2px}
-.imp-collage{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:96px;height:96px;border-radius:16px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,.6)}
 .imp-stats{display:grid;gap:8px;margin-top:12px}
 .imp-stats.is-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .imp-stats.is-3{grid-template-columns:repeat(3,minmax(0,1fr))}

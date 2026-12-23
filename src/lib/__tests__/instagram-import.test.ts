@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
-  collageExercises, dayLabel, dayTitle, importDayLine, importKicker, isMultiDay, mapImportExercises, retitleDays, savedFromInstagram, workoutsToSave,
+  dayLabel, dayTitle, importDayLine, importKicker, isMultiDay, mapImportExercises, retitleDays, savedFromInstagram, workoutsToSave,
   hasEstimatedAmounts, ideaChips, ideaEmoji, ideaFoodsLine, isMealIdeas, mealsToSave, needsHelpCopy,
   IMPORT_RESULT_VERSION, importFoodAmount, type LibraryExercise, importFoodGrams, pickLookupFood, sectionEmoji, withLookupNutrition, type ImportFood,
 } from "../instagram-import";
@@ -169,10 +169,6 @@ describe("a workout reel split into days", () => {
     expect(foundSoFar(r, 2)).toBe("Found 5 exercises so far");
     expect(savedFromInstagram("workout", 2)).toEqual({ toast: "2 workouts saved from Instagram", tab: "workouts", button: "Save 2 workouts", note: "Saved to Workouts on your profile as 2 workouts." });
     expect(savedFromInstagram("meal").toast).toBe("Meal saved from Instagram");
-  });
-
-  it("fills the collage with the first exercises across the days", () => {
-    expect(collageExercises(r).map((e) => e.name)).toEqual(["Hack Squat", "Romanian Deadlift", "Leg Extension", "Seated Leg Curl"]);
   });
 
   it("matches every day against the library and keeps the flat list in step", () => {

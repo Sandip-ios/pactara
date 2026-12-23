@@ -459,19 +459,6 @@ export function dayLabel(day: Pick<ImportDay, "dayNumber" | "focus">): string {
   return `Day ${day.dayNumber}${day.focus ? ` · ${day.focus}` : ""}`;
 }
 
-/** Up to four exercises for the hero collage: the first of each day, then the second of each, and so on. */
-export function collageExercises(result: ImportResult): ImportExercise[] {
-  if (!isMultiDay(result)) return result.exercises.slice(0, 4);
-  const out: ImportExercise[] = [];
-  for (let i = 0; out.length < 4 && result.days.some((d) => d.exercises.length > i); i++) {
-    for (const d of result.days) {
-      const e = d.exercises[i];
-      if (e && out.length < 4) out.push(e);
-    }
-  }
-  return out;
-}
-
 /** What saving creates: one workout per day in day order, or the single workout of a one-day reel (no day number). */
 export function workoutsToSave(result: ImportResult): { day: number | null; name: string; exercises: ImportExercise[] }[] {
   if (result.kind !== "workout") return [];

@@ -3,7 +3,6 @@ import { Minus, Play, Plus } from "lucide-react";
 import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import {
   clampServings,
-  collageExercises,
   creatorCredit,
   creatorNumbers,
   importServings,
@@ -46,7 +45,7 @@ export function ReelThumb({ path, width, height, radius, play = false, className
 
 const fmt = (n: number | null, unit = "") => (n == null ? "–" : `${n.toLocaleString("en-US")}${unit}`);
 
-/** Hero card: kicker, title, credit and the reel thumbnail (meal) or a 2x2 exercise collage (workout). */
+/** Hero card: kicker, title, credit and the reel's own cover for every kind of import. */
 export function ImportHero({ view }: { view: ImportView }) {
   const { result } = view;
   const workout = result.kind === "workout";
@@ -62,13 +61,7 @@ export function ImportHero({ view }: { view: ImportView }) {
           <span>{credit ? `${credit} · ` : ""}<a href={view.sourceUrl} target="_blank" rel="noopener noreferrer">View reel</a></span>
         </p>
       </div>
-      {workout ? (
-        <div className="imp-collage" aria-hidden>
-          {collageExercises(result).map((e, i) => <ExerciseThumb key={i} name={e.name} primary={e.primary} image={e.image} size={47} radius={0} loading="eager" />)}
-        </div>
-      ) : (
-        <ReelThumb path={view.thumbnailUrl} width={62} height={96} radius={12} />
-      )}
+      <ReelThumb path={view.thumbnailUrl} width={62} height={96} radius={12} />
     </section>
   );
 }
