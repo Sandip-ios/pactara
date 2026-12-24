@@ -22,12 +22,12 @@
 .imp-stage.is-opening .imp-frame.is-out{transition:opacity .35s linear .45s}
 .imp-stage.is-error .imp-frame.is-out{transition:opacity .3s linear}
 .imp-cloud{position:absolute;border-radius:999px}
-.imp-cloud.is-a{left:-56px;top:-48px;width:210px;height:210px;background:radial-gradient(closest-side,#7C3AED,rgba(124,58,237,0));animation:imp-cloud-a 8s ease-in-out infinite alternate}
-.imp-cloud.is-b{right:-58px;top:calc(50% - 85px);width:170px;height:170px;background:radial-gradient(closest-side,#DB2777,rgba(219,39,119,0));animation:imp-cloud-b 7s ease-in-out -3s infinite alternate}
-.imp-cloud.is-c{left:-36px;bottom:-30px;width:150px;height:150px;opacity:.6;background:radial-gradient(closest-side,#F97316,rgba(249,115,22,0));animation:imp-cloud-c 9s ease-in-out -5s infinite alternate}
-@keyframes imp-cloud-a{to{transform:translate(42px,50px)}}
-@keyframes imp-cloud-b{to{transform:translate(-46px,-36px)}}
-@keyframes imp-cloud-c{to{transform:translate(38px,-44px)}}
+.imp-cloud.is-a{left:-140px;top:-90px;width:360px;height:360px;background:radial-gradient(closest-side,rgba(124,58,237,.98) 0%,rgba(124,58,237,.92) 28%,rgba(124,58,237,.74) 44%,rgba(124,58,237,.47) 58%,rgba(124,58,237,.24) 72%,rgba(124,58,237,.07) 89%,rgba(124,58,237,0) 100%);animation:imp-cloud-a 8s ease-in-out infinite alternate}
+.imp-cloud.is-b{left:55px;top:calc(50% - 70px);width:320px;height:320px;background:radial-gradient(closest-side,rgba(219,39,119,.9) 0%,rgba(219,39,119,.8) 31%,rgba(219,39,119,.53) 50%,rgba(219,39,119,.28) 66%,rgba(219,39,119,.1) 81%,rgba(219,39,119,0) 100%);animation:imp-cloud-b 7s ease-in-out -3s infinite alternate}
+.imp-cloud.is-c{left:-100px;bottom:-130px;width:300px;height:300px;opacity:.6;background:radial-gradient(closest-side,rgba(249,115,22,.87) 0%,rgba(249,115,22,.72) 33%,rgba(249,115,22,.43) 53%,rgba(249,115,22,.2) 70%,rgba(249,115,22,.06) 87%,rgba(249,115,22,0) 100%);animation:imp-cloud-c 9s ease-in-out -5s infinite alternate}
+@keyframes imp-cloud-a{to{transform:translate(72px,52px)}}
+@keyframes imp-cloud-b{to{transform:translate(-75px,-65px)}}
+@keyframes imp-cloud-c{to{transform:translate(80px,-45px)}}
 .imp-frame-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,7,18,.1) 45%,rgba(11,7,18,.6))}
 .imp-frame-ui{position:absolute;inset:0;transition:opacity .25s linear}
 .imp-frame.is-out .imp-frame-ui{opacity:0}
