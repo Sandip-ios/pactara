@@ -62,6 +62,8 @@ const BUCKET = "instagram-imports";
 const TABLE = "instagram_imports";
 const MODEL = "google/gemini-3.8-flash";
 const ACTOR = "apify~instagram-reel-scraper";
+/** Measured faster than the 256 MB default, and the same price: platform usage is not billed to us. */
+const ACTOR_MEMORY_MB = 4096;
 
 type Scrape = { caption: string; transcript: string; videoUrl: string | null; seconds: number | null };
 type Row = { shortcode: string; source_url: string; creator_username: string | null; thumbnail_url: string | null; scrape: Scrape | null; result: ImportResult | null; updated_at?: string | null };
@@ -90,7 +92,7 @@ const view = (row: Row, result: ImportResult): ImportView => ({ ...preview(row),
 async function scrapeReel(url: string): Promise<{ scrape: Scrape; creator: string | null; image: string | null }> {
   const token = process.env["APIFY_API_TOKEN"];
   if (!token) throw new ImportError("not_configured");
-  const res = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items`, {
+  const res = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?memory=${ACTOR_MEMORY_MB}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ username: [url], resultsLimit: 1, includeTranscript: true }),

@@ -222,6 +222,15 @@ describe("Instagram import in two steps", () => {
     expect(rows).toEqual([]);
   });
 
+  it("asks Apify for the transcript and 4096 MB of memory", async () => {
+    await openReel(url, caller);
+    const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).includes("api.apify.com"));
+    if (!call) throw new Error("no Apify request was made");
+    const [target, init] = call;
+    expect(String(target)).toContain("memory=4096");
+    expect(JSON.parse(String(init?.body))).toEqual({ username: [url], resultsLimit: 1, includeTranscript: true });
+  });
+
   it("never fetches or counts without the Apify key", async () => {
     vi.stubEnv("APIFY_API_TOKEN", "");
     await expect(openReel(url, caller)).rejects.toMatchObject({ code: "not_configured" });
