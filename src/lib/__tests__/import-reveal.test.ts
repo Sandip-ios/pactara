@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importForViewer, shapeImportResult, type ImportExercise, type ImportResult } from "../instagram-import";
 import {
-  WAITING, countUpProgress, coverShape, foodsInDisplayOrder, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
+  WAITING, countUpProgress, coverShape, foodRowEmoji, foodsInDisplayOrder, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
 } from "../import-reveal";
 
 const exercise = (name: string, sets = 3, reps = "10"): ImportExercise => ({ name, sets, reps, exerciseId: null, image: null, primary: [] });
@@ -124,6 +124,75 @@ describe("results: meals", () => {
     expect(rotation.numbers).toEqual([{ value: 2, label: "meals" }]);
     expect(rotation.rows.every((row) => row.type === "meal" && row.value === null && row.under === null)).toBe(true);
     expect(JSON.stringify([single, fullDay, rotation])).not.toMatch(/\bcal\b|g protein/i);
+  });
+});
+
+describe("food row emojis on dark results only", () => {
+  it.each([
+    ["Garlic Powder", "🧄"],
+    ["Onion Powder", "🧅"],
+    ["Light Butter", "🧈"],
+    ["Butternut squash", "🍽️"],
+    ["Buttermilk", "🥛"],
+    ["Coconut milk", "🥥"],
+    ["Black Pepper", "🍽️"],
+    ["Red pepper flakes", "🌶️"],
+    ["Smoked Paprika", "🌶️"],
+    ["Chicken broth", "🍲"],
+    ["Tomato sauce", "🥫"],
+    ["Orange juice", "🍊"],
+    ["Italian Herbs", "🌿"],
+    ["Cream cheese", "🧀"],
+    ["1% Milk", "🥛"],
+    ["Uncooked Potatoes", "🥔"],
+    ["Rice Powder", "🥣"],
+    ["Oat milk", "🥛"],
+    ["Fat Free Cottage Cheese", "🧀"],
+    ["Grated Parmigiano Reggiano", "🧀"],
+    ["Sugar Free BBQ Sauce", "🥫"],
+    ["Raw Chicken Breast", "🍗"],
+    ["Ground beef", "🥩"],
+    ["Goldfish crackers", "🍘"],
+    ["Steamed rice", "🍚"],
+    ["Graham crackers", "🍘"],
+    ["Hamburger bun", "🍞"],
+  ])("gives %s %s", (name, emoji) => {
+    expect(foodRowEmoji(name)).toBe(emoji);
+  });
+
+  it.each([
+    ["Eggplants", "🍆"],
+    ["Rice cakes", "🍘"],
+    ["Eggs", "🥚"],
+    ["Mixed vegetables", "🥗"],
+    ["Blueberries", "🫐"],
+    ["Chilies", "🌶️"],
+    ["Almond milk", "🥛"],
+    ["Ice cream", "🍨"],
+    ["Cream of rice", "🥣"],
+    ["Green beans", "🥬"],
+    ["Pineapple", "🍍"],
+    ["Plain water", "💧"],
+    ["Taco seasoning", "🧂"],
+  ])("handles plurals and specific-before-general matching for %s", (name, emoji) => {
+    expect(foodRowEmoji(name)).toBe(emoji);
+  });
+
+  it.each(["Mystery stew", "Dragon fruit", "Dates", "Raisins"])("keeps the plate for unknown or unassigned food %s", (name) => {
+    expect(foodRowEmoji(name)).toBe("🍽️");
+  });
+
+  it("uses the new icons on food rows", () => {
+    const r = importReveal(meal([
+      food("Chicken breast", 200, "g", n(330)),
+      food("White rice", 1, "cup", n(205)),
+      food("Avocado", 0.5, "piece", n(120)),
+    ]));
+    expect(r.rows.map((row) => row.type === "food" && [row.name, row.emoji])).toEqual([
+      ["White rice", "🍚"],
+      ["Chicken breast", "🍗"],
+      ["Avocado", "🥑"],
+    ]);
   });
 });
 

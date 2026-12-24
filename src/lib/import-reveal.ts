@@ -8,7 +8,6 @@
 import { IMPORT_LIMITED } from "./import-rate-limit";
 import {
   ideaChips,
-  ideaEmoji,
   importFoodAmount,
   importFoodSections,
   importServings,
@@ -162,6 +161,80 @@ export function foodsInDisplayOrder<T extends DisplayFood>(foods: readonly T[]):
     }).map(({ food }) => food);
 }
 
+/** A food-row icon matched on whole words, in specific-to-general order. */
+export function foodRowEmoji(name: string): string {
+  const text = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const has = (pattern: string) => new RegExp(`(?:^| )(?:${pattern})(?:$| )`).test(text);
+
+  if (has("eggplants?|aubergines?")) return "🍆";
+  if (has("peanut butters?|almond butters?|nut butters?|peanuts?")) return "🥜";
+  // Almond milk is more specific than almond.
+  if (!has("almond milks?") && has("almonds?|cashews?|walnuts?|pecans?|pistachios?|nuts?")) return "🌰";
+  if (has("rice cakes?|crackers?")) return "🍘";
+  if (has("tortillas?|wraps?")) return "🫓";
+  if (has("pancakes?|waffles?")) return "🥞";
+  if (has("bagels?")) return "🥯";
+  if (has("coconuts?")) return "🥥";
+  if (!has("cream cheeses?|ice creams?|cream of rice") && has("(?:almond|oat|soy) milks?|milks?|creams?|kefirs?|buttermilks?")) return "🥛";
+  if (has("ice creams?")) return "🍨";
+  if (has("cheddar|mozzarella|parmesan|parmigiano|feta|ricotta|cottage cheeses?|cream cheeses?|cheeses?")) return "🧀";
+  if (has("butters?|ghee|margarines?")) return "🧈";
+  if (has("yogurts?|yoghurts?|skyrs?|oats?|oatmeals?|granolas?|cereals?|cream of rice|rice powders?")) return "🥣";
+  if (has("protein powders?|whey|casein|protein shakes?")) return "🥤";
+  if (has("sauces?|ketchups?|salsas?|passatas?|canned tomato(?:es)?")) return "🥫";
+  if (has("broths?|stocks?")) return "🍲";
+  if (has("honeys?|maple syrups?|syrups?|agaves?")) return "🍯";
+  if (has("eggs?|egg whites?")) return "🥚";
+  if (has("chickens?|turkeys?")) return "🍗";
+  if (has("shrimps?|prawns?")) return "🍤";
+  if (has("salmons?|tunas?|cods?|tilapias?|basas?|fish(?:es)?")) return "🐟";
+  if (has("bacons?")) return "🥓";
+  if (has("beef|steaks?|mince|pork|lamb|ham|sausages?")) return "🥩";
+  // Green beans are the vegetable exception to other beans.
+  if (has("green beans?")) return "🥬";
+  if (has("tofus?|beans?|chickpeas?|lentils?|edamame")) return "🫘";
+  if (has("sweet potato(?:es)?|yams?")) return "🍠";
+  if (has("potato(?:es)?")) return "🥔";
+  if (has("pastas?|spaghetti|noodles?|macaroni")) return "🍝";
+  if (has("rice|quinoa|couscous")) return "🍚";
+  if (has("breads?|toasts?|buns?|sourdough")) return "🍞";
+  if (has("flours?")) return "🌾";
+  if (has("avocados?|guacamole")) return "🥑";
+  if (has("broccoli|cauliflower")) return "🥦";
+  if (has("carrots?")) return "🥕";
+  if (has("corns?")) return "🌽";
+  if (has("cucumbers?|zucchinis?|courgettes?|pickles?")) return "🥒";
+  if (has("tomato(?:es)?")) return "🍅";
+  if (has("onions?|shallots?")) return "🧅";
+  if (has("garlics?")) return "🧄";
+  if (has("mushrooms?")) return "🍄";
+  // Red pepper flakes are chilli, not bell pepper.
+  if (has("red pepper flakes?|chili(?:s|es)?|chilli(?:s|es)?|jalapenos?|cayenne|paprika")) return "🌶️";
+  if (has("(?:bell|red|green|yellow|orange|sweet) peppers?")) return "🫑";
+  if (has("spinach|kale|lettuces?|cabbages?|asparagus|slaw|greens")) return "🥬";
+  if (has("mixed vegetables?|veggies?|salads?")) return "🥗";
+  if (has("olives?")) return "🫒";
+  if (has("blueberr(?:y|ies)")) return "🫐";
+  if (has("strawberr(?:y|ies)|raspberr(?:y|ies)|berr(?:y|ies)")) return "🍓";
+  if (has("bananas?")) return "🍌";
+  if (has("apples?")) return "🍎";
+  if (has("lemons?|limes?")) return "🍋";
+  if (has("oranges?")) return "🍊";
+  if (has("mango(?:es|s)?")) return "🥭";
+  if (has("pineapples?")) return "🍍";
+  if (has("grapes?")) return "🍇";
+  if (has("peaches?")) return "🍑";
+  if (has("watermelons?")) return "🍉";
+  if (has("kiwis?")) return "🥝";
+  if (has("chocolates?|cocoa|cacao")) return "🍫";
+  if (has("coffees?|espressos?")) return "☕";
+  if (has("teas?")) return "🍵";
+  if (text === "water" || text === "plain water") return "💧";
+  if (has("salt") || /(?:^| )seasonings?$/.test(text)) return "🧂";
+  if (has("parsley|basil|cilantro|oregano|thyme|rosemary|herbs?|dill|mint")) return "🌿";
+  return "🍽️";
+}
+
 /** Everything the results show for one import. A batch recipe is shown as one serving. */
 export function importReveal(whole: ImportResult): Reveal {
   const title = whole.title;
@@ -227,7 +300,7 @@ export function importReveal(whole: ImportResult): Reveal {
     ...mealNumbers(result, batch ? "cal per serving" : "cal", result.foods.length),
     unit: "food",
     // Sort the original amounts: serving rounding can turn a main food's tbsp into tsp.
-    rows: scaleImportResult({ ...whole, foods: foodsInDisplayOrder(whole.foods) }, 1).foods.map((f) => ({ type: "food", emoji: ideaEmoji(f.name), name: f.name, value: importFoodAmount(f) })),
+    rows: scaleImportResult({ ...whole, foods: foodsInDisplayOrder(whole.foods) }, 1).foods.map((f) => ({ type: "food", emoji: foodRowEmoji(f.name), name: f.name, value: importFoodAmount(f) })),
   };
 }
 
