@@ -200,7 +200,7 @@ export function foodRowEmoji(name: string): string {
   if (has("breads?|toasts?|buns?|sourdough")) return "🍞";
   if (has("flours?")) return "🌾";
   if (has("avocados?|guacamole")) return "🥑";
-  if (has("broccoli|cauliflower")) return "🥦";
+  if (has("broccolis?|cauliflowers?")) return "🥦";
   if (has("carrots?")) return "🥕";
   if (has("corns?")) return "🌽";
   if (has("cucumbers?|zucchinis?|courgettes?|pickles?")) return "🥒";
@@ -209,9 +209,9 @@ export function foodRowEmoji(name: string): string {
   if (has("garlics?")) return "🧄";
   if (has("mushrooms?")) return "🍄";
   // Red pepper flakes are chilli, not bell pepper.
-  if (has("red pepper flakes?|chili(?:s|es)?|chilli(?:s|es)?|jalapenos?|cayenne|paprika")) return "🌶️";
+  if (has("red pepper flakes?|chili(?:s|es)?|chilli(?:s|es)?|jalapenos?|cayennes?|paprikas?")) return "🌶️";
   if (has("(?:bell|red|green|yellow|orange|sweet) peppers?")) return "🫑";
-  if (has("spinach|kale|lettuces?|cabbages?|asparagus|slaw|greens")) return "🥬";
+  if (has("spinach(?:es)?|kales?|lettuces?|cabbages?|asparagus(?:es)?|slaws?|greens")) return "🥬";
   if (has("mixed vegetables?|veggies?|salads?")) return "🥗";
   if (has("olives?")) return "🫒";
   if (has("blueberr(?:y|ies)")) return "🫐";
@@ -223,7 +223,7 @@ export function foodRowEmoji(name: string): string {
   if (has("mango(?:es|s)?")) return "🥭";
   if (has("pineapples?")) return "🍍";
   if (has("grapes?")) return "🍇";
-  if (has("peaches?")) return "🍑";
+  if (has("peach(?:es)?")) return "🍑";
   if (has("watermelons?")) return "🍉";
   if (has("kiwis?")) return "🥝";
   if (has("chocolates?|cocoa|cacao")) return "🍫";
