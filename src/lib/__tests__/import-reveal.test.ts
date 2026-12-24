@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importForViewer, shapeImportResult, type ImportExercise, type ImportResult } from "../instagram-import";
 import {
-  WAITING, countUpProgress, coverShape, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
+  WAITING, countUpProgress, coverShape, foodsInDisplayOrder, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
 } from "../import-reveal";
 
 const exercise = (name: string, sets = 3, reps = "10"): ImportExercise => ({ name, sets, reps, exerciseId: null, image: null, primary: [] });
@@ -50,7 +50,7 @@ describe("results: meals", () => {
     const r = importReveal(bowl());
     expect(r.numbers).toEqual([{ value: 655, label: "cal" }]);
     expect(r.macros).toEqual([{ value: 68, label: "Protein" }, { value: 51, label: "Carbs" }, { value: 18, label: "Fat" }]);
-    expect(r.rows.map((row) => row.type === "food" && [row.name, row.value])).toEqual([["Chicken breast", "200 g"], ["White rice", "1 cup"], ["Avocado", "½ piece"]]);
+    expect(r.rows.map((row) => row.type === "food" && [row.name, row.value])).toEqual([["White rice", "1 cup"], ["Chicken breast", "200 g"], ["Avocado", "½ piece"]]);
     expect(revealSummary(r)).toBe("Chicken rice bowl. 655 cal, 68 g protein, 51 g carbs, 18 g fat.");
   });
 
@@ -116,7 +116,7 @@ describe("results: meals", () => {
     const single = importReveal(importForViewer(bowl(), true));
     expect(single.numbers).toEqual([{ value: 3, label: "foods" }]);
     expect(single.macros).toEqual([]);
-    expect(single.rows.map((row) => row.type === "food" && row.value)).toEqual(["200 g", "1 cup", "½ piece"]);
+    expect(single.rows.map((row) => row.type === "food" && row.value)).toEqual(["1 cup", "200 g", "½ piece"]);
     const fullDay = importReveal(importForViewer(day(), true));
     expect(fullDay.numbers).toEqual([{ value: 4, label: "foods" }]);
     expect(fullDay.rows.every((row) => row.type === "meal" && row.value === null)).toBe(true);
@@ -124,6 +124,83 @@ describe("results: meals", () => {
     expect(rotation.numbers).toEqual([{ value: 2, label: "meals" }]);
     expect(rotation.rows.every((row) => row.type === "meal" && row.value === null && row.under === null)).toBe(true);
     expect(JSON.stringify([single, fullDay, rotation])).not.toMatch(/\bcal\b|g protein/i);
+  });
+});
+
+describe("food display order on dark results only", () => {
+  const names = (foods: Parameters<typeof foodsInDisplayOrder>[0]) => foodsInDisplayOrder(foods).map((f) => f.name);
+  // 24-food regression fixture with seasoning interspersed through the recipe.
+  const honeyBBQ = () => meal([
+    food("Raw Chicken Breast", 1200, "g", n(1200)),
+    food("Garlic powder", 2, "tsp"), food("Smoked paprika", 2, "tsp"),
+    food("Cumin", 1, "tsp"), food("Salt", 1, "pinch"), food("Black pepper", 1, "tsp"),
+    food("Uncooked Potatoes", 1000, "g", n(700)), food("Onion powder", 1, "tsp"),
+    food("1% Milk", 500, "ml", n(200)), food("Fat Free Cottage Cheese", 400, "g", n(300)),
+    food("Italian herbs", 1, "tsp"), food("Sugar Free BBQ Sauce", 1, "cup", n(50)),
+    food("Honey", 4, "tbsp", n(200)), food("Parsley", 10, "g"),
+    food("Chili flakes", 1, "tsp"), food("Olive oil", 2, "tbsp"),
+    food("Baking powder", 1, "tsp"), food("Baking soda", 1, "tsp"),
+    food("Vanilla extract", 1, "tbsp"), food("Plain water", 500, "ml"),
+    food("Fresh basil", 5, "g"), food("Cayenne", 2, "g"),
+    food("Paprika", 2, "g"), food("Fresh thyme", 5, "g"),
+  ], { title: "Honey BBQ Chicken Potatoes", recipeParts: true, servings: 5 });
+
+  it("puts the six biggest main foods first and every seasoning after every main food", () => {
+    const recipe = honeyBBQ();
+    expect(recipe.foods).toHaveLength(24);
+    const r = importReveal(recipe);
+    expect(r.rows.map((row) => row.type === "food" && row.name)).toEqual([
+      "Raw Chicken Breast", "Uncooked Potatoes", "1% Milk", "Fat Free Cottage Cheese", "Sugar Free BBQ Sauce", "Honey", "Olive oil",
+      "Garlic powder", "Smoked paprika", "Cumin", "Salt", "Black pepper", "Onion powder", "Italian herbs", "Parsley", "Chili flakes", "Baking powder", "Baking soda", "Vanilla extract", "Plain water", "Fresh basil", "Cayenne", "Paprika", "Fresh thyme",
+    ]);
+    expect(revealFit(r, 444)).toEqual({ shown: 6, more: "+ 18 more foods" });
+    expect(r.numbers).toEqual([{ value: 530, label: "cal per serving" }]);
+  });
+
+  it.each(["rice powder", "protein powder", "whey powder", "bell pepper", "red pepper", "peppers", "salted peanuts", "salted butter", "fresh garlic", "watermelon"])("keeps %s as a main food", (name) => {
+    expect(names([food("Salt", 999, "g"), food(name, 50, "g"), food("Chicken", 100, "g")])).toEqual(["Chicken", name, "Salt"]);
+  });
+
+  it.each(["garlic powder", "onion powder", "smoked paprika", "cumin", "Italian herbs", "fresh parsley", "chili flakes", "red pepper flakes", "spice blend", "salt", "pepper", "baking powder", "baking soda", "almond extract", "plain water"])("keeps %s in recipe order among seasonings", (name) => {
+    expect(names([food(name, 999, "g"), food("Chicken", 100, "g"), food("Salt", 1, "pinch")])).toEqual(["Chicken", name, "Salt"]);
+  });
+
+  it.each(["tsp", "teaspoons", "pinch", "pinches"])("treats anything measured in %s as seasoning", (unit) => {
+    expect(names([food("Honey", 10, unit), food("Chicken", 1, "g")])).toEqual(["Chicken", "Honey"]);
+  });
+
+  it("compares approximate amounts across supported units", () => {
+    expect(names([
+      food("Scoop", 1, "scoop"), food("Spoon", 1, "tbsp"), food("Ounce", 1, "oz"),
+      food("Milk", 500, "ml"), food("Pound", 1, "lb"), food("Kilogram", 1, "kg"),
+      food("Cups", 2, "cups"), food("Piece", 1, "piece"), food("Grams", 50, "g"),
+    ])).toEqual(["Kilogram", "Milk", "Cups", "Pound", "Piece", "Grams", "Scoop", "Ounce", "Spoon"]);
+  });
+
+  it("keeps ties and unknowns stable, with unknown amounts after known ones", () => {
+    expect(names([
+      food("Unknown unit", 20, "serving"), food("First tie", 100, "g"),
+      food("Missing amount", NaN, "g"), food("Second tie", 100, "ml"),
+      food("Zero", 0, "g"), food("Negative", -1, "g"), food("Infinite", Infinity, "g"),
+    ])).toEqual(["First tie", "Second tie", "Unknown unit", "Missing amount", "Zero", "Negative", "Infinite"]);
+  });
+
+  it("has the same order without nutrition and does not mutate its input", () => {
+    const recipe = honeyBBQ();
+    const before = structuredClone(recipe);
+    recipe.foods.forEach(Object.freeze);
+    Object.freeze(recipe.foods);
+    expect(importReveal(importForViewer(recipe, true)).rows).toEqual(importReveal(recipe).rows);
+    expect(foodsInDisplayOrder(recipe.foods)).not.toBe(recipe.foods);
+    expect(recipe).toEqual(before);
+  });
+
+  it("does not reorder a full day or the food descriptions within its meals", () => {
+    const r = importReveal(meal([
+      food("Salt", 1, "tsp", n(null), "Breakfast"), food("Oats", 200, "g", n(null), "Breakfast"),
+      food("Pepper", 1, "tsp", n(null), "Lunch"), food("Chicken", 400, "g", n(null), "Lunch"),
+    ]));
+    expect(r.rows).toMatchObject([{ type: "meal", name: "Breakfast", detail: "Salt, Oats" }, { type: "meal", name: "Lunch", detail: "Pepper, Chicken" }]);
   });
 });
 

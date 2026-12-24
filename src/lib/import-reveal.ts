@@ -19,6 +19,7 @@ import {
   isMultiDay,
   scaleImportResult,
   type ImportExercise,
+  type ImportFood,
   type ImportResult,
 } from "./instagram-import";
 
@@ -116,6 +117,48 @@ function mealNumbers(result: ImportResult, calorieLabel: string, foods: number):
   return { numbers: [{ value: t.calories, label: calorieLabel }], macros };
 }
 
+type DisplayFood = Pick<ImportFood, "name" | "amount" | "unit">;
+
+function isSeasoning(food: DisplayFood): boolean {
+  const unit = food.unit.trim().toLowerCase().replace(/\.$/, "");
+  if (/^(tsp|teaspoons?|pinches|pinch)$/.test(unit)) return true;
+  const name = food.name.toLowerCase().replace(/[-_]/g, " ");
+  // These are foods, not seasoning powder or ground pepper.
+  if (/\b(?:rice powder|(?:protein|whey) powder|bell pepper|red pepper(?! flakes\b)|peppers|salted peanuts|salted butter)\b/.test(name)) return false;
+  return /\b(?:garlic powder|onion powder|paprika|cumin|coriander|turmeric|cinnamon|nutmeg|cloves|allspice|cardamom|ginger powder|ground ginger|cayenne|chili powder|chilli powder|chili flakes|chilli flakes|red pepper flakes|italian herbs|italian seasoning|herbs|spices|spice blends?|seasoning|parsley|basil|oregano|thyme|rosemary|sage|dill|cilantro|mint|bay leaves|salt|pepper|baking powder|baking soda|extracts?)\b/.test(name)
+    || /^(?:plain |filtered |tap |cold |warm |hot |boiling )?water$/.test(name.trim());
+}
+
+/** Rough weights are only a display sort key, never nutrition or saved amounts. */
+function displayWeight(food: DisplayFood): number | null {
+  if (!Number.isFinite(food.amount) || food.amount <= 0) return null;
+  const unit = food.unit.trim().toLowerCase().replace(/\.$/, "");
+  const factors: Record<string, number> = {
+    g: 1, gram: 1, grams: 1, ml: 1, milliliter: 1, milliliters: 1,
+    oz: 28.35, ounce: 28.35, ounces: 28.35,
+    lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6,
+    kg: 1000, kilogram: 1000, kilograms: 1000,
+    cup: 240, cups: 240, tbsp: 15, tablespoon: 15, tablespoons: 15,
+    scoop: 30, scoops: 30, piece: 100, pieces: 100, each: 100,
+  };
+  const factor = factors[unit];
+  return factor === undefined ? null : food.amount * factor;
+}
+
+/** Main foods by approximate amount, then seasonings in recipe order. Input stays untouched. */
+export function foodsInDisplayOrder<T extends DisplayFood>(foods: readonly T[]): T[] {
+  return foods.map((food, index) => ({ food, index, seasoning: isSeasoning(food), weight: displayWeight(food) }))
+    .sort((a, b) => {
+      if (a.seasoning !== b.seasoning) return a.seasoning ? 1 : -1;
+      if (a.seasoning) return a.index - b.index;
+      if (a.weight === null || b.weight === null) {
+        if (a.weight !== b.weight) return a.weight === null ? 1 : -1;
+        return a.index - b.index;
+      }
+      return b.weight - a.weight || a.index - b.index;
+    }).map(({ food }) => food);
+}
+
 /** Everything the results show for one import. A batch recipe is shown as one serving. */
 export function importReveal(whole: ImportResult): Reveal {
   const title = whole.title;
@@ -180,7 +223,8 @@ export function importReveal(whole: ImportResult): Reveal {
     title,
     ...mealNumbers(result, batch ? "cal per serving" : "cal", result.foods.length),
     unit: "food",
-    rows: result.foods.map((f) => ({ type: "food", emoji: ideaEmoji(f.name), name: f.name, value: importFoodAmount(f) })),
+    // Sort the original amounts: serving rounding can turn a main food's tbsp into tsp.
+    rows: scaleImportResult({ ...whole, foods: foodsInDisplayOrder(whole.foods) }, 1).foods.map((f) => ({ type: "food", emoji: ideaEmoji(f.name), name: f.name, value: importFoodAmount(f) })),
   };
 }
 
