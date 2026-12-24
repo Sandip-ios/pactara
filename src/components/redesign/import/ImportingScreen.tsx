@@ -155,20 +155,20 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
   const src = reelThumbSrc(reel?.thumbnailUrl ?? view?.thumbnailUrl);
   const [cover, setCover] = useState<Cover | null>(null);
   const [coverAt, setCoverAt] = useState<number | null>(null);
-  const [importAt, setImportAt] = useState<number | null>(null);
+  // The import starts when this screen opens; "Try again" starts it over.
+  const [startedAt, setStartedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [revealAt, setRevealAt] = useState<number | null>(null);
   const settle = () => setCoverAt((at) => at ?? Date.now());
 
   // A reel with no cover has still arrived once step one answers.
   useEffect(() => { if (reel && !src) settle(); }, [reel, src]);
-  useEffect(() => { if (reel && imported.isFetching) setImportAt((at) => at ?? Date.now()); }, [reel, imported.isFetching]);
   useEffect(() => {
-    const wait = nextWaitingChange({ coverAt, importAt, now: Date.now() });
+    const wait = nextWaitingChange({ startedAt, coverAt, now: Date.now() });
     if (wait === null) return;
     const t = window.setTimeout(() => setNow(Date.now()), Math.max(0, wait) + 20);
     return () => window.clearTimeout(t);
-  }, [coverAt, importAt, now]);
+  }, [startedAt, coverAt, now]);
   // Results never show before the real result is back, and a cached reel still gets its cover and beam first.
   useEffect(() => {
     if (!usable || revealAt !== null) return;
@@ -206,7 +206,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
     if (action === "close") return onClose();
     if (action === "paste") return (onPasteAnother ?? onClose)();
     setRevealAt(null);
-    setImportAt(null);
+    setStartedAt(Date.now());
     if (!reel) setCoverAt(null);
     void qc.resetQueries({ queryKey: [reel ? "reel-import" : "reel-open", code] });
   };
@@ -245,7 +245,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
           <button type="button" className="imp-dark-x" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><X size={20} /></button>
           {credit && <span className="imp-by">{credit}</span>}
         </div>
-        {phase !== "error" && <WaitingText step={waitingStep({ coverAt, importAt, now })} hidden={phase !== "waiting"} />}
+        {phase !== "error" && <WaitingText step={waitingStep({ startedAt, coverAt, now })} hidden={phase !== "waiting"} />}
         {phase === "reveal" && reveal && (
           <div className="imp-reveal">
             <p className="sr-only" role="status">{revealSummary(reveal)}</p>

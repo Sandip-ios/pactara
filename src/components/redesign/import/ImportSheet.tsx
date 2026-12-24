@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Instagram, Link as LinkIcon } from "lucide-react";
@@ -8,6 +8,7 @@ import { newToast } from "../new-toast";
 import { ReelThumb } from "./ImportCards";
 import { creatorCredit, findInstagramLink, parseInstagramUrl, shortReelUrl, type ReelLink } from "@/lib/instagram-import";
 import { previewInstagramReel } from "@/lib/instagram-import.functions";
+import { onImportSheetRequest, takeImportSheetRequest } from "@/lib/import-sheet-request";
 import "./import.css";
 
 export const reelPreviewKey = (shortcode: string) => ["reel-preview", shortcode] as const;
@@ -17,9 +18,8 @@ const canReadClipboard = () => typeof navigator !== "undefined" && !!navigator.c
 /**
  * Create › Import from Instagram: the copied reel (when the clipboard may be read) or a pasted link.
  * `skipShortcode` is a reel that just failed: it is not offered again from the clipboard.
- * `onStart` replaces the default of closing the sheet and opening /import-reel.
  */
-export function ImportSheet({ open, onOpenChange, skipShortcode, onStart }: { open: boolean; onOpenChange: (open: boolean) => void; skipShortcode?: string | undefined; onStart?: (link: ReelLink) => void }) {
+export function ImportSheet({ open, onOpenChange, skipShortcode }: { open: boolean; onOpenChange: (open: boolean) => void; skipShortcode?: string | undefined }) {
   const navigate = useNavigate();
   const previewFn = useServerFn(previewInstagramReel);
   const [clip, setClip] = useState<ReelLink | null>(null);
@@ -65,7 +65,6 @@ export function ImportSheet({ open, onOpenChange, skipShortcode, onStart }: { op
   };
   const start = (link: ReelLink | null) => {
     if (!link) return;
-    if (onStart) return onStart(link);
     onOpenChange(false);
     void navigate({ to: "/import-reel", search: { url: link.url } });
   };
@@ -108,4 +107,28 @@ export function ImportSheet({ open, onOpenChange, skipShortcode, onStart }: { op
       <p className="imp-hint">On Instagram, tap Share, then Copy link.</p>
     </NewSheet>
   );
+}
+
+/**
+ * Opens the sheet for "Try a different reel" on whichever signed-in page the
+ * member lands on after leaving the scanning screen. Lives in the signed-in
+ * layout, so it is there whether or not that page shows the tab bar.
+ */
+export function ImportSheetOnRequest() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [open, setOpen] = useState(false);
+  const [skip, setSkip] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const check = () => {
+      // Still on the scanning screen: wait until the page under it is back.
+      if (pathname === "/import-reel") return;
+      const request = takeImportSheetRequest();
+      if (!request) return;
+      setSkip(request.skipShortcode ?? undefined);
+      setOpen(true);
+    };
+    check();
+    return onImportSheetRequest(check);
+  }, [pathname]);
+  return <ImportSheet open={open} onOpenChange={setOpen} skipShortcode={skip} />;
 }

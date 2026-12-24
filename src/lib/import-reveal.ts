@@ -32,26 +32,33 @@ export const WAITING = {
 } as const;
 export type WaitingStep = keyof typeof WAITING;
 
-/** How long "Got the reel" stays, and when "Still watching" takes over (counted from the start of the reading step). */
+/** How long "Got the reel" stays, and when "Still watching" takes over (counted from when the import started, which is when the screen opened). */
 export const GOT_REEL_MS = 2000;
 export const STILL_WATCHING_MS = 20_000;
 /** A reel that is already cached still shows its cover and beam this long before the results. */
 export const MIN_COVER_MS = 1500;
 
-/** Which waiting text shows: `coverAt` is when the cover arrived, `importAt` when the reading step started (both null until then). */
-export function waitingStep(at: { coverAt: number | null; importAt: number | null; now: number }): WaitingStep {
+export type WaitingClock = { startedAt: number; coverAt: number | null; now: number };
+
+/**
+ * Which waiting text shows: `startedAt` is when the import started (the screen
+ * opened), `coverAt` when the cover arrived (null until then). A cover that is
+ * late keeps "Getting the reel" however long it takes, and still gets its
+ * "Got the reel" moment.
+ */
+export function waitingStep(at: WaitingClock): WaitingStep {
   if (at.coverAt === null) return "getting";
   if (at.now - at.coverAt < GOT_REEL_MS) return "got";
-  if (at.importAt !== null && at.now - at.importAt >= STILL_WATCHING_MS) return "still";
+  if (at.now - at.startedAt >= STILL_WATCHING_MS) return "still";
   return "watching";
 }
 
 /** When the waiting text changes next, in ms from `now`; null when it will not change again. */
-export function nextWaitingChange(at: { coverAt: number | null; importAt: number | null; now: number }): number | null {
+export function nextWaitingChange(at: WaitingClock): number | null {
   const step = waitingStep(at);
   if (step === "getting" || step === "still") return null;
   if (step === "got") return (at.coverAt ?? at.now) + GOT_REEL_MS - at.now;
-  return at.importAt === null ? null : at.importAt + STILL_WATCHING_MS - at.now;
+  return at.startedAt + STILL_WATCHING_MS - at.now;
 }
 
 /**

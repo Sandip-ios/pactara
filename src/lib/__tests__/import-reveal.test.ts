@@ -168,22 +168,35 @@ describe("results: long lists", () => {
 
 describe("waiting text and cover", () => {
   it("goes from getting the reel to got it, watching and still watching", () => {
-    expect(waitingStep({ coverAt: null, importAt: null, now: 30_000 })).toBe("getting");
-    expect(waitingStep({ coverAt: 1000, importAt: 900, now: 2500 })).toBe("got");
-    expect(waitingStep({ coverAt: 1000, importAt: 900, now: 3000 })).toBe("watching");
-    expect(waitingStep({ coverAt: 1000, importAt: 900, now: 20_899 })).toBe("watching");
-    expect(waitingStep({ coverAt: 1000, importAt: 900, now: 20_900 })).toBe("still");
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 500 })).toBe("getting");
+    expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 2500 })).toBe("got");
+    expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 3000 })).toBe("watching");
+    expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 19_999 })).toBe("watching");
+    expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 20_000 })).toBe("still");
     expect(WAITING.getting).toEqual({ heading: "Getting the reel", line: "This can take up to a minute" });
     expect(WAITING.got).toEqual({ heading: "Got the reel", line: "Pulling in the video" });
     expect(WAITING.watching).toEqual({ heading: "Watching it for you", line: "Finding the workout or meal in it" });
     expect(WAITING.still).toEqual({ heading: "Still watching", line: "Longer reels take a bit more" });
   });
 
+  it("counts the 20 seconds from when the screen opened, not from when the reading starts", () => {
+    // The cover took 12 seconds: "Still watching" comes 8 seconds later, 20 after the start.
+    expect(waitingStep({ startedAt: 5000, coverAt: 17_000, now: 24_999 })).toBe("watching");
+    expect(waitingStep({ startedAt: 5000, coverAt: 17_000, now: 25_000 })).toBe("still");
+  });
+
+  it("keeps getting the reel until the cover arrives, however late, then goes on to still watching", () => {
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 45_000 })).toBe("getting");
+    expect(waitingStep({ startedAt: 0, coverAt: 45_000, now: 46_000 })).toBe("got");
+    expect(waitingStep({ startedAt: 0, coverAt: 45_000, now: 47_000 })).toBe("still");
+  });
+
   it("knows when the text changes next", () => {
-    expect(nextWaitingChange({ coverAt: null, importAt: null, now: 0 })).toBeNull();
-    expect(nextWaitingChange({ coverAt: 1000, importAt: 900, now: 1500 })).toBe(1500);
-    expect(nextWaitingChange({ coverAt: 1000, importAt: 900, now: 5000 })).toBe(15_900);
-    expect(nextWaitingChange({ coverAt: 1000, importAt: 900, now: 25_000 })).toBeNull();
+    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 0 })).toBeNull();
+    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 30_000 })).toBeNull();
+    expect(nextWaitingChange({ startedAt: 0, coverAt: 1000, now: 1500 })).toBe(1500);
+    expect(nextWaitingChange({ startedAt: 0, coverAt: 1000, now: 5000 })).toBe(15_000);
+    expect(nextWaitingChange({ startedAt: 0, coverAt: 1000, now: 25_000 })).toBeNull();
   });
 
   it("fills the screen with a portrait cover, shows a wider one at its own shape and a narrow one small", () => {

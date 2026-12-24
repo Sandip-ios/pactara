@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ImagePlus, Loader2, X } from "lucide-react";
@@ -8,9 +8,9 @@ import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
 import { ImportBody, ImportCreatorLine, ImportHero, ImportServings, ImportStats } from "./ImportCards";
 import { ImportingScreen } from "./ImportingScreen";
-import { ImportSheet } from "./ImportSheet";
 import { clampServings, importServings, isMealIdeas, scaleImportResult, isMultiDay, needsHelpCopy, parseInstagramUrl, savedFromInstagram, type ImportView } from "@/lib/instagram-import";
 import { importErrorCopy } from "@/lib/import-reveal";
+import { requestImportSheet } from "@/lib/import-sheet-request";
 import { getMyInstagramImport, importInstagramScreenshots, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
 import { deleteSavedWorkout } from "@/lib/lifts.functions";
@@ -202,12 +202,13 @@ function ReviewScreen({ shortcode, day, onClose }: { shortcode: string; day?: nu
   );
 }
 
-type Stage = { step: "importing" } | { step: "help"; view: ImportView } | { step: "review"; shortcode: string; day?: number } | { step: "paste" };
+type Stage = { step: "importing" } | { step: "help"; view: ImportView } | { step: "review"; shortcode: string; day?: number };
 
 /** The signed-in import: the dark scanning screen, then "Almost there" when part is missing, then Review and Save. */
 export function ImportFlow({ url }: { url: string }) {
   useHideBottomTabs(true, false);
   const navigate = useNavigate();
+  const router = useRouter();
   const qc = useQueryClient();
   const [stage, setStage] = useState<Stage>({ step: "importing" });
   const close = () => {
@@ -215,26 +216,19 @@ export function ImportFlow({ url }: { url: string }) {
     else void navigate({ to: "/home" });
   };
   if (stage.step === "review") return <ReviewScreen shortcode={stage.shortcode} {...(stage.day === undefined ? {} : { day: stage.day })} onClose={close} />;
-  // "Try a different reel": the paste-a-link sheet, without the link that just failed. The new link takes this page's place.
-  if (stage.step === "paste") {
-    return (
-      <>
-        <div className="redesign-step3 imp-page" />
-        <ImportSheet
-          open
-          skipShortcode={parseInstagramUrl(url)?.shortcode}
-          onOpenChange={(open) => { if (!open) close(); }}
-          onStart={(link) => void navigate({ to: "/import-reel", search: { url: link.url }, replace: true })}
-        />
-      </>
-    );
-  }
+  // "Try a different reel": back to the page the member came from (Home when there is none), where the
+  // paste-a-link sheet opens without the link that just failed.
+  const pasteAnother = () => {
+    requestImportSheet(parseInstagramUrl(url)?.shortcode ?? null);
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/home", replace: true });
+  };
   return (
     <>
       <ImportingScreen
         url={url}
         onClose={close}
-        onPasteAnother={() => setStage({ step: "paste" })}
+        onPasteAnother={pasteAnother}
         onDone={(view, at) => setStage(view.result.complete ? { step: "review", shortcode: view.shortcode, ...(at ? { day: at.day } : {}) } : { step: "help", view })}
       />
       {stage.step === "help" && (

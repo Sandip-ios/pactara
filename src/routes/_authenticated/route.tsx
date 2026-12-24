@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BottomTabs } from "@/components/BottomTabs";
 import { NewBottomTabs } from "@/components/redesign/NewBottomTabs";
+import { ImportSheetOnRequest } from "@/components/redesign/import/ImportSheet";
 import { FirstOpenFlow } from "@/components/redesign/FirstOpenFlow";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { WorkoutBar } from "@/components/workout/WorkoutBar";
@@ -227,6 +228,7 @@ function AuthLayout() {
       {/* No nav until the version is known: a reload must never flash the classic bar at a new-version member. */}
       {!hideTabs && appPrefs.isFetched && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
       {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
+      {appVersion === "new" && <ImportSheetOnRequest />}
       <WorkoutBar tabsVisible={!hideTabs} />
       {introPaywall && !(trialState?.expired) && appVersion === "new" && (
         <NewTrialOffer
