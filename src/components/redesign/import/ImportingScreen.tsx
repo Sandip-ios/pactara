@@ -213,7 +213,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
   const error = failure ? importErrorView(failure, !!onPasteAnother) : null;
   const ErrorIcon = error ? ERROR_ICONS[error.icon] : null;
   const credit = creatorCredit(reel?.creator ?? view?.creator);
-  const small = cover?.shape === "small" ? { width: `min(300px, ${cover.width}px, calc(52dvh * ${cover.width / cover.height}))`, aspectRatio: `${cover.width} / ${cover.height}` } : undefined;
+  const small = cover?.shape === "small" ? { width: `min(300px, ${cover.width}px, calc((100dvh - 320px) * ${cover.width / cover.height}))`, aspectRatio: `${cover.width} / ${cover.height}` } : undefined;
 
   return (
     // Only while the results show does a tap anywhere (except the X) skip ahead.
