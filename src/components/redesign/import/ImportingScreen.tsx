@@ -8,6 +8,8 @@ import { reelThumbSrc } from "./ImportCards";
 import { creatorCredit, parseInstagramUrl, type ImportView } from "@/lib/instagram-import";
 import { importInstagramReel, openInstagramReel } from "@/lib/instagram-import.functions";
 import {
+  COVER_OPEN_MS,
+  FRAME_DELAY_MS,
   MIN_COVER_MS,
   REVEAL_HOLD_MS,
   REVEAL_ROWS_START,
@@ -124,6 +126,29 @@ function WaitingText({ step, hidden }: { step: WaitingStep; hidden: boolean }) {
 }
 
 type Cover = { shape: CoverShape; width: number; height: number };
+/** The placeholder reel frame: held back, showing, fading out, removed. */
+type Frame = "idle" | "in" | "out" | "gone";
+
+/** A reel-shaped placeholder shown while the cover has not arrived: drifting colour, a play button and a few pulsing shapes. */
+function ReelFrame({ state, frameRef }: { state: Frame; frameRef: React.RefObject<HTMLDivElement | null> }) {
+  return (
+    <div ref={frameRef} className={`imp-frame${state === "in" ? " is-in" : state === "out" ? " is-out" : ""}`} aria-hidden>
+      <span className="imp-cloud is-a" />
+      <span className="imp-cloud is-b" />
+      <span className="imp-cloud is-c" />
+      <span className="imp-frame-veil" />
+      <div className="imp-frame-ui">
+        <span className="imp-frame-play"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M9 4.5v19l15.5-9.5z" fill="#FFFFFF" /></svg></span>
+        <span className="imp-ph is-1" />
+        <span className="imp-ph is-2" />
+        <span className="imp-ph is-3" />
+        <span className="imp-ph is-4" />
+        <span className="imp-ph is-5" />
+        <span className="imp-ph is-6" />
+      </div>
+    </div>
+  );
+}
 
 /**
  * The dark, full-screen import: the reel's cover under a light beam while it
@@ -181,6 +206,43 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
   }, [usable, coverAt, revealAt]);
 
   const phase = failure ? "error" : revealAt !== null && usable ? "reveal" : "waiting";
+
+  // The reel frame stands in for a cover that is slow to arrive; it is held back briefly so a stored reel never flashes it.
+  const waitingForCover = phase === "waiting" && coverAt === null;
+  const [frame, setFrame] = useState<Frame>("idle");
+  const frameNow = useRef(frame);
+  frameNow.current = frame;
+  useEffect(() => {
+    if (waitingForCover) {
+      setFrame("idle");
+      const t = window.setTimeout(() => setFrame("in"), FRAME_DELAY_MS);
+      return () => window.clearTimeout(t);
+    }
+    setFrame((f) => (f === "in" || f === "out" ? "out" : "gone"));
+    const t = window.setTimeout(() => setFrame("gone"), 900);
+    return () => window.clearTimeout(t);
+  }, [waitingForCover]);
+  const stageEl = useRef<HTMLDivElement>(null);
+  const frameEl = useRef<HTMLDivElement>(null);
+  const coverEl = useRef<HTMLDivElement>(null);
+  const [opening, setOpening] = useState(false);
+  /** A portrait cover grows from the frame's own rectangle to the full screen; the clip is gone again when it ends. */
+  const openFromFrame = () => {
+    const stage = stageEl.current;
+    const from = frameEl.current;
+    const layer = coverEl.current;
+    if (!stage || !from || !layer || typeof layer.animate !== "function") return;
+    const s = stage.getBoundingClientRect();
+    const r = from.getBoundingClientRect();
+    layer.animate(
+      [
+        { clipPath: `inset(${r.top - s.top}px ${s.right - r.right}px ${s.bottom - r.bottom}px ${r.left - s.left}px round 28px)` },
+        { clipPath: "inset(0px 0px 0px 0px round 0px)" },
+      ],
+      { duration: COVER_OPEN_MS, easing: "cubic-bezier(.65,0,.35,1)" },
+    );
+    setOpening(true);
+  };
   const reveal = useMemo(() => (usable ? importReveal(usable.result) : null), [usable]);
   const list = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<{ shown: number; more: string | null } | null>(null);
@@ -208,6 +270,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
     if (action === "close") return onClose();
     if (action === "paste") return (onPasteAnother ?? onClose)();
     setRevealAt(null);
+    setOpening(false);
     setStartedAt(Date.now());
     if (!reel) setCoverAt(null);
     void qc.resetQueries({ queryKey: [reel ? "reel-import" : "reel-open", code] });
@@ -219,20 +282,23 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
 
   return (
     // Only while the results show does a tap anywhere (except the X) skip ahead.
-    <div className={`imp-stage is-${phase}${cover ? ` is-${cover.shape}` : ""}`} onClick={phase === "reveal" ? () => finish() : undefined}>
+    <div ref={stageEl} className={`imp-stage is-${phase}${cover ? ` is-${cover.shape}` : ""}${coverAt !== null ? " has-cover" : ""}${opening ? " is-opening" : ""}`} onClick={phase === "reveal" ? () => finish() : undefined}>
       <div className="imp-layer imp-glow" />
+      {frame !== "gone" && <ReelFrame state={frame} frameRef={frameEl} />}
       {src && (
         <>
           <div className={`imp-layer imp-blur${cover ? " is-on" : ""}`}><img src={src} alt="" /></div>
           <div className="imp-layer imp-dim" />
-          <div className={`imp-layer imp-cover${cover ? " is-on" : ""}`}>
+          <div ref={coverEl} className={`imp-layer imp-cover${cover ? " is-on" : ""}`}>
             <img
               src={src}
               alt=""
               style={small}
               onLoad={(e) => {
                 const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
-                setCover({ shape: coverShape(width, height), width, height });
+                const shape = coverShape(width, height);
+                if (shape === "full" && !reduced && frameNow.current === "in") openFromFrame();
+                setCover({ shape, width, height });
                 settle();
               }}
               onError={settle}
@@ -245,7 +311,8 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
       <div className="imp-col">
         <div className="imp-bar">
           <button type="button" className="imp-dark-x" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><X size={20} /></button>
-          {credit && <span className="imp-by">{credit}</span>}
+          {/* While the frame shows, the creator waits for the cover and fades in once it has started to open. */}
+          {credit && (coverAt !== null || frame !== "in" || phase !== "waiting") && <span className={`imp-by${frame === "in" || frame === "out" ? " is-late" : ""}`}>{credit}</span>}
         </div>
         {phase !== "error" && <WaitingText step={waitingStep({ startedAt, coverAt, now })} hidden={phase !== "waiting"} />}
         {phase === "reveal" && reveal && (

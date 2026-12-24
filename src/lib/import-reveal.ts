@@ -26,28 +26,35 @@ import {
 
 export const WAITING = {
   getting: { heading: "Getting the reel", line: "This can take up to a minute" },
+  slow: { heading: "Still getting it", line: "Instagram can be slow to answer" },
   got: { heading: "Got the reel", line: "Pulling in the video" },
   watching: { heading: "Watching it for you", line: "Finding the workout or meal in it" },
   still: { heading: "Still watching", line: "Longer reels take a bit more" },
 } as const;
 export type WaitingStep = keyof typeof WAITING;
 
+/** Without a cover, "Still getting it" takes over this long after the import started. */
+export const SLOW_REEL_MS = 10_000;
 /** How long "Got the reel" stays, and when "Still watching" takes over (counted from when the import started, which is when the screen opened). */
 export const GOT_REEL_MS = 2000;
 export const STILL_WATCHING_MS = 20_000;
 /** A reel that is already cached still shows its cover and beam this long before the results. */
 export const MIN_COVER_MS = 1500;
+/** The placeholder reel frame waits this long, so a stored reel whose cover arrives at once never flashes it. */
+export const FRAME_DELAY_MS = 400;
+/** How long a portrait cover takes to grow from the frame to the full screen; shorter than MIN_COVER_MS, so the results never start before it has finished. */
+export const COVER_OPEN_MS = 800;
 
 export type WaitingClock = { startedAt: number; coverAt: number | null; now: number };
 
 /**
  * Which waiting text shows: `startedAt` is when the import started (the screen
  * opened), `coverAt` when the cover arrived (null until then). A cover that is
- * late keeps "Getting the reel" however long it takes, and still gets its
- * "Got the reel" moment.
+ * late shows "Getting the reel" for 10 seconds and "Still getting it" from then
+ * on, however long it takes, and still gets its "Got the reel" moment.
  */
 export function waitingStep(at: WaitingClock): WaitingStep {
-  if (at.coverAt === null) return "getting";
+  if (at.coverAt === null) return at.now - at.startedAt >= SLOW_REEL_MS ? "slow" : "getting";
   if (at.now - at.coverAt < GOT_REEL_MS) return "got";
   if (at.now - at.startedAt >= STILL_WATCHING_MS) return "still";
   return "watching";
@@ -56,7 +63,8 @@ export function waitingStep(at: WaitingClock): WaitingStep {
 /** When the waiting text changes next, in ms from `now`; null when it will not change again. */
 export function nextWaitingChange(at: WaitingClock): number | null {
   const step = waitingStep(at);
-  if (step === "getting" || step === "still") return null;
+  if (step === "slow" || step === "still") return null;
+  if (step === "getting") return at.startedAt + SLOW_REEL_MS - at.now;
   if (step === "got") return (at.coverAt ?? at.now) + GOT_REEL_MS - at.now;
   return at.startedAt + STILL_WATCHING_MS - at.now;
 }

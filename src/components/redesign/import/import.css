@@ -14,7 +14,38 @@
 .imp-stage{--imp-sb:max(env(safe-area-inset-top),44px);--imp-sab:env(safe-area-inset-bottom);position:fixed;inset:0;z-index:45;overflow:hidden;background:#0B0712;color:#FFFFFF;font-family:Inter,system-ui,sans-serif}
 .imp-layer{position:absolute;inset:0;pointer-events:none}
 .imp-glow{background:radial-gradient(420px 420px at 50% 37%,rgba(139,77,255,.55),rgba(139,77,255,0) 72%)}
+/* The reel frame, while the cover has not arrived: above the glow, under the cover and the beam. Only transform and opacity move. */
+.imp-frame{position:absolute;left:50%;top:calc(var(--imp-sb) + 78px);height:min(400px,calc(100dvh - var(--imp-sb) - var(--imp-sab) - 268px));aspect-ratio:9/16;border-radius:28px;background:#1B1230;box-shadow:0 24px 70px rgba(139,77,255,.35);overflow:hidden;pointer-events:none;opacity:0;transform:translateX(-50%) scale(.94);transition:opacity .6s ease-out,transform .6s ease-out}
+.imp-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)}
+.imp-frame.is-in{opacity:1;transform:translateX(-50%)}
+.imp-frame.is-out{opacity:0;transform:translateX(-50%);transition:opacity .4s linear}
+.imp-stage.is-opening .imp-frame.is-out{transition:opacity .35s linear .45s}
+.imp-stage.is-error .imp-frame.is-out{transition:opacity .3s linear}
+.imp-cloud{position:absolute;border-radius:999px}
+.imp-cloud.is-a{left:-56px;top:-48px;width:210px;height:210px;background:radial-gradient(closest-side,#7C3AED,rgba(124,58,237,0));animation:imp-cloud-a 8s ease-in-out infinite alternate}
+.imp-cloud.is-b{right:-58px;top:calc(50% - 85px);width:170px;height:170px;background:radial-gradient(closest-side,#DB2777,rgba(219,39,119,0));animation:imp-cloud-b 7s ease-in-out -3s infinite alternate}
+.imp-cloud.is-c{left:-36px;bottom:-30px;width:150px;height:150px;opacity:.6;background:radial-gradient(closest-side,#F97316,rgba(249,115,22,0));animation:imp-cloud-c 9s ease-in-out -5s infinite alternate}
+@keyframes imp-cloud-a{to{transform:translate(42px,50px)}}
+@keyframes imp-cloud-b{to{transform:translate(-46px,-36px)}}
+@keyframes imp-cloud-c{to{transform:translate(38px,-44px)}}
+.imp-frame-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,7,18,.1) 45%,rgba(11,7,18,.6))}
+.imp-frame-ui{position:absolute;inset:0;transition:opacity .25s linear}
+.imp-frame.is-out .imp-frame-ui{opacity:0}
+.imp-frame-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;width:68px;height:68px;margin:auto;border-radius:999px;background:rgba(255,255,255,.16);transform:scale(.95);animation:imp-breathe 1.2s ease-in-out infinite alternate}
+@keyframes imp-breathe{to{transform:scale(1.05)}}
+.imp-ph{position:absolute;border-radius:999px;background:#FFFFFF;opacity:.14;animation:imp-ph 1.2s ease-in-out infinite alternate}
+@keyframes imp-ph{to{opacity:.38}}
+.imp-ph.is-1{left:16px;bottom:46px;width:28px;height:28px}
+.imp-ph.is-2{left:52px;bottom:55px;width:min(84px,calc(100% - 104px));height:10px;animation-delay:.15s}
+.imp-ph.is-3{left:16px;bottom:26px;width:min(142px,calc(100% - 66px));height:9px;animation-delay:.3s}
+.imp-ph.is-4{right:14px;bottom:118px;width:26px;height:26px;animation-delay:.45s}
+.imp-ph.is-5{right:14px;bottom:72px;width:26px;height:26px;animation-delay:.6s}
+.imp-ph.is-6{right:14px;bottom:26px;width:26px;height:26px;animation-delay:.75s}
+/* A very short frame has no room for the third circle beside the play button. */
+@media (max-height:620px){.imp-ph.is-4{display:none}}
 .imp-blur{opacity:0;transition:opacity .4s linear}
+/* While a portrait cover opens from the frame, the blurred copy waits underneath until it is covered. */
+.imp-stage.is-opening .imp-blur{transition-delay:.8s}
 .imp-blur.is-on{opacity:1}
 .imp-blur img{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);max-width:none;object-fit:cover;filter:blur(26px)}
 .imp-dim{background:#0B0712;opacity:0;transition:opacity .6s linear}
@@ -23,6 +54,7 @@
 .imp-stage.is-error .imp-dim{opacity:.72}
 .imp-cover{opacity:0;transition:opacity .8s linear}
 .imp-cover.is-on{opacity:1}
+.imp-stage.is-opening .imp-cover{transition-duration:.45s}
 .imp-stage.is-reveal .imp-cover,.imp-stage.is-error .imp-cover{opacity:0;transition-duration:.6s}
 .imp-cover img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:scale(1.16);animation:imp-zoom 40s ease-out forwards}
 @keyframes imp-zoom{to{transform:scale(1.11)}}
@@ -36,11 +68,16 @@
 /* Down for 1.7s, back for 1.7s; each beam shows only on its own way so the bright edge always leads. */
 @keyframes imp-beam-down{0%{transform:translateY(-150px);opacity:1;animation-timing-function:ease-in-out}50%{transform:translateY(calc(56dvh - 150px));opacity:1;animation-timing-function:step-start}50.01%,100%{transform:translateY(-150px);opacity:0}}
 @keyframes imp-beam-up{0%,49.99%{transform:translateY(56dvh);opacity:0;animation-timing-function:step-end}50%{transform:translateY(56dvh);opacity:1;animation-timing-function:ease-in-out}100%{transform:translateY(-150px);opacity:1}}
-.imp-shade{background:linear-gradient(180deg,rgba(11,7,18,.55) 0,rgba(11,7,18,0) 20%,rgba(11,7,18,0) 34%,rgba(11,7,18,.93) 62%,#0B0712 100%)}
+.imp-shade{opacity:0;transition:opacity .8s linear;background:linear-gradient(180deg,rgba(11,7,18,.55) 0,rgba(11,7,18,0) 20%,rgba(11,7,18,0) 34%,rgba(11,7,18,.93) 62%,#0B0712 100%)}
+/* No shade over the frame: it fades in with the cover (or with the error). */
+.imp-stage.has-cover .imp-shade,.imp-stage.is-reveal .imp-shade,.imp-stage.is-error .imp-shade{opacity:1}
+.imp-stage.is-opening .imp-shade{transition-duration:.45s}
+.imp-stage.is-error .imp-shade{transition-duration:.3s}
 .imp-col{position:absolute;inset:0;max-width:448px;margin:0 auto}
 .imp-bar{position:absolute;left:16px;right:16px;top:calc(var(--imp-sb) + 8px);z-index:2;display:flex;align-items:center;gap:8px}
 .imp-dark-x{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;border-radius:999px;background:rgba(20,14,30,.55);color:#FFFFFF}
 .imp-by{min-width:0;height:44px;padding:0 16px;border-radius:999px;background:rgba(20,14,30,.55);font-size:14px;font-weight:600;line-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-by.is-late{animation:imp-fade-in .4s linear .4s both}
 .imp-wait{position:absolute;left:24px;right:24px;bottom:calc(96px + var(--imp-sab));transition:opacity .6s linear}
 .imp-stage.is-reveal .imp-wait{opacity:0}
 .imp-wait>div{position:absolute;left:0;right:0;bottom:0;animation:imp-fade-in .4s linear both}
@@ -93,6 +130,13 @@
 /* Reduced motion: no beam, no zoom, no pop; short fades only. */
 @media (prefers-reduced-motion: reduce){
 .imp-beams{display:none}
+.imp-frame,.imp-frame.is-in,.imp-frame.is-out{transform:translateX(-50%)}
+.imp-frame,.imp-frame.is-out,.imp-stage.is-opening .imp-frame.is-out,.imp-stage.is-error .imp-frame.is-out{transition:opacity .2s linear}
+.imp-frame .imp-cloud,.imp-frame-play,.imp-ph{animation:none}
+.imp-frame-play{transform:none}
+.imp-ph{opacity:.26}
+.imp-frame-ui,.imp-shade,.imp-stage.is-opening .imp-shade,.imp-stage.is-error .imp-shade{transition-duration:.2s}
+.imp-by.is-late{animation:imp-fade-in .2s linear both}
 .imp-cover img{animation:none;transform:none}
 .imp-stage.is-small .imp-cover img{transform:translateX(-50%)}
 .imp-cover,.imp-blur,.imp-dim,.imp-wait,.imp-stage.is-reveal .imp-cover,.imp-stage.is-error .imp-cover{transition-duration:.2s}

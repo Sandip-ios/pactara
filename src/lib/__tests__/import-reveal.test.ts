@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importForViewer, shapeImportResult, type ImportExercise, type ImportResult } from "../instagram-import";
 import {
-  WAITING, countUpProgress, coverShape, foodRowEmoji, foodsInDisplayOrder, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
+  COVER_OPEN_MS, FRAME_DELAY_MS, MIN_COVER_MS, WAITING, countUpProgress, coverShape, foodRowEmoji, foodsInDisplayOrder, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
 } from "../import-reveal";
 
 const exercise = (name: string, sets = 3, reps = "10"): ImportExercise => ({ name, sets, reps, exerciseId: null, image: null, primary: [] });
@@ -410,6 +410,7 @@ describe("waiting text and cover", () => {
     expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 19_999 })).toBe("watching");
     expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 20_000 })).toBe("still");
     expect(WAITING.getting).toEqual({ heading: "Getting the reel", line: "This can take up to a minute" });
+    expect(WAITING.slow).toEqual({ heading: "Still getting it", line: "Instagram can be slow to answer" });
     expect(WAITING.got).toEqual({ heading: "Got the reel", line: "Pulling in the video" });
     expect(WAITING.watching).toEqual({ heading: "Watching it for you", line: "Finding the workout or meal in it" });
     expect(WAITING.still).toEqual({ heading: "Still watching", line: "Longer reels take a bit more" });
@@ -421,14 +422,41 @@ describe("waiting text and cover", () => {
     expect(waitingStep({ startedAt: 5000, coverAt: 17_000, now: 25_000 })).toBe("still");
   });
 
-  it("keeps getting the reel until the cover arrives, however late, then goes on to still watching", () => {
-    expect(waitingStep({ startedAt: 0, coverAt: null, now: 45_000 })).toBe("getting");
+  it("says still getting it from 10 seconds without a cover, until the cover arrives", () => {
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 9999 })).toBe("getting");
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 10_000 })).toBe("slow");
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 22_000 })).toBe("slow");
+    expect(waitingStep({ startedAt: 0, coverAt: 22_000, now: 22_500 })).toBe("got");
+    expect(waitingStep({ startedAt: 0, coverAt: 22_000, now: 24_000 })).toBe("still");
+    // A cover inside the first 10 seconds never shows it.
+    expect(waitingStep({ startedAt: 0, coverAt: 9000, now: 10_500 })).toBe("got");
+    expect(waitingStep({ startedAt: 0, coverAt: 9000, now: 11_000 })).toBe("watching");
+  });
+
+  it("starts the 10 seconds again when the import is tried again", () => {
+    // "Try again" 30 seconds in sets a new start: back to getting the reel, then slow 10 seconds later.
+    expect(waitingStep({ startedAt: 30_000, coverAt: null, now: 30_500 })).toBe("getting");
+    expect(waitingStep({ startedAt: 30_000, coverAt: null, now: 39_999 })).toBe("getting");
+    expect(waitingStep({ startedAt: 30_000, coverAt: null, now: 40_000 })).toBe("slow");
+    expect(nextWaitingChange({ startedAt: 30_000, coverAt: null, now: 30_500 })).toBe(9500);
+  });
+
+  it("gives the cover time to open from the frame before the results, and holds the frame back for a stored reel", () => {
+    expect(COVER_OPEN_MS).toBe(800);
+    expect(FRAME_DELAY_MS).toBe(400);
+    expect(MIN_COVER_MS).toBeGreaterThan(COVER_OPEN_MS);
+  });
+
+  it("keeps waiting for the cover, however late, then goes on to still watching", () => {
+    expect(waitingStep({ startedAt: 0, coverAt: null, now: 45_000 })).toBe("slow");
     expect(waitingStep({ startedAt: 0, coverAt: 45_000, now: 46_000 })).toBe("got");
     expect(waitingStep({ startedAt: 0, coverAt: 45_000, now: 47_000 })).toBe("still");
   });
 
   it("knows when the text changes next", () => {
-    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 0 })).toBeNull();
+    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 0 })).toBe(10_000);
+    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 4000 })).toBe(6000);
+    expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 10_000 })).toBeNull();
     expect(nextWaitingChange({ startedAt: 0, coverAt: null, now: 30_000 })).toBeNull();
     expect(nextWaitingChange({ startedAt: 0, coverAt: 1000, now: 1500 })).toBe(1500);
     expect(nextWaitingChange({ startedAt: 0, coverAt: 1000, now: 5000 })).toBe(15_000);
