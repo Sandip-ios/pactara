@@ -65,7 +65,8 @@ const ACTOR = "apify~instagram-reel-scraper";
 /** Measured faster than the 256 MB default, and the same price: platform usage is not billed to us. */
 const ACTOR_MEMORY_MB = 4096;
 
-type Scrape = { caption: string; transcript: string; videoUrl: string | null; seconds: number | null };
+// Missing transcriptFetched means a legacy scrape, which already requested it.
+type Scrape = { caption: string; transcript: string; videoUrl: string | null; seconds: number | null; transcriptFetched?: boolean; transcriptPending?: boolean };
 type Row = { shortcode: string; source_url: string; creator_username: string | null; thumbnail_url: string | null; scrape: Scrape | null; result: ImportResult | null; updated_at?: string | null };
 type Link = { shortcode: string; url: string };
 /** What the import sheet shows before importing: thumbnail, caption and creator. */
@@ -89,13 +90,13 @@ const view = (row: Row, result: ImportResult): ImportView => ({ ...preview(row),
 
 /* ── Apify ─────────────────────────────────────────────────────────── */
 
-async function scrapeReel(url: string): Promise<{ scrape: Scrape; creator: string | null; image: string | null }> {
+async function scrapeReel(url: string, includeTranscript = false): Promise<{ scrape: Scrape; creator: string | null; image: string | null }> {
   const token = process.env["APIFY_API_TOKEN"];
   if (!token) throw new ImportError("not_configured");
   const res = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?memory=${ACTOR_MEMORY_MB}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ username: [url], resultsLimit: 1, includeTranscript: true }),
+    body: JSON.stringify({ username: [url], resultsLimit: 1, includeTranscript }),
   });
   if (!res.ok) {
     const body = (await res.text()).slice(0, 500);
@@ -110,7 +111,8 @@ async function scrapeReel(url: string): Promise<{ scrape: Scrape; creator: strin
   return {
     scrape: {
       caption: str(item["caption"], 4000),
-      transcript: str(item["transcript"], 12000),
+      transcript: includeTranscript ? str(item["transcript"], 12000) : "",
+      transcriptFetched: includeTranscript,
       videoUrl: str(item["videoUrl"], 2000) || null,
       seconds: Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : null,
     },
@@ -318,26 +320,29 @@ const terminal = (e: unknown) => e instanceof GatewayError && [401, 402, 403, 42
  * Reads the reel: the video itself when it can be downloaded and sent inline, otherwise caption, transcript and cover.
  * `refetch` is offered only for a stored scrape: when its video link no longer downloads, the reel is fetched once more.
  */
-async function analyzeReel(stored: Row, thumbnailPublicUrl: string | null, refetch?: () => Promise<Row | null>): Promise<{ raw: unknown; read: "video" | "text"; row: Row }> {
+async function analyzeReel(stored: Row, thumbnailPublicUrl: string | null, refetch?: () => Promise<Row | null>, transcriptBackup?: (row: Row) => Promise<Row | null>): Promise<{ raw: unknown; read: "video" | "text"; row: Row }> {
   let row = stored;
   let video = row.scrape?.videoUrl ? await inlineVideo(row.scrape.videoUrl) : null;
   if (video && "expired" in video && refetch) {
     const again = await refetch();
-    if (again?.scrape?.videoUrl && again.scrape.videoUrl !== row.scrape?.videoUrl) {
+    if (again?.scrape) {
+      const changed = again.scrape.videoUrl && again.scrape.videoUrl !== row.scrape?.videoUrl;
       row = again;
-      video = await inlineVideo(again.scrape.videoUrl);
+      if (changed && again.scrape.videoUrl) video = await inlineVideo(again.scrape.videoUrl);
     }
   }
-  const s = row.scrape;
-  const brief: Part = {
+  const brief = (inline: boolean): Part => ({
     type: "text",
-    text: [`Creator: @${row.creator_username ?? "unknown"}`, `Caption:\n${s?.caption || "(none)"}`, `Transcript:\n${s?.transcript || "(none)"}`].join("\n\n"),
-  };
+    text: [`Creator: @${row.creator_username ?? "unknown"}`, `Caption:\n${row.scrape?.caption || "(none)"}`,
+      inline && row.scrape?.transcriptFetched === false
+        ? "No transcript is given: listen to what is said in the video and read any text shown on screen."
+        : `Transcript:\n${row.scrape?.transcript || "(none)"}`].join("\n\n"),
+  });
   let why = "no video link";
   if (video) {
     if ("dataUrl" in video) {
       try {
-        const raw = await askModel([brief, { type: "video_url", video_url: { url: video.dataUrl } }]);
+        const raw = await askModel([brief(true), { type: "video_url", video_url: { url: video.dataUrl } }]);
         console.log(`[instagram-import] ${row.shortcode} read from: video sent inline (${mb(video.bytes)})`);
         return { raw, read: "video", row };
       } catch (e) {
@@ -346,7 +351,11 @@ async function analyzeReel(stored: Row, thumbnailPublicUrl: string | null, refet
       }
     } else why = video.skipped;
   }
-  const raw = await askModel(thumbnailPublicUrl ? [brief, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [brief]);
+  if (transcriptBackup && (row.scrape?.transcriptFetched === false || row.scrape?.transcriptPending)) {
+    row = (await transcriptBackup(row)) ?? row;
+  }
+  const text = brief(false);
+  const raw = await askModel(thumbnailPublicUrl ? [text, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [text]);
   console.log(`[instagram-import] ${row.shortcode} read from: caption, transcript${thumbnailPublicUrl ? " and cover" : ""} (${why})`);
   return { raw, read: "text", row };
 }
@@ -594,11 +603,23 @@ async function releaseFetch(admin: SupabaseClient, link: Link, cached: Row | nul
 
 /** The Apify run itself: scrape, copy the cover (kept when there already is one) and store both on the reel's row. */
 async function fetchAndStore(admin: SupabaseClient, link: Link, held: Row | null): Promise<Row> {
-  const { scrape, creator, image } = await scrapeReel(link.url);
+  const fetched = await scrapeReel(link.url);
+  const { creator, image } = fetched;
+  const scrape = held?.scrape && held.scrape.transcriptFetched !== false
+    ? { ...fetched.scrape, transcript: held.scrape.transcript, transcriptFetched: true, ...(held.scrape.transcriptPending ? { transcriptPending: true } : {}) }
+    : fetched.scrape;
   const thumbnail = held?.thumbnail_url ?? (await storeThumbnail(admin, link.shortcode, image));
   const values = { source_url: link.url, creator_username: creator, thumbnail_url: thumbnail, scrape, updated_at: new Date().toISOString() };
-  const { error } = await admin.from(TABLE).update(values).eq("shortcode", link.shortcode);
-  if (error) throw new ImportError("failed", error.message);
+  const update = admin.from(TABLE).update(values).eq("shortcode", link.shortcode);
+  if (held?.scrape?.transcriptFetched === false) {
+    // A concurrent transcript claim must never be undone by a slower link refresh.
+    const { data, error } = await update.eq("scrape->>transcriptFetched", "false").select("shortcode").maybeSingle();
+    if (error) throw new ImportError("failed", error.message);
+    if (!data) return (await loadRow(admin, link.shortcode)) ?? held;
+  } else {
+    const { error } = await update;
+    if (error) throw new ImportError("failed", error.message);
+  }
   return { shortcode: link.shortcode, ...values, result: held?.result ?? null };
 }
 
@@ -630,6 +651,7 @@ async function ensureScraped(admin: SupabaseClient, link: Link, cached: Row | nu
 
 /** A stored video link stopped downloading: fetch the reel once more. Never counted, and only one request does it. */
 async function refreshScrape(admin: SupabaseClient, link: Link, row: Row): Promise<Row | null> {
+  if (row.scrape?.transcriptPending) return fetchTranscript(admin, link, row);
   if (!process.env["APIFY_API_TOKEN"]) return null;
   try {
     let claim = admin.from(TABLE).update({ updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
@@ -640,6 +662,51 @@ async function refreshScrape(admin: SupabaseClient, link: Link, row: Row): Promi
   } catch (e) {
     console.warn("[instagram-import] fetching the reel again failed", e instanceof ImportError ? e.code : "");
     return null;
+  }
+}
+
+/** Claim the one paid transcript attempt in the scrape JSON before calling Apify.
+ * The fetched mark survives failure; pending lets concurrent readers wait for
+ * the winner without sharing an in-flight promise between Worker requests. */
+async function fetchTranscript(admin: SupabaseClient, link: Link, initial: Row): Promise<Row | null> {
+  let row = initial;
+  const started = Date.now();
+  try {
+    for (;;) {
+      if (!row.scrape) return row;
+      if (row.scrape.transcriptPending) {
+        if (Date.now() - started > FETCH_WAIT_MS) return row;
+        await sleep(FETCH_POLL_MS);
+        row = (await loadRow(admin, link.shortcode)) ?? row;
+        continue;
+      }
+      if (row.scrape.transcriptFetched !== false || !process.env["APIFY_API_TOKEN"]) return row;
+      const scrape: Scrape = { ...row.scrape, transcriptFetched: true, transcriptPending: true };
+      let claim = admin.from(TABLE).update({ scrape, updated_at: new Date().toISOString() })
+        .eq("shortcode", link.shortcode).eq("scrape->>transcriptFetched", "false");
+      claim = row.updated_at ? claim.eq("updated_at", row.updated_at) : claim.is("updated_at", null);
+      const { data, error } = await claim.select("shortcode").maybeSingle();
+      if (error) throw new ImportError("failed", error.message);
+      if (!data) {
+        row = (await loadRow(admin, link.shortcode)) ?? row;
+        if (Date.now() - started > FETCH_WAIT_MS) return row;
+        continue;
+      }
+      row = { ...row, scrape };
+      try {
+        const fetched = await scrapeReel(link.url, true);
+        row = { ...row, scrape: { ...fetched.scrape, transcriptPending: false } };
+      } catch (e) {
+        row = { ...row, scrape: { ...scrape, transcriptPending: false } };
+        console.warn("[instagram-import] transcript backup failed", e instanceof ImportError ? e.code : "");
+      }
+      const { error: saveError } = await admin.from(TABLE).update({ scrape: row.scrape, updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
+      if (saveError) throw new ImportError("failed", saveError.message);
+      return row;
+    }
+  } catch (e) {
+    console.warn("[instagram-import] transcript backup unavailable", e instanceof ImportError ? e.code : "");
+    return row;
   }
 }
 
@@ -677,7 +744,7 @@ export async function importReel(url: string, caller: ImportCaller): Promise<Imp
   if (cached && isCurrentImportResult(cached.result)) return view(cached, cached.result);
   const scraped = await ensureScraped(admin, link, cached, caller);
   // Only a scrape stored earlier can hold an expired video link.
-  const { raw, read, row } = await analyzeReel(scraped, publicThumbUrl(scraped.thumbnail_url), scraped === cached ? () => refreshScrape(admin, link, scraped) : undefined);
+  const { raw, read, row } = await analyzeReel(scraped, publicThumbUrl(scraped.thumbnail_url), scraped === cached ? () => refreshScrape(admin, link, scraped) : undefined, (row) => fetchTranscript(admin, link, row));
   const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)))), version: IMPORT_RESULT_VERSION, read };
   if (cached?.result) {
     // Even a version-current fill can have been built on the outdated base.

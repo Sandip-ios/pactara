@@ -102,7 +102,7 @@ describe("Instagram import cache refresh", () => {
     vi.stubEnv("APIFY_API_TOKEN", "test-token");
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify([{ caption: "Two days", ownerUsername: "coach" }]), { status: 200 }));
     expect((await importReel(url, caller)).result.version).toBe(IMPORT_RESULT_VERSION);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain("api.apify.com");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });

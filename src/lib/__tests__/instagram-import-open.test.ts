@@ -17,6 +17,8 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => admin }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: mocks.getRequest }));
 vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: mocks.stream, GatewayError: class extends Error {} }));
 
+import { GatewayError } from "@lovable.dev/ai-gateway";
+
 import { importReel, importReelForCaller, loadImport, openReel, previewReel } from "../instagram-import.server";
 
 const shortcode = "DhFX9Bkxht7";
@@ -36,8 +38,12 @@ let birthdays: Record<string, string | null>;
 let model: unknown;
 let apifyRuns: number;
 let apifyItem: Record<string, unknown>;
+let failTranscript: boolean;
+let tooBig: boolean;
 let videoStatus: (videoUrl: string) => number;
 
+const transcriptCalls = () => vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes("api.apify.com") && JSON.parse(String(c[1]?.body)).includeTranscript === true);
+const modelText = () => JSON.stringify(mocks.stream.mock.calls.at(-1)?.[0]?.messages);
 const claims = () => mocks.rpc.mock.calls.filter((c) => c[0] === "claim_instagram_import").length;
 const stored = () => rows.find((r) => r.shortcode === shortcode);
 
@@ -53,7 +59,9 @@ beforeEach(() => {
   birthdays = {};
   model = workout;
   apifyRuns = 0;
-  apifyItem = { caption: "Leg day", ownerUsername: "coach", displayUrl: "https://cdn.example.com/cover.jpg" };
+  apifyItem = { caption: "Leg day", ownerUsername: "coach", displayUrl: "https://cdn.example.com/cover.jpg", videoUrl: "https://cdn.example.com/video.mp4" };
+  failTranscript = false;
+  tooBig = false;
   videoStatus = () => 200;
   mocks.rpc.mockResolvedValue({ data: true, error: null });
   mocks.getRequest.mockReturnValue(undefined);
@@ -64,7 +72,7 @@ beforeEach(() => {
     let action: "select" | "insert" | "update" | "delete" = "select";
     let values: Record<string, unknown> = {};
     const filters: [string, unknown][] = [];
-    const matches = (r: Row) => filters.every(([key, value]) => (r[key] ?? null) === value);
+    const matches = (r: Row) => filters.every(([key, value]) => (key === "scrape->>transcriptFetched" ? String((r["scrape"] as { transcriptFetched?: boolean })?.transcriptFetched) : r[key] ?? null) === value);
     const run = () => {
       if (table === "instagram_imports") steps.push(action);
       if (table === "profiles") return { data: filters[0] && String(filters[0][1]) in birthdays ? { birthday: birthdays[String(filters[0][1])] } : null, error: null };
@@ -102,17 +110,19 @@ beforeEach(() => {
     };
     return query;
   });
-  vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: unknown, init?: RequestInit) => {
     const target = String(input);
     if (target.includes("api.apify.com")) {
       apifyRuns++;
       // A scrape takes a while: long enough for a second request to arrive meanwhile.
       await new Promise((done) => setTimeout(done, 20));
-      return new Response(JSON.stringify([apifyItem]), { status: 200 });
+      const transcript = JSON.parse(String(init?.body)).includeTranscript;
+      if (transcript && failTranscript) return new Response("backup failed", { status: 500 });
+      return new Response(JSON.stringify([{ ...apifyItem, ...(transcript ? { transcript: apifyItem["transcript"] ?? "Spoken squat instructions" } : {}) }]), { status: 200 });
     }
     if (target.endsWith(".jpg")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
     const status = videoStatus(target);
-    return status === 200 ? new Response(new Uint8Array([1, 2]), { headers: { "content-type": "video/mp4" } }) : new Response("gone", { status });
+    return status === 200 ? new Response(new Uint8Array([1, 2]), { headers: { "content-type": "video/mp4", ...(tooBig ? { "content-length": "20000001" } : {}) } }) : new Response("gone", { status });
   }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
@@ -222,13 +232,13 @@ describe("Instagram import in two steps", () => {
     expect(rows).toEqual([]);
   });
 
-  it("asks Apify for the transcript and 4096 MB of memory", async () => {
+  it("asks Apify without a transcript and with 4096 MB of memory", async () => {
     await openReel(url, caller);
     const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).includes("api.apify.com"));
     if (!call) throw new Error("no Apify request was made");
     const [target, init] = call;
     expect(String(target)).toContain("memory=4096");
-    expect(JSON.parse(String(init?.body))).toEqual({ username: [url], resultsLimit: 1, includeTranscript: true });
+    expect(JSON.parse(String(init?.body))).toEqual({ username: [url], resultsLimit: 1, includeTranscript: false });
   });
 
   it("never fetches or counts without the Apify key", async () => {
@@ -257,7 +267,113 @@ describe("Instagram import in two steps", () => {
     await openReel(url, caller);
     videoStatus = () => 403;
     expect((await importReel(url, caller)).result.read).toBe("text");
+    expect(apifyRuns).toBe(3);
+    expect(claims()).toBe(1);
+  });
+});
+
+describe("one-time transcript backup", () => {
+  it("sends inline video with the measured instruction, never buying a transcript", async () => {
+    expect((await importReel(url, caller)).result.read).toBe("video");
+    expect(transcriptCalls()).toHaveLength(0);
+    expect(modelText()).toContain("No transcript is given: listen to what is said in the video and read any text shown on screen.");
+    expect(modelText()).not.toContain("Transcript:");
+    expect(claims()).toBe(1);
+  });
+
+  it.each(["no link", "too big", "download failed", "model refused"])("buys one transcript for %s and uses it in the text read", async (reason) => {
+    if (reason === "no link") delete apifyItem["videoUrl"];
+    if (reason === "too big") tooBig = true;
+    if (reason === "download failed") videoStatus = () => 403;
+    if (reason === "model refused") mocks.stream.mockRejectedValueOnce(new Error("video unsupported"));
+    await openReel(url, caller);
+    const view = await importReel(url, caller);
+    expect(view.result.read).toBe("text");
+    expect(transcriptCalls()).toHaveLength(1);
+    expect(modelText()).toContain("Spoken squat instructions");
+    expect(modelText()).toContain("Transcript:");
+    expect(modelText()).toContain("image_url");
+    expect(stored()?.["scrape"]).toMatchObject({ transcriptFetched: true, transcriptPending: false });
+    expect(claims()).toBe(1);
+    // Force a later read to prove the fetched mark, not only the result cache, prevents another payment.
+    stored()!["result"] = null;
+    expect((await importReel(url, caller)).result.title).toBe("Leg day");
+    expect(transcriptCalls()).toHaveLength(1);
+    expect(claims()).toBe(1);
+  });
+
+  it("does not refetch a transcript that was fetched but empty", async () => {
+    delete apifyItem["videoUrl"];
+    apifyItem["transcript"] = "";
+    await importReel(url, caller);
+    stored()!["result"] = null;
+    await importReel(url, caller);
+    expect(transcriptCalls()).toHaveLength(1);
+    expect(stored()?.["scrape"]).toMatchObject({ transcript: "", transcriptFetched: true });
+    expect(claims()).toBe(1);
+  });
+
+  it("keeps reading caption and cover after a failed backup, and never retries it", async () => {
+    delete apifyItem["videoUrl"];
+    failTranscript = true;
+    expect((await importReel(url, caller)).result.title).toBe("Leg day");
+    expect(modelText()).toContain("Leg day");
+    expect(modelText()).toContain("image_url");
+    stored()!["result"] = null;
+    await importReel(url, caller);
+    expect(transcriptCalls()).toHaveLength(1);
+    expect(claims()).toBe(1);
+  });
+
+  it.each([401, 402, 403, 429])("never pays after terminal gateway HTTP %s", async (httpStatus) => {
+    const error = Object.assign(new Error("terminal"), { httpStatus });
+    Object.setPrototypeOf(error, GatewayError.prototype);
+    mocks.stream.mockRejectedValueOnce(error);
+    await expect(importReel(url, caller)).rejects.toBe(error);
+    expect(transcriptCalls()).toHaveLength(0);
+    expect(mocks.stream).toHaveBeenCalledTimes(1);
+    expect(claims()).toBe(1);
+  });
+
+  it.each(["no link", "expired link"])("makes simultaneous %s fallbacks wait for the one paid transcript", async (reason) => {
+    if (reason === "no link") delete apifyItem["videoUrl"];
+    else videoStatus = () => 403;
+    await openReel(url, caller);
+    readTogether = 2;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    let settled = false;
+    const both = Promise.all([importReel(url, caller), importReel(url, caller)]).finally(() => { settled = true; });
+    for (let second = 0; second < 60 && !settled; second++) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await new Promise((next) => setImmediate(next));
+    }
+    const views = await both;
+    expect(views.every((v) => v.result.read === "text")).toBe(true);
+    expect(transcriptCalls()).toHaveLength(1);
+    expect(mocks.stream).toHaveBeenCalledTimes(2);
+    expect(mocks.stream.mock.calls.every((call) => JSON.stringify(call[0].messages).includes("Spoken squat instructions"))).toBe(true);
+    expect(claims()).toBe(1);
+  });
+
+  it.each([true, undefined])("keeps stored transcript and fetched status %s on expired-link refetch", async (transcriptFetched) => {
+    await openReel(url, caller);
+    stored()!["scrape"] = { caption: "Old caption", transcript: "Already paid spoken words", videoUrl: "https://cdn.example.com/old.mp4", seconds: 30, ...(transcriptFetched === undefined ? {} : { transcriptFetched }) };
+    videoStatus = (target) => target.includes("old.mp4") ? 403 : 200;
+    expect((await importReel(url, caller)).result.read).toBe("video");
+    expect(modelText()).toContain("Already paid spoken words");
+    expect(modelText()).toContain("Transcript:");
+    expect(stored()?.["scrape"]).toMatchObject({ transcript: "Already paid spoken words", transcriptFetched: true });
+    expect(transcriptCalls()).toHaveLength(0);
     expect(apifyRuns).toBe(2);
+    expect(claims()).toBe(1);
+  });
+
+  it("old rows send their stored transcript without buying one", async () => {
+    await openReel(url, caller);
+    stored()!["scrape"] = { caption: "Old caption", transcript: "Legacy words", videoUrl: null, seconds: null };
+    await importReel(url, caller);
+    expect(modelText()).toContain("Legacy words");
+    expect(transcriptCalls()).toHaveLength(0);
     expect(claims()).toBe(1);
   });
 });
