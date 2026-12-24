@@ -13,6 +13,7 @@ import {
   REVEAL_ROWS_START,
   REVEAL_ROW_EVERY,
   WAITING,
+  countUpProgress,
   coverShape,
   importErrorView,
   importReveal,
@@ -55,10 +56,11 @@ function CountUp({ number, ms, still, suffix = "" }: { number: RevealNumber; ms:
     const el = ref.current;
     if (!el || still) return;
     const write = (n: number) => { el.textContent = `${n.toLocaleString("en-US")}${suffix}`; };
-    const start = performance.now();
+    let start: number | null = null;
     let frame = 0;
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / ms);
+      if (start === null) start = now;
+      const p = countUpProgress(now, start, ms);
       write(Math.round(value * (1 - (1 - p) ** 3)));
       if (p < 1) frame = requestAnimationFrame(tick);
     };

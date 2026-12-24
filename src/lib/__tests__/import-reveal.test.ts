@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importForViewer, shapeImportResult, type ImportExercise, type ImportResult } from "../instagram-import";
 import {
-  WAITING, coverShape, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
+  WAITING, countUpProgress, coverShape, importErrorView, importReveal, nextWaitingChange, revealDose, revealFit, revealLandedAt, revealRowHeight, revealSummary, waitingStep,
 } from "../import-reveal";
 
 const exercise = (name: string, sets = 3, reps = "10"): ImportExercise => ({ name, sets, reps, exerciseId: null, image: null, primary: [] });
@@ -205,6 +205,16 @@ describe("waiting text and cover", () => {
     expect(coverShape(1080, 1080)).toBe("wide");
     expect(coverShape(1920, 1080)).toBe("wide");
     expect(coverShape(320, 568)).toBe("small");
+  });
+});
+
+describe("count-up progress", () => {
+  it("starts at zero, advances halfway and never goes outside zero to one", () => {
+    expect(countUpProgress(500, 1000, 1000)).toBe(0);
+    expect(countUpProgress(1000, 1000, 1000)).toBe(0);
+    expect(countUpProgress(1500, 1000, 1000)).toBe(0.5);
+    expect(countUpProgress(2000, 1000, 1000)).toBe(1);
+    expect(countUpProgress(2500, 1000, 1000)).toBe(1);
   });
 });
 

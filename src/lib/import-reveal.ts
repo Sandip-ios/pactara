@@ -213,6 +213,11 @@ export function revealSummary(reveal: Pick<Reveal, "title" | "numbers" | "macros
 }
 
 /* Timing of the results, in ms. */
+/** Progress through a count-up, clamped so an early frame never produces a negative number. */
+export function countUpProgress(now: number, start: number, ms: number): number {
+  return Math.min(1, Math.max(0, (now - start) / ms));
+}
+
 export const REVEAL_ROWS_START = 350;
 export const REVEAL_ROW_EVERY = 420;
 export const REVEAL_ROW_MS = 500;
