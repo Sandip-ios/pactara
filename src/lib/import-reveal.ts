@@ -26,14 +26,14 @@ import {
 
 export const WAITING = {
   getting: { heading: "Getting the reel", line: "This can take up to a minute" },
-  slow: { heading: "Still getting it", line: "Instagram can be slow to answer" },
-  got: { heading: "Got the reel", line: "Pulling in the video" },
+  slow: { heading: "Still getting the reel", line: "Next, we'll find the workout or meal in it" },
+  got: { heading: "Got the reel", line: "Now let's see what's in it" },
   watching: { heading: "Watching it for you", line: "Finding the workout or meal in it" },
   still: { heading: "Still watching", line: "Longer reels take a bit more" },
 } as const;
 export type WaitingStep = keyof typeof WAITING;
 
-/** Without a cover, "Still getting it" takes over this long after the import started. */
+/** Without a cover, "Still getting the reel" takes over this long after the import started. */
 export const SLOW_REEL_MS = 10_000;
 /** How long "Got the reel" stays, and when "Still watching" takes over (counted from when the import started, which is when the screen opened). */
 export const GOT_REEL_MS = 2000;
@@ -50,7 +50,7 @@ export type WaitingClock = { startedAt: number; coverAt: number | null; now: num
 /**
  * Which waiting text shows: `startedAt` is when the import started (the screen
  * opened), `coverAt` when the cover arrived (null until then). A cover that is
- * late shows "Getting the reel" for 10 seconds and "Still getting it" from then
+ * late shows "Getting the reel" for 10 seconds and "Still getting the reel" from then
  * on, however long it takes, and still gets its "Got the reel" moment.
  */
 export function waitingStep(at: WaitingClock): WaitingStep {

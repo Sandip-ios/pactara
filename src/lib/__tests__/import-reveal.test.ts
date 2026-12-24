@@ -410,8 +410,8 @@ describe("waiting text and cover", () => {
     expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 19_999 })).toBe("watching");
     expect(waitingStep({ startedAt: 0, coverAt: 1000, now: 20_000 })).toBe("still");
     expect(WAITING.getting).toEqual({ heading: "Getting the reel", line: "This can take up to a minute" });
-    expect(WAITING.slow).toEqual({ heading: "Still getting it", line: "Instagram can be slow to answer" });
-    expect(WAITING.got).toEqual({ heading: "Got the reel", line: "Pulling in the video" });
+    expect(WAITING.slow).toEqual({ heading: "Still getting the reel", line: "Next, we'll find the workout or meal in it" });
+    expect(WAITING.got).toEqual({ heading: "Got the reel", line: "Now let's see what's in it" });
     expect(WAITING.watching).toEqual({ heading: "Watching it for you", line: "Finding the workout or meal in it" });
     expect(WAITING.still).toEqual({ heading: "Still watching", line: "Longer reels take a bit more" });
   });
@@ -422,7 +422,7 @@ describe("waiting text and cover", () => {
     expect(waitingStep({ startedAt: 5000, coverAt: 17_000, now: 25_000 })).toBe("still");
   });
 
-  it("says still getting it from 10 seconds without a cover, until the cover arrives", () => {
+  it("says still getting the reel from 10 seconds without a cover, until the cover arrives", () => {
     expect(waitingStep({ startedAt: 0, coverAt: null, now: 9999 })).toBe("getting");
     expect(waitingStep({ startedAt: 0, coverAt: null, now: 10_000 })).toBe("slow");
     expect(waitingStep({ startedAt: 0, coverAt: null, now: 22_000 })).toBe("slow");
