@@ -122,10 +122,13 @@ type DisplayFood = Pick<ImportFood, "name" | "amount" | "unit">;
 function isSeasoning(food: DisplayFood): boolean {
   const unit = food.unit.trim().toLowerCase().replace(/\.$/, "");
   if (/^(tsp|teaspoons?|pinches|pinch)$/.test(unit)) return true;
-  const name = food.name.toLowerCase().replace(/[-_]/g, " ");
+  const name = food.name.toLowerCase().replace(/[-_]/g, " ")
+    .replace(/\([^)]*\)/g, "").split(",")[0]!.trim()
+    .replace(/(?:\s+\b(?:to taste|chopped|dried|fresh|ground|leaves|optional)\b)+\s*$/g, "").trim();
   // These are foods, not seasoning powder or ground pepper.
-  if (/\b(?:rice powder|(?:protein|whey) powder|bell pepper|red pepper(?! flakes\b)|peppers|salted peanuts|salted butter)\b/.test(name)) return false;
-  return /\b(?:garlic powder|onion powder|paprika|cumin|coriander|turmeric|cinnamon|nutmeg|cloves|allspice|cardamom|ginger powder|ground ginger|cayenne|chili powder|chilli powder|chili flakes|chilli flakes|red pepper flakes|italian herbs|italian seasoning|herbs|spices|spice blends?|seasoning|parsley|basil|oregano|thyme|rosemary|sage|dill|cilantro|mint|bay leaves|salt|pepper|baking powder|baking soda|extracts?)\b/.test(name)
+  if (/\b(?:no salt|low salt|unsalted)\b/.test(name)
+    || /\b(?:rice powder|(?:protein|whey) powder|(?:green|yellow|orange|sweet|bell|red) peppers?|peppers|salted peanuts|salted butter)$/.test(name)) return false;
+  return /\b(?:garlic powder|onion powder|paprika|cumin|coriander|turmeric|cinnamon|nutmeg|cloves|allspice|cardamom|ginger powder|ground ginger|cayenne|chili powder|chilli powder|chili flakes|chilli flakes|red pepper flakes|italian herbs|italian seasoning|herbs|spices|spice blends?|seasoning|parsley|basil|oregano|thyme|rosemary|sage|dill|cilantro|mint|bay(?: leaves)?|salt|pepper|baking powder|baking soda|extracts?)$/.test(name)
     || /^(?:plain |filtered |tap |cold |warm |hot |boiling )?water$/.test(name.trim());
 }
 

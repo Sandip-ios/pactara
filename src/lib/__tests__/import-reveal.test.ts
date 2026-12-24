@@ -131,13 +131,13 @@ describe("food display order on dark results only", () => {
   const names = (foods: Parameters<typeof foodsInDisplayOrder>[0]) => foodsInDisplayOrder(foods).map((f) => f.name);
   // 24-food regression fixture with seasoning interspersed through the recipe.
   const honeyBBQ = () => meal([
-    food("Raw Chicken Breast", 1200, "g", n(1200)),
+    food("Raw Chicken Breast", 1000, "g", n(1200)),
     food("Garlic powder", 2, "tsp"), food("Smoked paprika", 2, "tsp"),
     food("Cumin", 1, "tsp"), food("Salt", 1, "pinch"), food("Black pepper", 1, "tsp"),
     food("Uncooked Potatoes", 1000, "g", n(700)), food("Onion powder", 1, "tsp"),
-    food("1% Milk", 500, "ml", n(200)), food("Fat Free Cottage Cheese", 400, "g", n(300)),
-    food("Italian herbs", 1, "tsp"), food("Sugar Free BBQ Sauce", 1, "cup", n(50)),
-    food("Honey", 4, "tbsp", n(200)), food("Parsley", 10, "g"),
+    food("1% Milk", 300, "ml", n(200)), food("Fat Free Cottage Cheese", 200, "g", n(300)),
+    food("Italian herbs", 1, "tsp"), food("Sugar Free BBQ Sauce", 160, "g", n(50)),
+    food("Honey", 60, "g", n(200)), food("Parsley", 10, "g"),
     food("Chili flakes", 1, "tsp"), food("Olive oil", 2, "tbsp"),
     food("Baking powder", 1, "tsp"), food("Baking soda", 1, "tsp"),
     food("Vanilla extract", 1, "tbsp"), food("Plain water", 500, "ml"),
@@ -167,6 +167,27 @@ describe("food display order on dark results only", () => {
 
   it.each(["tsp", "teaspoons", "pinch", "pinches"])("treats anything measured in %s as seasoning", (unit) => {
     expect(names([food("Honey", 10, unit), food("Chicken", 1, "g")])).toEqual(["Chicken", "Honey"]);
+  });
+
+  it.each([
+    "Lemon pepper chicken", "Cilantro lime rice", "Basil pesto", "Cinnamon cereal",
+    "Rosemary bread", "Sage sausage", "Dill pickles", "Sea salt crackers", "Mint chocolate",
+    "No salt", "low salt", "unsalted", "No salt chicken", "low salt crackers", "unsalted butter",
+    ...["green", "yellow", "orange", "sweet", "bell", "red"].flatMap((color) => [`${color} pepper`, `${color} peppers`]),
+  ])("keeps %s as a main food, not a seasoning word within a food name", (name) => {
+    expect(names([food("Salt", 999, "g"), food(name, 50, "g"), food("Chicken", 100, "g")])).toEqual(["Chicken", name, "Salt"]);
+  });
+
+  it.each([
+    "Black pepper", "Salt and pepper", "Garlic salt", "Lemon pepper", "Parsley, chopped",
+    "Fresh basil leaves", "Cumin (ground)", "Red pepper flakes", "Salt to taste", "Taco seasoning",
+    "Parsley chopped dried optional", "Basil fresh", "Cumin ground", "Oregano dried",
+  ])("recognizes %s as a seasoning after removing preparation notes", (name) => {
+    expect(names([food(name, 999, "g"), food("Chicken", 100, "g"), food("Salt", 1, "pinch")])).toEqual(["Chicken", name, "Salt"]);
+  });
+
+  it("still applies the tsp and pinch rule to names that are otherwise main foods", () => {
+    expect(names([food("Basil pesto", 1, "tsp"), food("Green peppers", 1, "pinch"), food("Chicken", 100, "g")])).toEqual(["Chicken", "Basil pesto", "Green peppers"]);
   });
 
   it("compares approximate amounts across supported units", () => {
