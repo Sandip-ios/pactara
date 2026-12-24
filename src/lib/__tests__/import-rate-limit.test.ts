@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_LIMITED_MESSAGE, IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, underImportLimit } from "../import-rate-limit";
+import { IMPORT_LIMITED_MESSAGE, IMPORT_LIMIT_PER_HOUR, SCRAPE_CLAIM_MS, clientIp, countsTowardLimit, importBucket, scrapeInProgress, underImportLimit } from "../import-rate-limit";
 
 describe("Instagram import hourly limit", () => {
   it("allows 10 new imports an hour and refuses the 11th", () => {
@@ -19,6 +19,21 @@ describe("Instagram import hourly limit", () => {
     expect(countsTowardLimit({ result: { kind: "meal" } })).toBe(false);
     expect(countsTowardLimit({ result: null })).toBe(true);
     expect(countsTowardLimit(null)).toBe(true);
+  });
+
+  it("does not count a reel that was opened but not read yet", () => {
+    expect(countsTowardLimit({ scrape: { caption: "" }, result: null })).toBe(false);
+    expect(countsTowardLimit({ scrape: null, result: null })).toBe(true);
+  });
+
+  it("treats a fresh row without a scrape as someone else's fetch, and an old or untimed one as free", () => {
+    const now = Date.parse("2026-12-24T00:10:00Z");
+    const ago = (ms: number) => new Date(now - ms).toISOString();
+    expect(scrapeInProgress({ scrape: null, updated_at: ago(5_000) }, now)).toBe(true);
+    expect(scrapeInProgress({ scrape: null, updated_at: ago(SCRAPE_CLAIM_MS + 1) }, now)).toBe(false);
+    expect(scrapeInProgress({ scrape: { caption: "" }, updated_at: ago(5_000) }, now)).toBe(false);
+    expect(scrapeInProgress({ scrape: null }, now)).toBe(false);
+    expect(scrapeInProgress(null, now)).toBe(false);
   });
 
   it("reads the visitor's address from the proxy headers", () => {

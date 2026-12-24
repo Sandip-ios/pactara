@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { IMPORT_RESULT_VERSION, shapeImportResult, type ImportResult } from "../instagram-import";
+
+/**
+ * The two steps of an import (open, then read) against an in-memory
+ * `instagram_imports` table: one Apify run and one count per reel, resuming a
+ * reel that was opened but not read, a second fetch for an expired video
+ * link, and no nutrition for a signed-in member under 18.
+ */
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), stream: vi.fn(), getClaims: vi.fn(), getRequest: vi.fn() }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: mocks.from, rpc: mocks.rpc, auth: { getClaims: mocks.getClaims }, storage: { getBucket: async () => ({ data: {} }), from: () => ({ upload: async () => ({ error: null }) }) } } }));
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: mocks.getRequest }));
+vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: mocks.stream, GatewayError: class extends Error {} }));
+
+import { importReel, importReelForCaller, loadImport, openReel, previewReel } from "../instagram-import.server";
+
+const shortcode = "DhFX9Bkxht7";
+const url = `https://www.instagram.com/reel/${shortcode}/`;
+const caller = { userId: "member", ipHash: null };
+const workout = { kind: "workout", title: "Leg day", complete: true, exercises: [{ name: "Barbell Squat", day: 1, sets: 3, reps: "10" }] };
+const meal = { kind: "meal", title: "Chicken bowl", complete: true, foods: [{ name: "Chicken breast", amount: 200, unit: "g", grams: 200 }], mealIdeas: [] };
+
+type Row = Record<string, unknown> & { shortcode: string };
+let rows: Row[];
+let birthdays: Record<string, string | null>;
+let model: unknown;
+let apifyRuns: number;
+let apifyItem: Record<string, unknown>;
+let videoStatus: (videoUrl: string) => number;
+
+const claims = () => mocks.rpc.mock.calls.filter((c) => c[0] === "claim_instagram_import").length;
+const stored = () => rows.find((r) => r.shortcode === shortcode);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("APIFY_API_TOKEN", "test-token");
+  rows = [];
+  birthdays = {};
+  model = workout;
+  apifyRuns = 0;
+  apifyItem = { caption: "Leg day", ownerUsername: "coach", displayUrl: "https://cdn.example.com/cover.jpg" };
+  videoStatus = () => 200;
+  mocks.rpc.mockResolvedValue({ data: true, error: null });
+  mocks.getRequest.mockReturnValue(undefined);
+  mocks.stream.mockImplementation(async function* () {
+    yield { choices: [{ delta: { content: JSON.stringify(model) } }] };
+  });
+  mocks.from.mockImplementation((table: string) => {
+    let action: "select" | "insert" | "update" | "delete" = "select";
+    let values: Record<string, unknown> = {};
+    const filters: [string, unknown][] = [];
+    const matches = (r: Row) => filters.every(([key, value]) => (r[key] ?? null) === value);
+    const run = () => {
+      if (table === "profiles") return { data: filters[0] && String(filters[0][1]) in birthdays ? { birthday: birthdays[String(filters[0][1])] } : null, error: null };
+      if (table !== "instagram_imports") return { data: table === "instagram_import_fills" ? null : [], error: null };
+      if (action === "insert") {
+        if (rows.some((r) => r.shortcode === values["shortcode"])) return { data: null, error: { code: "23505", message: "duplicate key" } };
+        rows.push({ shortcode: String(values["shortcode"]), creator_username: null, thumbnail_url: null, scrape: null, result: null, ...values });
+        return { data: null, error: null };
+      }
+      const hit = rows.filter(matches);
+      if (action === "update") hit.forEach((r) => Object.assign(r, values));
+      if (action === "delete") rows = rows.filter((r) => !hit.includes(r));
+      return { data: hit[0] ? { ...hit[0] } : null, error: null };
+    };
+    const query = {
+      select: () => query,
+      eq: (key: string, value: unknown) => { filters.push([key, value]); return query; },
+      is: (key: string, value: unknown) => { filters.push([key, value]); return query; },
+      order: () => query, range: () => query,
+      insert: (value: Record<string, unknown>) => { action = "insert"; values = value; return query; },
+      update: (value: Record<string, unknown>) => { action = "update"; values = value; return query; },
+      delete: () => { action = "delete"; return query; },
+      maybeSingle: async () => run(),
+      then: (resolve: (value: ReturnType<typeof run>) => unknown) => Promise.resolve(run()).then(resolve),
+    };
+    return query;
+  });
+  vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+    const target = String(input);
+    if (target.includes("api.apify.com")) {
+      apifyRuns++;
+      // A scrape takes a while: long enough for a second request to arrive meanwhile.
+      await new Promise((done) => setTimeout(done, 20));
+      return new Response(JSON.stringify([apifyItem]), { status: 200 });
+    }
+    if (target.endsWith(".jpg")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
+    const status = videoStatus(target);
+    return status === 200 ? new Response(new Uint8Array([1, 2]), { headers: { "content-type": "video/mp4" } }) : new Response("gone", { status });
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
+
+describe("Instagram import in two steps", () => {
+  it("fetches and counts a new reel once across opening and reading", async () => {
+    const opened = await openReel(url, caller);
+    expect(opened).toEqual({ shortcode, creator: "coach", thumbnailUrl: `${shortcode}.jpg` });
+    // Opened, not read: the scrape and cover are stored with no result.
+    expect(stored()).toMatchObject({ creator_username: "coach", thumbnail_url: `${shortcode}.jpg`, result: null });
+    expect((stored()?.["scrape"] as { caption: string }).caption).toBe("Leg day");
+    expect(mocks.stream).not.toHaveBeenCalled();
+
+    const view = await importReel(url, caller);
+    expect(view.result.title).toBe("Leg day");
+    expect(view.thumbnailUrl).toBe(`${shortcode}.jpg`);
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("claim_instagram_import", { _bucket: "member:member", _limit: 10 });
+    expect(mocks.stream).toHaveBeenCalledTimes(1);
+    expect((stored()?.["result"] as ImportResult).version).toBe(IMPORT_RESULT_VERSION);
+  });
+
+  it("answers at once for a reel with a stored cover, and reads a cached result for free", async () => {
+    await openReel(url, caller);
+    await importReel(url, caller);
+    await openReel(url, { userId: "someone-else", ipHash: null });
+    await importReel(url, { userId: "someone-else", ipHash: null });
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+    expect(mocks.stream).toHaveBeenCalledTimes(1);
+  });
+
+  it("still works when the reading step is called on its own", async () => {
+    const view = await importReel(url, caller);
+    expect(view.result.exercises.map((e) => e.name)).toEqual(["Barbell Squat"]);
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+  });
+
+  it("resumes a reel that was opened but not read, without fetching or counting again", async () => {
+    await openReel(url, caller);
+    // The member left; nothing reads the row as an import while it has no result.
+    expect(await previewReel(url)).toBeNull();
+    expect(await loadImport(shortcode, "member")).toBeNull();
+    // Their hour is now full, and they paste the same link again.
+    mocks.rpc.mockResolvedValue({ data: false, error: null });
+    expect(await openReel(url, caller)).toMatchObject({ thumbnailUrl: `${shortcode}.jpg` });
+    expect((await importReel(url, caller)).result.title).toBe("Leg day");
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+  });
+
+  it("does not scrape twice when two requests for the same reel arrive together", async () => {
+    vi.useFakeTimers();
+    const both = Promise.all([openReel(url, caller), openReel(url, { userId: "other", ipHash: null })]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const [first, second] = await both;
+    expect(first).toEqual(second);
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("gives the reel back when the hour is full, so nothing is fetched and the next try starts clean", async () => {
+    mocks.rpc.mockResolvedValue({ data: false, error: null });
+    await expect(openReel(url, caller)).rejects.toMatchObject({ code: "limited" });
+    expect(apifyRuns).toBe(0);
+    expect(rows).toEqual([]);
+  });
+
+  it("gives the reel back when Instagram won't share it", async () => {
+    apifyItem = { error: "restricted" };
+    await expect(openReel(url, caller)).rejects.toMatchObject({ code: "not_found" });
+    expect(rows).toEqual([]);
+  });
+
+  it("never fetches or counts without the Apify key", async () => {
+    vi.stubEnv("APIFY_API_TOKEN", "");
+    await expect(openReel(url, caller)).rejects.toMatchObject({ code: "not_configured" });
+    expect(claims()).toBe(0);
+    expect(rows).toEqual([]);
+  });
+
+  it("fetches the reel once more, uncounted, when the stored video link has expired", async () => {
+    apifyItem = { ...apifyItem, videoUrl: "https://cdn.example.com/old.mp4" };
+    await openReel(url, caller);
+    // Later the member comes back: the stored link is refused, a fresh one works.
+    apifyItem = { ...apifyItem, videoUrl: "https://cdn.example.com/new.mp4" };
+    videoStatus = (target) => (target.includes("old.mp4") ? 403 : 200);
+    const view = await importReel(url, caller);
+    expect(view.result.read).toBe("video");
+    expect(apifyRuns).toBe(2);
+    expect(claims()).toBe(1);
+    expect((stored()?.["scrape"] as { videoUrl: string }).videoUrl).toBe("https://cdn.example.com/new.mp4");
+    expect(stored()?.["thumbnail_url"]).toBe(`${shortcode}.jpg`);
+  });
+
+  it("reads from the caption when the video is gone for good, after one more try", async () => {
+    apifyItem = { ...apifyItem, videoUrl: "https://cdn.example.com/old.mp4" };
+    await openReel(url, caller);
+    videoStatus = () => 403;
+    expect((await importReel(url, caller)).result.read).toBe("text");
+    expect(apifyRuns).toBe(2);
+    expect(claims()).toBe(1);
+  });
+});
+
+describe("importInstagramReel for the member asking", () => {
+  const withNumbers = (): ImportResult => {
+    const r = shapeImportResult(meal);
+    return { ...r, version: IMPORT_RESULT_VERSION, creatorPerServing: { calories: 580, protein: 55 }, foods: r.foods.map((f) => ({ ...f, nutrition: { calories: 330, protein: 62, carbs: 0, fat: 7 } })) };
+  };
+  const signedInAs = (userId: string) => {
+    mocks.getRequest.mockReturnValue({ headers: new Headers({ authorization: "Bearer header.payload.signature" }) });
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: userId } } });
+  };
+  const today = new Date();
+  const born = (yearsAgo: number) => `${today.getFullYear() - yearsAgo}-01-01`;
+  beforeEach(() => {
+    rows = [{ shortcode, source_url: url, creator_username: "coach", thumbnail_url: `${shortcode}.jpg`, scrape: { caption: "", transcript: "", videoUrl: null, seconds: null }, result: withNumbers() }];
+  });
+
+  it("strips every calorie and macro number for a signed-in member under 18", async () => {
+    signedInAs("teen");
+    birthdays = { teen: born(15) };
+    const { result } = await importReelForCaller(url);
+    expect(result.foods.map((f) => f.name)).toEqual(["Chicken breast"]);
+    expect(result.foods.every((f) => Object.values(f.nutrition).every((v) => v === null))).toBe(true);
+    expect(result.creatorPerServing).toBeUndefined();
+    expect(JSON.stringify(result)).not.toMatch(/330|580/);
+  });
+
+  it("keeps the numbers for an adult member and for a signed-out visitor", async () => {
+    signedInAs("adult");
+    birthdays = { adult: born(30) };
+    expect((await importReelForCaller(url)).result.foods[0]?.nutrition.calories).toBe(330);
+    mocks.getRequest.mockReturnValue({ headers: new Headers() });
+    mocks.from.mockClear();
+    expect((await importReelForCaller(url)).result.foods[0]?.nutrition.calories).toBe(330);
+    expect(mocks.from).not.toHaveBeenCalledWith("profiles");
+  });
+
+  it("filters a first import too, not only a cached one", async () => {
+    rows = [];
+    model = meal;
+    signedInAs("teen");
+    birthdays = { teen: born(16) };
+    const { result } = await importReelForCaller(url);
+    expect(result.kind).toBe("meal");
+    expect(result.foods.every((f) => f.nutrition.calories === null)).toBe(true);
+  });
+});

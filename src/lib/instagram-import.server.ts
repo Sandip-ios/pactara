@@ -7,6 +7,7 @@ import {
   FOOD_UNITS,
   IMPORT_RESULT_VERSION,
   isCurrentImportResult,
+  importForViewer,
   creatorCredit,
   importedMealFood,
   isShortcode,
@@ -35,15 +36,19 @@ import {
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
-import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, type ImportCaller } from "./import-rate-limit";
+import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, scrapeInProgress, type ImportCaller } from "./import-rate-limit";
 
 /**
- * Server half of "Import from Instagram": the reel is fetched once through
- * Apify, read once by the AI model (which only names what is in it), given
- * its calories and macros from the food database, and cached by shortcode in
- * `instagram_imports` (service role only). Older results are re-read using
- * the stored scrape when present. New imports are limited per hour per member
- * (or per hashed IP when signed out); cache refreshes and previews never count.
+ * Server half of "Import from Instagram", in two steps. Opening: the reel is
+ * fetched once through Apify and its cover copied to storage, saved by
+ * shortcode in `instagram_imports` (service role only) with no result yet.
+ * Reading: the AI model names what is in it, the food database gives the
+ * calories and macros, and the result is cached on the same row. A row with
+ * a scrape and no result is a reel that was opened but not read: it is read
+ * from the stored scrape and never fetched or counted again. Older results
+ * are re-read using the stored scrape when present. New reels are limited per
+ * hour per member (or per hashed IP when signed out), counted once when the
+ * reel is fetched; cache refreshes and previews never count.
  */
 
 export type ImportErrorCode = "invalid_link" | "not_configured" | "not_found" | "unreadable" | "limited" | "failed";
@@ -54,11 +59,13 @@ export class ImportError extends Error {
 }
 
 const BUCKET = "instagram-imports";
+const TABLE = "instagram_imports";
 const MODEL = "google/gemini-3.8-flash";
 const ACTOR = "apify~instagram-reel-scraper";
 
 type Scrape = { caption: string; transcript: string; videoUrl: string | null; seconds: number | null };
-type Row = { shortcode: string; source_url: string; creator_username: string | null; thumbnail_url: string | null; scrape: Scrape | null; result: ImportResult | null };
+type Row = { shortcode: string; source_url: string; creator_username: string | null; thumbnail_url: string | null; scrape: Scrape | null; result: ImportResult | null; updated_at?: string | null };
+type Link = { shortcode: string; url: string };
 /** What the import sheet shows before importing: thumbnail, caption and creator. */
 export type ReelPreview = Omit<ImportView, "result">;
 
@@ -70,7 +77,7 @@ async function adminClient(): Promise<SupabaseClient> {
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 async function loadRow(admin: SupabaseClient, shortcode: string): Promise<Row | null> {
-  const { data, error } = await admin.from("instagram_imports").select("shortcode, source_url, creator_username, thumbnail_url, scrape, result").eq("shortcode", shortcode).maybeSingle();
+  const { data, error } = await admin.from(TABLE).select("shortcode, source_url, creator_username, thumbnail_url, scrape, result, updated_at").eq("shortcode", shortcode).maybeSingle();
   if (error) throw new ImportError("failed", error.message);
   return (data as Row | null) ?? null;
 }
@@ -268,11 +275,13 @@ const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
  * itself. Stops at 20 MB (server memory is limited) and after 20 seconds.
  * Returns why it gave up otherwise; the link is never logged (it is signed).
  */
-async function inlineVideo(url: string): Promise<{ dataUrl: string; bytes: number } | { skipped: string }> {
+async function inlineVideo(url: string): Promise<{ dataUrl: string; bytes: number } | { skipped: string; expired?: true }> {
   if (!/^https:\/\//.test(url)) return { skipped: "no video link" };
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS) });
-    if (!res.ok || !res.body) return { skipped: `download status ${res.status}` };
+    // Instagram's video links expire: a refused download is the sign to fetch the reel once more.
+    if (!res.ok) return { skipped: `download status ${res.status}`, expired: true };
+    if (!res.body) return { skipped: `download status ${res.status}` };
     const declared = Number(res.headers.get("content-length") ?? 0);
     if (declared > MAX_INLINE_VIDEO) {
       await res.body.cancel();
@@ -303,21 +312,32 @@ async function inlineVideo(url: string): Promise<{ dataUrl: string; bytes: numbe
 /** Out of credits, rate limited or not allowed: another call would fail the same way. */
 const terminal = (e: unknown) => e instanceof GatewayError && [401, 402, 403, 429].includes(e.httpStatus ?? 0);
 
-/** Reads the reel: the video itself when it can be downloaded and sent inline, otherwise caption, transcript and cover. */
-async function analyzeReel(row: Row, thumbnailPublicUrl: string | null): Promise<{ raw: unknown; read: "video" | "text" }> {
+/**
+ * Reads the reel: the video itself when it can be downloaded and sent inline, otherwise caption, transcript and cover.
+ * `refetch` is offered only for a stored scrape: when its video link no longer downloads, the reel is fetched once more.
+ */
+async function analyzeReel(stored: Row, thumbnailPublicUrl: string | null, refetch?: () => Promise<Row | null>): Promise<{ raw: unknown; read: "video" | "text"; row: Row }> {
+  let row = stored;
+  let video = row.scrape?.videoUrl ? await inlineVideo(row.scrape.videoUrl) : null;
+  if (video && "expired" in video && refetch) {
+    const again = await refetch();
+    if (again?.scrape?.videoUrl && again.scrape.videoUrl !== row.scrape?.videoUrl) {
+      row = again;
+      video = await inlineVideo(again.scrape.videoUrl);
+    }
+  }
   const s = row.scrape;
   const brief: Part = {
     type: "text",
     text: [`Creator: @${row.creator_username ?? "unknown"}`, `Caption:\n${s?.caption || "(none)"}`, `Transcript:\n${s?.transcript || "(none)"}`].join("\n\n"),
   };
   let why = "no video link";
-  if (s?.videoUrl) {
-    const video = await inlineVideo(s.videoUrl);
+  if (video) {
     if ("dataUrl" in video) {
       try {
         const raw = await askModel([brief, { type: "video_url", video_url: { url: video.dataUrl } }]);
         console.log(`[instagram-import] ${row.shortcode} read from: video sent inline (${mb(video.bytes)})`);
-        return { raw, read: "video" };
+        return { raw, read: "video", row };
       } catch (e) {
         if (terminal(e)) throw e;
         why = `model refused the video (${e instanceof GatewayError ? `${e.code} ${e.httpStatus ?? ""}`.trim() : e instanceof Error ? e.message : "error"})`;
@@ -326,7 +346,7 @@ async function analyzeReel(row: Row, thumbnailPublicUrl: string | null): Promise
   }
   const raw = await askModel(thumbnailPublicUrl ? [brief, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [brief]);
   console.log(`[instagram-import] ${row.shortcode} read from: caption, transcript${thumbnailPublicUrl ? " and cover" : ""} (${why})`);
-  return { raw, read: "text" };
+  return { raw, read: "text", row };
 }
 
 /* ── Matching and nutrition ────────────────────────────────────────── */
@@ -537,36 +557,125 @@ async function claimImport(admin: SupabaseClient, caller: ImportCaller): Promise
   if (data !== true) throw new ImportError("limited");
 }
 
-async function ensureScraped(admin: SupabaseClient, link: { shortcode: string; url: string }, cached: Row | null): Promise<Row> {
-  if (cached?.scrape) return cached;
-  const { scrape, creator, image } = await scrapeReel(link.url);
-  const thumbnail = await storeThumbnail(admin, link.shortcode, image);
-  const row = { shortcode: link.shortcode, source_url: link.url, creator_username: creator, thumbnail_url: thumbnail, scrape, updated_at: new Date().toISOString() };
-  const { error } = await admin.from("instagram_imports").upsert(row, { onConflict: "shortcode" });
+const FETCH_WAIT_MS = 90_000;
+const FETCH_POLL_MS = 3_000;
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/**
+ * Marks the reel as being fetched by this request, so two requests for the
+ * same reel never both pay for a scrape. A new reel is claimed by inserting
+ * its row (the shortcode is the key, so only one insert wins); a row left
+ * without a scrape is claimed by moving its `updated_at` from the value this
+ * request read. False means another request holds it.
+ */
+async function claimFetch(admin: SupabaseClient, link: Link, cached: Row | null): Promise<boolean> {
+  const now = new Date().toISOString();
+  if (!cached) {
+    const { error } = await admin.from(TABLE).insert({ shortcode: link.shortcode, source_url: link.url, updated_at: now });
+    if (!error) return true;
+    if (error.code === "23505") return false;
+    throw new ImportError("failed", error.message);
+  }
+  if (scrapeInProgress(cached)) return false;
+  let claim = admin.from(TABLE).update({ updated_at: now }).eq("shortcode", link.shortcode).is("scrape", null);
+  if (cached.updated_at) claim = claim.eq("updated_at", cached.updated_at);
+  const { data, error } = await claim.select("shortcode").maybeSingle();
   if (error) throw new ImportError("failed", error.message);
-  return { ...row, result: cached?.result ?? null };
+  return !!data;
 }
 
-/** The sheet's "Copied link" card: only what an earlier import already cached. Never fetches the reel, so it costs nothing and never counts toward the limit. */
+/** A fetch that did not finish gives the reel back, so the next request can try at once. */
+async function releaseFetch(admin: SupabaseClient, link: Link, cached: Row | null): Promise<void> {
+  if (cached?.result) await admin.from(TABLE).update({ updated_at: cached.updated_at ?? new Date(0).toISOString() }).eq("shortcode", link.shortcode).is("scrape", null);
+  else await admin.from(TABLE).delete().eq("shortcode", link.shortcode).is("scrape", null).is("result", null);
+}
+
+/** The Apify run itself: scrape, copy the cover (kept when there already is one) and store both on the reel's row. */
+async function fetchAndStore(admin: SupabaseClient, link: Link, held: Row | null): Promise<Row> {
+  const { scrape, creator, image } = await scrapeReel(link.url);
+  const thumbnail = held?.thumbnail_url ?? (await storeThumbnail(admin, link.shortcode, image));
+  const values = { source_url: link.url, creator_username: creator, thumbnail_url: thumbnail, scrape, updated_at: new Date().toISOString() };
+  const { error } = await admin.from(TABLE).update(values).eq("shortcode", link.shortcode);
+  if (error) throw new ImportError("failed", error.message);
+  return { shortcode: link.shortcode, ...values, result: held?.result ?? null };
+}
+
+/**
+ * The reel's stored scrape, fetching it when there is none. One Apify run and
+ * one count toward the hourly limit per reel: whoever claims the reel is
+ * counted and fetches, anyone else arriving meanwhile waits for that scrape.
+ */
+async function ensureScraped(admin: SupabaseClient, link: Link, cached: Row | null, caller: ImportCaller): Promise<Row> {
+  const started = Date.now();
+  let row = cached;
+  for (;;) {
+    if (row?.scrape) return row;
+    // Nothing can be fetched without the key, so that never uses up someone's hour.
+    if (!process.env["APIFY_API_TOKEN"]) throw new ImportError("not_configured");
+    if (await claimFetch(admin, link, row)) break;
+    if (Date.now() - started > FETCH_WAIT_MS) throw new ImportError("failed", "Timed out waiting for the reel to be fetched");
+    await sleep(FETCH_POLL_MS);
+    row = await loadRow(admin, link.shortcode);
+  }
+  try {
+    if (countsTowardLimit(row)) await claimImport(admin, caller);
+    return await fetchAndStore(admin, link, row);
+  } catch (e) {
+    await releaseFetch(admin, link, row).catch(() => undefined);
+    throw e;
+  }
+}
+
+/** A stored video link stopped downloading: fetch the reel once more. Never counted, and only one request does it. */
+async function refreshScrape(admin: SupabaseClient, link: Link, row: Row): Promise<Row | null> {
+  if (!process.env["APIFY_API_TOKEN"]) return null;
+  try {
+    let claim = admin.from(TABLE).update({ updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
+    if (row.updated_at) claim = claim.eq("updated_at", row.updated_at);
+    const { data } = await claim.select("shortcode").maybeSingle();
+    if (!data) return await loadRow(admin, link.shortcode);
+    return await fetchAndStore(admin, link, row);
+  } catch (e) {
+    console.warn("[instagram-import] fetching the reel again failed", e instanceof ImportError ? e.code : "");
+    return null;
+  }
+}
+
+/** The sheet's "Copied link" card: only a reel that was imported before. Never fetches the reel, so it costs nothing and never counts toward the limit. */
 export async function previewReel(url: string): Promise<ReelPreview | null> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
   const row = await loadRow(await adminClient(), link.shortcode);
-  return row ? preview(row) : null;
+  // Opened but not read yet is not imported yet.
+  return row?.result ? preview(row) : null;
 }
 
-/** Fetch (or reuse) the reel, read it, match it, cache it. Refreshing an older result never counts toward the hourly limit. */
+export type OpenedReel = { shortcode: string; creator: string | null; thumbnailUrl: string | null };
+
+/**
+ * Step one of an import: the reel's cover and creator, as early as possible.
+ * A reel with a stored cover answers at once; a new one is counted, fetched
+ * and saved without a result, for `importReel` to read.
+ */
+export async function openReel(url: string, caller: ImportCaller): Promise<OpenedReel> {
+  const link = parseInstagramUrl(url);
+  if (!link) throw new ImportError("invalid_link");
+  const admin = await adminClient();
+  const cached = await loadRow(admin, link.shortcode);
+  const row = cached && (cached.thumbnail_url || isCurrentImportResult(cached.result)) ? cached : await ensureScraped(admin, link, cached, caller);
+  return { shortcode: row.shortcode, creator: row.creator_username, thumbnailUrl: row.thumbnail_url };
+}
+
+/** Step two, and the whole import when called on its own: reuse the stored scrape (or fetch the reel), read it, match it, cache it. Refreshing an older result never counts toward the hourly limit. */
 export async function importReel(url: string, caller: ImportCaller): Promise<ImportView> {
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
   const admin = await adminClient();
   const cached = await loadRow(admin, link.shortcode);
   if (cached && isCurrentImportResult(cached.result)) return view(cached, cached.result);
-  // Nothing can be fetched without the key, so that never uses up someone's hour.
-  if (!cached?.scrape && !process.env["APIFY_API_TOKEN"]) throw new ImportError("not_configured");
-  if (countsTowardLimit(cached)) await claimImport(admin, caller);
-  const row = await ensureScraped(admin, link, cached);
-  const { raw, read } = await analyzeReel(row, publicThumbUrl(row.thumbnail_url));
+  const scraped = await ensureScraped(admin, link, cached, caller);
+  // Only a scrape stored earlier can hold an expired video link.
+  const { raw, read, row } = await analyzeReel(scraped, publicThumbUrl(scraped.thumbnail_url), scraped === cached ? () => refreshScrape(admin, link, scraped) : undefined);
   const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)))), version: IMPORT_RESULT_VERSION, read };
   if (cached?.result) {
     // Even a version-current fill can have been built on the outdated base.
@@ -574,9 +683,24 @@ export async function importReel(url: string, caller: ImportCaller): Promise<Imp
     const { error } = await admin.from("instagram_import_fills").delete().eq("shortcode", link.shortcode);
     if (error) throw new ImportError("failed", error.message);
   }
-  const { error } = await admin.from("instagram_imports").update({ result, updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
+  const { error } = await admin.from(TABLE).update({ result, updated_at: new Date().toISOString() }).eq("shortcode", link.shortcode);
   if (error) throw new ImportError("failed", error.message);
   return view(row, result);
+}
+
+/** Whether calorie and macro numbers must be kept from this member. Unknown counts as under 18, so a failed lookup never lets a number through. */
+async function memberUnder18(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data, error } = await admin.from("profiles").select("birthday").eq("id", userId).maybeSingle();
+  if (error) return true;
+  return !canSeeNutrition((data as { birthday?: string | null } | null)?.birthday ?? null);
+}
+
+/** `importInstagramReel`: the import as this caller may see it. A signed-in member under 18 gets no calorie or macro number; signed out is unchanged. */
+export async function importReelForCaller(url: string): Promise<ImportView> {
+  const caller = await importCaller();
+  const imported = await importReel(url, caller);
+  if (!caller.userId) return imported;
+  return { ...imported, result: importForViewer(imported.result, await memberUnder18(await adminClient(), caller.userId)) };
 }
 
 /** Every result consumer (open, fill and save) must use a current base. */

@@ -1,30 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, Check, Loader2, X } from "lucide-react";
-import { ExerciseThumb } from "@/components/workout/WorkoutBits";
+import { Check, ImagePlus, Loader2, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
-import { ImportBody, ImportCreatorLine, ImportHero, ImportServings, ImportStats, ReelThumb } from "./ImportCards";
-import { reelPreviewKey } from "./ImportSheet";
-import { clampServings, foundSoFar, importServings, isMealIdeas, scaleImportResult, isMultiDay, needsHelpCopy, parseInstagramUrl, revealRows, savedFromInstagram, type ImportView, type RevealRow } from "@/lib/instagram-import";
-import { IMPORT_LIMITED } from "@/lib/import-rate-limit";
-import { getMyInstagramImport, importInstagramReel, importInstagramScreenshots, previewInstagramReel, saveImport } from "@/lib/instagram-import.functions";
+import { ImportBody, ImportCreatorLine, ImportHero, ImportServings, ImportStats } from "./ImportCards";
+import { ImportingScreen } from "./ImportingScreen";
+import { ImportSheet } from "./ImportSheet";
+import { clampServings, importServings, isMealIdeas, scaleImportResult, isMultiDay, needsHelpCopy, parseInstagramUrl, savedFromInstagram, type ImportView } from "@/lib/instagram-import";
+import { importErrorCopy } from "@/lib/import-reveal";
+import { getMyInstagramImport, importInstagramScreenshots, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
 import { deleteSavedWorkout } from "@/lib/lifts.functions";
 import "./import.css";
-
-const ERRORS: Record<string, { title: string; body: string }> = {
-  invalid_link: { title: "That isn't a reel link", body: "Copy the link from an Instagram reel or post and try again." },
-  not_configured: { title: "Importing isn't ready yet", body: "We couldn't reach Instagram right now. Try again in a little while." },
-  not_found: { title: "Instagram won't share this reel", body: "This happens when a reel is age-restricted, private or deleted. Try a different reel." },
-  unclear: { title: "No workout or meal found", body: "We watched the reel but couldn't find exercises or foods in it. Try a different reel." },
-  limited: IMPORT_LIMITED,
-  failed: { title: "Something went wrong", body: "We couldn't finish reading the reel. Try again." },
-};
-const errorCopy = (code: string) => ERRORS[code] ?? ERRORS["failed"]!;
 
 function TopBar({ title, onClose }: { title: string; onClose: () => void }) {
   return (
@@ -33,98 +23,6 @@ function TopBar({ title, onClose }: { title: string; onClose: () => void }) {
       <h1>{title}</h1>
       <span />
     </header>
-  );
-}
-
-function Row({ row }: { row: RevealRow }) {
-  return (
-    <div className="imp-row">
-      {row.type === "section" ? <span className="imp-emoji" aria-hidden>{row.emoji}</span> : <ExerciseThumb name={row.name} primary={row.primary} image={row.image} size={40} radius={12} loading="eager" />}
-      <span className="imp-text"><strong>{row.type === "exercise" ? row.name : row.title}</strong><small>{row.subtitle}</small></span>
-      <span className="imp-check" aria-hidden><Check size={14} strokeWidth={3.5} /></span>
-    </div>
-  );
-}
-
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/**
- * "Importing": fetches the reel, has it read, then reveals what was found one
- * row at a time. Works signed out too (the public /import page uses it).
- */
-export function ImportingScreen({ url, onDone, onClose }: { url: string; onDone: (view: ImportView) => void; onClose: () => void }) {
-  const qc = useQueryClient();
-  const link = parseInstagramUrl(url);
-  const code = link?.shortcode ?? "";
-  const previewFn = useServerFn(previewInstagramReel);
-  const importFn = useServerFn(importInstagramReel);
-  const preview = useQuery({ queryKey: reelPreviewKey(code), queryFn: () => previewFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
-  // The preview is only the cached thumbnail (free); the import itself fetches the reel.
-  const imported = useQuery({ queryKey: ["reel-import", code], queryFn: () => importFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
-
-  const view = imported.data?.ok ? imported.data.view : null;
-  const usable = view && view.result.kind !== "unclear" ? view : null;
-  const rows = usable ? revealRows(usable.result) : [];
-  const [shown, setShown] = useState(0);
-  const done = useRef(onDone);
-  done.current = onDone;
-
-  useEffect(() => {
-    if (!usable) return;
-    if (reducedMotion()) { setShown(rows.length); return; }
-    if (shown >= rows.length) return;
-    const t = window.setTimeout(() => setShown((n) => n + 1), 450);
-    return () => window.clearTimeout(t);
-  }, [usable, rows.length, shown]);
-  useEffect(() => {
-    if (!usable || shown < rows.length) return;
-    const t = window.setTimeout(() => done.current(usable), 700);
-    return () => window.clearTimeout(t);
-  }, [usable, rows.length, shown]);
-
-  const failure = !link ? "invalid_link"
-    : imported.isError ? "failed"
-    : imported.data && !imported.data.ok ? imported.data.error
-    : view && view.result.kind === "unclear" ? "unclear"
-    : null;
-  const retry = () => {
-    setShown(0);
-    void qc.resetQueries({ queryKey: ["reel-import", code] });
-  };
-  const thumb = (preview.data?.ok ? preview.data.preview?.thumbnailUrl : null) ?? view?.thumbnailUrl;
-  const finished = !!usable && shown >= rows.length;
-
-  return (
-    <div className="redesign-step3 imp-page" data-scroll-root>
-      <TopBar title="Importing" onClose={onClose} />
-      <div className="imp-body">
-        <div className="flex justify-center">
-          <ReelThumb path={thumb} width={170} height={260} radius={18} className={`imp-scan${failure || finished ? " is-done" : ""}`} />
-        </div>
-        {failure ? (
-          <div className="imp-error" role="alert">
-            <h2>{errorCopy(failure).title}</h2>
-            <p>{errorCopy(failure).body}</p>
-            {failure !== "invalid_link" && failure !== "unclear" && failure !== "limited" && <button type="button" className="imp-primary mt-4" onClick={retry}>Try again</button>}
-            <button type="button" className="imp-secondary" onClick={onClose}>Close</button>
-          </div>
-        ) : (
-          <>
-            <h2 className="imp-title">Watching the reel…</h2>
-            <p className="imp-sub" aria-live="polite">{foundSoFar(usable?.result ?? null, shown)}</p>
-            <div className="imp-rows">
-              {rows.slice(0, shown).map((row, i) => <Row key={i} row={row} />)}
-              {!finished && (
-                <div className="imp-row is-placeholder" aria-hidden>
-                  <span style={{ width: 40, height: 40, borderRadius: 12 }} />
-                  <span className="imp-text"><span style={{ width: "55%", height: 12 }} /><span style={{ width: "80%", height: 10, marginTop: 8 }} /></span>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -140,7 +38,7 @@ async function shrinkImage(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.8);
 }
 
-/** "Almost there": what was found, plus up to 3 screenshots of the part the reel only showed on screen. */
+/** "Almost there", over the dark stage: what was found, plus up to 3 screenshots of the part the reel only showed on screen. */
 function NeedsHelpSheet({ view, open, onFinished, onPartial }: { view: ImportView; open: boolean; onFinished: (view: ImportView) => void; onPartial: () => void }) {
   const fillFn = useServerFn(importInstagramScreenshots);
   const copy = needsHelpCopy(view.result);
@@ -188,7 +86,7 @@ function NeedsHelpSheet({ view, open, onFinished, onPartial }: { view: ImportVie
               <button type="button" className="imp-remove" aria-label={`Remove screenshot ${i + 1}`} onClick={() => setImages((cur) => cur.filter((_, at) => at !== i))}><X size={14} /></button>
             </div>
           ) : (
-            <button key={i} type="button" className="imp-slot" aria-label="Add a screenshot" disabled={busy} onClick={() => input.current?.click()}><Camera size={22} /></button>
+            <button key={i} type="button" className="imp-slot" aria-label="Add a screenshot" disabled={busy} onClick={() => input.current?.click()}><ImagePlus size={22} /></button>
           );
         })}
       </div>
@@ -229,8 +127,8 @@ export function useImportSaved() {
 
 const myImportKey = (shortcode: string) => ["my-reel-import", shortcode] as const;
 
-/** "Review import": hero, stats, the full list and Save. No editing here; the saved copy is edited from the profile. */
-function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () => void }) {
+/** "Review import": hero, stats, the full list and Save, under a title bar that stays pinned. `day` opens it scrolled to that day's card. No editing here; the saved copy is edited from the profile. */
+function ReviewScreen({ shortcode, day, onClose }: { shortcode: string; day?: number; onClose: () => void }) {
   const loadFn = useServerFn(getMyInstagramImport);
   const saveFn = useServerFn(saveImport);
   const afterSave = useImportSaved();
@@ -239,6 +137,17 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
   const [servings, setServings] = useState(1);
   const mine = useQuery({ queryKey: myImportKey(shortcode), queryFn: () => loadFn({ data: { shortcode } }), staleTime: 60_000 });
   const view = mine.data?.view ?? null;
+  const page = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
+  // Opened from a day card: that day sits at the top under the title bar, or as far as the page scrolls.
+  useLayoutEffect(() => {
+    const root = page.current;
+    if (placed.current || day === undefined || !view || !root) return;
+    const card = root.querySelector<HTMLElement>(`[data-import-day="${day}"]`);
+    if (!card) return;
+    placed.current = true;
+    root.scrollTop = Math.max(0, card.offsetTop - (root.querySelector<HTMLElement>(".imp-top")?.offsetHeight ?? 0));
+  }, [day, view]);
 
   const save = async () => {
     if (busy) return;
@@ -260,7 +169,7 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
         <div className="imp-body">
           {mine.isPending ? <div aria-busy aria-label="Loading import" /> : (
             <div className="imp-error" role="alert">
-              <h2>{errorCopy("failed").title}</h2>
+              <h2>{importErrorCopy("failed").title}</h2>
               <p>We couldn't load this import.</p>
               <button type="button" className="imp-primary mt-4" onClick={() => void mine.refetch()}>Try again</button>
             </div>
@@ -274,7 +183,7 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
   const shown = scaleImportResult(view.result, chosen);
   const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : isMealIdeas(view.result) ? view.result.mealIdeas.length : 1, chosen);
   return (
-    <div className="redesign-step3 imp-page has-footer" data-scroll-root>
+    <div ref={page} className="redesign-step3 imp-page has-footer" data-scroll-root>
       <TopBar title="Review import" onClose={onClose} />
       <div className="imp-body">
         <ImportHero view={view} />
@@ -293,20 +202,41 @@ function ReviewScreen({ shortcode, onClose }: { shortcode: string; onClose: () =
   );
 }
 
-/** The signed-in import: Importing, then "Almost there" when part is missing, then Review and Save. */
+type Stage = { step: "importing" } | { step: "help"; view: ImportView } | { step: "review"; shortcode: string; day?: number } | { step: "paste" };
+
+/** The signed-in import: the dark scanning screen, then "Almost there" when part is missing, then Review and Save. */
 export function ImportFlow({ url }: { url: string }) {
   useHideBottomTabs(true, false);
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [stage, setStage] = useState<{ step: "importing" } | { step: "help"; view: ImportView } | { step: "review"; shortcode: string }>({ step: "importing" });
+  const [stage, setStage] = useState<Stage>({ step: "importing" });
   const close = () => {
     if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
     else void navigate({ to: "/home" });
   };
-  if (stage.step === "review") return <ReviewScreen shortcode={stage.shortcode} onClose={close} />;
+  if (stage.step === "review") return <ReviewScreen shortcode={stage.shortcode} {...(stage.day === undefined ? {} : { day: stage.day })} onClose={close} />;
+  // "Try a different reel": the paste-a-link sheet, without the link that just failed. The new link takes this page's place.
+  if (stage.step === "paste") {
+    return (
+      <>
+        <div className="redesign-step3 imp-page" />
+        <ImportSheet
+          open
+          skipShortcode={parseInstagramUrl(url)?.shortcode}
+          onOpenChange={(open) => { if (!open) close(); }}
+          onStart={(link) => void navigate({ to: "/import-reel", search: { url: link.url }, replace: true })}
+        />
+      </>
+    );
+  }
   return (
     <>
-      <ImportingScreen url={url} onClose={close} onDone={(view) => setStage(view.result.complete ? { step: "review", shortcode: view.shortcode } : { step: "help", view })} />
+      <ImportingScreen
+        url={url}
+        onClose={close}
+        onPasteAnother={() => setStage({ step: "paste" })}
+        onDone={(view, at) => setStage(view.result.complete ? { step: "review", shortcode: view.shortcode, ...(at ? { day: at.day } : {}) } : { step: "help", view })}
+      />
       {stage.step === "help" && (
         <NeedsHelpSheet
           open

@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Capacitor } from "@capacitor/core";
+import { CircleAlert, Clock, Lock, Search, X } from "lucide-react";
+import { ExerciseThumb } from "@/components/workout/WorkoutBits";
+import { reelThumbSrc } from "./ImportCards";
+import { creatorCredit, parseInstagramUrl, type ImportView } from "@/lib/instagram-import";
+import { importInstagramReel, openInstagramReel } from "@/lib/instagram-import.functions";
+import {
+  MIN_COVER_MS,
+  REVEAL_HOLD_MS,
+  REVEAL_ROWS_START,
+  REVEAL_ROW_EVERY,
+  WAITING,
+  coverShape,
+  importErrorView,
+  importReveal,
+  nextWaitingChange,
+  revealFit,
+  revealLandedAt,
+  revealSummary,
+  waitingStep,
+  type CoverShape,
+  type ImportErrorAction,
+  type RevealNumber,
+  type RevealRow,
+  type WaitingStep,
+} from "@/lib/import-reveal";
+import "./import.css";
+
+const ERROR_ICONS = { lock: Lock, search: Search, clock: Clock, alert: CircleAlert } as const;
+const prefersReducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** White status bar icons while the dark screen is open, black again when it closes. */
+function useWhiteStatusBarIcons() {
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let alive = true;
+    void import("@capacitor/status-bar").then(({ StatusBar, Style }) => {
+      if (alive) void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
+    }).catch(() => undefined);
+    return () => {
+      alive = false;
+      void import("@capacitor/status-bar").then(({ StatusBar, Style }) => StatusBar.setStyle({ style: Style.Light })).catch(() => undefined);
+    };
+  }, []);
+}
+
+/** A number that counts up from 0 over `ms`; with `still` it is simply there. */
+function CountUp({ number, ms, still, suffix = "" }: { number: RevealNumber; ms: number; still: boolean; suffix?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const { value } = number;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || still) return;
+    const write = (n: number) => { el.textContent = `${n.toLocaleString("en-US")}${suffix}`; };
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / ms);
+      write(Math.round(value * (1 - (1 - p) ** 3)));
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    write(0);
+    frame = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(frame); write(value); };
+  }, [value, ms, still, suffix]);
+  return <b ref={ref}>{value.toLocaleString("en-US")}{suffix}</b>;
+}
+
+function ResultRow({ row, delay, onDay }: { row: RevealRow; delay: number; onDay: (day: number) => void }) {
+  const style = { animationDelay: `${delay}ms` };
+  if (row.type === "day") {
+    return (
+      <button type="button" className="imp-daycard" style={style} onClick={(e) => { e.stopPropagation(); onDay(row.dayNumber); }}>
+        <span className="imp-day-pill">DAY {row.dayNumber}</span>
+        <strong>{row.name}</strong>
+        <small>{row.detail}</small>
+        <span className="imp-daythumbs">
+          {row.thumbs.map((t, i) => <ExerciseThumb key={i} name={t.name} primary={t.primary} image={t.image} size={54} radius={14} loading="eager" />)}
+          {row.more > 0 && <span className="imp-plus">+{row.more}</span>}
+        </span>
+      </button>
+    );
+  }
+  if (row.type === "exercise") {
+    return (
+      <div className="imp-r is-exercise" style={style}>
+        <ExerciseThumb name={row.name} primary={row.primary} image={row.image} size={48} radius={14} loading="eager" />
+        <span className="imp-r-text"><strong>{row.name}</strong></span>
+        <span className="imp-r-value">{row.value}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={`imp-r${row.type === "meal" ? " is-two" : ""}`} style={style}>
+      <span className="imp-r-tile" aria-hidden>{row.emoji}</span>
+      <span className="imp-r-text"><strong>{row.name}</strong>{row.type === "meal" && <small>{row.detail}</small>}</span>
+      {row.value && <span className="imp-r-value">{row.value}{row.type === "meal" && row.under && <small>{row.under}</small>}</span>}
+    </div>
+  );
+}
+
+/** The waiting heading and line, bottom left; a change crossfades over 400ms. */
+function WaitingText({ step, hidden }: { step: WaitingStep; hidden: boolean }) {
+  const [leaving, setLeaving] = useState<WaitingStep | null>(null);
+  const last = useRef(step);
+  useEffect(() => {
+    if (last.current === step) return;
+    setLeaving(last.current);
+    last.current = step;
+    const t = window.setTimeout(() => setLeaving(null), 400);
+    return () => window.clearTimeout(t);
+  }, [step]);
+  return (
+    <div className="imp-wait" aria-live="polite" aria-hidden={hidden || undefined}>
+      {leaving && leaving !== step && <div key={leaving} className="is-out" aria-hidden><h2>{WAITING[leaving].heading}</h2><p>{WAITING[leaving].line}</p></div>}
+      <div key={step}><h2>{WAITING[step].heading}</h2><p>{WAITING[step].line}</p></div>
+    </div>
+  );
+}
+
+type Cover = { shape: CoverShape; width: number; height: number };
+
+/**
+ * The dark, full-screen import: the reel's cover under a light beam while it
+ * is fetched and read, then the results, then `onDone`. Works signed out too
+ * (the public /import page uses it). `onPasteAnother` exists only where the
+ * paste-a-link sheet does; `onDone` gets the day when a day card was tapped.
+ */
+export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url: string; onDone: (view: ImportView, at?: { day: number }) => void; onClose: () => void; onPasteAnother?: () => void }) {
+  useWhiteStatusBarIcons();
+  const qc = useQueryClient();
+  const link = parseInstagramUrl(url);
+  const code = link?.shortcode ?? "";
+  const openFn = useServerFn(openInstagramReel);
+  const importFn = useServerFn(importInstagramReel);
+  // Step one brings the cover and the creator; step two reads the reel it stored.
+  const opened = useQuery({ queryKey: ["reel-open", code], queryFn: () => openFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
+  const reel = opened.data?.ok ? opened.data : null;
+  const imported = useQuery({ queryKey: ["reel-import", code], queryFn: () => importFn({ data: { url: link?.url ?? "" } }), enabled: !!link && !!reel, staleTime: Infinity, retry: false });
+
+  const view = imported.data?.ok ? imported.data.view : null;
+  const usable = view && view.result.kind !== "unclear" ? view : null;
+  const failure = !link ? "invalid_link"
+    : opened.isError ? "failed"
+    : opened.data && !opened.data.ok ? opened.data.error
+    : imported.isError ? "failed"
+    : imported.data && !imported.data.ok ? imported.data.error
+    : view && view.result.kind === "unclear" ? "unclear"
+    : null;
+
+  const [reduced] = useState(prefersReducedMotion);
+  const src = reelThumbSrc(reel?.thumbnailUrl ?? view?.thumbnailUrl);
+  const [cover, setCover] = useState<Cover | null>(null);
+  const [coverAt, setCoverAt] = useState<number | null>(null);
+  const [importAt, setImportAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [revealAt, setRevealAt] = useState<number | null>(null);
+  const settle = () => setCoverAt((at) => at ?? Date.now());
+
+  // A reel with no cover has still arrived once step one answers.
+  useEffect(() => { if (reel && !src) settle(); }, [reel, src]);
+  useEffect(() => { if (reel && imported.isFetching) setImportAt((at) => at ?? Date.now()); }, [reel, imported.isFetching]);
+  useEffect(() => {
+    const wait = nextWaitingChange({ coverAt, importAt, now: Date.now() });
+    if (wait === null) return;
+    const t = window.setTimeout(() => setNow(Date.now()), Math.max(0, wait) + 20);
+    return () => window.clearTimeout(t);
+  }, [coverAt, importAt, now]);
+  // Results never show before the real result is back, and a cached reel still gets its cover and beam first.
+  useEffect(() => {
+    if (!usable || revealAt !== null) return;
+    // A cover that never finishes loading must not hold the results back.
+    const wait = coverAt === null ? 2500 : coverAt + MIN_COVER_MS - Date.now();
+    const t = window.setTimeout(() => (coverAt === null ? settle() : setRevealAt(Date.now())), Math.max(0, wait));
+    return () => window.clearTimeout(t);
+  }, [usable, coverAt, revealAt]);
+
+  const phase = failure ? "error" : revealAt !== null && usable ? "reveal" : "waiting";
+  const reveal = useMemo(() => (usable ? importReveal(usable.result) : null), [usable]);
+  const list = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ shown: number; more: string | null } | null>(null);
+  useLayoutEffect(() => {
+    if (phase === "reveal" && reveal && list.current) setFit(revealFit(reveal, list.current.clientHeight));
+  }, [phase, reveal]);
+
+  const done = useRef(onDone);
+  done.current = onDone;
+  const finished = useRef(false);
+  const finish = useCallback((day?: number) => {
+    if (finished.current || !usable) return;
+    finished.current = true;
+    if (day === undefined) done.current(usable);
+    else done.current(usable, { day });
+  }, [usable]);
+  const landed = revealLandedAt(fit?.shown ?? reveal?.rows.length ?? 0, reduced);
+  useEffect(() => {
+    if (phase !== "reveal" || !fit) return;
+    const t = window.setTimeout(() => finish(), landed + REVEAL_HOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [phase, fit, landed, finish]);
+
+  const act = (action: ImportErrorAction) => {
+    if (action === "close") return onClose();
+    if (action === "paste") return (onPasteAnother ?? onClose)();
+    setRevealAt(null);
+    setImportAt(null);
+    if (!reel) setCoverAt(null);
+    void qc.resetQueries({ queryKey: [reel ? "reel-import" : "reel-open", code] });
+  };
+  const error = failure ? importErrorView(failure, !!onPasteAnother) : null;
+  const ErrorIcon = error ? ERROR_ICONS[error.icon] : null;
+  const credit = creatorCredit(reel?.creator ?? view?.creator);
+  const small = cover?.shape === "small" ? { width: `min(300px, ${cover.width}px, calc(52dvh * ${cover.width / cover.height}))`, aspectRatio: `${cover.width} / ${cover.height}` } : undefined;
+
+  return (
+    // Only while the results show does a tap anywhere (except the X) skip ahead.
+    <div className={`imp-stage is-${phase}${cover ? ` is-${cover.shape}` : ""}`} onClick={phase === "reveal" ? () => finish() : undefined}>
+      <div className="imp-layer imp-glow" />
+      {src && (
+        <>
+          <div className={`imp-layer imp-blur${cover ? " is-on" : ""}`}><img src={src} alt="" /></div>
+          <div className="imp-layer imp-dim" />
+          <div className={`imp-layer imp-cover${cover ? " is-on" : ""}`}>
+            <img
+              src={src}
+              alt=""
+              style={small}
+              onLoad={(e) => {
+                const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
+                setCover({ shape: coverShape(width, height), width, height });
+                settle();
+              }}
+              onError={settle}
+            />
+          </div>
+        </>
+      )}
+      {phase !== "error" && <div className="imp-layer imp-beams"><span className="imp-beam is-down" /><span className="imp-beam is-up" /></div>}
+      <div className="imp-layer imp-shade" />
+      <div className="imp-col">
+        <div className="imp-bar">
+          <button type="button" className="imp-dark-x" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><X size={20} /></button>
+          {credit && <span className="imp-by">{credit}</span>}
+        </div>
+        {phase !== "error" && <WaitingText step={waitingStep({ coverAt, importAt, now })} hidden={phase !== "waiting"} />}
+        {phase === "reveal" && reveal && (
+          <div className="imp-reveal">
+            <p className="sr-only" role="status">{revealSummary(reveal)}</p>
+            <div className="imp-head">
+              <h2>{reveal.title}</h2>
+              <div className="imp-nums" aria-hidden>
+                {reveal.numbers.map((n) => <span key={n.label}><CountUp number={n} ms={landed} still={reduced} /><span>{n.label}</span></span>)}
+              </div>
+              {reveal.macros.length > 0 && (
+                <div className="imp-macros" aria-hidden>
+                  {reveal.macros.map((m) => <span key={m.label}><CountUp number={m} ms={landed} still={reduced} suffix=" g" /><span>{m.label}</span></span>)}
+                </div>
+              )}
+            </div>
+            <div className="imp-list" ref={list}>
+              {fit && reveal.rows.slice(0, fit.shown).map((row, i) => <ResultRow key={i} row={row} delay={reduced ? 0 : REVEAL_ROWS_START + i * REVEAL_ROW_EVERY} onDay={finish} />)}
+              {fit?.more && <p className="imp-more" style={{ animationDelay: `${reduced ? 0 : landed}ms` }}>{fit.more}</p>}
+            </div>
+          </div>
+        )}
+        {error && ErrorIcon && (
+          <div className="imp-err" role="alert">
+            <span className="imp-err-tile" aria-hidden><ErrorIcon size={28} /></span>
+            <h2>{error.title}</h2>
+            <p>{error.body}</p>
+            <div className="imp-err-actions">
+              <button type="button" className="imp-err-main" onClick={() => act(error.main.action)}>{error.main.label}</button>
+              {error.secondary && <button type="button" className="imp-err-alt" onClick={() => act(error.secondary?.action ?? "close")}>{error.secondary.label}</button>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

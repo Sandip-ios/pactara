@@ -160,7 +160,7 @@ export function ImportBody({ result }: { result: ImportResult }) {
     return (
       <div className="imp-days">
         {result.days.map((d) => (
-          <section key={d.dayNumber} className="imp-day">
+          <section key={d.dayNumber} className="imp-day" data-import-day={d.dayNumber}>
             <p className="imp-day-top"><span className="imp-day-pill">DAY {d.dayNumber}</span>{d.focus && <span className="imp-day-focus">{d.focus}</span>}</p>
             <h3>{d.title}</h3>
             <p className="imp-day-line">{importDayLine(d)}</p>

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { importForViewer, isShortcode, parseInstagramUrl, type ImportView } from "./instagram-import";
-import { ImportError, fillFromScreenshots, importCaller, importReel, loadImport, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
+import { ImportError, fillFromScreenshots, importCaller, importReelForCaller, loadImport, openReel, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type OpenedReel, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
 
 const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
 const codeInput = (i: unknown) => z.object({ shortcode: z.string().refine(isShortcode) }).parse(i);
@@ -25,12 +25,23 @@ export const previewInstagramReel = createServerFn({ method: "POST" })
     }
   });
 
-/** Turns a reel link into a workout or a meal. No sign-in needed; results are cached by reel so a repeat costs nothing, and new reels are limited to 10 an hour per member (per IP when signed out). */
+/** Step one of an import: the reel's cover and creator as soon as they are known. A reel seen before answers at once; a new one is fetched here (once, and counted once toward the hourly limit) and left for `importInstagramReel` to read. Same error codes. */
+export const openInstagramReel = createServerFn({ method: "POST" })
+  .inputValidator(urlInput)
+  .handler(async ({ data }): Promise<({ ok: true } & OpenedReel) | Failed> => {
+    try {
+      return { ok: true, ...(await openReel(data.url, await importCaller())) };
+    } catch (e) {
+      return failed(e, "open");
+    }
+  });
+
+/** Turns a reel link into a workout or a meal, reusing what `openInstagramReel` fetched (and fetching it itself when called on its own). No sign-in needed; results are cached by reel so a repeat costs nothing, and new reels are limited to 10 an hour per member (per IP when signed out). A signed-in member under 18 gets no calorie or macro numbers. */
 export const importInstagramReel = createServerFn({ method: "POST" })
   .inputValidator(urlInput)
   .handler(async ({ data }): Promise<{ ok: true; view: ImportView } | Failed> => {
     try {
-      return { ok: true, view: await importReel(data.url, await importCaller()) };
+      return { ok: true, view: await importReelForCaller(data.url) };
     } catch (e) {
       return failed(e, "import");
     }

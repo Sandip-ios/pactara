@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ImportBody, ImportStats, ReelThumb } from "@/components/redesign/import/ImportCards";
-import { ImportingScreen } from "@/components/redesign/import/ImportFlow";
+import { ImportingScreen } from "@/components/redesign/import/ImportingScreen";
 import { creatorCredit, importSummaryLine, isMealIdeas, isMultiDay, scaleImportResult, type ImportView } from "@/lib/instagram-import";
 import { setPendingInstagramImport } from "@/lib/pending-instagram-import";
 import "@/components/shared-link-page.css";
@@ -54,7 +54,7 @@ function PublicImportPage() {
   }, [navigate, url]);
 
   if (auth !== "out") return <div className="imp-public" aria-busy />;
-  if (!view) return <ImportingScreen url={url ?? ""} onDone={setView} onClose={() => void navigate({ to: "/" })} />;
+  if (!view) return <ImportingScreen url={url ?? ""} onDone={(done) => setView(done)} onClose={() => void navigate({ to: "/" })} />;
 
   const keepAnd = (to: "/signup" | "/login") => {
     setPendingInstagramImport(view.shortcode);

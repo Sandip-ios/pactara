@@ -904,7 +904,7 @@ export type RevealRow =
   | { type: "day"; title: string; subtitle: string; name: string; image: string | null; primary: string[] }
   | { type: "exercise"; name: string; subtitle: string; image: string | null; primary: string[] };
 
-/** The rows the Importing screen reveals one by one. */
+/** One line per part of an import (exercise, day, food, part of a day, meal idea); the "Almost there" sheet lists them. */
 export function revealRows(result: ImportResult): RevealRow[] {
   if (isMultiDay(result)) {
     return result.days.map((d) => {
@@ -919,17 +919,6 @@ export function revealRows(result: ImportResult): RevealRow[] {
   if (!hasSections(groups)) return result.foods.map((f) => ({ type: "section", emoji: "🍴", title: f.name, subtitle: importFoodAmount(f) }));
   return groups.map((g) => ({ type: "section", emoji: g.emoji, title: g.section ?? "Other", subtitle: g.foods.map((f) => f.name).join(", ") }));
 }
-/** "Found 3 foods so far" / "Found 1 exercise so far", counting what the shown rows hold. */
-export function foundSoFar(result: ImportResult | null, shownRows: number): string {
-  if (!result || result.kind === "unclear") return "This takes about a minute";
-  if (isMultiDay(result)) return `Found ${count(result.days.slice(0, shownRows).reduce((n, d) => n + d.exercises.length, 0), "exercise")} so far`;
-  if (result.kind === "workout") return `Found ${count(Math.min(shownRows, result.exercises.length), "exercise")} so far`;
-  if (isMealIdeas(result)) return `Found ${count(Math.min(shownRows, result.mealIdeas.length), "meal")} so far`;
-  const groups = importFoodSections(result.foods);
-  const foods = hasSections(groups) ? groups.slice(0, shownRows).reduce((n, g) => n + g.foods.length, 0) : Math.min(shownRows, result.foods.length);
-  return `Found ${count(foods, "food")} so far`;
-}
-
 /** The "Almost there" sheet. */
 export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: string; found: string[] } {
   const workout = result.kind === "workout";

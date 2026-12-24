@@ -119,7 +119,10 @@ describe("Instagram import cache refresh", () => {
 
   it("charges a new import and refuses it when the hourly bucket is full", async () => {
     row.result = null;
+    row.scrape = null;
+    vi.stubEnv("APIFY_API_TOKEN", "test-token");
     await expect(importReel(url, caller)).rejects.toMatchObject({ code: "limited" });
+    expect(fetch).not.toHaveBeenCalled();
     expect(mocks.rpc).toHaveBeenCalledWith("claim_instagram_import", { _bucket: "member:member", _limit: 10 });
     expect(mocks.stream).not.toHaveBeenCalled();
   });

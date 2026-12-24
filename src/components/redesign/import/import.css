@@ -1,7 +1,7 @@
 /* Import from Instagram (new version). Colors follow the approved mocks; shared tokens come from --new-*. */
 .imp-page{position:fixed;inset:0;z-index:45;overflow-y:auto;background:var(--new-bg);color:var(--new-ink);font-family:Inter,system-ui,sans-serif;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .imp-page.has-footer{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-.imp-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:calc(max(env(safe-area-inset-top),44px) + 12px) 16px 8px}
+.imp-top{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;background:var(--new-bg);padding:calc(max(env(safe-area-inset-top),44px) + 12px) 16px 8px}
 .imp-top h1{margin:0;text-align:center;font-size:17px;font-weight:800}
 .imp-x{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:999px;background:var(--new-white);color:var(--new-ink)}
 .imp-body{padding:8px 16px 0;max-width:480px;margin:0 auto}
@@ -10,24 +10,94 @@
 .imp-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .imp-thumb .imp-play{position:relative;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;background:rgba(20,18,24,.45)}
 
-/* Importing */
-.imp-scan{margin:12px auto 0}
-.imp-scan::after{content:"";position:absolute;left:0;right:0;top:0;height:38%;background:linear-gradient(180deg,rgba(196,181,253,0),rgba(196,181,253,.55) 55%,rgba(237,228,255,.9));animation:imp-scan 2.2s ease-in-out infinite}
-.imp-scan.is-done::after{display:none}
-@keyframes imp-scan{0%{transform:translateY(-100%)}100%{transform:translateY(265%)}}
-@media (prefers-reduced-motion: reduce){.imp-scan::after{animation:none;display:none}.imp-row{animation:none !important}}
-.imp-title{margin:20px 0 0;text-align:center;font-size:20px;font-weight:800}
-.imp-sub{margin:4px 0 0;text-align:center;font-size:14px;color:var(--new-muted)}
-.imp-rows{display:flex;flex-direction:column;gap:8px;margin-top:20px}
-.imp-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--new-white);animation:imp-in .28s ease-out both}
-@keyframes imp-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.imp-row .imp-emoji{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:#FFEDE0;font-size:20px;flex-shrink:0}
-.imp-row .imp-text{min-width:0;flex:1}
-.imp-row strong{display:block;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.imp-row small{display:block;font-size:13px;color:var(--new-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.imp-check{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:#22C55E;color:#FFFFFF;flex-shrink:0}
-.imp-row.is-placeholder{background:#ECE8E2;animation:none}
-.imp-row.is-placeholder span{display:block;border-radius:8px;background:#DDD7CF}
+/* Importing: the dark stage. Only transform and opacity are animated; the blur is a second, statically blurred copy. */
+.imp-stage{--imp-sb:max(env(safe-area-inset-top),44px);--imp-sab:env(safe-area-inset-bottom);position:fixed;inset:0;z-index:45;overflow:hidden;background:#0B0712;color:#FFFFFF;font-family:Inter,system-ui,sans-serif}
+.imp-layer{position:absolute;inset:0;pointer-events:none}
+.imp-glow{background:radial-gradient(420px 420px at 50% 37%,rgba(139,77,255,.55),rgba(139,77,255,0) 72%)}
+.imp-blur{opacity:0;transition:opacity .4s linear}
+.imp-blur.is-on{opacity:1}
+.imp-blur img{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);max-width:none;object-fit:cover;filter:blur(26px)}
+.imp-dim{background:#0B0712;opacity:0;transition:opacity .6s linear}
+.imp-stage.is-waiting.is-wide .imp-dim,.imp-stage.is-waiting.is-small .imp-dim{opacity:.45}
+.imp-stage.is-reveal .imp-dim{opacity:.5}
+.imp-stage.is-error .imp-dim{opacity:.72}
+.imp-cover{opacity:0;transition:opacity .8s linear}
+.imp-cover.is-on{opacity:1}
+.imp-stage.is-reveal .imp-cover,.imp-stage.is-error .imp-cover{opacity:0;transition-duration:.6s}
+.imp-cover img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:scale(1.16);animation:imp-zoom 40s ease-out forwards}
+@keyframes imp-zoom{to{transform:scale(1.11)}}
+.imp-stage.is-wide .imp-cover img{top:calc(var(--imp-sb) + 76px);height:auto;max-height:70dvh;object-fit:contain;transform:none;animation:none}
+.imp-stage.is-small .imp-cover img{left:50%;top:calc(var(--imp-sb) + 76px);height:auto;border-radius:18px;transform:translateX(-50%);animation:none}
+.imp-beams{transition:opacity .6s linear,visibility 0s linear .6s}
+.imp-stage.is-reveal .imp-beams{opacity:0;visibility:hidden}
+.imp-beam{position:absolute;left:0;right:0;top:0;height:150px;mix-blend-mode:screen;opacity:0}
+.imp-beam.is-down{background:linear-gradient(180deg,rgba(139,77,255,0) 0,rgba(139,77,255,.42) 88%,#EBDDFF 98.4%,#fff 99.2%,rgba(255,255,255,0) 100%);animation:imp-beam-down 3.4s linear infinite}
+.imp-beam.is-up{background:linear-gradient(0deg,rgba(139,77,255,0) 0,rgba(139,77,255,.42) 88%,#EBDDFF 98.4%,#fff 99.2%,rgba(255,255,255,0) 100%);animation:imp-beam-up 3.4s linear infinite}
+/* Down for 1.7s, back for 1.7s; each beam shows only on its own way so the bright edge always leads. */
+@keyframes imp-beam-down{0%{transform:translateY(-150px);opacity:1;animation-timing-function:ease-in-out}50%{transform:translateY(calc(56dvh - 150px));opacity:1;animation-timing-function:step-start}50.01%,100%{transform:translateY(-150px);opacity:0}}
+@keyframes imp-beam-up{0%,49.99%{transform:translateY(56dvh);opacity:0;animation-timing-function:step-end}50%{transform:translateY(56dvh);opacity:1;animation-timing-function:ease-in-out}100%{transform:translateY(-150px);opacity:1}}
+.imp-shade{background:linear-gradient(180deg,rgba(11,7,18,.55) 0,rgba(11,7,18,0) 20%,rgba(11,7,18,0) 34%,rgba(11,7,18,.93) 62%,#0B0712 100%)}
+.imp-col{position:absolute;inset:0;max-width:448px;margin:0 auto}
+.imp-bar{position:absolute;left:16px;right:16px;top:calc(var(--imp-sb) + 8px);z-index:2;display:flex;align-items:center;gap:8px}
+.imp-dark-x{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;border-radius:999px;background:rgba(20,14,30,.55);color:#FFFFFF}
+.imp-by{min-width:0;height:44px;padding:0 16px;border-radius:999px;background:rgba(20,14,30,.55);font-size:14px;font-weight:600;line-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-wait{position:absolute;left:24px;right:24px;bottom:calc(96px + var(--imp-sab));transition:opacity .6s linear}
+.imp-stage.is-reveal .imp-wait{opacity:0}
+.imp-wait>div{position:absolute;left:0;right:0;bottom:0;animation:imp-fade-in .4s linear both}
+.imp-wait>div.is-out{animation-name:imp-fade-out}
+.imp-wait h2{margin:0;font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.08}
+.imp-wait p{margin:8px 0 0;font-size:16px;color:#D9D2E5}
+@keyframes imp-fade-in{from{opacity:0}}
+@keyframes imp-fade-out{to{opacity:0}}
+
+/* Importing: the results */
+.imp-reveal{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(var(--imp-sb) + 82px) 0 calc(16px + var(--imp-sab))}
+.imp-head{flex-shrink:0;padding:0 24px;animation:imp-rise .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes imp-rise{from{opacity:0;transform:translateY(30px)}}
+.imp-head h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;font-size:29px;font-weight:800;letter-spacing:-.8px;line-height:1.1}
+.imp-nums{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:26px;margin-top:8px}
+.imp-nums>span{white-space:nowrap}
+.imp-nums b{font-size:46px;font-weight:800;letter-spacing:-1.5px;line-height:1.15;font-variant-numeric:tabular-nums}
+.imp-nums b+span{margin-left:5px;font-size:15px;font-weight:600;color:#D9D2E5}
+.imp-macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+.imp-macros b{display:block;font-size:22px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.imp-macros b+span{font-size:14px;font-weight:600;color:#D9D2E5}
+.imp-list{display:flex;flex:1;flex-direction:column;gap:8px;min-height:0;margin-top:28px;padding:0 16px}
+.imp-r,.imp-daycard{flex-shrink:0;background:#FFFFFF;color:#1C1917;animation:imp-pop .5s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes imp-pop{from{opacity:0;transform:translateY(46px) scale(.94)}}
+.imp-r{display:flex;align-items:center;gap:12px;height:60px;padding:0 14px 0 10px;border-radius:18px}
+.imp-r.is-two{height:68px}
+.imp-r.is-exercise{height:68px;border-radius:20px}
+.imp-r-tile{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;background:#FFEDE0;font-size:21px}
+.imp-r-text{flex:1;min-width:0}
+.imp-r strong{display:block;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-r small{display:block;font-size:13px;font-weight:400;color:#57534E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-r-value{flex-shrink:0;max-width:46%;font-size:15px;font-weight:700;color:#57534E;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-daycard{display:block;width:100%;height:176px;padding:16px;border-radius:20px;text-align:left;overflow:hidden}
+.imp-daycard .imp-day-pill{display:inline-block;line-height:18px}
+.imp-daycard strong{display:block;margin-top:8px;font-size:19px;font-weight:800;line-height:23px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-daycard small{display:block;margin-top:2px;font-size:14px;line-height:21px;color:#57534E}
+.imp-daythumbs{display:flex;gap:8px;margin-top:12px}
+.imp-plus{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:54px;height:54px;border-radius:14px;background:#F4F2EF;font-size:15px;font-weight:700;color:#57534E}
+.imp-more{flex-shrink:0;height:36px;margin:0;font-size:16px;font-weight:700;line-height:36px;text-align:center;color:#FFFFFF;animation:imp-fade-in .4s linear both}
+
+/* Importing: errors, on the same stage */
+.imp-err{position:absolute;left:24px;right:24px;bottom:calc(42px + var(--imp-sab));animation:imp-fade-in .4s linear both}
+.imp-err-tile{display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:20px;background:rgba(167,139,250,.22);color:#D9C8FF}
+.imp-err h2{margin:18px 0 0;font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.imp-err p{margin:10px 0 0;font-size:16px;line-height:1.45;color:#D9D2E5}
+.imp-err-actions{margin-top:26px}
+.imp-err-main{display:flex;align-items:center;justify-content:center;width:100%;height:52px;border-radius:26px;background:#7C3AED;color:#FFFFFF;font-size:17px;font-weight:700}
+.imp-err-alt{display:flex;align-items:center;justify-content:center;width:100%;height:44px;color:#FFFFFF;font-size:16px;font-weight:700}
+
+/* Reduced motion: no beam, no zoom, no pop; short fades only. */
+@media (prefers-reduced-motion: reduce){
+.imp-beams{display:none}
+.imp-cover img{animation:none;transform:none}
+.imp-stage.is-small .imp-cover img{transform:translateX(-50%)}
+.imp-cover,.imp-blur,.imp-dim,.imp-wait,.imp-stage.is-reveal .imp-cover,.imp-stage.is-error .imp-cover{transition-duration:.2s}
+.imp-wait>div,.imp-head,.imp-r,.imp-daycard,.imp-more,.imp-err{animation:imp-fade-in .2s linear both}
+}
 .imp-error{margin-top:28px;padding:20px 16px;border-radius:18px;background:var(--new-white);text-align:center}
 .imp-error h2{margin:0;font-size:17px;font-weight:800}
 .imp-error p{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--new-muted)}

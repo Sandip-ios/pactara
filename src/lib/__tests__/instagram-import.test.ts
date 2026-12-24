@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  findInstagramLink, foundSoFar, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
+  findInstagramLink, importDose, importForViewer, importFoodSections, importSetCount, importSummaryLine, importTotals, importWorkoutStats,
   importedMealFood, isShortcode, matchExercise, parseInstagramUrl, revealRows, shapeImportResult, shortReelUrl, showImportNutrition, hasSections, creatorCredit,
   dayLabel, dayTitle, importDayLine, importKicker, isMultiDay, mapImportExercises, retitleDays, savedFromInstagram, workoutsToSave,
   hasEstimatedAmounts, ideaChips, ideaEmoji, ideaFoodsLine, isMealIdeas, mealsToSave, needsHelpCopy,
@@ -59,7 +59,6 @@ describe("result shaping", () => {
     expect(r.foods[3]?.unit).toBe("serving");
     expect(importSummaryLine(r)).toBe("Full day · 750 cal · 96 g protein");
     expect(revealRows(r).map((row) => row.type === "section" && row.title)).toEqual(["Breakfast", "Lunch"]);
-    expect(foundSoFar(r, 1)).toBe("Found 2 foods so far");
   });
 
   it("counts sets, drops nameless exercises and clamps silly set numbers", () => {
@@ -165,8 +164,6 @@ describe("a workout reel split into days", () => {
       ["Day 1 · Quads", "Hack Squat, Leg Extension, Walking Lunge"],
       ["Day 2 · Hamstrings & Glutes", "Romanian Deadlift, Seated Leg Curl"],
     ]);
-    expect(foundSoFar(r, 1)).toBe("Found 3 exercises so far");
-    expect(foundSoFar(r, 2)).toBe("Found 5 exercises so far");
     expect(savedFromInstagram("workout", 2)).toEqual({ toast: "2 workouts saved from Instagram", tab: "workouts", button: "Save 2 workouts", note: "Saved to Workouts on your profile as 2 workouts." });
     expect(savedFromInstagram("meal").toast).toBe("Meal saved from Instagram");
   });
@@ -412,7 +409,6 @@ describe("a meal reel: one meal, a full day, or meal ideas", () => {
       { type: "section", emoji: "🌮", title: "Wild salmon tacos", subtitle: "Wild salmon, Corn tortillas" },
       { type: "section", emoji: "🍳", title: "Meal 3", subtitle: "Egg whites, Kiwi" },
     ]);
-    expect(foundSoFar(r, 2)).toBe("Found 2 meals so far");
     expect(needsHelpCopy({ ...r, missing: "The last plate is cut off" }).subtitle).toBe("We found 3 meals. The last plate is cut off.");
   });
 

@@ -16,9 +16,23 @@ export function importBucket(caller: ImportCaller): string {
   return caller.userId ? `member:${caller.userId}` : `ip:${caller.ipHash || "unknown"}`;
 }
 
-/** A reel that was already imported is served from the cache and costs nothing, so it never counts. */
-export function countsTowardLimit(cached: { result?: unknown } | null | undefined): boolean {
-  return !cached?.result;
+/**
+ * A reel counts once, when it is first fetched. One that was already imported
+ * is served from the cache, and one that was opened but not read yet (a stored
+ * scrape with no result) is read from that scrape: neither costs a fetch, so
+ * neither counts.
+ */
+export function countsTowardLimit(cached: { result?: unknown; scrape?: unknown } | null | undefined): boolean {
+  return !cached?.result && !cached?.scrape;
+}
+
+/** How long a reel's row without a scrape counts as "another request is fetching it right now". */
+export const SCRAPE_CLAIM_MS = 120_000;
+/** True while someone else's fetch of this reel is still under way; a row with no time on it is free to take. */
+export function scrapeInProgress(row: { scrape?: unknown; updated_at?: string | null | undefined } | null | undefined, now: number = Date.now()): boolean {
+  if (!row || row.scrape || !row.updated_at) return false;
+  const at = Date.parse(row.updated_at);
+  return Number.isFinite(at) && now - at < SCRAPE_CLAIM_MS;
 }
 
 /** Mirrors the database rule: the import is allowed while fewer than `limit` were started this hour. */

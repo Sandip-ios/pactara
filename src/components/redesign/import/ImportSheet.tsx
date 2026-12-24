@@ -14,8 +14,12 @@ export const reelPreviewKey = (shortcode: string) => ["reel-preview", shortcode]
 
 const canReadClipboard = () => typeof navigator !== "undefined" && !!navigator.clipboard?.readText;
 
-/** Create › Import from Instagram: the copied reel (when the clipboard may be read) or a pasted link. */
-export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * Create › Import from Instagram: the copied reel (when the clipboard may be read) or a pasted link.
+ * `skipShortcode` is a reel that just failed: it is not offered again from the clipboard.
+ * `onStart` replaces the default of closing the sheet and opening /import-reel.
+ */
+export function ImportSheet({ open, onOpenChange, skipShortcode, onStart }: { open: boolean; onOpenChange: (open: boolean) => void; skipShortcode?: string | undefined; onStart?: (link: ReelLink) => void }) {
   const navigate = useNavigate();
   const previewFn = useServerFn(previewInstagramReel);
   const [clip, setClip] = useState<ReelLink | null>(null);
@@ -32,13 +36,13 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
         const permission = await navigator.permissions?.query({ name: "clipboard-read" as PermissionName });
         if (permission?.state !== "granted") return;
         const link = findInstagramLink(await navigator.clipboard.readText());
-        if (alive && link) setClip(link);
+        if (alive && link && link.shortcode !== skipShortcode) setClip(link);
       } catch {
         /* no clipboard access: the field and Paste button remain */
       }
     })();
     return () => { alive = false; };
-  }, [open]);
+  }, [open, skipShortcode]);
 
   const preview = useQuery({
     queryKey: reelPreviewKey(clip?.shortcode ?? ""),
@@ -61,6 +65,7 @@ export function ImportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   };
   const start = (link: ReelLink | null) => {
     if (!link) return;
+    if (onStart) return onStart(link);
     onOpenChange(false);
     void navigate({ to: "/import-reel", search: { url: link.url } });
   };
