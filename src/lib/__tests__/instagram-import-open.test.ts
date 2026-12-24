@@ -8,7 +8,12 @@ import { IMPORT_RESULT_VERSION, shapeImportResult, type ImportResult } from "../
  * link, and no nutrition for a signed-in member under 18.
  */
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), stream: vi.fn(), getClaims: vi.fn(), getRequest: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: mocks.from, rpc: mocks.rpc, auth: { getClaims: mocks.getClaims }, storage: { getBucket: async () => ({ data: {} }), from: () => ({ upload: async () => ({ error: null }) }) } } }));
+const admin = vi.hoisted(() => ({ from: mocks.from, rpc: mocks.rpc, auth: { getClaims: mocks.getClaims }, storage: { getBucket: async () => ({ data: {} }), from: () => ({ upload: async () => ({ error: null }) }) } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
+// Two dynamic imports of a mocked module that start in the same tick are not both given the mock by the
+// test runner: the second gets the real module. The real module builds its client with createClient, so
+// that is replaced too and every request, however they overlap, talks to the same in-memory table.
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => admin }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: mocks.getRequest }));
 vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: mocks.stream, GatewayError: class extends Error {} }));
 
@@ -22,6 +27,11 @@ const meal = { kind: "meal", title: "Chicken bowl", complete: true, foods: [{ na
 
 type Row = Record<string, unknown> & { shortcode: string };
 let rows: Row[];
+/** What was asked of the imports table, in order. */
+let steps: string[];
+/** When set, that many requests get their first look at the table in the same instant, whatever order they were started in. */
+let readTogether: number;
+let readers: (() => void)[];
 let birthdays: Record<string, string | null>;
 let model: unknown;
 let apifyRuns: number;
@@ -34,7 +44,12 @@ const stored = () => rows.find((r) => r.shortcode === shortcode);
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("APIFY_API_TOKEN", "test-token");
+  vi.stubEnv("SUPABASE_URL", "https://backend.example.com");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
   rows = [];
+  steps = [];
+  readTogether = 0;
+  readers = [];
   birthdays = {};
   model = workout;
   apifyRuns = 0;
@@ -51,6 +66,7 @@ beforeEach(() => {
     const filters: [string, unknown][] = [];
     const matches = (r: Row) => filters.every(([key, value]) => (r[key] ?? null) === value);
     const run = () => {
+      if (table === "instagram_imports") steps.push(action);
       if (table === "profiles") return { data: filters[0] && String(filters[0][1]) in birthdays ? { birthday: birthdays[String(filters[0][1])] } : null, error: null };
       if (table !== "instagram_imports") return { data: table === "instagram_import_fills" ? null : [], error: null };
       if (action === "insert") {
@@ -71,7 +87,17 @@ beforeEach(() => {
       insert: (value: Record<string, unknown>) => { action = "insert"; values = value; return query; },
       update: (value: Record<string, unknown>) => { action = "update"; values = value; return query; },
       delete: () => { action = "delete"; return query; },
-      maybeSingle: async () => run(),
+      maybeSingle: async () => {
+        if (readTogether && table === "instagram_imports" && action === "select") {
+          await new Promise<void>((go) => {
+            readers.push(go);
+            if (readers.length < readTogether) return;
+            readTogether = 0;
+            readers.splice(0).forEach((reader) => reader());
+          });
+        }
+        return run();
+      },
       then: (resolve: (value: ReturnType<typeof run>) => unknown) => Promise.resolve(run()).then(resolve),
     };
     return query;
@@ -130,7 +156,7 @@ describe("Instagram import in two steps", () => {
   it("resumes a reel that was opened but not read, without fetching or counting again", async () => {
     await openReel(url, caller);
     // The member left; nothing reads the row as an import while it has no result.
-    expect(await previewReel(url)).toBeNull();
+    expect(await Promise.all([previewReel(url), previewReel(url)])).toEqual([null, null]);
     expect(await loadImport(shortcode, "member")).toBeNull();
     // Their hour is now full, and they paste the same link again.
     mocks.rpc.mockResolvedValue({ data: false, error: null });
@@ -141,14 +167,46 @@ describe("Instagram import in two steps", () => {
   });
 
   it("does not scrape twice when two requests for the same reel arrive together", async () => {
-    vi.useFakeTimers();
-    const both = Promise.all([openReel(url, caller), openReel(url, { userId: "other", ipHash: null })]);
-    await vi.advanceTimersByTimeAsync(10_000);
+    readTogether = 2;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    let settled = false;
+    const both = Promise.all([openReel(url, caller), openReel(url, { userId: "other", ipHash: null })]).finally(() => { settled = true; });
+    // Run the clock a second at a time (the one that lost waits and looks again), letting real work in between.
+    for (let second = 0; second < 60 && !settled; second++) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await new Promise((next) => setImmediate(next));
+    }
     const [first, second] = await both;
     expect(first).toEqual(second);
     expect(apifyRuns).toBe(1);
     expect(claims()).toBe(1);
     expect(rows).toHaveLength(1);
+    // Both asked before either had a row to see: the loser of the insert is the one that waited.
+    // A real race: both read before either had a row to see, both tried to create it, one won.
+    expect(steps.slice(0, 4)).toEqual(["select", "select", "insert", "insert"]);
+  });
+
+  it("lets a later request take over a reel whose fetch died long ago", async () => {
+    rows = [{ shortcode, source_url: url, creator_username: null, thumbnail_url: null, scrape: null, result: null, updated_at: new Date(Date.now() - 10 * 60_000).toISOString() }];
+    expect(await openReel(url, caller)).toMatchObject({ creator: "coach", thumbnailUrl: `${shortcode}.jpg` });
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("waits for a fetch that looks under way, then takes over when it never finishes", async () => {
+    vi.useFakeTimers();
+    rows = [{ shortcode, source_url: url, creator_username: null, thumbnail_url: null, scrape: null, result: null, updated_at: new Date(Date.now() - 100_000).toISOString() }];
+    let done = false;
+    const opening = openReel(url, caller).then((r) => { done = true; return r; });
+    await vi.advanceTimersByTimeAsync(15_000);
+    // Still inside the two minutes the first request is given: nothing is fetched yet.
+    expect(done).toBe(false);
+    expect(apifyRuns).toBe(0);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await opening).toMatchObject({ creator: "coach" });
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(1);
   });
 
   it("gives the reel back when the hour is full, so nothing is fetched and the next try starts clean", async () => {
