@@ -244,3 +244,67 @@ describe("state and modifier words in nutrition lookups", () => {
     expect(largestContributors(foods)).toEqual([0, 3, 2]);
   });
 });
+
+describe("which food database entry an import takes", () => {
+  const list = (...rows: [string, number][]): Food[] => rows.map(([name, calories]) => ({ id: name, name, portions: [], nutrition: { calories, protein: 0, carbs: 0, fat: 0 }, yours: false }));
+  const pick = (query: string, foods: Food[], ...reel: string[]) => pickLookupFood(query, foods, lookupNeeds(...reel))?.name ?? null;
+  const salmon = list(["Salmon, fried", 307], ["Salmon, grilled", 259], ["Pink salmon, cooked, dry heat", 153], ["Chinook salmon, cooked, dry heat", 231], ["Salmon, steamed", 237]);
+  const shrimp = list(["Shrimp, fried", 218], ["Shrimp, grilled", 110], ["Shrimp, baked or broiled", 129], ["Shrimp, steamed or boiled", 90], ["Shrimp, baked or broiled, coated", 154], ["Shrimp", 146]);
+  const sweetPotato = list(["Sweet potato", 115], ["Sweet potato, raw, unprepared", 86], ["Sweet potato, cooked, as ingredient", 82], ["Sweet potato, baked, fat added", 115], ["Sweet potato, cooked, boiled, without skin", 76]);
+
+  it("refuses an entry whose first part is another food", () => {
+    const corn = list(["Oil, corn, industrial and retail, all purpose salad or cooking", 900], ["Corn salad · Fresh Deli", 140], ["Street corn salad · Some Brand", 160]);
+    expect(pick("corn salad", corn, "Street corn", "corn salad")).toBeNull();
+    expect(pick("peanut", list(["Peanut butter, smooth style", 598]), "Peanuts", "peanut")).toBeNull();
+    expect(pick("salmon", list(["Fish oil, salmon", 902]), "Salmon", "salmon")).toBeNull();
+    expect(pick("rice", list(["Flour, rice, white", 366]), "Rice", "rice")).toBeNull();
+  });
+
+  it("takes the fried or coated entry only when the reel asks for it", () => {
+    expect(pick("salmon", salmon, "Salmon bites", "salmon cooked")).toBe("Salmon, grilled");
+    expect(pick("salmon", salmon, "Wild salmon", "salmon")).toBe("Salmon, grilled");
+    expect(pick("salmon", salmon, "Fried salmon", "salmon fried")).toBe("Salmon, fried");
+    expect(pick("shrimp", shrimp, "Stir-fried shrimp", "shrimp cooked")).toBe("Shrimp, grilled");
+    expect(pick("shrimp", shrimp, "Fried shrimp", "shrimp fried")).toBe("Shrimp, fried");
+    expect(pick("shrimp", shrimp.slice(0, 1), "Stir-fried shrimp", "shrimp cooked")).toBeNull();
+    expect(pick("shrimp", list(["Shrimp, baked or broiled, coated", 154]), "Shrimp", "shrimp")).toBeNull();
+  });
+
+  it("reads what the reel asks for: stir-fried is cooked, not fried", () => {
+    expect(lookupNeeds("Stir-fried shrimp", "shrimp cooked")).toEqual({ state: "cooked", modifiers: [] });
+    for (const reel of ["Chicken stir fry", "Pan-fried cod", "Air-fried wings", "Pan-seared salmon", "Air fried tofu"]) expect(lookupNeeds(reel).fried).toBeUndefined();
+    for (const reel of ["Fried chicken", "Fried egg", "Fried rice", "Breaded cod", "Crispy fried onions", "Chicken nuggets", "Tempura shrimp", "Fish sticks", "Beer battered fish"]) expect(lookupNeeds(reel).fried).toBe(true);
+    expect(lookupNeeds("Pan-fried dumplings", "fried dumplings").fried).toBe(true);
+    expect(lookupNeeds("Rice with butter").addedFat).toBe(true);
+    expect(lookupNeeds("Roasted sweet potato").addedFat).toBeUndefined();
+  });
+
+  it("prefers an entry without added fat, and keeps the ranking otherwise", () => {
+    expect(pick("sweet potato", sweetPotato, "Roasted sweet potato", "sweet potato cooked")).toBe("Sweet potato, cooked, as ingredient");
+    const baked = list(["Sweet potato, baked, fat added", 115], ["Sweet potato, cooked, boiled, without skin", 76]);
+    expect(pick("sweet potato", baked, "Roasted sweet potato", "sweet potato cooked")).toBe("Sweet potato, cooked, boiled, without skin");
+    expect(pick("sweet potato", baked, "Sweet potato with butter", "sweet potato cooked")).toBe("Sweet potato, baked, fat added");
+    expect(pick("sweet potato", baked.slice(0, 1), "Roasted sweet potato", "sweet potato cooked")).toBe("Sweet potato, baked, fat added");
+    expect(pick("green beans", list(["Green beans, cooked, with butter or margarine", 60], ["Green beans, cooked, fat not added", 35]), "Green beans", "green beans cooked")).toBe("Green beans, cooked, fat not added");
+  });
+
+  it("still matches entries filed under a food group or worded differently", () => {
+    const one = (query: string, name: string, ...reel: string[]) => expect(pick(query, list([name, 100]), ...(reel.length ? reel : [query]))).toBe(name);
+    one("shrimp", "Crustacean, shrimp, cooked", "Stir-fried shrimp", "shrimp cooked");
+    one("sirloin steak", 'Beef, loin, top sirloin cap steak, separable lean and fat, trimmed to 1/8" fat, choice, cooked, grilled');
+    one("salmon", "Atlantic salmon, wild, cooked, dry heat", "Salmon bites", "salmon cooked");
+    one("parmesan cheese", "Cheese, parmesan, grated");
+    one("cream of rice dry", "Cereals, cream of rice, dry");
+    one("coffee", "Beverages, coffee, brewed", "Black coffee", "coffee");
+    one("olive oil", "Oil, olive, salad or cooking");
+    one("olive oil", "Olive oil");
+    one("peanut butter", "Peanut butter, smooth style");
+    one("light butter", "Butter, light, stick, with salt");
+    one("fried egg", "Egg, whole, cooked, fried");
+    one("pickle", "Pickle, cucumber, sweet");
+    one("cumin", "Spices, cumin seed");
+    one("1% milk", "Milk, lowfat, fluid, 1% milkfat");
+    one("zucchini", "Squash, summer, zucchini, includes skin, raw");
+    one("bacon", "Pork, cured, bacon, cooked, pan-fried", "Bacon", "bacon cooked");
+  });
+});

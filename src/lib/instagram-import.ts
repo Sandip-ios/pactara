@@ -1,5 +1,5 @@
 import { estimateMinutes, clampSets } from "./workout-builder";
-import { foodRelevance } from "./food-search";
+import { foodRelevance, foodWords } from "./food-search";
 import { foodNutrition, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
 
 /**
@@ -765,19 +765,69 @@ export function importFoodGrams(f: Pick<ImportFood, "amount" | "unit" | "grams">
   return rough ? round1(f.amount * rough) : null;
 }
 
-/** The food database entry to take numbers from: the first generic (unbranded) result with calories that really is this food. The list arrives ranked the way the meal builder shows it. */
+/**
+ * The food database entry to take numbers from: a generic (unbranded) result
+ * with calories that really is this food. The list arrives ranked the way the
+ * meal builder shows it, and that order stays, except that an entry with added
+ * fat waits behind one without. A deep-fried or coated entry is taken only
+ * when the reel asks for one.
+ */
 export function pickLookupFood(query: string, foods: readonly Food[], needs: LookupNeeds = NO_NEEDS, strict = false): Food | null {
   const usable = foods.filter((f) => {
     if (f.yours || f.name.includes(" · ") || f.nutrition?.calories == null) return false;
     const rel = foodRelevance(f.name, query);
-    return rel.match && (!strict || rel.score < 20) && meetsLookupNeeds(f.name, needs) !== "no";
+    if (!rel.match || (strict && rel.score >= 20) || meetsLookupNeeds(f.name, needs) === "no") return false;
+    return entryIsThatFood(f.name, query) && (needs.fried === true || !entryIsFriedOrCoated(f.name));
   });
+  const plainFirst = (list: Food[]) => (needs.addedFat ? list[0] : list.find((f) => !entryHasAddedFat(f.name)) ?? list[0]) ?? null;
   // An entry that says the state outright comes before one that says nothing; the stricter pass takes only the first kind.
-  return usable.find((f) => meetsLookupNeeds(f.name, needs) === "yes") ?? (strict && needs.state ? null : usable[0] ?? null);
+  return plainFirst(usable.filter((f) => meetsLookupNeeds(f.name, needs) === "yes")) ?? (strict && needs.state ? null : plainFirst(usable));
 }
 
-/** What the reel's wording demands of the food database entry: raw or cooked, and words like "sugar free" that change the numbers. */
-export type LookupNeeds = { state: "raw" | "cooked" | null; modifiers: string[] };
+/** Food groups and parent words USDA puts in front of the food itself ("Crustaceans, shrimp", "Spices, cumin seed", "Squash, summer, zucchini"). */
+const GROUP_WORDS = new Set(foodWords(
+  "crustacean mollusk shellfish fish finfish poultry chicken turkey beef pork lamb veal game meat cereal grain pasta fruit vegetable nut seed legume bean beverage cheese sauce spice herb bread snack soup salad sweetener candy dairy egg alcoholic product squash lettuce onion pepper cabbage mushroom",
+));
+/** Never a food group: an entry that starts with one of these is that oil or fat, whatever else its name lists. */
+const FAT_WORDS = new Set(["oil", "shortening", "lard", "tallow", "margarine", "butter", "ghee", "fat", "dressing", "mayonnaise"]);
+const LINK_WORDS = new Set(["and", "or", "of", "with", "in", "the", "a"]);
+
+/**
+ * The first comma part of an entry's name says what it is. It must share a
+ * word with the query, unless it is only a food group. An oil or fat there
+ * ("Oil, corn", "Peanut butter") must be asked for by that word.
+ */
+function entryIsThatFood(entryName: string, query: string): boolean {
+  const asked = new Set(foodWords(query));
+  const head = foodWords(entryName.replace(/\s*\(includes [^)]*\)/gi, "").split(",")[0] ?? "").filter((w) => !LINK_WORDS.has(w));
+  if (!head.length) return true;
+  const fats = [head[0], head[head.length - 1]].filter((w): w is string => !!w && FAT_WORDS.has(w));
+  if (fats.length && !fats.some((w) => asked.has(w))) return false;
+  return head.some((w) => asked.has(w)) || head.every((w) => GROUP_WORDS.has(w));
+}
+
+/** Cooking in a pan or air fryer is not the deep-fried, coated food. */
+const PAN_COOKED = /\b(?:stir|pan|air)[- ]?(?:fried|fry|frying|seared)\b/g;
+const FRIED_ENTRY = /\b(?:fried|breaded|battered|coated|tempura|nuggets?|sticks)\b/;
+const FRIED_ASKED = /\b(?:fried|fries|breaded|battered|coated|tempura|nuggets?|sticks)\b/;
+function entryIsFriedOrCoated(entryName: string): boolean {
+  const name = entryName.toLowerCase().replace(PAN_COOKED, " ").replace(/\b(?:not (?:breaded|battered|coated)|(?:without|no) (?:breading|batter|coating))\b/g, " ");
+  return FRIED_ENTRY.test(name);
+}
+
+const ADDED_FAT_ENTRY = /\bfat added\b|\bwith (?:added )?(?:butter|margarine|oil|fat)\b/;
+const ADDED_FAT_ASKED = /\b(?:butter|buttered|buttery|margarine|oil|ghee|(?:added|with) fat|fat added)\b/;
+function entryHasAddedFat(entryName: string): boolean {
+  return ADDED_FAT_ENTRY.test(entryName.toLowerCase().replace(/\b(?:no (?:added )?fat added|fat not added|without (?:added )?fat)\b/g, " "));
+}
+
+/**
+ * What the reel's wording demands of the food database entry: raw or cooked,
+ * and words like "sugar free" that change the numbers. `fried` is set when the
+ * reel asks for the deep-fried or coated food, `addedFat` when it mentions the
+ * butter or oil; both keys are left out otherwise.
+ */
+export type LookupNeeds = { state: "raw" | "cooked" | null; modifiers: string[]; fried?: true; addedFat?: true };
 const NO_NEEDS: LookupNeeds = { state: null, modifiers: [] };
 
 const RAW_WORDS = /\b(?:raw|uncooked)\b/;
@@ -797,7 +847,13 @@ const plainWords = (texts: readonly (string | null | undefined)[]) => texts.map(
 /** Read from the food's own name and its lookup term. "Raw" wins over a cooking word in the same name ("raw chicken for the grilled bowls"). */
 export function lookupNeeds(...texts: (string | null | undefined)[]): LookupNeeds {
   const s = plainWords(texts);
-  return { state: RAW_WORDS.test(s) ? "raw" : COOKED_WORDS.test(s) ? "cooked" : null, modifiers: MODIFIERS.filter((m) => m.asked.test(s)).map((m) => m.key) };
+  return {
+    state: RAW_WORDS.test(s) ? "raw" : COOKED_WORDS.test(s) ? "cooked" : null,
+    modifiers: MODIFIERS.filter((m) => m.asked.test(s)).map((m) => m.key),
+    // "Stir-fried" is cooked, but it does not ask for the fried entry.
+    ...(FRIED_ASKED.test(s.replace(PAN_COOKED, " ")) ? { fried: true as const } : {}),
+    ...(ADDED_FAT_ASKED.test(s) ? { addedFat: true as const } : {}),
+  };
 }
 
 /** Whether a food database entry is raw, cooked or says neither. */

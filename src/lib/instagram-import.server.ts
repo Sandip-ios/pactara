@@ -509,7 +509,7 @@ async function nutritionFor(admin: SupabaseClient, list: ImportFood[]): Promise<
   const result = { foods: list };
   const blank = { calories: null, protein: null, carbs: null, fat: null };
   const matches = new Map<string, Food | null>();
-  const keyOf = (term: string, needs: LookupNeeds) => `${term}|${needs.state ?? ""}|${needs.modifiers.join(",")}`;
+  const keyOf = (term: string, needs: LookupNeeds) => `${term}|${needs.state ?? ""}|${needs.modifiers.join(",")}|${needs.fried ? "fried" : ""}|${needs.addedFat ? "fat" : ""}`;
   const find = async (asks: { term: string; needs: LookupNeeds }[]) => {
     const fresh = [...new Map(asks.filter((a) => a.term && !matches.has(keyOf(a.term, a.needs))).map((a) => [keyOf(a.term, a.needs), a])).values()];
     for (let i = 0; i < fresh.length; i += LOOKUPS_AT_ONCE) {
