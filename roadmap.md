@@ -616,5 +616,10 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] PlanSetupFlow from handoff to the weekly plan, in signup after Photo for everyone and at /plan-setup; one signup progress bar with the arrow-space fix; resume per account; dark crew step; funnel events with the step key only; a split counts as the workout row on Get started.
 - [x] Preview-only /plan-setup-demo (?teen=1, ?invited=1, ?safe=0, ?fail=1), refused on the live hosts and in the phone app.
 - [x] Six paths tapped through at 375x640 and 393x754 (plus 360x640 and 430x932) with every screenshot reviewed; the real page and the signup wiring checked signed in against this draft's own data.
-- [ ] Home feed card that opens /plan-setup: next pass, by request.
+- [x] Home feed card that opens /plan-setup: built in pass 3 as the entry tile.
 
+## Plan your workouts and meals: Home Today area (pass 3)
+- [x] Stage A: screen fixes (full-bleed handoff photo, split ring and week line, meal arc positions, spread plates, 360x640 fit).
+- [x] Stage B: 512 recipe photos, one per catalog recipe, every one checked against its name; shown on the recipe page and in the day view; a test that each recipe has its file.
+- [x] Stage C: workout and meal tiles and the slim crew line on Home; split progress (migration 0193, a missed workout carries over); a split rest day counts as a crew rest day in crews, nudges and reminders; /my-week; preview-only /today-demo.
+- [ ] Not checked on a real phone: status bar icons and safe areas on the tiles and My week.

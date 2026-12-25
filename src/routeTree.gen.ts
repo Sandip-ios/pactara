@@ -24,6 +24,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TodayDemoRouteImport } from './routes/today-demo'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAppleHealthRouteImport } from './routes/_authenticated/apple-health'
@@ -214,6 +215,11 @@ const SupportRoute = SupportRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TodayDemoRoute = TodayDemoRouteImport.update({
+  id: '/today-demo',
+  path: '/today-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
@@ -883,6 +889,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/today-demo': typeof TodayDemoRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/activity': typeof AuthenticatedActivityRouteWithChildren
   '/apple-health': typeof AuthenticatedAppleHealthRoute
@@ -1015,6 +1022,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/today-demo': typeof TodayDemoRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/activity': typeof AuthenticatedActivityRouteWithChildren
   '/apple-health': typeof AuthenticatedAppleHealthRoute
@@ -1149,6 +1157,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/today-demo': typeof TodayDemoRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRouteWithChildren
   '/_authenticated/apple-health': typeof AuthenticatedAppleHealthRoute
@@ -1284,6 +1293,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/support'
     | '/terms'
+    | '/today-demo'
     | '/.well-known/apple-app-site-association'
     | '/activity'
     | '/apple-health'
@@ -1416,6 +1426,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/support'
     | '/terms'
+    | '/today-demo'
     | '/.well-known/apple-app-site-association'
     | '/activity'
     | '/apple-health'
@@ -1549,6 +1560,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/support'
     | '/terms'
+    | '/today-demo'
     | '/.well-known/apple-app-site-association'
     | '/_authenticated/activity'
     | '/_authenticated/apple-health'
@@ -1684,6 +1696,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  TodayDemoRoute: typeof TodayDemoRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   JoinGroupIdRoute: typeof JoinGroupIdRoute
   MpSlugRoute: typeof MpSlugRoute
@@ -1823,6 +1836,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/today-demo': {
+      id: '/today-demo'
+      path: '/today-demo'
+      fullPath: '/today-demo'
+      preLoaderRoute: typeof TodayDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/apple-app-site-association': {
@@ -2885,6 +2905,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  TodayDemoRoute: TodayDemoRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   JoinGroupIdRoute: JoinGroupIdRoute,

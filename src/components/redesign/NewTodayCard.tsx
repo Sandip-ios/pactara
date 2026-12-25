@@ -108,8 +108,8 @@ export function NewTodayCard({
     onRow = () => (single ? onOpenCrew(first.id) : setOpen((value) => !value));
   } else {
     const partial = selection.crew === "multi-partial";
-    title = partial ? `Checked in to ${selection.checkedInCrewIds.length} of ${crews.length} crews` : "Checked in";
-    sub = single ? `${first.name} · ${count(first)}${lastDay(first)}` : partial ? null : `All ${crews.length} crews`;
+    title = "Checked in";
+    sub = single ? `${first.name} · ${count(first)}${lastDay(first)}` : partial ? `${selection.checkedInCrewIds.length} of ${crews.length} crews` : `All ${crews.length} crews`;
     icon = <Check size={19} strokeWidth={3} color={GREEN} />;
     iconBackground = "#DCFCE7";
     trailing = partial && selection.missingCrewIds.length > 0 ? checkInButton : single ? <ChevronRight size={18} color={CHEVRON} className="shrink-0" /> : null;

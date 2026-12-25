@@ -26,7 +26,8 @@
 .tt.meal .tt-title { font-size: 17px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tt-row.full .tt.entry .tt-title { font-size: 25px; }
 .tt-line { margin: 4px 0 0; font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.82); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tt-line span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt.workout .tt-line { display: block; overflow: visible; }
+.tt-line span { display: block; overflow-wrap: break-word; }
 .tt-btns { display: flex; gap: 6px; margin-top: 10px; }
 .tt-btn { pointer-events: auto; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 10px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; transition: transform .15s ease; }
 .tt-btn:active { transform: scale(.97); }
