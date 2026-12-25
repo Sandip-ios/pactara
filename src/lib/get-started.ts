@@ -15,6 +15,8 @@ export type WorkoutInput = {
   /** Active plan run, else the latest one (any plan run counts as started). */
   plan: { slug: string; name: string; week: number; weeks: number; active: boolean } | null;
   priorPlan: boolean;
+  /** A training split from the plan setup counts as their workout plan. */
+  split?: { label: string; days: number } | null;
   /** Finished quiz match (profiles.plan_quiz), when no plan was started. */
   match: { name: string; search: Record<string, string | number> } | null;
   answered: number;
@@ -43,6 +45,7 @@ export type GetStartedLink =
   | { to: "/find-meal-plan"; search: Record<string, string | number> }
   | { to: "/plans/$slug"; slug: string }
   | { to: "/meal-plans/$slug"; slug: string }
+  | { to: "/plan-setup" }
   | { to: "how" };
 export type GetStartedRow = { key: GetStartedRowKey; title: string; subtitle: string; done: boolean; link: GetStartedLink };
 export type GetStartedView =
@@ -51,6 +54,8 @@ export type GetStartedView =
   | { kind: "card"; rows: GetStartedRow[]; done: number; total: number; barPercent: number };
 
 export function workoutRow(w: WorkoutInput): GetStartedRow {
+  // An active plan still comes first, as it does for the daily workout.
+  if (w.split && !w.plan?.active) return { key: "workout", title: `${w.split.label} split`, subtitle: `Started · ${w.split.days} ${w.split.days === 1 ? "day" : "days"} a week`, done: true, link: { to: "/plan-setup" } };
   if (w.plan || w.priorPlan) {
     if (w.plan?.active) return { key: "workout", title: w.plan.name, subtitle: "Started · It's on your Today card", done: true, link: { to: "/plans/$slug", slug: w.plan.slug } };
     if (w.plan) return { key: "workout", title: w.plan.name, subtitle: "Open your plan", done: true, link: { to: "/plans/$slug", slug: w.plan.slug } };

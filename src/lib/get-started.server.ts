@@ -4,6 +4,7 @@ import { parseSavedQuiz } from "./plan-quiz-saved";
 import { carriedMealGoal, matchMealPlans } from "./meal-quiz";
 import { loadMealPlans, loadPlanAnswers } from "./plan-answers.server";
 import { GET_STARTED_ROWS, getStartedView, mealProgress, workoutProgress, type GetStartedRowKey, type GetStartedView } from "./get-started";
+import { isSplitKey, splitLabel } from "./training-split";
 import type { PlanGoal } from "./workout-plans";
 
 type Ctx = { supabase: SupabaseClient; userId: string };
@@ -15,12 +16,16 @@ export async function loadGetStarted(ctx: Ctx, mealsOn: boolean): Promise<GetSta
   if (pErr) throw new Error("Could not load Get started");
   if (!profile || profile.signup_flow !== "new" || profile.app_version !== "new") return { kind: "none" };
 
-  const [stateRes, runsRes, mealRes, answers] = await Promise.all([
+  const [stateRes, runsRes, mealRes, answers, splitRes] = await Promise.all([
     ctx.supabase.from("get_started").select("*").eq("user_id", ctx.userId).maybeSingle(),
     ctx.supabase.from("user_plans").select("status,current_week,created_at,plans(slug,name,weeks)").eq("user_id", ctx.userId).order("created_at", { ascending: false }),
     ctx.supabase.from("member_meal_plans").select("plan_slug").eq("user_id", ctx.userId).maybeSingle(),
     loadPlanAnswers(ctx),
+    ctx.supabase.from("training_splits").select("split, days").eq("user_id", ctx.userId).maybeSingle(),
   ]);
+  // A split from the plan setup counts as their workout plan (a failed read just leaves the row as it was).
+  const splitRow = splitRes.error ? null : splitRes.data;
+  const split = splitRow && isSplitKey(splitRow.split) ? { label: splitLabel(splitRow.split), days: ((splitRow.days as number[] | null) ?? []).length } : null;
   if (stateRes.error || runsRes.error || mealRes.error) throw new Error("Could not load Get started");
   type Run = { status: string; current_week: number; plans: { slug: string; name: string; weeks: number } | null };
   const runs = ((runsRes.data ?? []) as unknown as Run[]).filter((r) => r.plans);
@@ -66,7 +71,7 @@ export async function loadGetStarted(ctx: Ctx, mealsOn: boolean): Promise<GetSta
   return getStartedView({
     rows: state.rows as GetStartedRowKey[],
     mealsOn,
-    workout: { plan: run?.plans ? { slug: run.plans.slug, name: run.plans.name, week: run.current_week, weeks: run.plans.weeks, active: run.status === "active" } : null, priorPlan: state.prior_plan, match: workoutMatch, answered: wp.answered, next: wp.next },
+    workout: { plan: run?.plans ? { slug: run.plans.slug, name: run.plans.name, week: run.current_week, weeks: run.plans.weeks, active: run.status === "active" } : null, split, priorPlan: state.prior_plan, match: workoutMatch, answered: wp.answered, next: wp.next },
     meal: { plan: mealPlan, priorPlan: state.prior_meal_plan, match: mealMatch, answered: mp.answered, total: mp.total, next: mealNext },
     howDone: Boolean(state.how_it_works_done_at),
     hidden: false,

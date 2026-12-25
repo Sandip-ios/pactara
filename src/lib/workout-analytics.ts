@@ -69,3 +69,12 @@ export function trackMatch(event: MatchEvent, props: Record<string, string | num
     // Analytics must never break the flow.
   }
 }
+
+/** Plan setup funnel: the step key and how they came in only, never an answer; never throws. */
+export function trackPlanSetup(event: "plan_setup_step_viewed" | "plan_setup_skipped" | "plan_setup_finished", props: { step: string; entry: "signup" | "page" }) {
+  try {
+    posthog.capture(event, { step: props.step, entry: props.entry });
+  } catch {
+    // Analytics must never break the flow.
+  }
+}

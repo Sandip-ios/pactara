@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { savedSplitFrom } from "./daily-workout.server";
+import { signAvatarThumbs } from "./media-urls";
 import { getMealPlanContent } from "./meal-plans/content.server";
 import { startMealPlan } from "./meal-plans/meal-plan-page.server";
 import { dayEntries, mondayOf, planToday } from "./meal-plans/plan-view";
@@ -7,7 +8,8 @@ import type { MealSlot } from "./meal-plans/types";
 import type { PlanAnswersRow } from "./meal-quiz";
 import { loadMealPlans, loadPlanAnswers, savePlanAnswers } from "./plan-answers.server";
 import type { Experience, QuizPlan } from "./plan-quiz";
-import { isSplitGoal, setupMatchSetup, setupMealAnswers, setupMealMatch, setupReadyPlan, setupTeenViolation, wantsMeals, wantsWorkouts, type SetupWant } from "./plan-setup";
+import { dislikeHits } from "./meal-quiz";
+import { isSplitGoal, setupEquipmentText, setupMatchSetup, setupMealAnswers, setupMealMatch, setupReadyPlan, setupTeenViolation, wantsMeals, wantsWorkouts, type SetupWant } from "./plan-setup";
 import { leavePlanFor, setPlanScheduleFor, startPlanFor } from "./plan-start.server";
 import { isSplitOffered, splitLabel, splitWeekView, splitWeekday, trainingOrder, type SavedSplit, type SplitKey, type SplitToday } from "./training-split";
 import type { MatchMinutes } from "./workout-match";
@@ -36,9 +38,10 @@ export type PlanSetupInput = {
 
 export type TrainingSplitView = { split: SplitKey; label: string; startsOn: string; days: number[]; week: SplitToday[] };
 export type SetupWorkout =
-  | ({ kind: "split" } & TrainingSplitView)
-  | { kind: "plan"; slug: string; name: string; trainingDays: number[]; startsOn: string | null; days: { dayNumber: number; title: string }[] };
-export type SetupMealPlan = { slug: string; name: string; startedOn: string; today: { slot: MealSlot; name: string }[] };
+  | ({ kind: "split"; /** Workout length and equipment of their setup, as the plan screen shows them. */ minutes: number; equipment: string } & TrainingSplitView)
+  | { kind: "plan"; slug: string; name: string; trainingDays: number[]; startsOn: string | null; days: { dayNumber: number; title: string; minutes: string | null }[] };
+/** avoidsAll: none of the foods they would rather skip are in the plan (allergies and restrictions are always kept out). */
+export type SetupMealPlan = { slug: string; name: string; startedOn: string; avoidsAll: boolean; today: { slot: MealSlot; name: string }[] };
 export type PlanSetupResult =
   | { conflict: "active-plan"; planName: string }
   | { conflict: null; workout: SetupWorkout | null; mealPlan: SetupMealPlan | null };
@@ -84,7 +87,7 @@ async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experie
   }
   const view = splitView(saved);
   if (!view) throw new Error("Could not save your training split");
-  return { kind: "split", ...view };
+  return { kind: "split", ...view, minutes: setup.minutes ?? 60, equipment: setupEquipmentText(setup.equipment) };
 }
 
 async function startReadyPlan(ctx: Ctx, input: PlanSetupInput & { experience: Experience; equipment: EquipmentKey[]; days: number[] }): Promise<SetupWorkout | null> {
@@ -102,11 +105,11 @@ async function startReadyPlan(ctx: Ctx, input: PlanSetupInput & { experience: Ex
   const trainingDays = [...new Set(input.days)].sort();
   await setPlanScheduleFor(ctx, keepStart ? { userPlanId, trainingDays } : { userPlanId, trainingDays, startsOn: input.today });
 
-  const daysRes = await ctx.supabase.from("plan_days").select("day_number, week_number, title").eq("plan_id", plan.id).order("day_number");
+  const daysRes = await ctx.supabase.from("plan_days").select("day_number, week_number, title, minutes").eq("plan_id", plan.id).order("day_number");
   if (daysRes.error) throw new Error("Could not load your plan");
   const all = daysRes.data ?? [];
   const firstWeek = all.some((d) => d.week_number === 1) ? all.filter((d) => d.week_number === 1) : all.filter((d) => d.week_number === null);
-  return { kind: "plan", slug: plan.slug, name: plan.name, trainingDays, startsOn: keepStart ?? input.today, days: firstWeek.map((d) => ({ dayNumber: d.day_number as number, title: d.title as string })) };
+  return { kind: "plan", slug: plan.slug, name: plan.name, trainingDays, startsOn: keepStart ?? input.today, days: firstWeek.map((d) => ({ dayNumber: d.day_number as number, title: d.title as string, minutes: (d.minutes as string | null) ?? null })) };
 }
 
 async function startMeals(ctx: Ctx, input: PlanSetupInput & { diet: string; avoid: string[]; dislikes: string[]; rhythm: string }, teen: boolean): Promise<SetupMealPlan | null> {
@@ -125,7 +128,7 @@ async function startMeals(ctx: Ctx, input: PlanSetupInput & { diet: string; avoi
   // Same start rule as the meal plan page: the Monday of this week. A retry keeps the plan already started.
   const startedOn = mine.data?.plan_slug === slug ? (mine.data.started_on as string) : (await startMealPlan(ctx, slug, mondayOf(input.today))).startedOn;
   const { week, day } = planToday(startedOn, input.today, content.weeks);
-  return { slug, name: content.name, startedOn, today: dayEntries(content, week, day).map((e) => ({ slot: e.slot, name: e.label })) };
+  return { slug, name: content.name, startedOn, avoidsAll: dislikeHits(match.best.plan, answers.dislikes) === 0, today: dayEntries(content, week, day).map((e) => ({ slot: e.slot, name: e.label })) };
 }
 
 /**
@@ -172,4 +175,16 @@ export async function savePlanSetupFor(ctx: Ctx, input: PlanSetupInput): Promise
   }
   const mealPlan = mealInput ? await startMeals(ctx, mealInput, teen) : null;
   return { conflict: null, workout, mealPlan };
+}
+
+/** What the setup screens need before the first question: first name, profile photo and the under-18 limits. */
+export async function loadPlanSetupStart(ctx: Ctx): Promise<{ firstName: string; avatarUrl: string | null; teen: boolean }> {
+  const [{ teen }, profile] = await Promise.all([
+    loadPlanAnswers(ctx),
+    ctx.supabase.from("profiles").select("name, avatar_url").eq("id", ctx.userId).maybeSingle(),
+  ]);
+  const path = (profile.data?.avatar_url as string | null | undefined) ?? null;
+  let avatarUrl: string | null = null;
+  if (path) avatarUrl = path.startsWith("http") ? path : (await signAvatarThumbs(ctx.supabase, [path], 192)).get(path) ?? null;
+  return { firstName: ((profile.data?.name as string | null | undefined) ?? "").trim().split(/\s+/)[0] ?? "", avatarUrl, teen };
 }

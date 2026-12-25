@@ -6,7 +6,7 @@ import { visibleMealPlans } from "@/lib/meal-discover";
 import { matchMealPlans, splitAvoid, cleanDislikes, type MealGoal, type MealMatch, type MealPlan } from "@/lib/meal-quiz";
 import { matchPlans, type Experience, type QuizPlan } from "@/lib/plan-quiz";
 import type { SplitGoal } from "@/lib/training-split";
-import type { MatchEquipment, MatchGoal, MatchLevel, MatchMinutes, MatchSetup } from "@/lib/workout-match";
+import { equipmentLabel, type MatchEquipment, type MatchGoal, type MatchLevel, type MatchMinutes, type MatchSetup } from "@/lib/workout-match";
 import type { EquipmentKey, PlanGoal } from "@/lib/workout-plans";
 
 export type SetupWant = "work" | "meals" | "both";
@@ -27,6 +27,11 @@ export function setupEquipment(equipment: readonly EquipmentKey[]): MatchEquipme
   const picked = new Set(equipment.map((k) => MATCH_EQUIPMENT[k]).filter((k): k is MatchEquipment => !!k));
   const out = (["gym", "dumbbells", "kettlebells", "bands", "bodyweight"] as MatchEquipment[]).filter((k) => picked.has(k));
   return out.length ? out : ["bodyweight"];
+}
+/** "Full gym", "Dumbbells + Bands", or "No equipment" for bodyweight only. */
+export function setupEquipmentText(equipment: readonly MatchEquipment[]): string {
+  const own = equipment.filter((e) => e !== "bodyweight");
+  return own.length ? equipmentLabel(own) : "No equipment";
 }
 export const setupLevel = (experience: Experience): MatchLevel => (experience === "new" ? "beginner" : "intermediate");
 

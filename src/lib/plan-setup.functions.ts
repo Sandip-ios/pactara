@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ALLERGIES, FOODS, MEAL_DIETS, MEAL_RHYTHMS, NONE, RESTRICTIONS } from "./meal-quiz";
-import { loadTrainingSplit, savePlanSetupFor } from "./plan-setup.server";
+import { loadPlanSetupStart, loadTrainingSplit, savePlanSetupFor } from "./plan-setup.server";
 import { SPLIT_KEYS } from "./training-split";
 
 const oneOf = <T extends string>(values: readonly T[]) => z.string().refine((v): v is T => (values as readonly string[]).includes(v));
@@ -33,3 +33,8 @@ export const savePlanSetup = createServerFn({ method: "POST" })
 export const getMyTrainingSplit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(({ context }) => loadTrainingSplit(context));
+
+/** First name, profile photo and the under-18 limits for the setup screens. */
+export const getPlanSetupStart = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadPlanSetupStart(context));

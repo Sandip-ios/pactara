@@ -1,0 +1,13 @@
+.step-progress { flex: 1; min-width: 0; display: flex; align-items: center; height: 22px; }
+.step-progress-back { flex: 0 0 auto; width: 0; height: 22px; overflow: hidden; opacity: 0; transition: width .6s cubic-bezier(.22,.9,.24,1), opacity .6s cubic-bezier(.22,.9,.24,1); }
+.step-progress-back[data-open] { width: 34px; opacity: 1; overflow: visible; }
+.step-progress-back button { position: relative; display: block; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; color: var(--new-ink-deep, #141218); cursor: pointer; }
+.step-progress-back button::before { content: ""; position: absolute; inset: -11px; }
+.step-progress-back button svg { width: 22px; height: 22px; display: block; }
+.step-progress-track { flex: 1; min-width: 0; height: 5px; border-radius: 3px; overflow: hidden; background: var(--new-header-border, #EFEAE4); }
+.step-progress-track > div { height: 100%; border-radius: 3px; background: var(--new-purple, #7C3AED); transition: width .6s cubic-bezier(.22,.9,.24,1); }
+.step-progress.dark .step-progress-back button { color: #FFFFFF; }
+.step-progress.dark .step-progress-track { background: rgba(255,255,255,.16); }
+.step-progress.dark .step-progress-track > div { background: #A78BFA; }
+.step-progress-back button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .step-progress-back, .step-progress-track > div { transition: none; } }
