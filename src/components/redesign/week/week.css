@@ -1,7 +1,7 @@
 /* Your week (/my-week, new version). Sizes are drawn at 440px wide and hold down to 320px. */
 .wk-root { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: none; background: #F5F2EE; color: #1C1917; font-family: Inter, system-ui, sans-serif; padding-bottom: calc(24px + env(safe-area-inset-bottom) + var(--workout-bar-pad, 0px)); }
 .wk-wrap { max-width: 440px; margin: 0 auto; }
-.wk-head { background: #FFFFFF; padding: 0 16px 18px; }
+.wk-head { background: #FFFFFF; padding-left: 16px; padding-right: 16px; padding-bottom: 18px; }
 .wk-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 44px; }
 .wk-bar h1 { margin: 0; font-size: 17px; font-weight: 700; text-align: center; white-space: nowrap; }
 .wk-back { display: flex; align-items: center; justify-content: flex-start; width: 44px; height: 44px; margin-left: -8px; color: #1C1917; }
