@@ -175,10 +175,16 @@ describe("a warm-up is not an exercise", () => {
     expect(warmupCardLine(2)).toBe("2 moves · 5 min");
     expect(warmupCardLine(1)).toBe("1 move · 5 min");
     const tile = (name: string) => ({ id: name, name, dose: "1 × 10", image: `${name}.png`, bg: null });
-    expect(weekWarmup([tile("Bird-Dog"), tile("Superman")])).toEqual({ title: "Warm-up", line: "2 moves · 5 min", art: [{ image: "Bird-Dog.png", bg: null }, { image: "Superman.png", bg: null }] });
+    expect(weekWarmup([tile("Bird-Dog"), tile("Superman")])).toEqual({ title: "Warm-up", line: "2 moves · 5 min", art: [{ image: "Bird-Dog.png", bg: null, fill: true }, { image: "Superman.png", bg: null, fill: true }] });
     expect(weekWarmup([tile("Bird-Dog")])?.line).toBe("1 move · 5 min");
     expect(weekWarmup([])).toBeNull();
     expect(weekWarmup(undefined)).toBeNull();
+  });
+  it("fills floor drawings only when the card has two, whatever the hyphen or spacing", () => {
+    const art = (names: string[]) => weekWarmup(names.map((name) => ({ id: name, name, dose: "1 × 10", image: `${name}.png`, bg: null })))!.art;
+    expect(art(["Bird Dog", "Cat - Cow"]).map((a) => a.fill)).toEqual([true, true]);
+    expect(art(["Arm Circles", "Band Pull-Apart"]).map((a) => a.fill)).toEqual([false, false]);
+    expect(art(["Superman"]).map((a) => a.fill)).toEqual([false]);
   });
 });
 

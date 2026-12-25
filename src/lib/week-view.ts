@@ -46,10 +46,16 @@ export type WeekPhoto = { src: string; band: PlacedPhoto; hero: PlacedPhoto; thu
 /** What the screen knows about one workout beyond the server's week: its exercises and real length. */
 export type BuiltWorkout = { exercises: WeekExercise[]; minutes: number | string | null; /** The warm-up moves, never among the exercises. */ warmup?: WeekExercise[] };
 /** The one combined warm-up card that leads the Exercises strip: its moves' drawings and "2 moves · 5 min". */
-export type WeekWarmup = { title: string; line: string; art: { image: string | null; bg: string | null }[] };
+export type WeekWarmup = { title: string; line: string; art: { image: string | null; bg: string | null; fill: boolean }[] };
+const FLOOR_WARMUPS = new Set(["birddog", "superman", "catcow"]);
 export function weekWarmup(moves: readonly WeekExercise[] | undefined): WeekWarmup | null {
   if (!moves?.length) return null;
-  return { title: "Warm-up", line: warmupCardLine(moves.length), art: moves.slice(0, 2).map((m) => ({ image: m.image, bg: m.bg })) };
+  const art = moves.slice(0, 2);
+  const twoDrawings = art.filter((m) => m.image).length === 2;
+  return {
+    title: "Warm-up", line: warmupCardLine(moves.length),
+    art: art.map((m) => ({ image: m.image, bg: m.bg, fill: twoDrawings && FLOOR_WARMUPS.has(m.name.toLowerCase().replace(/[\s-]+/g, "")) })),
+  };
 }
 
 export type WeekDayView = {

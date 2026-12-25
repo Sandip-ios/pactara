@@ -171,7 +171,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
                 const body = <>
                   <span className={`wk-ex-art warm${day.warmup.art.some((a) => a.image) ? "" : " none"}`}>
                     {day.warmup.art.some((a) => a.image)
-                      ? day.warmup.art.map((a, i) => <span key={i} style={a.image && a.bg ? { background: a.bg } : undefined}>{a.image ? <img src={a.image} alt="" loading="lazy" /> : null}</span>)
+                      ? day.warmup.art.map((a, i) => <span key={i} className={a.fill ? "fill" : undefined} style={a.image && a.bg ? { background: a.bg } : undefined}>{a.image ? <img src={a.image} alt="" loading="lazy" /> : null}</span>)
                       : <Dumbbell size={30} aria-hidden />}
                   </span>
                   <b>{day.warmup.title}</b><small>{day.warmup.line}</small>
