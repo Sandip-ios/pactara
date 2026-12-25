@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "./fixtures/match-library.json";
 import {
-  DAILY_CHIPS, HOME_STORY_GROUPS,
+  DAILY_CHIPS, HOME_STORY_GROUPS, dailyMoves,
 } from "../daily-workout";
 import {
   EXERCISE_COUNT, FOCUSES, SPLIT_PART_FOCUS, buildSplitWorkout, compoundFirst, focusTitle, isAbsMove, isCompound, isFocusKey, isStandingCalfRaise,
@@ -18,8 +18,6 @@ const LEVELS: MatchLevel[] = ["beginner", "intermediate"];
 const input = (o: Partial<SplitBuildInput>): SplitBuildInput => ({
   part: "Upper", abs: true, calves: true, calfSets: 3, equipment: ["gym"], level: "intermediate", goal: "muscle", minutes: 60, library, today: "2026-12-25", seed: 12345, ...o,
 });
-// The one setup the library can't build at all: fewer than three arm moves a beginner can do with no equipment.
-const CANNOT_BUILD = new Set(["Arms|bodyweight|beginner"]);
 
 describe("hidden split focuses", () => {
   it("are valid keys that never show in the picker or on Home's row", () => {
@@ -58,15 +56,25 @@ describe("hidden split focuses", () => {
 describe("buildSplitWorkout", () => {
   it("builds every part with every single equipment choice for beginners and intermediates", () => {
     for (const part of PARTS) for (const eq of EQUIPMENT) for (const level of LEVELS) for (const minutes of [20, 30, 45, 60] as MatchMinutes[]) {
-      const tag = `${part}|${eq}|${level}`;
+      const tag = `${part}|${eq}|${level}|${minutes}`;
       const plain = buildSplitWorkout(input({ part, equipment: [eq], level, minutes, abs: false, calves: false }));
       const built = buildSplitWorkout(input({ part, equipment: [eq], level, minutes }));
-      if (CANNOT_BUILD.has(tag)) { expect(built, tag).toBeNull(); continue; }
+      // Never empty or tiny: a part short on moves is topped up from its neighbors to the count for their time.
+      expect(plain, tag).not.toBeNull();
       expect(built, tag).not.toBeNull();
       const moves = built!.workout.moves;
-      // Same count as their time gives without the extras (the extras fill it when the part itself runs short).
-      expect(moves.length, tag).toBe(Math.min(EXERCISE_COUNT[minutes], plain!.workout.moves.length + 3));
-      expect(moves.length, tag).toBeGreaterThanOrEqual(plain!.workout.moves.length);
+      expect(moves.length, tag).toBeGreaterThanOrEqual(Math.min(EXERCISE_COUNT[minutes], 5));
+      expect(plain!.workout.moves.length, tag).toBeGreaterThanOrEqual(Math.min(EXERCISE_COUNT[minutes], 5));
+      expect(moves.length, tag).toBe(EXERCISE_COUNT[minutes]);
+      expect(plain!.workout.moves.length, tag).toBe(EXERCISE_COUNT[minutes]);
+      // Borrowed moves stay inside their equipment and level.
+      for (const m of [...moves, ...plain!.workout.moves]) {
+        const e = byId.get(m.exerciseId)!;
+        if (level === "beginner") expect(e.difficulty ?? "beginner", `${tag} ${e.name}`).toBe("beginner");
+        else expect(e.difficulty ?? "beginner", `${tag} ${e.name}`).not.toBe("advanced");
+        if (eq !== "gym") expect([ "bodyweight", { dumbbells: "dumbbell", kettlebells: "kettlebell", bands: "band", bodyweight: "bodyweight" }[eq] ], `${tag} ${e.name}`).toContain(e.equipment);
+      }
+      expect(moves.slice(-3).map((m) => m.extra), tag).toEqual(["calves", "abs", "abs"]);
       expect(new Set(moves.map((m) => m.exerciseId)).size, tag).toBe(moves.length);
       const [calf, abs1, abs2] = moves.slice(-3).map((m) => byId.get(m.exerciseId)!);
       // Calves: one standing raise with the calf sets, right before the abs.
@@ -84,7 +92,7 @@ describe("buildSplitWorkout", () => {
       expect(built!.workout.totalSets, tag).toBe(moves.reduce((n, m) => n + m.dose.sets, 0));
       expect(built!.workout.warmup.some((w) => moves.some((m) => m.exerciseId === w.exerciseId)), tag).toBe(false);
     }
-  });
+  }, 60_000);
   it("respects equipment and level, with the bodyweight raise as the fallback", () => {
     for (const eq of EQUIPMENT) for (const level of LEVELS) {
       const built = buildSplitWorkout(input({ part: "Lower", equipment: [eq], level }))!;
@@ -122,6 +130,29 @@ describe("buildSplitWorkout", () => {
     expect(buildSplitWorkout(input({ part: "Full Body" }))).toEqual(a);
     const sigs = new Set([1, 2, 3, 4, 5, 6].map((d) => buildSplitWorkout(input({ part: "Full Body", today: `2026-12-2${d}`, seed: 1000 + d }))!.workout.signature));
     expect(sigs.size).toBeGreaterThan(1);
+  });
+});
+
+describe("extras stay last", () => {
+  it("tops a thin part up from its neighbors", () => {
+    const arms = buildSplitWorkout(input({ part: "Arms", equipment: ["bodyweight"], level: "beginner" }))!;
+    expect(arms.workout.moves).toHaveLength(9);
+    expect(arms.workout.moves.slice(0, 6).some((m) => /push[ -]?up|dip|row/i.test(m.name))).toBe(true);
+    expect(arms.title).toBe("Arms");
+  });
+  it("keeps the calf raise and abs at the end even when a name reads like a compound lift", () => {
+    const moves = [
+      { name: "Dumbbell Curl", parts: ["biceps_long"] },
+      { name: "Calf Press Raise On Leg Press", parts: ["calves_gastroc"], extra: "calves" as const },
+      { name: "Dip Bar Knee Raise Press", parts: ["core_rectus"], extra: "abs" as const },
+      { name: "Bench Press", parts: ["chest_middle", "triceps_long"] },
+      { name: "Cable Press Crunch", parts: ["core_obliques"], extra: "abs" as const },
+    ];
+    expect(compoundFirst(moves).map((m) => m.name)).toEqual(["Bench Press", "Dumbbell Curl", "Calf Press Raise On Leg Press", "Dip Bar Knee Raise Press", "Cable Press Crunch"]);
+    const built = buildSplitWorkout(input({ part: "Push" }))!;
+    const renamed = built.workout.moves.map((m) => (m.extra ? { ...m, name: `${m.name} Dip Press` } : m));
+    expect(compoundFirst(renamed).slice(-3).map((m) => m.extra)).toEqual(["calves", "abs", "abs"]);
+    expect(dailyMoves({ ...built.workout, moves: renamed }).slice(-3).map((m) => m.extra)).toEqual(["calves", "abs", "abs"]);
   });
 });
 

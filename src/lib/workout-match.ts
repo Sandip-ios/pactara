@@ -175,7 +175,8 @@ export type MatchExercise = {
   imageBg: string | null;
 };
 export type Coverage = "every" | "main";
-export type MatchMove = { exerciseId: string; name: string; parts: string[]; dose: Dose };
+/** `extra` marks a split day's calf raise and abs: always last, in that order, wherever the moves are shown or started. */
+export type MatchMove = { exerciseId: string; name: string; parts: string[]; dose: Dose; extra?: "calves" | "abs" };
 export type MatchWorkout = {
   signature: string;
   name: string;
@@ -218,9 +219,10 @@ export function isCompound(ex: Pick<MatchExercise, "name" | "parts">): boolean {
   return muscleCount(ex.parts) >= 2;
 }
 
-/** Stable partition shared by building, rendering, saving and starting a match. */
-export function compoundFirst<T extends { name: string; parts: string[] }>(moves: readonly T[]): T[] {
-  return [...moves.filter(isCompound), ...moves.filter((m) => !isCompound(m))];
+/** Stable partition shared by building, rendering, saving and starting a match. A split day's extras (calves, abs) stay pinned to the end, whatever their names say. */
+export function compoundFirst<T extends { name: string; parts: string[]; extra?: string | undefined }>(moves: readonly T[]): T[] {
+  const main = moves.filter((m) => !m.extra);
+  return [...main.filter(isCompound), ...main.filter((m) => !isCompound(m)), ...moves.filter((m) => m.extra)];
 }
 
 /** Only explicitly light mobility/activation patterns, never main lifts. */
@@ -674,21 +676,78 @@ function buildMobility(input: SplitBuildInput): SplitBuild | null {
   };
 }
 
+/** Where a part borrows moves when its own can't fill the time, nearest first; everything ends at full body. */
+const ARM_HELPERS = /push[ -]?up|dip|row|chin[ -]?up|pull[ -]?up/i;
+type Neighbor = { focus: FocusKey[]; only?: (e: MatchExercise) => boolean };
+const UPPER_THEN_FULL: Neighbor[] = [{ focus: ["upper"] }, { focus: ["push", "pull"] }, { focus: ["full"] }];
+const PUSH_FIRST: Neighbor[] = [{ focus: ["push"] }, ...UPPER_THEN_FULL];
+const PULL_FIRST: Neighbor[] = [{ focus: ["pull"] }, ...UPPER_THEN_FULL];
+const LOWER_FIRST: Neighbor[] = [{ focus: ["lower"] }, { focus: ["full"] }];
+const PART_NEIGHBORS: Record<SplitPart, Neighbor[]> = {
+  Arms: [{ focus: ["push", "pull"], only: (e) => ARM_HELPERS.test(e.name) && e.parts.some((p) => BICEPS.includes(p) || TRICEPS.includes(p)) }, { focus: ["push", "pull"], only: (e) => ARM_HELPERS.test(e.name) }, ...UPPER_THEN_FULL],
+  Chest: PUSH_FIRST, Shoulders: PUSH_FIRST, "Chest & Triceps": PUSH_FIRST, Push: UPPER_THEN_FULL,
+  "Shoulders & Arms": UPPER_THEN_FULL, "Chest & Back": UPPER_THEN_FULL, Upper: [{ focus: ["push", "pull"] }, { focus: ["full"] }],
+  Back: PULL_FIRST, "Back & Biceps": PULL_FIRST, Pull: UPPER_THEN_FULL,
+  Lower: LOWER_FIRST, Legs: LOWER_FIRST, Quads: LOWER_FIRST, Hamstrings: LOWER_FIRST, Glutes: LOWER_FIRST,
+  "Full Body": [{ focus: ["full"] }], Mobility: [],
+};
+/** Last resort for every part: any main-muscle move they can do. */
+const ANYTHING: Neighbor = { focus: ["push", "pull", "lower"] };
+
+/** Fills `main` up to `slots` from the part's neighbors, never above the member's level or outside their equipment. */
+function topUp(input: SplitBuildInput, main: MatchMove[], slots: number, rand: () => number): MatchMove[] {
+  if (main.length >= slots) return main;
+  const byId = new Map(input.library.map((e) => [e.id, e]));
+  const out = [...main];
+  const taken = new Set(out.map((m) => m.exerciseId));
+  const groups = new Set(out.map((m) => byId.get(m.exerciseId)?.variationGroup).filter((g): g is string => !!g));
+  for (const n of [...PART_NEIGHBORS[input.part], ANYTHING]) {
+    if (out.length >= slots) break;
+    const target = partsForFocus(n.focus);
+    const ranked = candidatesFor(input, target)
+      .filter((e) => !isCalfPart(e.parts[0] ?? "") && !e.parts.every(isCorePart) && (!n.only || n.only(e)) && gymEquipmentScore(e, input.equipment) !== -40)
+      .map((e) => ({ e, score: exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + (isCompound(e) ? 12 : 0) + rand() * 40 }))
+      .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id));
+    for (const { e } of ranked) {
+      if (out.length >= slots) break;
+      if (taken.has(e.id) || (e.variationGroup && groups.has(e.variationGroup))) continue;
+      taken.add(e.id);
+      if (e.variationGroup) groups.add(e.variationGroup);
+      out.push({ exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: doseFor(input.goal, isCompound(e), e.logType === "timed") });
+    }
+  }
+  return out;
+}
+
+/** The part's own workout; when the library has too few moves for a deck, whatever it has (possibly none), to be topped up. */
+function splitBase(input: SplitBuildInput, focus: FocusKey[]): MatchWorkout {
+  const { workouts } = buildMatches({
+    focus, equipment: input.equipment, level: input.level, goal: input.goal, minutes: input.minutes, library: input.library, history: [], today: input.today, title: input.part,
+  });
+  const picked = workouts.length ? workouts[input.seed % workouts.length] : undefined;
+  if (picked) return picked;
+  const target = partsForFocus(focus);
+  const built = buildOne(target, candidatesFor(input, target), EXERCISE_COUNT[input.minutes], rng(input.seed), new Map(), input.equipment);
+  const moves: MatchMove[] = built.moves.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: doseFor(input.goal, isCompound(e), e.logType === "timed") }));
+  return {
+    signature: signatureOf(moves.map((m) => m.exerciseId)), name: workoutName(input.part, input.goal, moves[0]?.name, 0, new Set()), focus: [...focus], minutes: input.minutes,
+    coverage: built.coverage, warmup: [], moves, totalSets: moves.reduce((n, m) => n + m.dose.sets, 0), lastDone: null,
+  };
+}
+
 /**
  * A split day's workout: the part built with the member's setup, with abs
  * (two moves, last) and a standing calf raise (before the abs) taking the
  * place of the last isolation moves, so the exercise count for their time
- * stays the same. The same member and date always give the same workout.
+ * stays the same. A part that can't fill the time with this equipment and
+ * level is topped up from its neighbors, so a day is never empty or tiny.
+ * The same member and date always give the same workout.
  */
 export function buildSplitWorkout(input: SplitBuildInput): SplitBuild | null {
   if (input.part === "Mobility") return buildMobility(input);
   const focus = SPLIT_PART_FOCUS[input.part];
-  const { workouts } = buildMatches({
-    focus, equipment: input.equipment, level: input.level, goal: input.goal, minutes: input.minutes, library: input.library, history: [], today: input.today, title: input.part,
-  });
-  const base = workouts.length ? workouts[input.seed % workouts.length] : undefined;
-  if (!base) return null;
-  if (!input.abs && !input.calves) return { focus, title: input.part, workout: base };
+  const base = splitBase(input, focus);
+  const count = EXERCISE_COUNT[input.minutes];
 
   const byId = new Map(input.library.map((e) => [e.id, e]));
   const rand = rng(input.seed ^ 0x2c1b3c6d);
@@ -696,19 +755,24 @@ export function buildSplitWorkout(input: SplitBuildInput): SplitBuild | null {
   const calf = input.calves ? pickCalfRaise(input, taken, rand) : null;
   const abs = input.abs ? pickAbs(input, taken, rand) : [];
   const extras: MatchMove[] = [
-    ...(calf ? [{ exerciseId: calf.id, name: calf.name, parts: calf.parts.filter(isCalfPart), dose: { ...doseFor(input.goal, false, false), sets: Math.max(1, input.calfSets) } }] : []),
-    ...abs.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts, dose: doseFor(input.goal, false, e.logType === "timed") })),
+    ...(calf ? [{ exerciseId: calf.id, name: calf.name, parts: calf.parts.filter(isCalfPart), dose: { ...doseFor(input.goal, false, false), sets: Math.max(1, input.calfSets) }, extra: "calves" as const }] : []),
+    ...abs.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts, dose: doseFor(input.goal, false, e.logType === "timed"), extra: "abs" as const })),
   ];
-  if (!extras.length) return { focus, title: input.part, workout: base };
 
   // Make room inside the same count: the last isolation moves go first, and at least one main move always stays.
-  const main = compoundFirst(base.moves);
-  let over = Math.max(0, main.length + extras.length - EXERCISE_COUNT[input.minutes]);
+  let main = compoundFirst(base.moves);
+  let over = Math.max(0, main.length + extras.length - count);
   for (let i = main.length - 1; i >= 0 && over > 0; i--) {
     if (!isCompound(main[i]!)) { main.splice(i, 1); over--; }
   }
   // Only when the workout has too few isolation moves to give up (short sessions).
   while (over > 0 && main.length > 1) { main.pop(); over--; }
+  // A part short on moves borrows from its neighbors (extras are not picked twice).
+  const extraIds = new Set(extras.map((m) => m.exerciseId));
+  const before = main.length;
+  main = compoundFirst(topUp(input, main, count - extras.length, rng(input.seed ^ 0x7f4a7c15)).filter((m) => !extraIds.has(m.exerciseId)));
+  if (!main.length) return null;
+  if (!extras.length && main.length === before) return { focus, title: input.part, workout: base };
 
   const moves = [...main, ...extras];
   const target = partsForFocus(focus);
