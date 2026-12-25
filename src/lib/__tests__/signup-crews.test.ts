@@ -40,10 +40,11 @@ describe('crew signup selection', () => {
     expect(recentCrewCheckIns(rows, 'a', now)).toBe(2);
   });
   it('keeps the signup step position and progress', () => {
-    expect(signupProgress('method', 'adult', 'crew')).toEqual({ index: 7, total: 12 });
+    expect(signupProgress('method', 'adult', 'crew')).toEqual({ index: 8, total: 13 });
   });
   it('invite signup still skips the crew step', () => {
-    expect(signupSteps('adult', 'invited')).toEqual(['name', 'username', 'birthday', 'privacy', 'account', 'photo']);
+    expect(signupSteps('adult', 'invited')).toEqual(['name', 'username', 'birthday', 'privacy', 'account', 'photo', 'plan']);
+    expect(signupSteps('adult', 'invited')).not.toContain('method');
   });
 });
 

@@ -168,7 +168,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     const c = ctx(5);
     const input: PlanSetupInput = { want: "work", goal: "run", experience: "new", equipment: ["none"], days: [5, 1, 3], today };
     const r = await savePlanSetupFor(c, input);
-    expect(r).toEqual({ conflict: null, mealPlan: null, workout: { kind: "plan", slug: `setup-test-run-${tag}`, name: "Setup test run", trainingDays: [1, 3, 5], startsOn: today, days: [1, 2, 3].map((n) => ({ dayNumber: n, title: `Day ${n} run` })) } });
+    expect(r).toEqual({ conflict: null, mealPlan: null, workout: { kind: "plan", slug: `setup-test-run-${tag}`, name: "Setup test run", trainingDays: [1, 3, 5], startsOn: today, days: [1, 2, 3].map((n) => ({ dayNumber: n, title: `Day ${n} run`, minutes: null })) } });
     expect(await one(c.supabase.from("user_plans").select("plan_id, status, training_days, starts_on"))).toEqual([{ plan_id: planIds["run"], status: "active", training_days: [1, 3, 5], starts_on: today }]);
     expect(await one(c.supabase.from("training_splits").select("user_id"))).toEqual([]);
     expect(await one(c.supabase.from("match_setups").select("user_id"))).toEqual([]);

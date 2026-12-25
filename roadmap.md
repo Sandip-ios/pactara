@@ -610,3 +610,11 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Reuse the existing full-width public card in a vertical stack with its 12px gap and side margins; keep order, private section and Your crews unchanged.
 - [x] Put PUBLIC_STACK_LIMIT = 30 in discoverySections, cap only the Find stack, and show See all only above 30; preserve both full-list routes.
 - [x] Share singular/plural member wording across public cards and private rows, including both full-list pages. All 22 crew-page tests passed, including 18/30/31 public crews and 1/2/0 member counts; preview build clean. No database, example-data or generated type changes.
+
+## Plan your workouts and meals: screens (pass 2)
+- [x] Pass 1 fixes: thin split days top up from neighboring parts (never above level or outside equipment), and the calf raise and abs stay pinned last wherever moves are shown or started. Generated database types left as the platform wrote them.
+- [x] PlanSetupFlow from handoff to the weekly plan, in signup after Photo for everyone and at /plan-setup; one signup progress bar with the arrow-space fix; resume per account; dark crew step; funnel events with the step key only; a split counts as the workout row on Get started.
+- [x] Preview-only /plan-setup-demo (?teen=1, ?invited=1, ?safe=0, ?fail=1), refused on the live hosts and in the phone app.
+- [x] Six paths tapped through at 375x640 and 393x754 (plus 360x640 and 430x932) with every screenshot reviewed; the real page and the signup wiring checked signed in against this draft's own data.
+- [ ] Home feed card that opens /plan-setup: next pass, by request.
+

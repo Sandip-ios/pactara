@@ -1,32 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import {
-  EMPTY_SETUP_ANSWERS, SIGNUP_PLAN_RANGE, canContinueSetup, chosenSplit, cleanSetupAnswers, nextSetupStep, payoffButton, photoUrl, preloadPhotos, previousSetupStep,
+  EMPTY_SETUP_ANSWERS, SIGNUP_PLAN_RANGE, canContinueSetup, chosenSplit, cleanSetupAnswers, localToday, nextSetupStep, payoffButton, photoUrl, preloadPhotos, previousSetupStep,
   setupButton, setupFunnelProps, setupProgressPercent, setupQuestions, setupSaveInput, setupSub, setupTitle,
   type SetupAnswers, type SetupEntry, type SetupOptions, type SetupSaveInput, type SetupStep,
 } from '@/lib/plan-setup-flow';
 import type { PlanSetupResult } from '@/lib/plan-setup.server';
 import { clearSetupSaved, readSetupSaved, writeSetupSaved } from '@/lib/plan-setup-state';
+import { useLightStatusBar } from '@/lib/use-light-status-bar';
 import { trackPlanSetup } from '@/lib/workout-analytics';
 import { NewConfirm } from '../NewConfirm';
 import { StepProgress } from '../StepProgress';
 import { AvoidScreen, DaysScreen, DietScreen, EquipmentScreen, ExperienceScreen, GoalScreen, HandoffScreen, RhythmScreen, SplitScreen, WantScreen } from './PlanSetupScreens';
 import { BuildingScreen, PayoffScreen, WhyScreen, type SetupDone } from './PlanSetupResult';
 import './plan-setup.css';
-
-/** The member's local date, yyyy-mm-dd. */
-export function localToday(now = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-/** Light status bar icons while a dark screen is up (phone app only). */
-export function useLightStatusBar() {
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    void import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: Style.Dark })).catch(() => {});
-    return () => { void import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: Style.Light })).catch(() => {}); };
-  }, []);
-}
 
 export type PlanSetupFlowProps = {
   /** 'signup' starts with the handoff screen on the signup bar; 'page' starts at the first question. */

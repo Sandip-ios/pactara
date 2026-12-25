@@ -16,9 +16,14 @@ export function StepProgress({ percent, onBack, label, backLabel = 'Back', dark 
   const hasBack = !!onBack;
   const [shown, setShown] = useState(() => ({ percent: last ? last.percent : percent, back: last ? last.back : hasBack }));
   useEffect(() => {
-    last = { percent, back: hasBack };
+    const mine = { percent, back: hasBack };
+    last = mine;
     const id = requestAnimationFrame(() => setShown({ percent, back: hasBack }));
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      // Only the very next step continues from here; a flow opened later starts fresh.
+      setTimeout(() => { if (last === mine) last = null; }, 1500);
+    };
   }, [percent, hasBack]);
   return <div className={`step-progress${dark ? ' dark' : ''}`}>
     <span className="step-progress-back" data-open={shown.back && hasBack ? '' : undefined}>

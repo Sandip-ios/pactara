@@ -186,9 +186,10 @@ export function NewSignupFlow() {
   };
   /** After the plan (or its skip): invitees already joined their crew; everyone else sees the crew step. */
   const afterPlan = async (skipped: boolean) => {
-    if (path === 'invited') { await leave('/home'); return; }
+    const next = nextSignupStep('plan', band, path);
+    if (next === 'plan') { await leave('/home'); return; }
     setPlanSkipped(skipped);
-    go('method');
+    go(next);
   };
   const pickMethod = (m: SignupMethod) => {
     if (m === 'crew') { if (!crew) setCrew(newCrew()); go('crew-name'); }

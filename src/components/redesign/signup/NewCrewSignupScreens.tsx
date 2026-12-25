@@ -6,7 +6,7 @@ import { getSignupCrews } from '@/lib/crew-onboarding.functions';
 import { withoutCrew } from '@/lib/public-crew-join-cache';
 import { joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
 import { CREW_STEP_SUB, crewStepTitle } from '@/lib/plan-setup-flow';
-import { useLightStatusBar } from '../plan-setup/PlanSetupFlow';
+import { useLightStatusBar } from '@/lib/use-light-status-bar';
 import { publicCrewMeta } from '@/lib/public-crew';
 import { CrewFaceTile } from '../CrewFaceTile';
 import type { SignupCrew } from '@/lib/signup-crews';

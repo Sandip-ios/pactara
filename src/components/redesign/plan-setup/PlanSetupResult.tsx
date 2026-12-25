@@ -7,6 +7,8 @@ import type { PlanSetupResult } from '@/lib/plan-setup.server';
 import { Screen } from './PlanSetupScreens';
 
 export type SetupDone = Extract<PlanSetupResult, { conflict: null }>;
+/** The week as cards from the saved reply; empty when no workouts were set up. */
+const resultCards = (result: SetupDone, answers: SetupAnswers, today: string): WeekCard[] => (!result.workout ? [] : result.workout.kind === 'split' ? splitCards(result.workout.week, today) : planCards(result.workout, answers.goal ?? 'beginner', today));
 const rise = (i: number): CSSProperties => ({ '--i': i } as CSSProperties);
 
 /* 10 Building: runs the save; stays on the second line until it has succeeded. */
@@ -54,14 +56,6 @@ export function BuildingScreen({ answers, options, today, run, onDone }: { answe
       ? <><p className="ps-building-line" role="alert">That didn't go through.</p><button type="button" className="ps-primary" onClick={() => setAttempt(n => n + 1)}>Try again</button></>
       : <p key={line} className="ps-building-line" role="status">{lines[line]}</p>}
   </div>;
-}
-
-/** The week as cards from the saved reply; empty when no workouts were set up. */
-export function resultCards(result: SetupDone, answers: SetupAnswers, today: string): WeekCard[] {
-  const w = result.workout;
-  if (!w) return [];
-  if (w.kind === 'split') return splitCards(w.week, today);
-  return planCards(w, answers.goal ?? 'beginner', today);
 }
 
 /* 11 Why */

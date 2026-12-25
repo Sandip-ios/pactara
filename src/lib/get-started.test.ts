@@ -15,6 +15,19 @@ describe("Get started card", () => {
     expect(v.rows.map((r) => r.subtitle)).toEqual(["4 quick questions to find your match", "5 quick questions about how you eat", "4 quick things to know"]);
     expect([v.done, v.total, v.barPercent]).toEqual([0, 3, 4]);
   });
+  it("a training split from the plan setup counts as the workout plan", () => {
+    const v = card({ ...base, workout: { ...base.workout, split: { label: "Upper Lower", days: 4 } } });
+    expect(v.rows[0]).toMatchObject({ key: "workout", title: "Upper Lower split", subtitle: "Started · 4 days a week", done: true, link: { to: "/plan-setup" } });
+    expect(v.done).toBe(1);
+    // An active ready-made plan still comes first, as it does for the daily workout.
+    const withPlan = card({ ...base, workout: { ...base.workout, split: { label: "Full Body", days: 1 }, plan: { slug: "x", name: "First 5K", week: 1, weeks: 8, active: true } } });
+    expect(withPlan.rows[0]).toMatchObject({ title: "First 5K", done: true });
+    expect(card({ ...base, workout: { ...base.workout, split: { label: "Full Body", days: 1 } } }).rows[0]!.subtitle).toBe("Started · 1 day a week");
+  });
+  it("finishing the plan setup with workouts and meals leaves only How Pactara works", () => {
+    const v = card({ ...base, workout: { ...base.workout, split: { label: "Push Pull Legs", days: 6 } }, meal: { ...base.meal, plan: { slug: "m", name: "High protein week" } } });
+    expect(v.rows.map((r) => r.done)).toEqual([true, true, false]);
+  });
   it("meal plans off hides the meal row and counts to 2", () => {
     const v = card({ ...base, mealsOn: false });
     expect(v.rows.map((r) => r.key)).toEqual(["workout", "how"]);

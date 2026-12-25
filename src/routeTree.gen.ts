@@ -18,6 +18,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PaywallPreviewRouteImport } from './routes/paywall-preview'
+import { Route as PlanSetupDemoRouteImport } from './routes/plan-setup-demo'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedNotificationsOffRouteImport } from './routes/_authenticated/notifications-off'
 import { Route as AuthenticatedPartnerRouteImport } from './routes/_authenticated/partner'
 import { Route as AuthenticatedPlanRouteImport } from './routes/_authenticated/plan'
+import { Route as AuthenticatedPlanSetupRouteImport } from './routes/_authenticated/plan-setup'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
 import { Route as AuthenticatedWorkoutsRouteImport } from './routes/_authenticated/workouts'
@@ -183,6 +185,11 @@ const PaywallPreviewRoute = PaywallPreviewRouteImport.update({
   path: '/paywall-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlanSetupDemoRoute = PlanSetupDemoRouteImport.update({
+  id: '/plan-setup-demo',
+  path: '/plan-setup-demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -287,6 +294,11 @@ const AuthenticatedPartnerRoute = AuthenticatedPartnerRouteImport.update({
 const AuthenticatedPlanRoute = AuthenticatedPlanRouteImport.update({
   id: '/plan',
   path: '/plan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPlanSetupRoute = AuthenticatedPlanSetupRouteImport.update({
+  id: '/plan-setup',
+  path: '/plan-setup',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -859,6 +871,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
+  '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
@@ -879,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
   '/partner': typeof AuthenticatedPartnerRoute
   '/plan': typeof AuthenticatedPlanRoute
+  '/plan-setup': typeof AuthenticatedPlanSetupRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/saved': typeof AuthenticatedSavedRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
@@ -988,6 +1002,7 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
+  '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
@@ -1007,6 +1022,7 @@ export interface FileRoutesByTo {
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
   '/partner': typeof AuthenticatedPartnerRoute
   '/plan': typeof AuthenticatedPlanRoute
+  '/plan-setup': typeof AuthenticatedPlanSetupRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/saved': typeof AuthenticatedSavedRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
@@ -1119,6 +1135,7 @@ export interface FileRoutesById {
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/paywall-preview': typeof PaywallPreviewRoute
+  '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
@@ -1139,6 +1156,7 @@ export interface FileRoutesById {
   '/_authenticated/notifications-off': typeof AuthenticatedNotificationsOffRoute
   '/_authenticated/partner': typeof AuthenticatedPartnerRoute
   '/_authenticated/plan': typeof AuthenticatedPlanRoute
+  '/_authenticated/plan-setup': typeof AuthenticatedPlanSetupRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/saved': typeof AuthenticatedSavedRoute
   '/_authenticated/workouts': typeof AuthenticatedWorkoutsRoute
@@ -1251,6 +1269,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/login'
     | '/paywall-preview'
+    | '/plan-setup-demo'
     | '/privacy'
     | '/reset-password'
     | '/signup'
@@ -1271,6 +1290,7 @@ export interface FileRouteTypes {
     | '/notifications-off'
     | '/partner'
     | '/plan'
+    | '/plan-setup'
     | '/profile'
     | '/saved'
     | '/workouts'
@@ -1380,6 +1400,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/login'
     | '/paywall-preview'
+    | '/plan-setup-demo'
     | '/privacy'
     | '/reset-password'
     | '/signup'
@@ -1399,6 +1420,7 @@ export interface FileRouteTypes {
     | '/notifications-off'
     | '/partner'
     | '/plan'
+    | '/plan-setup'
     | '/profile'
     | '/saved'
     | '/workouts'
@@ -1510,6 +1532,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/login'
     | '/paywall-preview'
+    | '/plan-setup-demo'
     | '/privacy'
     | '/reset-password'
     | '/signup'
@@ -1530,6 +1553,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notifications-off'
     | '/_authenticated/partner'
     | '/_authenticated/plan'
+    | '/_authenticated/plan-setup'
     | '/_authenticated/profile'
     | '/_authenticated/saved'
     | '/_authenticated/workouts'
@@ -1642,6 +1666,7 @@ export interface RootRouteChildren {
   ImportRoute: typeof ImportRoute
   LoginRoute: typeof LoginRoute
   PaywallPreviewRoute: typeof PaywallPreviewRoute
+  PlanSetupDemoRoute: typeof PlanSetupDemoRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
@@ -1744,6 +1769,13 @@ declare module '@tanstack/react-router' {
       path: '/paywall-preview'
       fullPath: '/paywall-preview'
       preLoaderRoute: typeof PaywallPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan-setup-demo': {
+      id: '/plan-setup-demo'
+      path: '/plan-setup-demo'
+      fullPath: '/plan-setup-demo'
+      preLoaderRoute: typeof PlanSetupDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -1884,6 +1916,13 @@ declare module '@tanstack/react-router' {
       path: '/plan'
       fullPath: '/plan'
       preLoaderRoute: typeof AuthenticatedPlanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/plan-setup': {
+      id: '/_authenticated/plan-setup'
+      path: '/plan-setup'
+      fullPath: '/plan-setup'
+      preLoaderRoute: typeof AuthenticatedPlanSetupRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -2638,6 +2677,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNotificationsOffRoute: typeof AuthenticatedNotificationsOffRoute
   AuthenticatedPartnerRoute: typeof AuthenticatedPartnerRoute
   AuthenticatedPlanRoute: typeof AuthenticatedPlanRoute
+  AuthenticatedPlanSetupRoute: typeof AuthenticatedPlanSetupRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSavedRoute: typeof AuthenticatedSavedRoute
   AuthenticatedWorkoutsRoute: typeof AuthenticatedWorkoutsRoute
@@ -2708,6 +2748,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNotificationsOffRoute: AuthenticatedNotificationsOffRoute,
   AuthenticatedPartnerRoute: AuthenticatedPartnerRoute,
   AuthenticatedPlanRoute: AuthenticatedPlanRoute,
+  AuthenticatedPlanSetupRoute: AuthenticatedPlanSetupRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSavedRoute: AuthenticatedSavedRoute,
   AuthenticatedWorkoutsRoute: AuthenticatedWorkoutsRoute,
@@ -2817,6 +2858,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImportRoute: ImportRoute,
   LoginRoute: LoginRoute,
   PaywallPreviewRoute: PaywallPreviewRoute,
+  PlanSetupDemoRoute: PlanSetupDemoRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
