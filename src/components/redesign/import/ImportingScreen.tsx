@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import { CircleAlert, Clock, Lock, Search, X } from "lucide-react";
 import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import { reelThumbSrc } from "./ImportCards";
-import { creatorCredit, parseInstagramUrl, type ImportView } from "@/lib/instagram-import";
+import { creatorCredit, isUnwatched, parseInstagramUrl, type ImportView } from "@/lib/instagram-import";
 import { importInstagramReel, openInstagramReel } from "@/lib/instagram-import.functions";
 import {
   COVER_OPEN_MS,
@@ -155,8 +155,11 @@ function ReelFrame({ state, frameRef }: { state: Frame; frameRef: React.RefObjec
  * is fetched and read, then the results, then `onDone`. Works signed out too
  * (the public /import page uses it). `onPasteAnother` exists only where the
  * paste-a-link sheet does; `onDone` gets the day when a day card was tapped.
+ * A reel that could not be watched and gave nothing real goes to
+ * `onUnwatched` (the screenshots sheet) where there is one, and is an error
+ * otherwise; raising `videoRetry` reads the video again.
  */
-export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url: string; onDone: (view: ImportView, at?: { day: number }) => void; onClose: () => void; onPasteAnother?: () => void }) {
+export function ImportingScreen({ url, onDone, onClose, onPasteAnother, onUnwatched, videoRetry = 0 }: { url: string; onDone: (view: ImportView, at?: { day: number }) => void; onClose: () => void; onPasteAnother?: () => void; onUnwatched?: (view: ImportView) => void; videoRetry?: number }) {
   useWhiteStatusBarIcons();
   const qc = useQueryClient();
   const link = parseInstagramUrl(url);
@@ -166,15 +169,17 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
   // Step one brings the cover and the creator; step two reads the reel it stored.
   const opened = useQuery({ queryKey: ["reel-open", code], queryFn: () => openFn({ data: { url: link?.url ?? "" } }), enabled: !!link, staleTime: Infinity, retry: false });
   const reel = opened.data?.ok ? opened.data : null;
-  const imported = useQuery({ queryKey: ["reel-import", code], queryFn: () => importFn({ data: { url: link?.url ?? "" } }), enabled: !!link && !!reel, staleTime: Infinity, retry: false });
+  const imported = useQuery({ queryKey: ["reel-import", code, videoRetry], queryFn: () => importFn({ data: { url: link?.url ?? "", ...(videoRetry ? { retry: true } : {}) } }), enabled: !!link && !!reel, staleTime: Infinity, retry: false });
 
   const view = imported.data?.ok ? imported.data.view : null;
   const usable = view && view.result.kind !== "unclear" ? view : null;
+  const unwatched = view && isUnwatched(view.result) ? view : null;
   const failure = !link ? "invalid_link"
     : opened.isError ? "failed"
     : opened.data && !opened.data.ok ? opened.data.error
     : imported.isError ? "failed"
     : imported.data && !imported.data.ok ? imported.data.error
+    : unwatched ? (onUnwatched ? null : "unwatched")
     : view && view.result.kind === "unclear" ? "unclear"
     : null;
 
@@ -205,7 +210,26 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
     return () => window.clearTimeout(t);
   }, [usable, coverAt, revealAt]);
 
-  const phase = failure ? "error" : revealAt !== null && usable ? "reveal" : "waiting";
+  // "asking": the video was given up on and the screenshots sheet is up, so the screen no longer says it is watching.
+  const phase = failure ? "error" : unwatched ? "asking" : revealAt !== null && usable ? "reveal" : "waiting";
+  const busy = phase === "waiting" || phase === "reveal";
+  const askFor = useRef(onUnwatched);
+  askFor.current = onUnwatched;
+  const asked = useRef<ImportView | null>(null);
+  useEffect(() => {
+    if (!unwatched || asked.current === unwatched) return;
+    asked.current = unwatched;
+    askFor.current?.(unwatched);
+  }, [unwatched]);
+  // "Try again" from the screenshots sheet starts the wait over.
+  const tried = useRef(videoRetry);
+  useEffect(() => {
+    if (tried.current === videoRetry) return;
+    tried.current = videoRetry;
+    setRevealAt(null);
+    setOpening(false);
+    setStartedAt(Date.now());
+  }, [videoRetry]);
 
   // The reel frame stands in for a cover that is slow to arrive; it is held back briefly so a stored reel never flashes it.
   const waitingForCover = phase === "waiting" && coverAt === null;
@@ -306,7 +330,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
           </div>
         </>
       )}
-      {phase !== "error" && <div className="imp-layer imp-beams"><span className="imp-beam is-down" /><span className="imp-beam is-up" /></div>}
+      {busy && <div className="imp-layer imp-beams"><span className="imp-beam is-down" /><span className="imp-beam is-up" /></div>}
       <div className="imp-layer imp-shade" />
       <div className="imp-col">
         <div className="imp-bar">
@@ -314,7 +338,7 @@ export function ImportingScreen({ url, onDone, onClose, onPasteAnother }: { url:
           {/* While the frame shows, the creator waits for the cover and fades in once it has started to open. */}
           {credit && (coverAt !== null || frame !== "in" || phase !== "waiting") && <span className={`imp-by${frame === "in" || frame === "out" ? " is-late" : ""}`}>{credit}</span>}
         </div>
-        {phase !== "error" && <WaitingText step={waitingStep({ startedAt, coverAt, now })} hidden={phase !== "waiting"} />}
+        {busy && <WaitingText step={waitingStep({ startedAt, coverAt, now })} hidden={phase !== "waiting"} />}
         {phase === "reveal" && reveal && (
           <div className="imp-reveal">
             <p className="sr-only" role="status">{revealSummary(reveal)}</p>

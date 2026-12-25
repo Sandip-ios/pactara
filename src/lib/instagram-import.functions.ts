@@ -5,6 +5,7 @@ import { importForViewer, isShortcode, parseInstagramUrl, type ImportView } from
 import { ImportError, fillFromScreenshots, importCaller, importReelForCaller, loadImport, openReel, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type OpenedReel, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
 
 const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
+const importInput = (i: unknown) => ({ ...urlInput(i), retry: z.object({ retry: z.boolean().optional() }).parse(i).retry === true });
 const codeInput = (i: unknown) => z.object({ shortcode: z.string().refine(isShortcode) }).parse(i);
 
 type Failed = { ok: false; error: ImportErrorCode };
@@ -36,12 +37,12 @@ export const openInstagramReel = createServerFn({ method: "POST" })
     }
   });
 
-/** Turns a reel link into a workout or a meal, reusing what `openInstagramReel` fetched (and fetching it itself when called on its own). No sign-in needed; results are cached by reel so a repeat costs nothing, and new reels are limited to 10 an hour per member (per IP when signed out). A signed-in member under 18 gets no calorie or macro numbers. */
+/** Turns a reel link into a workout or a meal, reusing what `openInstagramReel` fetched (and fetching it itself when called on its own). No sign-in needed; results are cached by reel so a repeat costs nothing, and new reels are limited to 10 an hour per member (per IP when signed out). A signed-in member under 18 gets no calorie or macro numbers. `retry` is the "Try again" of a reel that could not be watched: the video is read again at once (signed in only) and nothing is counted. */
 export const importInstagramReel = createServerFn({ method: "POST" })
-  .inputValidator(urlInput)
+  .inputValidator(importInput)
   .handler(async ({ data }): Promise<{ ok: true; view: ImportView } | Failed> => {
     try {
-      return { ok: true, view: await importReelForCaller(data.url) };
+      return { ok: true, view: await importReelForCaller(data.url, data.retry) };
     } catch (e) {
       return failed(e, "import");
     }

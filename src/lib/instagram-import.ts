@@ -120,6 +120,10 @@ export type ImportResult = {
   version?: number;
   /** What the model was given: the video itself, or only caption, transcript and cover. */
   read?: "video" | "text";
+  /** Only on a result read without the video: every exercise and food in it was checked against the caption, the transcript or words quoted from the cover. */
+  grounded?: true;
+  /** When the video was last tried and could not be watched (ISO time); the next try waits an hour. */
+  videoTriedAt?: string;
   kind: ImportKind;
   title: string;
   complete: boolean;
@@ -146,6 +150,37 @@ export type ImportResult = {
 /** Missing versions and older results need the current import logic, not a cache hit. */
 export function isCurrentImportResult(result: ImportResult | null | undefined): result is ImportResult {
   return typeof result?.version === "number" && result.version >= IMPORT_RESULT_VERSION;
+}
+
+/* ── A reel that could not be watched ──────────────────────────────── */
+
+/** A reel whose video could not be watched gets one new try per hour. */
+export const VIDEO_RETRY_MS = 3_600_000;
+
+/**
+ * What an import does with the result stored for a reel. A result read from
+ * the video is final. One read without the video is not: the video is tried
+ * again (at most once an hour per reel, or at once when the member asks), and
+ * until then it is served only if it was checked against the reel's own
+ * words; one saved before that check existed is read again from the text.
+ */
+export type StoredResultPlan = "read" | "serve" | "retry_video" | "reread_text";
+export function storedResultPlan(result: ImportResult | null | undefined, now: number = Date.now(), asked = false): StoredResultPlan {
+  if (!isCurrentImportResult(result)) return "read";
+  if (result.read !== "text") return "serve";
+  const tried = Date.parse(result.videoTriedAt ?? "");
+  if (asked || !Number.isFinite(tried) || now - tried >= VIDEO_RETRY_MS) return "retry_video";
+  return result.grounded ? "serve" : "reread_text";
+}
+
+/** A result that can be opened, completed with screenshots or saved as it is: current, and never an unchecked read without the video. */
+export function isTrustedImportResult(result: ImportResult | null | undefined): result is ImportResult {
+  return isCurrentImportResult(result) && (result.read !== "text" || result.grounded === true);
+}
+
+/** The video could not be watched and nothing in the caption, transcript or cover names an exercise or a food. */
+export function isUnwatched(result: Pick<ImportResult, "kind" | "read">): boolean {
+  return result.kind === "unclear" && result.read === "text";
 }
 
 export type ImportView = {
@@ -546,7 +581,7 @@ const MOVE_PHRASES: Swap[] = [
 ];
 
 /** Posture words that do not change the movement, on either side. */
-const POSTURE = new Set(["seated", "standing", "bentover"]);
+const POSTURE = new Set(["seated", "standing", "bentover", "kneeling"]);
 /** Detail a reel may add that the library's plain version leaves out; never the other way round. */
 const REEL_DETAIL = new Set(["onearm", "alternating", "widegrip", "rope"]);
 /** Lifts everyone means with a barbell unless they say otherwise. */
@@ -563,6 +598,11 @@ function parseExercise(name: string): Parsed {
   const posture = new Set([...move].filter((w) => POSTURE.has(w)));
   const detail = new Set([...move].filter((w) => REEL_DETAIL.has(w)));
   const core = new Set([...move].filter((w) => !POSTURE.has(w) && !REEL_DETAIL.has(w)));
+  // A shoulder press on an incline bench is the seated shoulder press.
+  if (core.has("incline") && core.has("shoulder") && core.has("press")) {
+    core.delete("incline");
+    posture.add("seated");
+  }
   // "Incline dumbbell press" is an incline bench press, and "DB bench" a bench press.
   const tilted = core.has("incline") || core.has("decline");
   if (core.size === (tilted ? 2 : 1) && core.has("bench")) core.add("press");
@@ -667,6 +707,102 @@ export function matchExercise<T extends LibraryExercise>(name: string, library: 
   const [first, second] = sorted;
   if (!first || (second && order(rank(first), rank(second)) === 0)) return null;
   return first.ex;
+}
+
+/* ── Reading without the video: nothing is guessed ─────────────────── */
+
+/** The reel's own words: what a read without the video may be built from. */
+export type ReelWords = { caption: string; transcript: string };
+
+const MUSIC_NOTE = /[\u266A-\u266C\u{1F3B5}\u{1F3B6}]/u;
+const MUSIC_TAG = /[[(][^\])]*\b(?:music|singing|song|lyrics|instrumental)\b[^\])]*[\])]/gi;
+/** The transcript without what is marked as music: a line with a music note is a lyric, and "[Music]" is not speech. */
+export function spokenText(transcript: string): string {
+  return transcript.split(/\n+/).filter((line) => !MUSIC_NOTE.test(line)).join("\n").replace(MUSIC_TAG, " ");
+}
+/** Hashtags and mentions are topics and names, never a list. */
+const withoutTags = (s: string) => s.replace(/[#@][\p{L}\p{N}_.]+/gu, " ");
+const quoteWords = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+/** True when `words` appear in `source` next to each other and in that order. */
+function quotedIn(source: readonly string[], words: readonly string[]): boolean {
+  if (!words.length) return false;
+  for (let at = 0; at + words.length <= source.length; at++) {
+    if (words.every((w, i) => source[at + i] === w)) return true;
+  }
+  return false;
+}
+
+/** Words that name a topic, a body part or a kind of session, never a movement. */
+const NOT_A_MOVE = new Set([
+  "shoulder", "delt", "deltoid", "back", "lat", "trap", "chest", "pec", "leg", "quad", "hamstring", "glute", "booty", "calve", "calf", "arm", "bicep", "tricep", "forearm", "core", "abs", "ab", "body", "upper", "lower", "full", "total",
+  "workout", "training", "routine", "session", "day", "circuit", "superset", "set", "rep", "gym", "fitness", "exercise", "movement", "complete", "push", "pull",
+]);
+const movementWords = (s: string) => run(run(exerciseWords(s), GEAR_PHRASES).filter((w) => !GEAR_WORD[w]), MOVE_PHRASES);
+/** The quote names this exercise: every movement word of the name is in it, and at least one of them is a movement. */
+function exerciseNamedIn(name: string, quote: string): boolean {
+  const need = movementWords(name).filter((w) => !POSTURE.has(w) && !REEL_DETAIL.has(w));
+  const said = new Set(movementWords(quote));
+  return need.some((w) => !NOT_A_MOVE.has(w)) && need.every((w) => said.has(w));
+}
+const NOT_A_FOOD = new Set(["meal", "food", "recipe", "dinner", "lunch", "breakfast", "snack", "healthy", "high", "low", "protein", "calorie", "macro", "diet", "day", "eat", "eating", "prep", "idea", "the", "and", "with"]);
+/** The quote names this food: it shares a word of the food itself with the name or the lookup term. */
+function foodNamedIn(name: string, lookup: string, quote: string): boolean {
+  const said = new Set(foodWords(quote));
+  return foodWords(`${name} ${lookup}`).some((w) => w.length > 2 && !NOT_A_FOOD.has(w) && said.has(w));
+}
+
+/**
+ * The check behind "never guess". A read without the video gives each
+ * exercise and food an `evidence` quote and its `source`. An item stays only
+ * when the quote is really in the caption or the spoken transcript (hashtags,
+ * mentions and marked music left out) and names that item; a `cover` quote
+ * cannot be compared, so it must at least name the item in the words it
+ * quotes. What is left is complete only when the model said the caption or
+ * transcript gives the full list and nothing had to be dropped or came from
+ * the cover. The quotes themselves are taken off again.
+ */
+export function groundTextRead(raw: unknown, words: ReelWords): { raw: Record<string, unknown>; kept: number; dropped: number } {
+  const r = rec(raw);
+  const caption = quoteWords(withoutTags(words.caption));
+  const transcript = quoteWords(spokenText(words.transcript));
+  let kept = 0;
+  let dropped = 0;
+  let fromCover = 0;
+  const check = (items: unknown, named: (x: Rec, quote: string) => boolean): Rec[] =>
+    list(items).flatMap((item) => {
+      const { evidence, source, ...x } = rec(item);
+      const quote = withoutTags(text(evidence, 300));
+      const quoted = quoteWords(quote);
+      const cover = source === "cover";
+      const real = quoted.length > 0 && named(x, quote) && (cover || quotedIn(caption, quoted) || quotedIn(transcript, quoted));
+      if (!real) {
+        dropped++;
+        return [];
+      }
+      kept++;
+      if (cover) fromCover++;
+      return [x];
+    });
+  const food = (x: Rec, quote: string) => foodNamedIn(text(x["name"], 200), text(x["lookup"], 60), quote);
+  const workout = rec(r["workout"]);
+  const meal = rec(r["meal"]);
+  const exercises = check(workout["exercises"] ?? r["exercises"], (x, quote) => exerciseNamedIn(text(x["name"], 80), quote));
+  const foods = check(meal["foods"] ?? r["foods"], food);
+  const mealIdeas = list(meal["mealIdeas"] ?? r["mealIdeas"]).flatMap((idea) => {
+    const left = check(rec(idea)["foods"], food);
+    return left.length ? [{ ...rec(idea), foods: left }] : [];
+  });
+  const { workout: _workout, meal: _meal, ...flat } = r;
+  return {
+    raw: {
+      ...meal, ...workout, ...flat, exercises, foods, mealIdeas,
+      // With nothing real left, the title was made up as well.
+      ...(kept ? {} : { title: "" }),
+      complete: r["complete"] === true && kept > 0 && dropped === 0 && fromCover === 0,
+    },
+    kept,
+    dropped,
+  };
 }
 
 /* ── Totals and wording ────────────────────────────────────────────── */
@@ -975,8 +1111,14 @@ export function revealRows(result: ImportResult): RevealRow[] {
   if (!hasSections(groups)) return result.foods.map((f) => ({ type: "section", emoji: "🍴", title: f.name, subtitle: importFoodAmount(f) }));
   return groups.map((g) => ({ type: "section", emoji: g.emoji, title: g.section ?? "Other", subtitle: g.foods.map((f) => f.name).join(", ") }));
 }
-/** The "Almost there" sheet. */
-export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: string; found: string[] } {
+export const UNWATCHED_COPY = {
+  title: "We couldn't watch this reel",
+  subtitle: "Add a few screenshots of the exercises or food and we'll take it from there.",
+  slots: "Add screenshots",
+} as const;
+/** The "Almost there" sheet; for a reel that could not be watched and gave nothing real, the same sheet asks for screenshots and offers "Try again" (`retry`). */
+export function needsHelpCopy(result: ImportResult): { title: string; subtitle: string; slots: string; found: string[]; retry: boolean } {
+  if (isUnwatched(result)) return { ...UNWATCHED_COPY, found: [], retry: true };
   const workout = result.kind === "workout";
   const found = workout
     ? result.exercises.map((e) => `${e.name} · ${importDose(e)}`)
@@ -985,6 +1127,8 @@ export function needsHelpCopy(result: ImportResult): { subtitle: string; slots: 
   const got = workout ? count(result.exercises.length, "exercise") : ideas ? count(ideas, "meal") : count(result.foods.length, "food");
   const missing = result.missing ? `${result.missing.replace(/[.!\s]+$/, "")}.` : workout ? "Some exercises are only shown on screen." : "The rest is only shown on screen.";
   return {
+    title: "Almost there",
+    retry: false,
     subtitle: `We found ${got}. ${missing.charAt(0).toUpperCase()}${missing.slice(1)}`,
     slots: workout ? "Add screenshots of the missing exercises" : ideas ? "Add screenshots of the missing meals" : "Add screenshots of the rest of the day",
     found,

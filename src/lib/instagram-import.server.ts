@@ -6,7 +6,12 @@ import { buildSnapshot, canSeeNutrition, type Food, type MealFood } from "./meal
 import {
   FOOD_UNITS,
   IMPORT_RESULT_VERSION,
+  VIDEO_RETRY_MS,
   isCurrentImportResult,
+  isTrustedImportResult,
+  isUnwatched,
+  groundTextRead,
+  storedResultPlan,
   importForViewer,
   creatorCredit,
   importedMealFood,
@@ -36,6 +41,7 @@ import {
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
+import { withStreamedVideo } from "./gateway-video-body.server";
 import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, scrapeInProgress, type ImportCaller } from "./import-rate-limit";
 
 /**
@@ -49,6 +55,12 @@ import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, scrap
  * are re-read using the stored scrape when present. New reels are limited per
  * hour per member (or per hashed IP when signed out), counted once when the
  * reel is fetched; cache refreshes and previews never count.
+ *
+ * The video is streamed to the model while it downloads. When it cannot be
+ * watched, the reel is read from its caption, transcript and cover only, and
+ * that read may keep nothing the reel's own words do not name
+ * (`groundTextRead`). Such a result is not final: the video is tried again at
+ * most once an hour per reel, never counted toward anyone's limit.
  */
 
 export type ImportErrorCode = "invalid_link" | "not_configured" | "not_found" | "unreadable" | "limited" | "failed";
@@ -66,7 +78,8 @@ const ACTOR = "apify~instagram-reel-scraper";
 const ACTOR_MEMORY_MB = 4096;
 
 // Missing transcriptFetched means a legacy scrape, which already requested it.
-type Scrape = { caption: string; transcript: string; videoUrl: string | null; seconds: number | null; transcriptFetched?: boolean; transcriptPending?: boolean };
+// `videoAlternates`: other encodings of the same video when the scraper lists any. `fetchedAt`: when the reel was last fetched (missing on older scrapes).
+type Scrape = { caption: string; transcript: string; videoUrl: string | null; videoAlternates?: string[]; seconds: number | null; transcriptFetched?: boolean; transcriptPending?: boolean; fetchedAt?: string };
 type Row = { shortcode: string; source_url: string; creator_username: string | null; thumbnail_url: string | null; scrape: Scrape | null; result: ImportResult | null; updated_at?: string | null };
 type Link = { shortcode: string; url: string };
 /** What the import sheet shows before importing: thumbnail, caption and creator. */
@@ -90,6 +103,23 @@ const view = (row: Row, result: ImportResult): ImportView => ({ ...preview(row),
 
 /* ── Apify ─────────────────────────────────────────────────────────── */
 
+/**
+ * Other encodings of the same video, largest first, when the scraper's item
+ * lists any: one of them can fit when the main one is too big. (The reel
+ * scraper gives a single video link today, so this is usually empty.)
+ */
+function otherVideoLinks(item: Record<string, unknown>, main: string | null): string[] {
+  const found: { url: string; width: number }[] = [];
+  for (const key of ["videoVersions", "video_versions", "videoUrls"]) {
+    for (const v of Array.isArray(item[key]) ? (item[key] as unknown[]) : []) {
+      const entry = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+      const link = str(typeof v === "string" ? v : entry["url"], 2000);
+      if (/^https:\/\//.test(link) && link !== main && !found.some((f) => f.url === link)) found.push({ url: link, width: Number(entry["width"]) || 0 });
+    }
+  }
+  return found.sort((a, b) => b.width - a.width).slice(0, 4).map((f) => f.url);
+}
+
 async function scrapeReel(url: string, includeTranscript = false): Promise<{ scrape: Scrape; creator: string | null; image: string | null }> {
   const token = process.env["APIFY_API_TOKEN"];
   if (!token) throw new ImportError("not_configured");
@@ -108,12 +138,16 @@ async function scrapeReel(url: string, includeTranscript = false): Promise<{ scr
   if (!item) throw new ImportError("not_found");
   const images = Array.isArray(item["images"]) ? item["images"] : [];
   const seconds = Number(item["videoDuration"]);
+  const videoUrl = str(item["videoUrl"], 2000) || null;
+  const videoAlternates = otherVideoLinks(item, videoUrl);
   return {
     scrape: {
       caption: str(item["caption"], 4000),
       transcript: includeTranscript ? str(item["transcript"], 12000) : "",
       transcriptFetched: includeTranscript,
-      videoUrl: str(item["videoUrl"], 2000) || null,
+      videoUrl,
+      ...(videoAlternates.length ? { videoAlternates } : {}),
+      fetchedAt: new Date().toISOString(),
       seconds: Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : null,
     },
     creator: creatorCredit(str(item["ownerUsername"], 40))?.slice(1) ?? null,
@@ -228,12 +262,25 @@ const RESULT_SCHEMA = {
   },
 } as const;
 
-const SYSTEM = `You turn one Instagram reel into either a workout or a meal for a fitness app. Use everything you are given: the caption, the spoken transcript, and the video (including text shown on screen). Return JSON only.
+const WATCHED = `You turn one Instagram reel into either a workout or a meal for a fitness app. Use everything you are given: the caption, the spoken transcript, and the video (including text shown on screen). Return JSON only.`;
 
-Rules:
+/** The read without the video. What it returns is checked in code afterwards (`groundTextRead`): an item whose evidence is not in the reel's own words is dropped. */
+const NOT_WATCHED = `You turn one Instagram reel into either a workout or a meal for a fitness app. The video could NOT be watched: you are given only the caption, the transcript and, when there is one, the cover image. Return JSON only.
+
+Because the video was not watched:
+- List only exercises or foods that are named in the caption, in the transcript or in text you can read on the cover. Never work out what the reel probably shows.
+- A topic, a title ("Complete shoulder workout"), a hashtag ("#shoulderworkout"), a muscle name ("Shoulders") or a picture of someone training or eating is not a workout or a meal: it names no exercise and no food.
+- Song lyrics and background music in the transcript are not speech: take nothing from them.
+- Give every exercise and every food its evidence: the exact words that name it, copied letter for letter from the caption or the transcript, or the exact words you read on the cover, and its source ("caption", "transcript" or "cover"). Leave out any item you cannot give such words for. Name each item with the words the reel uses.
+- When nothing is named, return kind "unclear" with every list empty.
+- complete is true only when the caption or the transcript clearly gives the full list. Otherwise it is false, and missing says the rest is only shown in the video.`;
+
+const RULES = `Rules:
 - kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, a full day of eating, or a set of separate meal ideas), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
 - Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
+- Watching a workout: go through the video clip by clip. A cut to a new movement, position, grip, camera angle or piece of equipment is a sign of a new exercise: decide for each clip which movement it is before writing the list. The same movement from another angle, or repeated later, is one exercise. Do not count posing, flexing, talking, warm-up shots or a "Follow for more" ending. Do not add an exercise because the workout seems to need it.
+- Movements that look alike stay separate: front raise (arms lifted in front), lateral raise (arms out to the sides, up to shoulder height), full-range lateral raise or Y raise (arms out to the sides and all the way overhead), upright row (bar pulled up along the body), shoulder press, rear delt fly. Name the equipment that is really used: a cable fly is not a machine fly. A bent curl bar is an EZ-bar, not a barbell: say "EZ-Bar" in the name. Keep the position in the name when it is clear (seated, standing, kneeling).
 - Days: when the reel splits the workout into separate days or sessions ("Day 1 / Day 2", "Session A / B", "Workout 1 / 2", "Monday / Thursday"), keep them apart: number them 1, 2, 3 in the reel's order, set day on each exercise to the day it belongs to, and list each one in days with its number and a short focus of 1 to 3 words for what that day trains ("Quads", "Hamstrings & Glutes"). The title is then the name of the whole routine, without a day. When the reel is one workout (supersets, circuits and rounds are still one workout), day is 1 on every exercise and days is empty. For a meal days is empty.
 - A meal reel is one of three shapes. (1) One meal or recipe: list it in foods, mealIdeas empty; section is "" on every food unless the recipe is made of separate parts (see Recipe parts). (2) A full day of eating ("what I eat in a day", "full day of eating", a day's meals that add up to one day's total): still ONE meal in foods, with section set on each food, mealIdeas empty. (3) Meal ideas: the reel presents two or more separate, independent meals to choose from or rotate through, not one day's intake ("my food rotation", "5 high protein dinners", "meals I eat on repeat", several different plates shown one after another): leave foods empty and list each meal in mealIdeas, in the reel's order. Use shape 3 only when the meals stand on their own; when in doubt between 2 and 3, a reel that walks through one day (breakfast, then lunch, then dinner) is shape 2.
 - Meal ideas: for each meal give title (the dish in 2 to 5 plain words, for example "Steak & veggies", "Wild salmon tacos"), emoji (one food emoji that fits that meal) and its foods with name, lookup, amount, unit and grams as described for a meal below. When the reel states or shows an amount, use it and set estimated to false. When the reel shows the plate but not the portion, estimate a typical single-serving portion from what is visible, always give grams for it, and set estimated to true. The title of the result is then a name for the whole set ("Healthy food rotation").
@@ -249,10 +296,32 @@ Rules:
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };
 
 type Ask = { system: string; name: string; schema: Record<string, unknown> };
-const READ_REEL: Ask = { system: SYSTEM, name: "reel_import", schema: RESULT_SCHEMA };
+export const READ_REEL: Ask = { system: `${WATCHED}\n\n${RULES}`, name: "reel_import", schema: RESULT_SCHEMA };
+
+type ItemSchema = { required: readonly string[]; properties: Record<string, unknown> };
+const withEvidence = <T extends ItemSchema>(item: T) => ({
+  ...item,
+  required: [...item.required, "evidence", "source"],
+  properties: { ...item.properties, evidence: { type: "string" }, source: { type: "string", enum: ["caption", "transcript", "cover"] } },
+});
+const IDEA = RESULT_SCHEMA.properties.mealIdeas.items;
+/** The same answer, with the words each exercise and food was taken from. */
+export const READ_TEXT: Ask = {
+  system: `${NOT_WATCHED}\n\n${RULES}`,
+  name: "reel_import_from_text",
+  schema: {
+    ...RESULT_SCHEMA,
+    properties: {
+      ...RESULT_SCHEMA.properties,
+      exercises: { type: "array", items: withEvidence(RESULT_SCHEMA.properties.exercises.items) },
+      foods: { type: "array", items: withEvidence(RESULT_SCHEMA.properties.foods.items) },
+      mealIdeas: { type: "array", items: { ...IDEA, properties: { ...IDEA.properties, foods: { type: "array", items: withEvidence(IDEA.properties.foods.items) } } } },
+    },
+  },
+};
 
 /** One streamed model call at temperature 0, so the same reel reads the same way; the answer is the concatenated JSON text. */
-async function askModel(parts: Part[], ask: Ask = READ_REEL): Promise<unknown> {
+export async function askModel(parts: Part[], ask: Ask = READ_REEL): Promise<unknown> {
   const stream = await streamChatCompletion({
     model: MODEL,
     temperature: 0,
@@ -270,94 +339,180 @@ async function askModel(parts: Part[], ask: Ask = READ_REEL): Promise<unknown> {
   }
 }
 
-const MAX_INLINE_VIDEO = 20_000_000;
-const VIDEO_TIMEOUT_MS = 20_000;
+/**
+ * The largest video that is watched. Measured against the gateway with this
+ * model: a 74.8 MB video (99.7 MB once base64 inside the request) is accepted
+ * and read, an 81.7 MB one (108.9 MB) is refused with 413, so requests end at
+ * about 100 MB. 60 MB of video is an 80 MB request, a fifth under that.
+ * Memory does not set the limit: the video is streamed, and on the runtime
+ * the published app uses, sending a 46.9 MB video left memory unchanged.
+ */
+export const MAX_INLINE_VIDEO = 60_000_000;
+/** Covers the whole download, which lasts as long as the upload it feeds: 60 MB needs 8 Mbit/s. */
+const VIDEO_TIMEOUT_MS = 60_000;
+/** A second try at the video starts only this early in the import, so the import stays inside its request. */
+const VIDEO_SECOND_TRY_BEFORE_MS = 45_000;
 const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-/**
- * The reel's bytes as a data URL: the model cannot fetch Instagram's link
- * itself. Stops at 20 MB (server memory is limited) and after 20 seconds.
- * Returns why it gave up otherwise; the link is never logged (it is signed).
- */
-async function inlineVideo(url: string): Promise<{ dataUrl: string; bytes: number } | { skipped: string; expired?: true }> {
+type OpenedVideo = { body: ReadableStream<Uint8Array>; mime: string } | { skipped: string; expired?: true; tooBig?: true };
+
+/** Starts the download and checks it before anything is sent on. The link is never logged (it is signed). */
+async function openVideo(url: string): Promise<OpenedVideo> {
   if (!/^https:\/\//.test(url)) return { skipped: "no video link" };
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS) });
     // Instagram's video links expire: a refused download is the sign to fetch the reel once more.
-    if (!res.ok) return { skipped: `download status ${res.status}`, expired: true };
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      return { skipped: `download status ${res.status}`, expired: true };
+    }
     if (!res.body) return { skipped: `download status ${res.status}` };
     const declared = Number(res.headers.get("content-length") ?? 0);
     if (declared > MAX_INLINE_VIDEO) {
-      await res.body.cancel();
-      return { skipped: `too big (${mb(declared)})` };
+      await res.body.cancel().catch(() => undefined);
+      return { skipped: `too big (${mb(declared)})`, tooBig: true };
     }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    const reader = res.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_INLINE_VIDEO) {
-        await reader.cancel();
-        return { skipped: `too big (over ${mb(MAX_INLINE_VIDEO)})` };
-      }
-      chunks.push(value);
-    }
-    if (!size) return { skipped: "empty download" };
-    const { Buffer } = await import("node:buffer");
     const type = (res.headers.get("content-type") ?? "").split(";")[0]?.trim();
-    return { dataUrl: `data:${type?.startsWith("video/") ? type : "video/mp4"};base64,${Buffer.concat(chunks).toString("base64")}`, bytes: size };
+    return { body: res.body, mime: type?.startsWith("video/") ? type : "video/mp4" };
   } catch (e) {
     return { skipped: e instanceof Error && e.name === "TimeoutError" ? "download timed out" : "download failed" };
   }
 }
 
+type Tally = { bytes: number; tooBig: boolean; failed: string };
+/** Counts the bytes as they pass and stops a download that turns out bigger than it said. */
+function counted(body: ReadableStream<Uint8Array>, tally: Tally): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      tally.bytes += value.byteLength;
+      if (tally.bytes > MAX_INLINE_VIDEO) {
+        tally.tooBig = true;
+        await reader.cancel().catch(() => undefined);
+        return controller.error(new Error("video too big"));
+      }
+      controller.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
 /** Out of credits, rate limited or not allowed: another call would fail the same way. */
 const terminal = (e: unknown) => e instanceof GatewayError && [401, 402, 403, 429].includes(e.httpStatus ?? 0);
+/** The request itself is too large: sending it again cannot work. */
+const tooLarge = (e: unknown) => e instanceof GatewayError && e.httpStatus === 413;
+
+type Watched = { raw: unknown; bytes: number } | { skipped: string; expired?: true; tooBig?: true };
 
 /**
- * Reads the reel: the video itself when it can be downloaded and sent inline, otherwise caption, transcript and cover.
- * `refetch` is offered only for a stored scrape: when its video link no longer downloads, the reel is fetched once more.
+ * Has the model watch one video link. The bytes go from the download to the
+ * model as base64 while they arrive, so the video is never held whole. When
+ * the model refuses it or the call fails for a reason that can pass, it is
+ * tried once more with a fresh download.
  */
-async function analyzeReel(stored: Row, thumbnailPublicUrl: string | null, refetch?: () => Promise<Row | null>, transcriptBackup?: (row: Row) => Promise<Row | null>): Promise<{ raw: unknown; read: "video" | "text"; row: Row }> {
-  let row = stored;
-  let video = row.scrape?.videoUrl ? await inlineVideo(row.scrape.videoUrl) : null;
-  if (video && "expired" in video && refetch) {
-    const again = await refetch();
-    if (again?.scrape) {
-      const changed = again.scrape.videoUrl && again.scrape.videoUrl !== row.scrape?.videoUrl;
-      row = again;
-      if (changed && again.scrape.videoUrl) video = await inlineVideo(again.scrape.videoUrl);
+async function watchVideo(url: string, brief: Part, startedAt: number): Promise<Watched> {
+  let opened: OpenedVideo | null = await openVideo(url);
+  if ("skipped" in opened) return opened;
+  const { mime } = opened;
+  let why = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const tally: Tally = { bytes: 0, tooBig: false, failed: "" };
+    let sent = false;
+    const open = async () => {
+      sent = true;
+      const video: OpenedVideo = opened ?? (await openVideo(url));
+      opened = null;
+      if ("skipped" in video) {
+        tally.failed = video.skipped;
+        throw new Error(video.skipped);
+      }
+      return counted(video.body, tally);
+    };
+    try {
+      const raw = await withStreamedVideo(mime, open, (dataUrl) => askModel([brief, { type: "video_url", video_url: { url: dataUrl } }]));
+      // An answer that came back without the video having been sent is not a read of the video.
+      if (sent && tally.bytes > 0) return { raw, bytes: tally.bytes };
+      why = sent ? "empty download" : "video was not sent";
+      break;
+    } catch (e) {
+      if (terminal(e)) throw e;
+      why = tally.tooBig ? `too big (over ${mb(MAX_INLINE_VIDEO)})`
+        : tally.failed ? tally.failed
+        : `model refused the video (${e instanceof GatewayError ? `${e.code} ${e.httpStatus ?? ""}`.trim() : e instanceof Error ? e.message : "error"})`;
+      if (tally.tooBig) return { skipped: why, tooBig: true };
+      if (tooLarge(e) || Date.now() - startedAt > VIDEO_SECOND_TRY_BEFORE_MS) break;
+      if (attempt === 1) console.log("[instagram-import] the video read failed, trying once more");
     }
   }
-  const brief = (inline: boolean): Part => ({
+  const unused = opened as OpenedVideo | null;
+  if (unused && "body" in unused) await unused.body.cancel().catch(() => undefined);
+  return { skipped: why };
+}
+
+/** What the model is told next to the video or the cover. */
+function reelBrief(row: Row, watching: boolean): Part {
+  return {
     type: "text",
     text: [`Creator: @${row.creator_username ?? "unknown"}`, `Caption:\n${row.scrape?.caption || "(none)"}`,
-      inline && row.scrape?.transcriptFetched === false
+      watching && row.scrape?.transcriptFetched === false
         ? "No transcript is given: listen to what is said in the video and read any text shown on screen."
         : `Transcript:\n${row.scrape?.transcript || "(none)"}`].join("\n\n"),
-  });
+  };
+}
+
+/**
+ * Tries to have the reel's video watched. A link that is too big gives way to
+ * a smaller encoding when the scrape lists one. `refetch` is offered only for
+ * a stored scrape: when its video link no longer downloads, the reel is
+ * fetched once more.
+ */
+async function watchReel(stored: Row, startedAt: number, refetch?: () => Promise<Row | null>): Promise<{ raw: unknown; row: Row } | { why: string; row: Row }> {
+  let row = stored;
   let why = "no video link";
-  if (video) {
-    if ("dataUrl" in video) {
-      try {
-        const raw = await askModel([brief(true), { type: "video_url", video_url: { url: video.dataUrl } }]);
-        console.log(`[instagram-import] ${row.shortcode} read from: video sent inline (${mb(video.bytes)})`);
-        return { raw, read: "video", row };
-      } catch (e) {
-        if (terminal(e)) throw e;
-        why = `model refused the video (${e instanceof GatewayError ? `${e.code} ${e.httpStatus ?? ""}`.trim() : e instanceof Error ? e.message : "error"})`;
+  let refetched = false;
+  for (;;) {
+    let again = false;
+    const links = [row.scrape?.videoUrl, ...(row.scrape?.videoAlternates ?? [])].filter((l): l is string => !!l);
+    for (const link of links) {
+      const watched = await watchVideo(link, reelBrief(row, true), startedAt);
+      if ("raw" in watched) {
+        console.log(`[instagram-import] ${row.shortcode} read from: video streamed to the model (${mb(watched.bytes)})`);
+        return { raw: watched.raw, row };
       }
-    } else why = video.skipped;
+      why = watched.skipped;
+      if (watched.tooBig) continue;
+      if (watched.expired && refetch && !refetched) {
+        refetched = true;
+        const fresh = await refetch();
+        if (fresh?.scrape) {
+          again = !!fresh.scrape.videoUrl && fresh.scrape.videoUrl !== row.scrape?.videoUrl;
+          row = fresh;
+        }
+      }
+      break;
+    }
+    if (!again) return { why, row };
   }
+}
+
+/**
+ * The read without the video: caption, transcript and cover, with the
+ * separate instruction, and then only what the reel's own words name.
+ */
+async function readFromText(stored: Row, thumbnailPublicUrl: string | null, why: string, transcriptBackup?: (row: Row) => Promise<Row | null>): Promise<{ raw: unknown; row: Row }> {
+  let row = stored;
   if (transcriptBackup && (row.scrape?.transcriptFetched === false || row.scrape?.transcriptPending)) {
     row = (await transcriptBackup(row)) ?? row;
   }
-  const text = brief(false);
-  const raw = await askModel(thumbnailPublicUrl ? [text, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [text]);
-  console.log(`[instagram-import] ${row.shortcode} read from: caption, transcript${thumbnailPublicUrl ? " and cover" : ""} (${why})`);
-  return { raw, read: "text", row };
+  const text = reelBrief(row, false);
+  const answer = await askModel(thumbnailPublicUrl ? [text, { type: "image_url", image_url: { url: thumbnailPublicUrl } }] : [text], READ_TEXT);
+  const checked = groundTextRead(answer, { caption: row.scrape?.caption ?? "", transcript: row.scrape?.transcript ?? "" });
+  console.log(`[instagram-import] ${row.shortcode} read from: caption, transcript${thumbnailPublicUrl ? " and cover" : ""} (${why}); ${checked.kept} named in the reel's words, ${checked.dropped} left out`);
+  return { raw: checked.raw, row };
 }
 
 /* ── Matching and nutrition ────────────────────────────────────────── */
@@ -735,18 +890,67 @@ export async function openReel(url: string, caller: ImportCaller): Promise<Opene
   return { shortcode: row.shortcode, creator: row.creator_username, thumbnailUrl: row.thumbnail_url };
 }
 
-/** Step two, and the whole import when called on its own: reuse the stored scrape (or fetch the reel), read it, match it, cache it. Refreshing an older result never counts toward the hourly limit. */
-export async function importReel(url: string, caller: ImportCaller): Promise<ImportView> {
+/** Marks this reel's video as being tried now, on the stored result, so only one request tries it. Null when another request got there first. */
+async function claimVideoRetry(admin: SupabaseClient, row: Row & { result: ImportResult }, now: number): Promise<(Row & { result: ImportResult }) | null> {
+  const at = new Date(now).toISOString();
+  const result: ImportResult = { ...row.result, videoTriedAt: at };
+  const claim = admin.from(TABLE).update({ result, updated_at: at }).eq("shortcode", row.shortcode);
+  const { data, error } = await (row.updated_at ? claim.eq("updated_at", row.updated_at) : claim.is("updated_at", null)).select("shortcode").maybeSingle();
+  if (error) throw new ImportError("failed", error.message);
+  return data ? { ...row, result, updated_at: at } : null;
+}
+
+/** A retry may pay for a new fetch of the reel only when the last one is at least an hour old. */
+const fetchedLongAgo = (scrape: Scrape | null, now: number) => {
+  const at = Date.parse(scrape?.fetchedAt ?? "");
+  return !Number.isFinite(at) || now - at >= VIDEO_RETRY_MS;
+};
+
+/**
+ * Step two, and the whole import when called on its own: reuse the stored
+ * scrape (or fetch the reel), read it, match it, cache it. Refreshing an
+ * older result never counts toward the hourly limit, and neither does trying
+ * the video again for a reel that was read without it (`retryVideo` is the
+ * member's "Try again", which does not wait for the hour).
+ */
+export async function importReel(url: string, caller: ImportCaller, options: { retryVideo?: boolean } = {}): Promise<ImportView> {
+  const startedAt = Date.now();
   const link = parseInstagramUrl(url);
   if (!link) throw new ImportError("invalid_link");
   const admin = await adminClient();
-  const cached = await loadRow(admin, link.shortcode);
-  if (cached && isCurrentImportResult(cached.result)) return view(cached, cached.result);
+  let cached = await loadRow(admin, link.shortcode);
+  let plan = storedResultPlan(cached?.result, startedAt, options.retryVideo === true);
+  if (cached?.result && plan === "serve") return view(cached, cached.result);
+  if (cached?.result && plan === "retry_video") {
+    const claimed = await claimVideoRetry(admin, { ...cached, result: cached.result }, startedAt);
+    if (claimed) cached = claimed;
+    else {
+      // Another request is trying this reel's video right now: no second try, and nothing unchecked is served.
+      cached = await loadRow(admin, link.shortcode);
+      if (cached && isTrustedImportResult(cached.result)) return view(cached, cached.result);
+      plan = "reread_text";
+    }
+  }
+  const earlier = cached?.result ?? null;
   const scraped = await ensureScraped(admin, link, cached, caller);
   // Only a scrape stored earlier can hold an expired video link.
-  const { raw, read, row } = await analyzeReel(scraped, publicThumbUrl(scraped.thumbnail_url), scraped === cached ? () => refreshScrape(admin, link, scraped) : undefined, (row) => fetchTranscript(admin, link, row));
-  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(raw)))), version: IMPORT_RESULT_VERSION, read };
-  if (cached?.result) {
+  const mayRefetch = scraped === cached && (plan !== "retry_video" || fetchedLongAgo(scraped.scrape, startedAt));
+  const watched = plan === "reread_text"
+    ? { why: "video already tried this hour", row: scraped }
+    : await watchReel(scraped, startedAt, mayRefetch ? () => refreshScrape(admin, link, scraped) : undefined);
+  let row = watched.row;
+  let result: ImportResult;
+  if ("raw" in watched) {
+    result = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(watched.raw)))), version: IMPORT_RESULT_VERSION, read: "video" };
+  } else {
+    // Still not watched: an earlier result that was already checked stays as it is (and so do the screenshots members added to it).
+    if (plan === "retry_video" && earlier && isTrustedImportResult(earlier)) return view(row, earlier);
+    const text = await readFromText(row, publicThumbUrl(row.thumbnail_url), watched.why, (r) => fetchTranscript(admin, link, r));
+    row = text.row;
+    const videoTriedAt = plan === "reread_text" && earlier?.videoTriedAt ? earlier.videoTriedAt : new Date(startedAt).toISOString();
+    result = { ...(await lookupNutrition(admin, await matchLibrary(admin, shapeImportResult(text.raw)))), version: IMPORT_RESULT_VERSION, read: "text", grounded: true, videoTriedAt };
+  }
+  if (earlier) {
     // Even a version-current fill can have been built on the outdated base.
     // Remove all of that base's fills before publishing its replacement.
     const { error } = await admin.from("instagram_import_fills").delete().eq("shortcode", link.shortcode);
@@ -765,17 +969,18 @@ async function memberUnder18(admin: SupabaseClient, userId: string): Promise<boo
 }
 
 /** `importInstagramReel`: the import as this caller may see it. A signed-in member under 18 gets no calorie or macro number; signed out is unchanged. */
-export async function importReelForCaller(url: string): Promise<ImportView> {
+export async function importReelForCaller(url: string, retryVideo = false): Promise<ImportView> {
   const caller = await importCaller();
-  const imported = await importReel(url, caller);
+  // "Try again" is the signed-in sheet's button: signed out, the video waits for its hourly try like any other import.
+  const imported = await importReel(url, caller, { retryVideo: retryVideo && !!caller.userId });
   if (!caller.userId) return imported;
   return { ...imported, result: importForViewer(imported.result, await memberUnder18(await adminClient(), caller.userId)) };
 }
 
-/** Every result consumer (open, fill and save) must use a current base. */
+/** Every result consumer (open, fill and save) must use a current base, and never an unchecked read without the video. */
 async function currentBase(admin: SupabaseClient, shortcode: string, userId: string | null): Promise<Row | null> {
   const row = await loadRow(admin, shortcode);
-  if (!row?.result || isCurrentImportResult(row.result)) return row;
+  if (!row?.result || isTrustedImportResult(row.result)) return row;
   await importReel(row.source_url, { userId, ipHash: null });
   return loadRow(admin, shortcode);
 }
@@ -803,23 +1008,32 @@ export function validScreenshot(v: unknown): v is string {
   return typeof v === "string" && v.length <= MAX_SCREENSHOT_CHARS && IMAGE_DATA_URL.test(v);
 }
 
-/** Screenshots fallback: the partial result plus up to 3 screenshots go back to the model, and the completed version is kept for this member only. */
+/**
+ * Screenshots fallback: the partial result plus up to 3 screenshots go back
+ * to the model, and the completed version is kept for this member only. For
+ * a reel that could not be watched and gave nothing real there is no partial
+ * result and no known kind: the screenshots alone decide both.
+ */
 export async function fillFromScreenshots(userId: string, shortcode: string, images: string[]): Promise<ImportView> {
   const admin = await adminClient();
   const row = await currentBase(admin, shortcode, userId);
-  if (!row?.result || row.result.kind === "unclear") throw new ImportError("not_found");
+  if (!row?.result) throw new ImportError("not_found");
   const partial = row.result;
+  const unwatched = isUnwatched(partial);
+  // A reel that was watched and holds no workout or meal has nothing to complete.
+  if (partial.kind === "unclear" && !unwatched) throw new ImportError("not_found");
   const raw = await askModel([
     {
       type: "text",
-      text: `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), sectionKind: partial.recipeParts ? "recipe" : isFullDay(partial) ? "day" : "", servings: importServings(partial), servingsSource: partial.servings ? partial.servingsSource ?? "estimated" : "", creatorPerServing: { calories: partial.creatorPerServing?.calories ?? null, protein: partial.creatorPerServing?.protein ?? null }, mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, keep servings, servingsSource, creatorPerServing and sectionKind unless the screenshots state them, and set complete to true unless something is still clearly missing.`,
+      text: unwatched ? `This reel's video could not be watched, and its caption and transcript name no exercise and no food.\n\nCaption:\n${row.scrape?.caption || "(none)"}\n\nThe attached screenshots were taken from the reel by the person importing it. Build the result only from what the screenshots show: the text on them and the exercises or foods you can clearly see. Decide the kind from them. When they show neither exercises nor food, return kind "unclear" with every list empty. Set complete to true unless something is clearly still missing.` : `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), sectionKind: partial.recipeParts ? "recipe" : isFullDay(partial) ? "day" : "", servings: importServings(partial), servingsSource: partial.servings ? partial.servingsSource ?? "estimated" : "", creatorPerServing: { calories: partial.creatorPerServing?.calories ?? null, protein: partial.creatorPerServing?.protein ?? null }, mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, keep servings, servingsSource, creatorPerServing and sectionKind unless the screenshots state them, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
   const shaped = shapeImportResult(raw);
-  // Screenshots can only complete the same kind of import, never swap it.
-  if (shaped.kind !== partial.kind) throw new ImportError("unreadable");
-  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, retitleDays(shaped, partial.title)))), version: IMPORT_RESULT_VERSION, ...(partial.read ? { read: partial.read } : {}) };
+  // Screenshots can only complete the same kind of import, never swap it; with nothing found before, they must show a workout or a meal.
+  if (unwatched ? shaped.kind === "unclear" : shaped.kind !== partial.kind) throw new ImportError("unreadable");
+  const titled = !unwatched && partial.title ? retitleDays(shaped, partial.title) : shaped;
+  const result: ImportResult = { ...(await lookupNutrition(admin, await matchLibrary(admin, titled))), version: IMPORT_RESULT_VERSION, ...(partial.read ? { read: partial.read } : {}), ...(partial.grounded ? { grounded: true as const } : {}) };
   const { error } = await admin.from("instagram_import_fills").upsert({ shortcode, user_id: userId, result }, { onConflict: "shortcode,user_id" });
   if (error) throw new ImportError("failed", error.message);
   return view(row, result);

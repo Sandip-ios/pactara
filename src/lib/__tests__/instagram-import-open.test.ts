@@ -15,16 +15,26 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }
 // that is replaced too and every request, however they overlap, talks to the same in-memory table.
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => admin }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: mocks.getRequest }));
+// Stands in for the request that carries the video: the download is drawn in full, then the model answers.
+vi.mock("../gateway-video-body.server", () => ({
+  withStreamedVideo: async (mime: string, open: () => Promise<ReadableStream<Uint8Array>>, call: (url: string) => Promise<unknown>) => {
+    const reader = (await open()).getReader();
+    while (!(await reader.read()).done) { /* drawn */ }
+    return call(`data:${mime};base64,`);
+  },
+}));
 vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: mocks.stream, GatewayError: class extends Error {} }));
 
 import { GatewayError } from "@lovable.dev/ai-gateway";
 
-import { importReel, importReelForCaller, loadImport, openReel, previewReel } from "../instagram-import.server";
+import { MAX_INLINE_VIDEO, fillFromScreenshots, importReel, importReelForCaller, loadImport, openReel, previewReel } from "../instagram-import.server";
+import { VIDEO_RETRY_MS } from "../instagram-import";
 
 const shortcode = "DhFX9Bkxht7";
 const url = `https://www.instagram.com/reel/${shortcode}/`;
 const caller = { userId: "member", ipHash: null };
-const workout = { kind: "workout", title: "Leg day", complete: true, exercises: [{ name: "Barbell Squat", day: 1, sets: 3, reps: "10" }] };
+// Read without the video, the squat stays only because the transcript names it.
+const workout = { kind: "workout", title: "Leg day", complete: true, exercises: [{ name: "Barbell Squat", day: 1, sets: 3, reps: "10", evidence: "squat", source: "transcript" }] };
 const meal = { kind: "meal", title: "Chicken bowl", complete: true, foods: [{ name: "Chicken breast", amount: 200, unit: "g", grams: 200 }], mealIdeas: [] };
 
 type Row = Record<string, unknown> & { shortcode: string };
@@ -41,6 +51,7 @@ let apifyItem: Record<string, unknown>;
 let failTranscript: boolean;
 let tooBig: boolean;
 let videoStatus: (videoUrl: string) => number;
+let fillsSaved: Record<string, unknown>[];
 
 const transcriptCalls = () => vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes("api.apify.com") && JSON.parse(String(c[1]?.body)).includeTranscript === true);
 const modelText = () => JSON.stringify(mocks.stream.mock.calls.at(-1)?.[0]?.messages);
@@ -63,6 +74,7 @@ beforeEach(() => {
   failTranscript = false;
   tooBig = false;
   videoStatus = () => 200;
+  fillsSaved = [];
   mocks.rpc.mockResolvedValue({ data: true, error: null });
   mocks.getRequest.mockReturnValue(undefined);
   mocks.stream.mockImplementation(async function* () {
@@ -95,6 +107,7 @@ beforeEach(() => {
       insert: (value: Record<string, unknown>) => { action = "insert"; values = value; return query; },
       update: (value: Record<string, unknown>) => { action = "update"; values = value; return query; },
       delete: () => { action = "delete"; return query; },
+      upsert: (value: Record<string, unknown>) => { if (table === "instagram_import_fills") fillsSaved.push(value); return query; },
       maybeSingle: async () => {
         if (readTogether && table === "instagram_imports" && action === "select") {
           await new Promise<void>((go) => {
@@ -122,7 +135,7 @@ beforeEach(() => {
     }
     if (target.endsWith(".jpg")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
     const status = videoStatus(target);
-    return status === 200 ? new Response(new Uint8Array([1, 2]), { headers: { "content-type": "video/mp4", ...(tooBig ? { "content-length": "20000001" } : {}) } }) : new Response("gone", { status });
+    return status === 200 ? new Response(new Uint8Array([1, 2]), { headers: { "content-type": "video/mp4", ...(tooBig ? { "content-length": String(MAX_INLINE_VIDEO + 1) } : {}) } }) : new Response("gone", { status });
   }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
@@ -285,7 +298,8 @@ describe("one-time transcript backup", () => {
     if (reason === "no link") delete apifyItem["videoUrl"];
     if (reason === "too big") tooBig = true;
     if (reason === "download failed") videoStatus = () => 403;
-    if (reason === "model refused") mocks.stream.mockRejectedValueOnce(new Error("video unsupported"));
+    // Refused twice: the video is tried once more before it is given up on.
+    if (reason === "model refused") mocks.stream.mockRejectedValueOnce(new Error("video unsupported")).mockRejectedValueOnce(new Error("video unsupported"));
     await openReel(url, caller);
     const view = await importReel(url, caller);
     expect(view.result.read).toBe("text");
@@ -315,6 +329,8 @@ describe("one-time transcript backup", () => {
 
   it("keeps reading caption and cover after a failed backup, and never retries it", async () => {
     delete apifyItem["videoUrl"];
+    // With no transcript, the caption has to name the exercise.
+    apifyItem["caption"] = "Leg day: heavy squat";
     failTranscript = true;
     expect((await importReel(url, caller)).result.title).toBe("Leg day");
     expect(modelText()).toContain("Leg day");
@@ -421,5 +437,201 @@ describe("importInstagramReel for the member asking", () => {
     const { result } = await importReelForCaller(url);
     expect(result.kind).toBe("meal");
     expect(result.foods.every((f) => f.nutrition.calories === null)).toBe(true);
+  });
+});
+
+describe("a reel whose video cannot be watched", () => {
+  // The recorded case: hashtags only, and a model that makes a workout up anyway.
+  const invented = {
+    kind: "workout", title: "Complete shoulder workout", complete: true,
+    exercises: ["Dumbbell Shoulder Press", "Lateral Raise", "Front Raise", "Rear Delt Fly"].map((name) => ({ name, day: 1, sets: 3, reps: "10-12", evidence: "#shoulderworkout", source: "caption" })),
+  };
+  const watched = { kind: "workout", title: "Shoulders", complete: true, exercises: [{ name: "Seated Dumbbell Front Raise", day: 1, sets: 3, reps: "10-12" }] };
+  const videoDownloads = () => vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).endsWith(".mp4")).length;
+  const systemText = () => String(mocks.stream.mock.calls.at(-1)?.[0]?.messages?.[0]?.content);
+  const result = () => stored()?.["result"] as Record<string, unknown>;
+  const hoursAgo = (h: number) => new Date(Date.now() - h * VIDEO_RETRY_MS).toISOString();
+  beforeEach(() => {
+    apifyItem = { ...apifyItem, caption: "Shoulders 😤🔥 #shoulders #shoulderworkout", transcript: "♪ work work work ♪" };
+    model = invented;
+  });
+
+  it("reads a video just under the limit, and sends one over it to the text read", async () => {
+    expect(MAX_INLINE_VIDEO).toBeGreaterThanOrEqual(40_000_000);
+    model = watched;
+    expect((await importReel(url, caller)).result).toMatchObject({ read: "video", kind: "workout" });
+    rows = [];
+    tooBig = true;
+    model = invented;
+    const view = await importReel(url, caller);
+    expect(view.result).toMatchObject({ read: "text", grounded: true, kind: "unclear", exercises: [] });
+    expect(systemText()).toContain("The video could NOT be watched");
+    expect(systemText()).toContain("Song lyrics and background music in the transcript are not speech");
+  });
+
+  it("stops a download that turns out bigger than the limit while it streams", async () => {
+    const chunk = new Uint8Array(8_000_000);
+    let sent = 0;
+    // No size is declared, and 80 MB arrive.
+    const big = () => new ReadableStream<Uint8Array>({ pull(c) { if (sent++ >= 10) c.close(); else c.enqueue(chunk); } });
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => (String(input).endsWith(".mp4") ? new Response(big(), { headers: { "content-type": "video/mp4" } }) : usual(input, init)));
+    expect((await importReel(url, caller)).result).toMatchObject({ read: "text", kind: "unclear" });
+    // Too big is never tried twice.
+    expect(videoDownloads()).toBe(1);
+  });
+
+  it("tries a refused video once more before giving up on it", async () => {
+    model = watched;
+    mocks.stream.mockRejectedValueOnce(new Error("video unsupported"));
+    expect((await importReel(url, caller)).result.read).toBe("video");
+    expect(videoDownloads()).toBe(2);
+    rows = [];
+    model = invented;
+    mocks.stream.mockRejectedValueOnce(new Error("video unsupported")).mockRejectedValueOnce(new Error("video unsupported"));
+    expect((await importReel(url, caller)).result).toMatchObject({ read: "text", kind: "unclear" });
+    expect(videoDownloads()).toBe(4);
+  });
+
+  it("uses a smaller version of the video when the scraper lists one and the main one is too big", async () => {
+    model = watched;
+    apifyItem = { ...apifyItem, videoVersions: [{ url: "https://cdn.example.com/small.mp4", width: 480 }, { url: "https://cdn.example.com/medium.mp4", width: 720 }] };
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => (String(input).endsWith("/video.mp4") ? new Response(new Uint8Array([1]), { headers: { "content-type": "video/mp4", "content-length": String(MAX_INLINE_VIDEO + 1) } }) : usual(input, init)));
+    expect((await importReel(url, caller)).result.read).toBe("video");
+    expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0])).filter((u) => u.endsWith(".mp4"))).toEqual(["https://cdn.example.com/video.mp4", "https://cdn.example.com/medium.mp4"]);
+  });
+
+  it("never shows or stores the made-up workout", async () => {
+    tooBig = true;
+    const view = await importReel(url, caller);
+    expect(view.result.kind).toBe("unclear");
+    expect(JSON.stringify(result())).not.toMatch(/Lateral Raise|shoulderworkout|evidence|Complete shoulder workout/);
+    expect(result()["videoTriedAt"]).toEqual(expect.any(String));
+  });
+
+  it("does not try the video again within the hour, and tries it again after", async () => {
+    tooBig = true;
+    await importReel(url, caller);
+    expect(videoDownloads()).toBe(1);
+    const calls = mocks.stream.mock.calls.length;
+    expect((await importReel(url, caller)).result.kind).toBe("unclear");
+    expect(videoDownloads()).toBe(1);
+    expect(mocks.stream.mock.calls.length).toBe(calls);
+    // An hour later the video fits: the reel is watched and the new result replaces the old one.
+    result()["videoTriedAt"] = hoursAgo(1);
+    tooBig = false;
+    model = watched;
+    const view = await importReel(url, caller);
+    expect(view.result).toMatchObject({ read: "video", kind: "workout" });
+    expect(result()).toMatchObject({ read: "video", kind: "workout" });
+    expect(videoDownloads()).toBe(2);
+    // A result read from the video is final.
+    await importReel(url, caller);
+    expect(videoDownloads()).toBe(2);
+    // None of it counted toward the member's hour: only the first fetch did.
+    expect(claims()).toBe(1);
+    expect(apifyRuns).toBe(2); // the reel and its one transcript backup
+  });
+
+  it("keeps an earlier checked text result when the video still cannot be watched", async () => {
+    apifyItem = { ...apifyItem, caption: "Leg day: squats 5x5" };
+    model = { kind: "workout", title: "Leg day", complete: true, exercises: [{ name: "Squat", day: 1, sets: 5, reps: "5", evidence: "squats 5x5", source: "caption" }] };
+    tooBig = true;
+    const first = await importReel(url, caller);
+    expect(first.result).toMatchObject({ read: "text", grounded: true, kind: "workout", complete: true });
+    result()["videoTriedAt"] = hoursAgo(2);
+    const calls = mocks.stream.mock.calls.length;
+    const fillDeletes = () => mocks.from.mock.calls.filter((c) => c[0] === "instagram_import_fills").length;
+    const before = fillDeletes();
+    const again = await importReel(url, caller);
+    expect(again.result.exercises.map((e) => e.name)).toEqual(first.result.exercises.map((e) => e.name));
+    expect(videoDownloads()).toBe(2);
+    // Not read again from the text, and the screenshots members added to it stay.
+    expect(mocks.stream.mock.calls.length).toBe(calls);
+    expect(fillDeletes()).toBe(before);
+    // The failed try is remembered, so the next import within the hour does not download it again.
+    await importReel(url, caller);
+    expect(videoDownloads()).toBe(2);
+  });
+
+  it("corrects a text result saved before this rule on its next import, without counting it", async () => {
+    // What production holds for the recorded reel: the made-up workout, marked complete, read from text.
+    const old = { ...shapeImportResult(invented), version: IMPORT_RESULT_VERSION, read: "text" as const };
+    rows = [{ shortcode, source_url: url, creator_username: "coach", thumbnail_url: `${shortcode}.jpg`, scrape: { caption: "Shoulders #shoulderworkout", transcript: "♪ work ♪", videoUrl: "https://cdn.example.com/old.mp4", seconds: 29 }, result: old, updated_at: "2026-12-01T00:00:00.000Z" }];
+    // Still too big: the old result does not pass the check, so it is replaced by an honest one.
+    tooBig = true;
+    expect((await importReel(url, caller)).result).toMatchObject({ read: "text", grounded: true, kind: "unclear" });
+    // Next hour the stored link has expired; the reel is fetched once more and watched.
+    result()["videoTriedAt"] = hoursAgo(1);
+    tooBig = false;
+    videoStatus = (target) => (target.endsWith("old.mp4") ? 403 : 200);
+    model = watched;
+    expect((await importReel(url, caller)).result).toMatchObject({ read: "video", kind: "workout" });
+    expect(apifyRuns).toBe(1);
+    expect(claims()).toBe(0);
+  });
+
+  it("opening or saving by shortcode never uses an unchecked text result", async () => {
+    const old = { ...shapeImportResult(invented), version: IMPORT_RESULT_VERSION, read: "text" as const };
+    rows = [{ shortcode, source_url: url, creator_username: "coach", thumbnail_url: `${shortcode}.jpg`, scrape: { caption: "Shoulders #shoulderworkout", transcript: "", videoUrl: null, seconds: 29, transcriptFetched: true }, result: old, updated_at: "2026-12-01T00:00:00.000Z" }];
+    expect((await loadImport(shortcode, "member"))?.result).toMatchObject({ kind: "unclear", grounded: true });
+  });
+
+  it("lets the member's Try again read the video at once, but pays for a new fetch at most once an hour", async () => {
+    tooBig = true;
+    await importReel(url, caller);
+    expect(videoDownloads()).toBe(1);
+    await importReel(url, caller, { retryVideo: true });
+    expect(videoDownloads()).toBe(2);
+    // The link stopped working: fetched moments ago, so no new fetch is paid for.
+    tooBig = false;
+    videoStatus = () => 403;
+    const runs = apifyRuns;
+    await importReel(url, caller, { retryVideo: true });
+    expect(apifyRuns).toBe(runs);
+    expect(claims()).toBe(1);
+  });
+
+  it("gives Try again to signed-in members only", async () => {
+    tooBig = true;
+    await importReel(url, caller);
+    mocks.getRequest.mockReturnValue({ headers: new Headers() });
+    await importReelForCaller(url, true);
+    expect(videoDownloads()).toBe(1);
+  });
+
+  describe("the screenshot step", () => {
+    const shot = "data:image/jpeg;base64,AAAA";
+    const fromScreenshots = { kind: "workout", title: "Shoulder day", complete: true, exercises: [{ name: "Dumbbell Front Raise", day: 1, sets: 3, reps: "10-12" }] };
+
+    it("works with no partial result and an unknown kind", async () => {
+      tooBig = true;
+      expect((await importReel(url, caller)).result.kind).toBe("unclear");
+      model = fromScreenshots;
+      const view = await fillFromScreenshots("member", shortcode, [shot]);
+      expect(view.result).toMatchObject({ kind: "workout", title: "Shoulder day", complete: true, read: "text" });
+      expect(view.result.exercises.map((e) => e.name)).toEqual(["Dumbbell Front Raise"]);
+      expect(modelText()).toContain("could not be watched");
+      expect(modelText()).toContain("image_url");
+      expect(fillsSaved).toHaveLength(1);
+      expect(fillsSaved[0]).toMatchObject({ shortcode, user_id: "member" });
+      // The reel's own result stays empty for everyone else.
+      expect(result()["kind"]).toBe("unclear");
+    });
+
+    it("is refused when the screenshots show nothing either", async () => {
+      tooBig = true;
+      await importReel(url, caller);
+      model = { kind: "unclear" };
+      await expect(fillFromScreenshots("member", shortcode, [shot])).rejects.toMatchObject({ code: "unreadable" });
+      expect(fillsSaved).toEqual([]);
+    });
+
+    it("stays closed for a reel that was watched and has no workout or meal", async () => {
+      model = { kind: "unclear" };
+      expect((await importReel(url, caller)).result).toMatchObject({ kind: "unclear", read: "video" });
+      await expect(fillFromScreenshots("member", shortcode, [shot])).rejects.toMatchObject({ code: "not_found" });
+    });
   });
 });

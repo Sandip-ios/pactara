@@ -362,6 +362,8 @@ const ERRORS: Record<string, { title: string; body: string }> = {
   not_configured: { title: "Importing isn't ready yet", body: "We couldn't reach Instagram right now. Try again in a little while." },
   not_found: { title: "Instagram won't share this reel", body: "This happens when a reel is age-restricted, private or deleted. Try a different reel." },
   unclear: { title: "No workout or meal found", body: "We watched the reel but couldn't find exercises or foods in it. Try a different reel." },
+  // Signed out there is no screenshot step, so the reel that could not be watched ends here.
+  unwatched: { title: "We couldn't watch this reel", body: "Try again in a little while." },
   limited: IMPORT_LIMITED,
   failed: { title: "Something went wrong", body: "We couldn't finish reading the reel. Try again." },
 };
@@ -384,6 +386,7 @@ export function importErrorView(code: string, canPaste: boolean): ImportErrorVie
   if (code === "not_found") return { ...text, icon: "lock", main: canPaste ? { label: "Try a different reel", action: "paste" } : CLOSE, secondary: canPaste ? CLOSE : null };
   if (code === "unclear") return { ...text, icon: "search", main: CLOSE, secondary: null };
   if (code === "limited") return { ...text, icon: "clock", main: CLOSE, secondary: null };
+  if (code === "unwatched") return { ...text, icon: "alert", main: CLOSE, secondary: null };
   if (code === "invalid_link") return { ...text, icon: "alert", main: CLOSE, secondary: null };
   return { ...text, icon: "alert", main: { label: "Try again", action: "retry" }, secondary: CLOSE };
 }

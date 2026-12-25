@@ -4,6 +4,14 @@ import { IMPORT_RESULT_VERSION, shapeImportResult, type ImportResult } from "../
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), stream: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: mocks.from, rpc: mocks.rpc } }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: vi.fn() }));
+// Stands in for the request that carries the video: the download is drawn in full, then the model answers.
+vi.mock("../gateway-video-body.server", () => ({
+  withStreamedVideo: async (mime: string, open: () => Promise<ReadableStream<Uint8Array>>, call: (url: string) => Promise<unknown>) => {
+    const reader = (await open()).getReader();
+    while (!(await reader.read()).done) { /* drawn */ }
+    return call(`data:${mime};base64,`);
+  },
+}));
 vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: mocks.stream, GatewayError: class extends Error {} }));
 
 import { importReel, loadImport } from "../instagram-import.server";
@@ -14,7 +22,8 @@ const caller = { userId: "member", ipHash: null };
 const raw = {
   kind: "workout", title: "Leg days", complete: true,
   days: [{ number: 1, focus: "Quads" }, { number: 2, focus: "Glutes" }],
-  exercises: [{ name: "Barbell Squat", day: 1, sets: 3, reps: "10" }, { name: "Hip Thrust", day: 2, sets: 3, reps: "10" }],
+  // The stored scrape has no video, so these are read from the caption and each one must be named in it.
+  exercises: [{ name: "Barbell Squat", day: 1, sets: 3, reps: "10", evidence: "barbell squat", source: "caption" }, { name: "Hip Thrust", day: 2, sets: 3, reps: "10", evidence: "hip thrust", source: "caption" }],
 };
 const fresh = (): ImportResult => ({ ...shapeImportResult(raw), version: IMPORT_RESULT_VERSION });
 type CachedRow = {
@@ -31,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("APIFY_API_TOKEN", "");
   row = { shortcode, source_url: url, creator_username: "coach", thumbnail_url: null,
-    scrape: { caption: "Two leg days", transcript: "", videoUrl: null, seconds: null }, result: fresh() };
+    scrape: { caption: "Two leg days. Day 1: barbell squat. Day 2: hip thrust.", transcript: "", videoUrl: null, seconds: null }, result: fresh() };
   fills = [];
   writes = [];
   updateError = null;

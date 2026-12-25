@@ -38,10 +38,15 @@ async function shrinkImage(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.8);
 }
 
-/** "Almost there", over the dark stage: what was found, plus up to 3 screenshots of the part the reel only showed on screen. */
-function NeedsHelpSheet({ view, open, onFinished, onPartial }: { view: ImportView; open: boolean; onFinished: (view: ImportView) => void; onPartial: () => void }) {
+/**
+ * "Almost there", over the dark stage: what was found, plus up to 3 screenshots of the part the reel only showed on screen.
+ * For a reel that could not be watched and gave nothing real, the same sheet asks for screenshots with nothing found yet,
+ * and its second button reads the video again (`onRetry`) instead of saving a partial result.
+ */
+function NeedsHelpSheet({ view, open, onFinished, onPartial, onRetry, onDismiss }: { view: ImportView; open: boolean; onFinished: (view: ImportView) => void; onPartial: () => void; onRetry: () => void; onDismiss: () => void }) {
   const fillFn = useServerFn(importInstagramScreenshots);
   const copy = needsHelpCopy(view.result);
+  const unread = copy.retry ? "Couldn't read the screenshots. Try other ones." : "Couldn't read the screenshots. Try again, or save what we found.";
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -62,19 +67,21 @@ function NeedsHelpSheet({ view, open, onFinished, onPartial }: { view: ImportVie
     try {
       const res = await fillFn({ data: { shortcode: view.shortcode, images } });
       if (res.ok) onFinished(res.view);
-      else newToast("Couldn't read the screenshots. Try again, or save what we found.");
+      else newToast(unread);
     } catch {
-      newToast("Couldn't read the screenshots. Try again, or save what we found.");
+      newToast(unread);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <NewSheet open={open} onOpenChange={(v) => { if (!v && !busy) onPartial(); }} title="Almost there" subtitle={copy.subtitle}>
-      <div className="imp-found">
-        {copy.found.map((line, i) => <div key={i}><span>{line}</span><span className="imp-check" aria-hidden><Check size={14} strokeWidth={3.5} /></span></div>)}
-      </div>
+    <NewSheet open={open} onOpenChange={(v) => { if (!v && !busy) (copy.retry ? onDismiss : onPartial)(); }} title={copy.title} subtitle={copy.subtitle}>
+      {copy.found.length > 0 && (
+        <div className="imp-found">
+          {copy.found.map((line, i) => <div key={i}><span>{line}</span><span className="imp-check" aria-hidden><Check size={14} strokeWidth={3.5} /></span></div>)}
+        </div>
+      )}
       <p className="imp-slots-label">{copy.slots}</p>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => void add(e.target.files)} />
       <div className="imp-slots">
@@ -91,7 +98,9 @@ function NeedsHelpSheet({ view, open, onFinished, onPartial }: { view: ImportVie
         })}
       </div>
       <NewSheetButton disabled={!images.length || busy} onClick={() => void finish()}>{busy ? <><Loader2 className="animate-spin" />Reading screenshots…</> : "Finish import"}</NewSheetButton>
-      <NewSheetButton secondary disabled={busy} onClick={onPartial}>Save what we found</NewSheetButton>
+      {copy.retry
+        ? <NewSheetButton secondary disabled={busy} onClick={onRetry}>Try again</NewSheetButton>
+        : <NewSheetButton secondary disabled={busy} onClick={onPartial}>Save what we found</NewSheetButton>}
     </NewSheet>
   );
 }
@@ -211,6 +220,8 @@ export function ImportFlow({ url }: { url: string }) {
   const router = useRouter();
   const qc = useQueryClient();
   const [stage, setStage] = useState<Stage>({ step: "importing" });
+  // Raised by "Try again" on a reel that could not be watched: the video is read again.
+  const [videoRetry, setVideoRetry] = useState(0);
   const close = () => {
     if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
     else void navigate({ to: "/home" });
@@ -229,6 +240,8 @@ export function ImportFlow({ url }: { url: string }) {
         url={url}
         onClose={close}
         onPasteAnother={pasteAnother}
+        videoRetry={videoRetry}
+        onUnwatched={(view) => setStage({ step: "help", view })}
         onDone={(view, at) => setStage(view.result.complete ? { step: "review", shortcode: view.shortcode, ...(at ? { day: at.day } : {}) } : { step: "help", view })}
       />
       {stage.step === "help" && (
@@ -236,6 +249,11 @@ export function ImportFlow({ url }: { url: string }) {
           open
           view={stage.view}
           onPartial={() => setStage({ step: "review", shortcode: stage.view.shortcode })}
+          onDismiss={close}
+          onRetry={() => {
+            setStage({ step: "importing" });
+            setVideoRetry((n) => n + 1);
+          }}
           onFinished={(view) => {
             void qc.invalidateQueries({ queryKey: myImportKey(view.shortcode) });
             setStage({ step: "review", shortcode: view.shortcode });
