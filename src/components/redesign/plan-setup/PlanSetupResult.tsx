@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  GOAL_PHOTO, SLOT_LABEL, buildingLines, buildingPhotos, dietLabel, heroAndNext, isLongTitle, photoUrl, photoX, planCards, tallPhotoX, setupWant, slotPlate, splitCards, whyButton,
+  GOAL_PHOTO, buildingLines, buildingPhotos, heroAndNext, photoUrl, photoX, planCards, setupWant, splitCards, whyButton,
   whyHeadline, whyRows, type SetupAnswers, type SetupOptions, type WeekCard,
 } from '@/lib/plan-setup-flow';
 import type { PlanSetupResult } from '@/lib/plan-setup.server';
+import { payoffTitle, type PayoffNote } from '@/lib/setup-week';
+import type { WeekDayView } from '@/lib/week-view';
+import { WeekDays, WeekSkeleton } from '../week/WeekViews';
 import { Screen } from './PlanSetupScreens';
 
 export type SetupDone = Extract<PlanSetupResult, { conflict: null }>;
@@ -79,66 +82,47 @@ export function WhyScreen({ answers, options, result, today, onNext }: { answers
     foot={<button type="button" className="ps-primary ps-rise" style={rise(5)} onClick={onNext}>{whyButton(want)}</button>} />;
 }
 
-/* 12 Payoff */
-export function PayoffScreen({ answers, options, result, today, firstName, button, busy, onNext, onBack, secondary, flash = true }: {
-  answers: SetupAnswers; options: SetupOptions; result: SetupDone; today: string; firstName: string;
-  /** The main button; null hides it (My week on a day with nothing to start). */
-  button: string | null; busy: boolean; onNext: () => void;
-  /** My week: a back arrow before the top line, and a text button under the main one. */
-  onBack?: () => void; secondary?: { label: string; onClick: () => void }; flash?: boolean;
+/* 12 Payoff: the seven days from today, drawn with the Your week page's own day cards. */
+
+/** What the flow hands whoever loads the week for the last screen. It is mounted as soon as the save succeeds, so the week loads while Building and Why show. */
+export type PayoffHostProps = {
+  result: SetupDone; answers: SetupAnswers; options: SetupOptions; today: string; firstName: string;
+  /** False while the screens before it still show: load, draw nothing. */
+  shown: boolean;
+  button: string; busy: boolean; onNext: () => void;
+};
+
+/**
+ * View only: nothing on it opens, starts or leads anywhere, so nobody leaves the
+ * setup before the button. The button never waits for the days.
+ */
+export function PayoffScreen({ firstName, line, notes, days, open, button, busy, onNext, top }: {
+  firstName: string; line: string; notes: PayoffNote[];
+  /** Null while the week loads: the week page's skeleton shows under the header. */
+  days: WeekDayView[] | null;
+  open: string | null;
+  button: string; busy: boolean; onNext: () => void;
+  /** Above the title (the sample's chips). */
+  top?: ReactNode;
 }) {
-  const want = setupWant(answers, options) ?? 'both';
-  const goal = answers.goal ?? 'muscle';
-  const week = heroAndNext(resultCards(result, answers, today));
-  const w = result.workout;
-  const meals = result.mealPlan;
-  const photo = week?.hero.photo ?? (want === 'meals' ? null : GOAL_PHOTO[goal]);
-  const meta = w?.kind === 'split' ? `${w.minutes} min · ${w.equipment}` : w?.kind === 'plan' ? [week?.hero.minutes, w.name].filter(Boolean).join(' · ') : null;
-  const plates = meals ? <div className="ps-pay-plates ps-rise" style={rise(5)} role="list" aria-label="Today's meals">
-    {meals.today.map((m, i) => <figure key={`${m.slot}-${i}`} role="listitem" title={m.name}><img src={photoUrl(slotPlate(m.slot, answers.diet))} alt="" /><figcaption>{SLOT_LABEL[m.slot]}</figcaption></figure>)}
-  </div> : null;
-  return <Screen className="ps-pay"
-    behind={<>
-      <div className="ps-pay-photo" aria-hidden="true">{photo
-        ? <img src={photoUrl(photo)} alt="" style={{ objectPosition: `${tallPhotoX(photo)}% 18%` }} />
-        : <img src={photoUrl(slotPlate('dinner', answers.diet))} alt="" style={{ objectPosition: '50% 30%' }} />}</div>
-      {flash ? <div className="ps-flash" aria-hidden="true" /> : null}
-    </>}
-    body={<>
-      <p className={`ps-pay-top ps-rise${onBack ? ' with-back' : ''}`} style={rise(0)}>
-        {onBack ? <button type="button" className="ps-pay-back" aria-label="Back" onClick={onBack}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button> : null}
-        <span>{firstName ? `Here's your plan, ${firstName}` : "Here's your plan"}</span>
-      </p>
-      <div className="ps-pay-main">
-        {week ? <>
-          <p className="ps-pay-day ps-rise" style={rise(1)}>{week.hero.label}</p>
-          <h1 className={`ps-pay-part ps-rise${isLongTitle(week.hero.title) ? ' long' : ''}`} style={rise(2)}>{week.hero.title}</h1>
-          <p className="ps-pay-lines ps-rise" style={rise(3)}>
-            {week.hero.muscles ? <b>{week.hero.muscles}</b> : null}
-            {week.hero.extras ? <span>{week.hero.extras.replace(/^\+/, 'Plus')}</span> : null}
-            {meta ? <span>{meta}</span> : null}
-          </p>
-        </> : want === 'meals' && meals ? <>
-          <p className="ps-pay-day ps-rise" style={rise(1)}>Every day</p>
-          <h1 className={`ps-pay-part ps-rise${isLongTitle(dietLabel(answers.diet)) ? ' long' : ''}`} style={rise(2)}>{dietLabel(answers.diet)}</h1>
-          <p className="ps-pay-lines ps-rise" style={rise(3)}><span>Seven days of meals, starting today</span></p>
-        </> : <>
-          <p className="ps-pay-day ps-rise" style={rise(1)}>Your answers are saved</p>
-          <h1 className="ps-pay-part long ps-rise" style={rise(2)}>{want === 'meals' ? 'Meals' : 'Workouts'}</h1>
-          <p className="ps-pay-lines ps-rise" style={rise(3)}><span>{want === 'meals' ? "We don't have a plan that's safe for everything you avoid yet. You can add your own meals any time." : "We couldn't pick a ready-made plan for you yet. You can choose one in Discover any time."}</span></p>
-        </>}
+  return <>
+    <div className="wk-root wk-view" data-scroll-root>
+      <div className="wk-wrap">
+        <header className="wk-setup-head pt-new-top">
+          {top}
+          <h1 className="wk-rise">{payoffTitle(firstName)}</h1>
+          <p className="wk-rise" style={rise(1)}>{line}</p>
+        </header>
+        <main>
+          {notes.length ? <div className="wk-notes">{notes.map((n, i) => <section key={n.key} className="wk-note wk-rise" style={rise(i + 2)}>
+            {n.eyebrow && n.eyebrow !== line ? <small>{n.eyebrow}</small> : null}
+            {n.title ? <h2>{n.title}</h2> : null}
+            <p>{n.text}</p>
+          </section>)}</div> : null}
+          {days === null ? <WeekSkeleton /> : days.length ? <WeekDays days={days} open={open} rise onOpen={() => undefined} handlers={null} /> : null}
+        </main>
       </div>
-      {week ? <div className="ps-pay-row ps-rise" style={rise(4)} role="list" aria-label="The next six days">
-        {week.next.map(c => <div key={c.offset} role="listitem" className={`ps-pay-tile${c.rest ? '' : ' work'}`}>
-          {c.photo ? <img src={photoUrl(c.photo)} alt="" loading="lazy" style={{ objectPosition: `${photoX(c.photo)}% 30%` }} /> : null}
-          <span>{c.label}</span><strong>{c.title}</strong>
-        </div>)}
-      </div> : null}
-      {plates}
-      {want !== 'work' && !meals && week ? <p className="ps-pay-note">No meals yet: we don't have a plan that's safe for everything you avoid.</p> : null}
-    </>}
-    foot={button || secondary ? <>
-      {button ? <button type="button" className="ps-primary" disabled={busy} onClick={onNext}>{button}</button> : null}
-      {secondary ? <button type="button" className="ps-text" onClick={secondary.onClick}>{secondary.label}</button> : null}
-    </> : undefined} />;
+    </div>
+    <footer className="wk-foot"><button type="button" disabled={busy} onClick={onNext}>{button}</button></footer>
+  </>;
 }

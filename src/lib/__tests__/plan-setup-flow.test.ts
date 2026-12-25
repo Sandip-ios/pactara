@@ -353,8 +353,8 @@ describe("the preview-only sample", () => {
     }
   });
   it("reads its options from the URL", () => {
-    expect(parseDemoOptions("")).toEqual({ teen: false, invited: false, safe: true, fail: false });
-    expect(parseDemoOptions("?teen=1&invited=1&safe=0&fail=1")).toEqual({ teen: true, invited: true, safe: false, fail: true });
+    expect(parseDemoOptions("")).toEqual({ teen: false, invited: false, safe: true, fail: false, slow: false, weekFail: false });
+    expect(parseDemoOptions("?teen=1&invited=1&safe=0&fail=1&slow=1&weekfail=1")).toEqual({ teen: true, invited: true, safe: false, fail: true, slow: true, weekFail: true });
   });
   it("makes up a reply from the same rules, and none for meals when nothing is safe", () => {
     const input = setupSaveInput(full(), ON, "2026-12-25")!;

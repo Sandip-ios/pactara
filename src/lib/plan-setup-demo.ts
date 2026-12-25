@@ -19,10 +19,14 @@ export function planSetupDemoAllowed(hostname: string, native: boolean): boolean
   return previewOverrideAllowed(host);
 }
 
-export type DemoOptions = { teen: boolean; invited: boolean; safe: boolean; fail: boolean };
+export type DemoOptions = {
+  teen: boolean; invited: boolean; safe: boolean; fail: boolean;
+  /** The last screen's week takes a few seconds (?slow=1) or doesn't load at all (?weekfail=1). */
+  slow: boolean; weekFail: boolean;
+};
 export function parseDemoOptions(search: string): DemoOptions {
   const q = new URLSearchParams(search);
-  return { teen: q.get("teen") === "1", invited: q.get("invited") === "1", safe: q.get("safe") !== "0", fail: q.get("fail") === "1" };
+  return { teen: q.get("teen") === "1", invited: q.get("invited") === "1", safe: q.get("safe") !== "0", fail: q.get("fail") === "1", slow: q.get("slow") === "1", weekFail: q.get("weekfail") === "1" };
 }
 
 const DEMO_PLAN: Partial<Record<PlanGoal, { slug: string; name: string; days: { title: string; minutes: string }[] }>> = {

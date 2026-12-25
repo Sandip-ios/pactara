@@ -7,6 +7,7 @@ import { MEAL_FLAG_KEY, MEAL_OVERRIDE_KEY, parseMealPlansParam } from '@/lib/mea
 import type { SetupEntry } from '@/lib/plan-setup-flow';
 import { getPlanSetupStart, savePlanSetup } from '@/lib/plan-setup.functions';
 import { PlanSetupFlow } from './PlanSetupFlow';
+import { PlanSetupWeek } from './PlanSetupWeek';
 import './plan-setup.css';
 
 /** Same preview-only ?mealplans= switch the meal plan pages use. */
@@ -56,7 +57,13 @@ export function PlanSetupSignedIn({ entry, toFeed, fromRect = null, preview = nu
     options={{ teen: start.data?.teen ?? fallbackTeen, mealsOn: override ?? flag.data === true }}
     toFeed={toFeed}
     fromRect={fromRect}
-    save={input => save({ data: input })}
+    save={async input => {
+      const reply = await save({ data: input });
+      // Whatever was loaded before the save is about the old plan: the last screen must build from the new one.
+      if (!reply.conflict) { queryClient.removeQueries({ queryKey: ['my-week'] }); queryClient.removeQueries({ queryKey: ['daily-workout'] }); }
+      return reply;
+    }}
+    Payoff={PlanSetupWeek}
     onSkip={onSkip}
     onFinish={async () => { await onFinish(); void queryClient.invalidateQueries(); }}
     {...(onExit ? { onExit } : {})}

@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { dailyMoves, type DailyStoryCard } from "@/lib/daily-workout";
+import type { DailyStoryCard } from "@/lib/daily-workout";
 import { getMyWeek } from "@/lib/my-week.functions";
 import { localToday } from "@/lib/plan-setup-flow";
-import { defaultOpenDay, doseText, weekNav, weekRangeLabel, weekStartOf, type WeekMeal } from "@/lib/week-plan";
-import { weekDayViews, weekHeader, type BuiltWorkout, type WeekDayView, type WeekItem } from "@/lib/week-view";
+import { defaultOpenDay, weekNav, weekRangeLabel, weekStartOf, type WeekMeal } from "@/lib/week-plan";
+import { weekDayViews, weekHeader, type WeekDayView, type WeekItem } from "@/lib/week-view";
 import { useMatchActions } from "../match/MatchDeck";
 import { DailyWorkoutViewer } from "../home/DailyWorkoutViewer";
 import { useDailyStories } from "../home/useDailyStories";
-import { useSplitCard } from "../home/useSplitCard";
 import { useTodayPlan } from "../home/useTodayPlan";
 import { ChangePlan } from "./ChangePlan";
+import { useWeekBuild } from "./useWeekBuild";
 import { WeekScreen, type WeekHandlers } from "./WeekViews";
 
 /** Where they were when they opened a recipe or an exercise, so coming back lands on the same open day and scroll position. */
@@ -40,30 +40,11 @@ export function WeekPage() {
 
   const stories = useDailyStories();
   const todayPlan = useTodayPlan();
-  const cardFor = useSplitCard(stories);
+  const { cardOf, build } = useWeekBuild(stories);
   const actions = useMatchActions(stories.userId ?? "", { day: today, focus: [] });
   const running = !!todayPlan.activeWorkout;
-  const map = stories.map;
 
-  const cards = useMemo(() => new Map<string, DailyStoryCard | null>(), [cardFor]);
-  const cardOf = (date: string, item: WeekItem) => {
-    if (item.kind !== "split") return null;
-    const key = `${date}:${item.part}`;
-    if (!cards.has(key)) cards.set(key, cardFor(date, item));
-    return cards.get(key) ?? null;
-  };
-  const views = useMemo(() => {
-    if (!data) return null;
-    const build = (date: string, item: WeekItem): BuiltWorkout | null => {
-      const art = (id: string | null) => { const e = id ? map.get(id) : undefined; return { image: e?.imageStart ?? null, bg: e?.imageBg ?? null }; };
-      if (item.kind === "plan") return { minutes: item.minutes, exercises: item.moves.map((m) => ({ id: m.exerciseId, name: m.name, dose: m.dose, ...art(m.exerciseId) })) };
-      const card = cardOf(date, item);
-      if (!card) return null;
-      return { minutes: card.daily.workout.minutes, exercises: dailyMoves(card.daily.workout).map((m) => ({ id: m.exerciseId, name: m.name, dose: doseText(m.dose), ...art(m.exerciseId) })) };
-    };
-    return weekDayViews(data, { running, build });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, running, cards, map]);
+  const views = useMemo(() => (data ? weekDayViews(data, { running, build }) : null), [data, running, build]);
 
   // Coming back from a recipe or an exercise: the same scroll position. The page keeps growing after the
   // first draw (the exercises arrive, the open day settles), so the position is put back until it holds,

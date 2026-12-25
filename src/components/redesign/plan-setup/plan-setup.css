@@ -15,7 +15,7 @@
 .ps-foot { position: relative; z-index: 2; flex-shrink: 0; padding: 14px 20px max(18px, env(safe-area-inset-bottom)); }
 /* A soft fade above the pinned button, so a list that continues under it reads as scrolling. */
 .ps-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(180deg, rgba(8,6,15,0), #08060F); pointer-events: none; }
-.ps-handoff + .ps-foot::before, .ps-pay + .ps-foot::before, .ps-why + .ps-foot::before { display: none; }
+.ps-handoff + .ps-foot::before, .ps-why + .ps-foot::before { display: none; }
 .ps-h1 { margin: 0; font-size: clamp(27px, 7.6vw, 33px); font-weight: 800; line-height: 1.08; letter-spacing: -.032em; text-wrap: balance; overflow-wrap: break-word; }
 .ps-h1 span { display: block; }
 .ps-sub { margin: 7px 0 0; font-size: 16px; line-height: 1.4; color: rgba(255,255,255,.78); text-wrap: pretty; }
@@ -204,37 +204,7 @@
 .ps-why-rows strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
 .ps-why-rows span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; color: rgba(255,255,255,.78); text-wrap: pretty; }
 
-/* 12 Payoff */
-.ps-flash { position: absolute; inset: 0; z-index: 6; background: #FFFFFF; pointer-events: none; animation: ps-flash .7s ease both; }
-@keyframes ps-flash { from { opacity: .85; } to { opacity: 0; } }
-.ps-pay-photo { position: absolute; inset: 0; z-index: 0; }
-.ps-pay-photo img { position: absolute; left: 0; top: calc(max(env(safe-area-inset-top), 44px) + 4px); width: 100%; height: calc(100% - max(env(safe-area-inset-top), 44px) - 4px); object-fit: cover; }
-.ps-pay-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #08060F calc(max(env(safe-area-inset-top), 44px) + 4px), rgba(8,6,15,.55) calc(max(env(safe-area-inset-top), 44px) + 52px), rgba(8,6,15,0) calc(max(env(safe-area-inset-top), 44px) + 120px)), linear-gradient(180deg, transparent 30%, rgba(8,6,15,.62) 48%, rgba(8,6,15,.93) 64%, #08060F 84%); }
-.ps-body.ps-pay { padding: calc(max(env(safe-area-inset-top), 44px) + 12px) 0 6px; }
-.ps-pay-top { margin: 0; padding: 0 20px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
-.ps-pay-top.with-back { display: flex; align-items: center; gap: 2px; padding-left: 8px; }
-.ps-pay-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -11px 0; border-radius: 50%; color: #FFFFFF; flex-shrink: 0; }
-.ps-pay-back:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
-.ps-pay-main { margin-top: auto; padding: 24px 20px 0; }
-.ps-pay-day { margin: 0; font-size: 17px; font-weight: 700; color: var(--l); }
-.ps-pay-part { margin: 4px 0 0; font-size: clamp(50px, 15vw, 64px); font-weight: 800; line-height: .94; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: break-word; }
-.ps-pay-part.long { font-size: clamp(42px, 12.4vw, 54px); }
-.ps-pay-lines { margin: 10px 0 0; font-size: 16px; line-height: 1.4; color: rgba(255,255,255,.86); }
-.ps-pay-lines b { display: block; font-weight: 600; color: #FFFFFF; }
-.ps-pay-lines span { display: block; color: rgba(255,255,255,.72); }
-.ps-pay-row { margin-top: 16px; display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 2px; scrollbar-width: none; }
-.ps-pay-row::-webkit-scrollbar { display: none; }
-.ps-pay-tile { position: relative; flex: 0 0 104px; height: 108px; overflow: hidden; border-radius: 16px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.ps-pay-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ps-pay-tile.work::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,6,15,.5), transparent 40%, rgba(8,6,15,.88)); }
-.ps-pay-tile span { position: absolute; z-index: 1; left: 9px; top: 8px; font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,.9); }
-.ps-pay-tile strong { position: absolute; z-index: 1; left: 9px; right: 9px; bottom: 8px; font-size: 14px; font-weight: 700; line-height: 1.15; }
-.ps-pay-tile:not(.work) strong { color: rgba(255,255,255,.6); font-weight: 600; }
-.ps-pay-plates { margin-top: 14px; display: flex; justify-content: space-between; gap: 6px; padding: 0 20px 4px; }
-.ps-pay-plates figure { margin: 0; flex: 0 1 auto; min-width: 0; width: 62px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.ps-pay-plates img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
-.ps-pay-plates figcaption { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.8); }
-.ps-pay-note { margin: 14px 20px 0; font-size: 14px; line-height: 1.35; color: rgba(255,255,255,.72); }
+/* 12 Payoff: a light page drawn with the Your week cards (week.css). */
 
 /* Small phones */
 @media (max-height: 700px) {
@@ -247,10 +217,6 @@
   .ps-why-rows img { width: 56px; height: 56px; border-radius: 16px; }
   .ps-why-rows strong { font-size: 17px; }
   .ps-why-rows span { font-size: 14px; }
-  .ps-pay-row { margin-top: 12px; }
-  .ps-pay-tile { height: 96px; }
-  .ps-pay-plates img, .ps-pay-plates figure { width: 54px; }
-  .ps-pay-plates img { height: 54px; }
   .ps-more { margin-top: 10px; }
   .ps-avoid { gap: 8px; }
   .ps-avoid-tile b { margin-top: 4px; }
@@ -258,7 +224,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ps-root *, .ps-root *::before, .ps-root *::after { animation: none !important; transition: none !important; }
-  .ps-white, .ps-flash { display: none; }
+  .ps-white { display: none; }
 }
 
 /* The Add a food sheet sits above the signup shell, like the photo sheet. */

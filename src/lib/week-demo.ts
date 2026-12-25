@@ -88,6 +88,19 @@ const MOVES: Record<string, [string, string][]> = {
 };
 const LONG_MOVES: [string, string][] = [["Single-Arm Half-Kneeling Landmine Shoulder Press With Pause", "4 × 8 to 10"], ["Incline Dumbbell Hammer Curl Into Overhead Press", "3 × 10 to 12"], ["Cable Rope Overhead Triceps Extension", "3 × 12 to 15"], ["Reverse-Grip EZ-Bar Preacher Curl", "3 × 10 to 12"]];
 
+/** The sample's made-up exercises for a workout (no drawings: the sample has no exercise library). */
+export function sampleBuild(item: WeekItem, long = false): BuiltWorkout {
+  if (item.kind === "plan") {
+    // A plan day that came without its moves (the setup sample's save reply) borrows the sample plan's.
+    const moves = item.moves.length ? item.moves : (PLAN_DAYS[(item.day - 1) % PLAN_DAYS.length] ?? PLAN_DAYS[0]!).moves.map(([name, dose]) => ({ exerciseId: null, name, dose }));
+    return { minutes: item.minutes, exercises: moves.map((m) => ({ id: null, name: m.name, dose: m.dose, image: null, bg: null })) };
+  }
+  const list = long ? LONG_MOVES : MOVES[item.part] ?? MOVES[["Lower", "Legs", "Quads", "Hamstrings", "Glutes"].includes(item.part) ? "Lower" : "Upper"]!;
+  return { minutes: 60, exercises: list.map(([name, dose]) => ({ id: `sample-${name}`, name, dose, image: null, bg: null })) };
+}
+/** The sample's meals for a date: three mains and a snack, each with its own photo. */
+export const sampleMeals = (date: string, today: string): WeekMeal[] => mealsFor("training", date, today, new Set());
+
 export type WeekDemo = {
   today: string;
   data: WeekData;
@@ -164,10 +177,6 @@ export function weekDemo(state: WeekDemoState, realToday: string, c: WeekDemoCha
       today, weekStart, workouts: !hasWork ? null : state === "plan" ? "plan" : "split", hasMeals, minutes: hasWork && state !== "plan" ? 60 : null, planGoal: state === "plan" && hasWork ? "run" : null,
       days: dayList, next: source ? nextWorkout(source) : null, trainedToday: !!source?.done.has(today),
     },
-    build: (_date, item) => {
-      if (item.kind === "plan") return { minutes: item.minutes, exercises: item.moves.map((m) => ({ id: null, name: m.name, dose: m.dose, image: null, bg: null })) };
-      const list = state === "long" ? LONG_MOVES : MOVES[item.part] ?? MOVES[["Lower", "Legs", "Quads", "Hamstrings", "Glutes"].includes(item.part) ? "Lower" : "Upper"]!;
-      return { minutes: 60, exercises: list.map(([name, dose]) => ({ id: `sample-${name}`, name, dose, image: null, bg: null })) };
-    },
+    build: (_date, item) => sampleBuild(item, state === "long"),
   };
 }

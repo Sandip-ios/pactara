@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   EMPTY_SETUP_ANSWERS, SIGNUP_PLAN_RANGE, canContinueSetup, chosenSplit, cleanSetupAnswers, localToday, nextSetupStep, payoffButton, photoUrl, preloadPhotos, previousSetupStep,
   setupButton, setupFunnelProps, setupProgressPercent, setupQuestions, setupSaveInput, setupSub, setupTitle,
@@ -11,7 +11,7 @@ import { trackPlanSetup } from '@/lib/workout-analytics';
 import { NewConfirm } from '../NewConfirm';
 import { StepProgress } from '../StepProgress';
 import { AvoidScreen, DaysScreen, DietScreen, EquipmentScreen, ExperienceScreen, GoalScreen, HandoffScreen, RhythmScreen, SplitScreen, WantScreen } from './PlanSetupScreens';
-import { BuildingScreen, PayoffScreen, WhyScreen, type SetupDone } from './PlanSetupResult';
+import { BuildingScreen, WhyScreen, type PayoffHostProps, type SetupDone } from './PlanSetupResult';
 import './plan-setup.css';
 
 export type PlanSetupFlowProps = {
@@ -29,6 +29,8 @@ export type PlanSetupFlowProps = {
   /** The sample flow: nothing is tracked. */
   sample?: boolean;
   save: (input: SetupSaveInput) => Promise<PlanSetupResult>;
+  /** The last screen. Mounted (not shown) from the moment the save succeeds, so it can load the week early. */
+  Payoff: ComponentType<PayoffHostProps>;
   /** "Skip for now" on the handoff. */
   onSkip: () => void;
   /** The last button, after everything is saved. */
@@ -37,7 +39,7 @@ export type PlanSetupFlowProps = {
   onExit?: () => void;
 };
 
-export function PlanSetupFlow({ entry, account, firstName, avatarUrl, options, toFeed, fromRect = null, sample = false, save, onSkip, onFinish, onExit }: PlanSetupFlowProps) {
+export function PlanSetupFlow({ entry, account, firstName, avatarUrl, options, toFeed, fromRect = null, sample = false, save, Payoff, onSkip, onFinish, onExit }: PlanSetupFlowProps) {
   const hasHandoff = entry === 'signup';
   const [today] = useState(() => localToday());
   const [state, setState] = useState<{ step: SetupStep; answers: SetupAnswers; resumed: boolean }>(() => {
@@ -52,7 +54,9 @@ export function PlanSetupFlow({ entry, account, firstName, avatarUrl, options, t
   const [conflict, setConflict] = useState<{ planName: string; resolve: (replace: boolean) => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const swap = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useLightStatusBar();
+  // The last screen is light: dark status bar text there, white again on the dark screens before it.
+  const onPayoff = step === 'payoff' && !!result;
+  useLightStatusBar(!onPayoff);
   useEffect(() => () => { if (swap.current) clearTimeout(swap.current); }, []);
 
   const track = useCallback((event: Parameters<typeof trackPlanSetup>[0], at: SetupStep) => { if (!sample) trackPlanSetup(event, setupFunnelProps(at, entry)); }, [sample, entry]);
@@ -93,6 +97,8 @@ export function PlanSetupFlow({ entry, account, firstName, avatarUrl, options, t
       reply = await save({ ...input, replacePlan: true });
       if (reply.conflict) throw new Error('Could not switch plans');
     }
+    // Saved: the last screen starts loading the week now, behind Building and Why.
+    setResult(reply);
     return reply;
   };
   const finish = async () => {
@@ -122,18 +128,22 @@ export function PlanSetupFlow({ entry, account, firstName, avatarUrl, options, t
     case 'diet': screen = <DietScreen title={title} sub={sub} value={answers.diet} teen={options.teen} button={button} onPick={diet => set({ diet })} onContinue={() => forward()} />; break;
     case 'avoid': screen = <AvoidScreen title={title} sub={sub} avoid={answers.avoid} dislikes={answers.dislikes} button={button} onChange={(avoid, dislikes) => set({ avoid, dislikes })} onContinue={() => forward()} />; break;
     case 'rhythm': screen = <RhythmScreen title={title} value={answers.rhythm} diet={answers.diet} teen={options.teen} button={button} onPick={rhythm => set({ rhythm })} onContinue={() => forward()} />; break;
-    case 'building': screen = <BuildingScreen answers={answers} options={options} today={today} run={runSave} onDone={r => { setResult(r); go('why'); }} />; break;
+    case 'building': screen = <BuildingScreen answers={answers} options={options} today={today} run={runSave} onDone={() => go('why')} />; break;
     case 'why': screen = result ? <WhyScreen answers={answers} options={options} result={result} today={today} onNext={() => go('payoff')} /> : null; break;
-    case 'payoff': screen = result ? <PayoffScreen answers={answers} options={options} result={result} today={today} firstName={firstName} button={payoffButton(toFeed)} busy={busy} onNext={() => void finish()} /> : null; break;
+    case 'payoff': break;
   }
 
   return <>
-    <div className="ps-backdrop" aria-hidden="true" />
-    <div className="ps-root" data-step={step}>
-      {showHead ? <div className="ps-head"><StepProgress dark percent={percent} onBack={back} label={hasHandoff ? 'Signup progress' : 'Plan setup progress'} /></div> : null}
-      <div key={step} className={`ps-screen${leaving ? ' leaving' : ''}`}>{screen}</div>
-      {step === 'handoff' && fromRect && !state.resumed ? <div className="ps-white" aria-hidden="true" /> : null}
-    </div>
+    {/* Nothing dark stays behind the light last screen, so none can show when it is scrolled past its ends. */}
+    {onPayoff ? null : <>
+      <div className="ps-backdrop" aria-hidden="true" />
+      <div className="ps-root" data-step={step}>
+        {showHead ? <div className="ps-head"><StepProgress dark percent={percent} onBack={back} label={hasHandoff ? 'Signup progress' : 'Plan setup progress'} /></div> : null}
+        <div key={step} className={`ps-screen${leaving ? ' leaving' : ''}`}>{screen}</div>
+        {step === 'handoff' && fromRect && !state.resumed ? <div className="ps-white" aria-hidden="true" /> : null}
+      </div>
+    </>}
+    {result ? <Payoff result={result} answers={answers} options={options} today={today} firstName={firstName} shown={onPayoff} button={payoffButton(toFeed)} busy={busy} onNext={() => void finish()} /> : null}
     <NewConfirm
       open={!!conflict}
       onOpenChange={open => { if (!open) conflict?.resolve(false); }}

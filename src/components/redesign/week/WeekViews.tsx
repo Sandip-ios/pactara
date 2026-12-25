@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, ChevronUp, Dumbbell, Moon, Play, Utensils } from "lucide-react";
 import { mealLayout, showMoreLabel, WEEK_ERROR, type WeekMeal } from "@/lib/week-plan";
 import type { WeekDayView, WeekExercise, WeekHeader } from "@/lib/week-view";
@@ -33,6 +33,11 @@ function Grow({ open, children }: { open: boolean; children: ReactNode }) {
   return <div className="wk-grow" data-open={open ? "" : undefined} style={height == null ? undefined : { height }}><div ref={inner}>{children}</div></div>;
 }
 
+/** A row that is a button only when it does something; the view-only week draws the same row as plain content. */
+function Tap({ onClick, className, children }: { onClick: (() => void) | undefined; className: string; children: ReactNode }) {
+  return onClick ? <button type="button" className={className} onClick={onClick}>{children}</button> : <div className={className}>{children}</div>;
+}
+
 const DateBlock = ({ day }: { day: WeekDayView }) => (
   <div className={`wk-date${day.isToday ? " today" : ""}`}><b>{day.dayLabel}</b><i>{day.dayNumber}</i></div>
 );
@@ -40,12 +45,13 @@ const DonePill = () => <span className="wk-pill done"><Check size={14} strokeWid
 const isDone = (day: WeekDayView) => day.status === "done" || day.status === "checked";
 const long = (title: string, at: number) => (title.length > at ? " long" : "");
 
-function ClosedDay({ day, busy, onOpen, onStart }: { day: WeekDayView; busy: boolean; onOpen: () => void; onStart: () => void }) {
+/** `onOpen` and `onStart` are null on the view-only week: the row is plain content, with nothing to tap. */
+function ClosedDay({ day, busy, onOpen, onStart }: { day: WeekDayView; busy: boolean; onOpen: (() => void) | null; onStart: (() => void) | null }) {
   if (day.kind === "workout") {
     return (
       <div className="wk-band" data-status={day.status ?? undefined}>
         {day.photo ? <div className="wk-band-photo" aria-hidden><img src={day.photo.src} alt="" loading="lazy" style={day.photo.band} /></div> : null}
-        <button type="button" className="wk-tap" aria-expanded={false} aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`} onClick={onOpen} />
+        {onOpen ? <button type="button" className="wk-tap" aria-expanded={false} aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`} onClick={onOpen} /> : null}
         <DateBlock day={day} />
         <div className="wk-band-text">
           <h2 className={long(day.title, 12).trim() || undefined}>{day.title}</h2>
@@ -53,14 +59,14 @@ function ClosedDay({ day, busy, onOpen, onStart }: { day: WeekDayView; busy: boo
         </div>
         <div className="wk-band-end">
           {isDone(day) ? <DonePill /> : day.status === "missed" ? <span className="wk-pill missed">Missed</span>
-            : day.canPlay ? <button type="button" className="wk-play" disabled={busy} aria-label={`Start ${day.title}`} onClick={onStart}><Play size={18} fill="currentColor" aria-hidden /></button> : null}
+            : day.canPlay && onStart ? <button type="button" className="wk-play" disabled={busy} aria-label={`Start ${day.title}`} onClick={onStart}><Play size={18} fill="currentColor" aria-hidden /></button> : null}
         </div>
       </div>
     );
   }
   return (
     <div className="wk-rest">
-      {day.expandable ? <button type="button" className="wk-tap" aria-expanded={false} aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`} onClick={onOpen} /> : null}
+      {day.expandable && onOpen ? <button type="button" className="wk-tap" aria-expanded={false} aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`} onClick={onOpen} /> : null}
       <DateBlock day={day} />
       <h2>{day.title}</h2>
       {day.plates.length ? <div className="wk-plates" aria-hidden>{day.plates.map((src, i) => <img key={i} src={src} alt="" loading="lazy" />)}</div>
@@ -78,18 +84,18 @@ function MealArt({ meal }: { meal: WeekMeal }) {
 }
 const Eaten = () => <span className="wk-eaten" role="img" aria-label="Eaten"><Check size={16} strokeWidth={3} aria-hidden /></span>;
 
-function MealRow({ meal, onTap }: { meal: WeekMeal; onTap: () => void }) {
+function MealRow({ meal, onTap }: { meal: WeekMeal; onTap: (() => void) | undefined }) {
   return (
-    <button type="button" className="wk-meal-row" onClick={onTap}>
+    <Tap className="wk-meal-row" onClick={onTap}>
       <MealArt meal={meal} />
       <span className="wk-meal-text"><small>{meal.label}</small><b>{meal.name}</b></span>
-      {meal.eaten ? <Eaten /> : <ChevronRight size={20} aria-hidden />}
-    </button>
+      {meal.eaten ? <Eaten /> : onTap ? <ChevronRight size={20} aria-hidden /> : null}
+    </Tap>
   );
 }
 
-/** The day's meals: photos for up to four, a list from five; snacks always as slim rows underneath. */
-export function MealsBlock({ meals, onMeal }: { meals: WeekMeal[]; onMeal: (meal: WeekMeal) => void }) {
+/** The day's meals: photos for up to four, a list from five; snacks always as slim rows underneath. Without `onMeal` nothing opens ("Show more" still expands in place). */
+export function MealsBlock({ meals, onMeal }: { meals: WeekMeal[]; onMeal?: ((meal: WeekMeal) => void) | undefined }) {
   const [allMains, setAllMains] = useState(false);
   const [allSnacks, setAllSnacks] = useState(false);
   const mains = meals.filter((m) => !m.snack);
@@ -102,25 +108,25 @@ export function MealsBlock({ meals, onMeal }: { meals: WeekMeal[]; onMeal: (meal
       {layout.grid !== "none" && layout.grid !== "list" ? (
         <div className={`wk-meal-grid ${layout.grid}`}>
           {mains.map((m) => (
-            <button key={m.key} type="button" className="wk-meal" onClick={() => onMeal(m)}>
+            <Tap key={m.key} className="wk-meal" onClick={onMeal ? () => onMeal(m) : undefined}>
               <span className="wk-meal-art">
                 {m.photo ? <img src={m.photo} alt="" loading="lazy" /> : <Utensils size={26} aria-hidden />}
                 {m.eaten ? <Eaten /> : null}
               </span>
               <small>{m.label}</small><b>{m.name}</b>
-            </button>
+            </Tap>
           ))}
         </div>
       ) : null}
       {layout.grid === "list" ? (
         <div className="wk-meal-list">
-          {(allMains ? mains : mains.slice(0, layout.mains)).map((m) => <MealRow key={m.key} meal={m} onTap={() => onMeal(m)} />)}
+          {(allMains ? mains : mains.slice(0, layout.mains)).map((m) => <MealRow key={m.key} meal={m} onTap={onMeal ? () => onMeal(m) : undefined} />)}
           {!allMains && layout.mainsMore ? <button type="button" className="wk-more" onClick={() => setAllMains(true)}>{showMoreLabel(layout.mainsMore)}</button> : null}
         </div>
       ) : null}
       {shownSnacks.length ? (
         <div className="wk-meal-list">
-          {shownSnacks.map((m) => <MealRow key={m.key} meal={m} onTap={() => onMeal(m)} />)}
+          {shownSnacks.map((m) => <MealRow key={m.key} meal={m} onTap={onMeal ? () => onMeal(m) : undefined} />)}
           {!allSnacks && layout.snacksMore ? <button type="button" className="wk-more" onClick={() => setAllSnacks(true)}>{showMoreLabel(layout.snacksMore)}</button> : null}
         </div>
       ) : null}
@@ -128,33 +134,37 @@ export function MealsBlock({ meals, onMeal }: { meals: WeekMeal[]; onMeal: (meal
   );
 }
 
-function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; onClose: () => void; h: WeekHandlers }) {
+/** `h` is null on the view-only week: no Start, no "See all", no close, and nothing is a button. */
+function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; onClose: () => void; h: WeekHandlers | null }) {
+  const onMeal = h ? (m: WeekMeal) => h.onMeal(day, m) : undefined;
   if (day.kind === "workout" && day.hero) {
     const { button } = day.hero;
-    const press = () => (button.action === "start" ? h.onStart(day) : button.action === "resume" ? h.onResume() : h.onView(day));
+    const press = () => (!h ? undefined : button.action === "start" ? h.onStart(day) : button.action === "resume" ? h.onResume() : h.onView(day));
     return (
       <article className="wk-open" aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`}>
         <div className="wk-hero" data-status={day.status ?? undefined}>
           {day.photo ? <div className="wk-hero-photo" aria-hidden><img src={day.photo.src} alt="" style={day.photo.hero} /></div> : null}
-          <button type="button" className="wk-tap" aria-label={`See ${day.title}`} onClick={() => h.onView(day)} />
+          {h ? <button type="button" className="wk-tap" aria-label={`See ${day.title}`} onClick={() => h.onView(day)} /> : null}
           <div className="wk-hero-top">
             {isDone(day) ? <DonePill /> : day.status === "missed" ? <span className="wk-pill missed">Missed</span> : null}
-            {day.isToday ? null : <button type="button" className="wk-collapse" aria-label="Close this day" aria-expanded onClick={onClose}><ChevronUp size={22} aria-hidden /></button>}
+            {day.isToday || !h ? null : <button type="button" className="wk-collapse" aria-label="Close this day" aria-expanded onClick={onClose}><ChevronUp size={22} aria-hidden /></button>}
           </div>
           <div className="wk-hero-text">
             <p className="wk-eyebrow">{day.hero.eyebrow}</p>
             <h2 className={long(day.title, 10).trim() || undefined}>{day.title}</h2>
             {day.hero.line ? <p className="wk-hero-line">{day.hero.line}</p> : null}
-            <button type="button" className={`wk-hero-btn ${button.tone}`} disabled={busy && button.action === "start"} onClick={press}>
-              {button.action === "view" ? null : <Play size={16} fill="currentColor" aria-hidden />}{button.label}
-            </button>
+            {h ? (
+              <button type="button" className={`wk-hero-btn ${button.tone}`} disabled={busy && button.action === "start"} onClick={press}>
+                {button.action === "view" ? null : <Play size={16} fill="currentColor" aria-hidden />}{button.label}
+              </button>
+            ) : null}
           </div>
         </div>
         {day.exercises ? (
           <section className="wk-sec" aria-label="Exercises">
             <div className="wk-sec-head">
               <h3>Exercises</h3>
-              <button type="button" className="wk-see-all" onClick={() => h.onView(day)}>See all {day.exercises.length}<ChevronRight size={18} aria-hidden /></button>
+              {h ? <button type="button" className="wk-see-all" onClick={() => h.onView(day)}>See all {day.exercises.length}<ChevronRight size={18} aria-hidden /></button> : null}
             </div>
             <div className="wk-ex-row">
               {day.exercises.map((e, i) => {
@@ -164,7 +174,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
                   </span>
                   <b>{e.name}</b><small>{e.dose}</small>
                 </>;
-                return e.id ? <button key={`${e.id}-${i}`} type="button" className="wk-ex" onClick={() => h.onExercise(day, e)}>{body}</button> : <div key={`${e.name}-${i}`} className="wk-ex">{body}</div>;
+                return e.id && h ? <button key={`${e.id}-${i}`} type="button" className="wk-ex" onClick={() => h.onExercise(day, e)}>{body}</button> : <div key={`${e.id ?? e.name}-${i}`} className="wk-ex">{body}</div>;
               })}
             </div>
           </section>
@@ -172,7 +182,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
         {day.meals.length ? (
           <section className="wk-sec" aria-label="Meals">
             <div className="wk-sec-head"><h3>Meals</h3></div>
-            <MealsBlock meals={day.meals} onMeal={(m) => h.onMeal(day, m)} />
+            <MealsBlock meals={day.meals} onMeal={onMeal} />
           </section>
         ) : null}
       </article>
@@ -181,21 +191,58 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
   const head = <>
     <DateBlock day={day} />
     <div><h2>{day.title}</h2>{day.rest?.next ? <p>{day.rest.next}</p> : null}</div>
-    {day.isToday ? null : <ChevronUp size={22} aria-hidden />}
+    {day.isToday || !h ? null : <ChevronUp size={22} aria-hidden />}
   </>;
-  const train = day.rest?.train;
+  const train = h ? day.rest?.train : null;
   return (
     <article className="wk-open rest" aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`}>
-      {day.isToday ? <div className="wk-rest-head">{head}</div> : <button type="button" className="wk-rest-head" aria-expanded onClick={onClose}>{head}</button>}
+      {day.isToday || !h ? <div className="wk-rest-head">{head}</div> : <button type="button" className="wk-rest-head" aria-expanded onClick={onClose}>{head}</button>}
       {train ? (
         <div className="wk-train">
           <span className="wk-train-art" aria-hidden style={train.photo ? { backgroundImage: `url(${train.photo.src})`, backgroundSize: train.photo.thumb.size, backgroundPosition: train.photo.thumb.position } : undefined} />
           <div><b>{train.title}</b><span>{train.line}</span></div>
-          <button type="button" disabled={busy} onClick={() => h.onTrain(day)}><Play size={14} fill="currentColor" aria-hidden />{train.button}</button>
+          <button type="button" disabled={busy} onClick={() => h?.onTrain(day)}><Play size={14} fill="currentColor" aria-hidden />{train.button}</button>
         </div>
       ) : null}
-      <MealsBlock meals={day.meals} onMeal={(m) => h.onMeal(day, m)} />
+      <MealsBlock meals={day.meals} onMeal={onMeal} />
     </article>
+  );
+}
+
+/**
+ * The day cards, one open at a time. With `handlers` null the list is view only
+ * (the setup's last screen): the same rows and cards, but nothing opens, closes,
+ * starts or leads anywhere, and no row is a button.
+ */
+export function WeekDays({ days, open, busy = false, rise = false, onOpen, handlers }: {
+  days: WeekDayView[];
+  open: string | null;
+  busy?: boolean;
+  /** A calm rise-in, one card after the other (none with reduced motion). */
+  rise?: boolean;
+  onOpen: (date: string | null) => void;
+  handlers: WeekHandlers | null;
+}) {
+  return (
+    <ol className="wk-days">
+      {days.map((day, i) => (
+        <li key={day.date} className={rise ? "wk-rise" : undefined} style={rise ? ({ "--i": i + 2 } as CSSProperties) : undefined}>
+          <Grow open={open === day.date}>
+            {open === day.date && day.expandable
+              ? <OpenDay day={day} busy={busy} onClose={() => onOpen(null)} h={handlers} />
+              : <ClosedDay day={day} busy={busy} onOpen={handlers ? () => onOpen(day.date) : null} onStart={handlers ? () => handlers.onStart(day) : null} />}
+          </Grow>
+        </li>
+      ))}
+    </ol>
+  );
+}
+/** The week while it loads: blocks with the day rows' own heights. */
+export function WeekSkeleton() {
+  return (
+    <div className="wk-days" aria-busy aria-label="Loading your week">
+      {[96, 96, 72, 96, 96, 72, 72].map((height, i) => <div key={i} className="wk-skel" style={{ height }} aria-hidden />)}
+    </div>
   );
 }
 
@@ -240,23 +287,7 @@ export function WeekScreen({ header, days, open, error = false, busy = false, pr
         </header>
         {error ? (
           <div className="wk-error" role="alert"><p>{WEEK_ERROR.line}</p><button type="button" onClick={onRetry}>{WEEK_ERROR.button}</button></div>
-        ) : days ? (
-          <ol className="wk-days">
-            {days.map((day) => (
-              <li key={day.date}>
-                <Grow open={open === day.date}>
-                  {open === day.date && day.expandable
-                    ? <OpenDay day={day} busy={busy} onClose={() => onOpen(null)} h={handlers} />
-                    : <ClosedDay day={day} busy={busy} onOpen={() => onOpen(day.date)} onStart={() => handlers.onStart(day)} />}
-                </Grow>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="wk-days" aria-busy aria-label="Loading your week">
-            {[96, 96, 72, 96, 96, 72, 72].map((height, i) => <div key={i} className="wk-skel" style={{ height }} aria-hidden />)}
-          </div>
-        )}
+        ) : days ? <WeekDays days={days} open={open} busy={busy} onOpen={onOpen} handlers={handlers} /> : <WeekSkeleton />}
       </div>
     </div>
   );

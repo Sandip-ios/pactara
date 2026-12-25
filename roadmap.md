@@ -1,3 +1,8 @@
+# Setup: last screen matches the week page
+- [x] `PayoffScreen` rebuilt on the Your week cards (view only, seven days from today, pinned button); real week loaded from the save onward, fallback from the save's reply; sample states at `/plan-setup-demo?payoff=`.
+- [x] Real flow checked at 393 and 320 from /plan-setup and the signup plan step, and compared with /my-week. Temporary draft data removed. Not published.
+- Reported, not changed: a split day lists its two warm-ups first, then back moves before chest moves (pick order). Not checked: a real iPhone (status bar text colour, overscroll).
+
 # Faster launch and Home (draft "Speed: faster app launch and Home")
 - [x] Launch starts prefs, goal/pact checks and the right Home's data and code together (per-account version memory, prefetch only); feed returns each post's workout and meal in one request; exercise catalog kept on the device; watchdog reloads only when stuck; PostHog and non-Inter fonts load after the first screen; each Home, sign-up and chat out of the first download; libraries in their own stable files.
 - [x] Measured before/after on a production build (5 Mbit/200 ms and 1.5 Mbit/400 ms, CPU 4x, cold and warm). New tests for prefetch keys, goal/pact priority and the watchdog. Temporary member, crews, feed and catalog removed; no migrations, seed or QA files; not published.

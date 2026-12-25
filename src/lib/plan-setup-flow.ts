@@ -174,10 +174,6 @@ export function rhythmArc(rhythm: string | null, diet: string | null): { plates:
   if (rhythm === "16-8") return { plates: [{ photo: p.breakfast, t: 0.28 }, { photo: p.lunch, t: 0.5 }, { photo: p.dinner, t: 0.72 }], window: [0.22, 0.78] };
   return { plates: [], window: null };
 }
-export function slotPlate(slot: MealSlot, diet: string | null): string {
-  const p = dietPlates(diet);
-  return slot === "breakfast" ? p.breakfast : slot === "lunch" ? p.lunch : slot === "dinner" ? p.dinner : p.snack;
-}
 export const SLOT_LABEL: Record<MealSlot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack1: "Snack", snack2: "Snack" };
 /** Today's slots for a rhythm, used when the plan's own list isn't known (the sample flow). */
 export function rhythmSlots(rhythm: string | null): MealSlot[] {
@@ -392,9 +388,6 @@ export const PART_PHOTO: Record<SplitPart, string> = {
 /** Where the subject sits when a photo is cropped narrow (object-position x, in %). */
 export const PHOTO_X: Record<string, number> = { muscle: 84, fat: 86, glutes: 72, strong: 84, move: 84, mob: 86, run: 88, upper: 14, pull: 40, push: 50, legs: 46, full: 55, chest: 50, ham: 50 };
 export const photoX = (name: string) => PHOTO_X[name] ?? 50;
-/** Full-height screens crop tighter, so a subject near the edge needs a little more room. */
-const TALL_X: Record<string, number> = { glutes: 84 };
-export const tallPhotoX = (name: string) => TALL_X[name] ?? photoX(name);
 export const photoUrl = (name: string) => `/plan-setup/${name}.webp`;
 
 const PART_MUSCLE_TEXT: Record<SplitPart, string> = {
@@ -462,8 +455,6 @@ export function heroAndNext(cards: readonly WeekCard[]): { hero: WeekCard; next:
   if (!hero) return null;
   return { hero: { ...hero, label: dayWord(hero.offset, hero.weekday) }, next: [...cards.slice(i + 1), ...cards.slice(0, i)].map((c) => ({ ...c, label: DAY_SHORT[c.weekday] ?? c.label })) };
 }
-/** Long part names use the smaller huge type. */
-export const isLongTitle = (title: string) => title.length > 9;
 export const payoffButton = (toFeed: boolean) => (toFeed ? "Go to my feed" : "Next: find your crew");
 export const crewStepTitle = (skippedPlan: boolean) => (skippedPlan ? "Find people to work out with" : "Now find people to work out with");
 export const CREW_STEP_SUB = "Join a crew. They notice when you skip, so you keep showing up.";
