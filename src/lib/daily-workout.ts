@@ -5,18 +5,21 @@
  */
 import {
   buildMatches,
+  buildSplitWorkout,
   compoundFirst,
   equipmentLabel,
   FOCUSES,
   focusTitle,
   isFocusKey,
   partsForFocus,
+  SPLIT_PART_FOCUS,
   type FocusKey,
   type MatchExercise,
   type MatchSetup,
   type MatchWorkout,
 } from "@/lib/workout-match";
 import type { PostWorkout } from "@/lib/social-post-types";
+import { partForDate, type SavedSplit, type SplitPart } from "@/lib/training-split";
 
 /** Local hour the daily workout push goes out (never the reminder time). */
 export const DAILY_WORKOUT_PUSH_HOUR = 7;
@@ -51,7 +54,16 @@ export function parseFocus(value: string | null | undefined): FocusKey[] | null 
   return keys.length ? keys : null;
 }
 
-export type FocusPick = { focus: FocusKey[]; source: "override" | "least-recent" | "rotation" };
+/** Today's split part with its extras. */
+export type SplitPick = { part: SplitPart; abs: boolean; calves: boolean; calfSets: number };
+/**
+ * "split" carries the split day's part; "split-rest" is a rest day of the
+ * split: no focus, no "today" workout and no 7 AM push.
+ */
+export type FocusPick =
+  | { focus: FocusKey[]; source: "override" | "least-recent" | "rotation" }
+  | { focus: FocusKey[]; source: "split"; split: SplitPick }
+  | { focus: FocusKey[]; source: "split-rest" };
 
 export function pickDailyFocus(input: {
   setup: MatchSetup | null;
@@ -59,8 +71,15 @@ export function pickDailyFocus(input: {
   localDate: string;
   seed: number;
   override: FocusKey[] | null;
+  /** The member's saved training split, when they have one. */
+  split?: SavedSplit | null;
 }): FocusPick {
   if (input.override?.length) return { focus: input.override, source: "override" };
+  const day = input.split ? partForDate(input.split, input.localDate) : null;
+  if (day) {
+    if (day.rest) return { focus: [], source: "split-rest" };
+    return { focus: SPLIT_PART_FOCUS[day.part], source: "split", split: { part: day.part, abs: day.abs, calves: day.calves, calfSets: day.calfSets } };
+  }
   if (!input.setup) return { focus: WEEKDAY_ROTATION[weekdayIndex(input.localDate)] ?? ["full"], source: "rotation" };
   const scored = LEAST_RECENT_CANDIDATES.map((focus, i) => {
     const parts = new Set(partsForFocus(focus));
@@ -87,8 +106,23 @@ export function buildDailyWorkout(input: {
   library: readonly MatchExercise[];
   localDate: string;
   seed: number;
+  /** A split day: the part's workout with its abs and calves instead of the plain focus. */
+  split?: SplitPick | null;
 }): DailyWorkout | null {
   const s = input.setup ?? NO_SETUP;
+  if (input.split) {
+    const built = buildSplitWorkout({
+      ...input.split,
+      equipment: s.equipment.length ? s.equipment : ["bodyweight"],
+      level: s.level,
+      goal: s.goal,
+      minutes: s.minutes ?? 30,
+      library: input.library,
+      today: input.localDate,
+      seed: input.seed,
+    });
+    return built ? { focus: built.focus, title: built.title, equipment: equipmentText(input.setup), workout: built.workout } : null;
+  }
   const { workouts } = buildMatches({
     focus: input.focus,
     equipment: s.equipment.length ? s.equipment : ["bodyweight"],
@@ -161,14 +195,20 @@ export function dailyStoryCards(input: {
   seed: number;
   override: FocusKey[] | null;
   library: readonly MatchExercise[];
+  /** The member's saved training split, when they have one. */
+  split?: SavedSplit | null;
 }): DailyStoryCard[] {
-  const today = pickDailyFocus(input).focus;
+  const pick = pickDailyFocus(input);
+  // A split rest day: the groups stay, none of them is today's.
+  const rest = pick.source === "split-rest";
+  const today = pick.focus;
   const todayKey = today.join(",");
-  const groups: FocusKey[][] = [today, ...HOME_STORY_GROUPS.filter((k) => k !== todayKey).map((k) => [k])];
+  const groups: FocusKey[][] = rest ? HOME_STORY_GROUPS.map((k) => [k]) : [today, ...HOME_STORY_GROUPS.filter((k) => k !== todayKey).map((k) => [k])];
   const cards: DailyStoryCard[] = [];
   groups.forEach((focus, i) => {
-    const daily = buildDailyWorkout({ setup: input.setup, focus, library: input.library, localDate: input.localDate, seed: input.seed });
-    if (daily) cards.push({ key: focus.join(","), focus, isToday: i === 0, daily });
+    const isToday = !rest && i === 0;
+    const daily = buildDailyWorkout({ setup: input.setup, focus, library: input.library, localDate: input.localDate, seed: input.seed, split: isToday && pick.source === "split" ? pick.split : null });
+    if (daily) cards.push({ key: focus.join(","), focus, isToday, daily });
   });
   return cards;
 }

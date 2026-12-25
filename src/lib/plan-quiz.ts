@@ -38,6 +38,11 @@ export const EQUIPMENT_OPTIONS: { value: EquipmentKey; emoji: string; label: str
 ];
 
 export const QUIZ_DAY_OPTIONS: QuizDays[] = [3, 4, 5];
+/** plan_answers.days can hold 1 to 7 (plan setup); this quiz only knows 3 to 5, so it reads the nearest. */
+export function quizDaysFrom(days: number | null | undefined): QuizDays | undefined {
+  if (days == null || !Number.isFinite(days)) return undefined;
+  return Math.min(5, Math.max(3, Math.round(days))) as QuizDays;
+}
 
 const isGoal = (v: unknown): v is PlanGoal => QUIZ_GOALS.some((g) => g.goal === v);
 const isExperience = (v: unknown): v is Experience => EXPERIENCE_OPTIONS.some((o) => o.value === v);

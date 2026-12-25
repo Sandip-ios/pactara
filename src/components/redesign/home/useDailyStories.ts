@@ -32,6 +32,7 @@ export function useDailyStories() {
       seed: dailyWorkoutSeed(userId, today),
       override: inputs.data.override,
       library: lib,
+      split: inputs.data.split ?? null,
     });
   }, [userId, inputs.data, lib, today]);
 

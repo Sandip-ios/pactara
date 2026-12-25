@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { setPlanScheduleFor } from "./plan-start.server";
 import { signAvatarThumbs } from "./media-urls";
 import { activityOpenUrl } from "./activity-deeplink";
 
@@ -111,19 +112,7 @@ export const setPlanSchedule = createServerFn({ method: "POST" })
       trainingDays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
       startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }).parse(input))
-  .handler(async ({ data, context }) => {
-    const patch: { training_days: number[]; updated_at: string; starts_on?: string; paused_at?: null } = {
-      training_days: [...new Set(data.trainingDays)].sort(),
-      updated_at: new Date().toISOString(),
-    };
-    if (data.startsOn) {
-      patch.starts_on = data.startsOn;
-      patch.paused_at = null;
-    }
-    const { error } = await context.supabase.from("user_plans").update(patch).eq("id", data.userPlanId).eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
+  .handler(({ data, context }) => setPlanScheduleFor(context, data));
 
 export const setPlanPaused = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

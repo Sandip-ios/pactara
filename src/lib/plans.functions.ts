@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { leavePlanFor, startPlanFor } from "@/lib/plan-start.server";
 import { signAvatarThumbs } from "@/lib/media-urls";
 import {
   latestLeftRun,
-  planStartAction,
   planWorkoutsDone,
   type CrewOnPlan,
   type EquipmentKey,
@@ -162,17 +162,7 @@ export const getMyPlans = createServerFn({ method: "GET" })
 export const leavePlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { userPlanId: string }) => ({ userPlanId: String(input?.userPlanId ?? "") }))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { error } = await supabase
-      .from("user_plans")
-      .update({ status: "stopped", updated_at: new Date().toISOString() })
-      .eq("id", data.userPlanId)
-      .eq("user_id", userId)
-      .eq("status", "active");
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
+  .handler(({ data, context }) => leavePlanFor(context, data.userPlanId));
 
 export type CrewPlan = {
   userId: string;
@@ -232,39 +222,7 @@ export const getCrewPlans = createServerFn({ method: "GET" })
 export const startPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { planId: string; fresh?: boolean }) => ({ planId: String(input?.planId ?? ""), fresh: input?.fresh === true }))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: plan } = await supabase.from("plans").select("id").eq("id", data.planId).eq("is_published", true).maybeSingle();
-    if (!plan) throw new Error("That plan isn't available.");
-    const { data: rows, error } = await supabase
-      .from("user_plans")
-      .select("id, plan_id, status, updated_at")
-      .eq("user_id", userId);
-    if (error) throw new Error(error.message);
-    // "Start over from week 1" starts a fresh run; the left one keeps its history.
-    const action = planStartAction(
-      (rows ?? []).map((r) => ({ id: r.id, planId: r.plan_id, status: r.status as UserPlanRow["status"], updatedAt: r.updated_at })),
-      data.planId,
-      { fresh: data.fresh },
-    );
-    if (action.stopIds.length) {
-      const { error: stopErr } = await supabase.from("user_plans").update({ status: "stopped", updated_at: new Date().toISOString() }).in("id", action.stopIds);
-      if (stopErr) throw new Error(stopErr.message);
-    }
-    if (action.alreadyActiveId) return { userPlanId: action.alreadyActiveId };
-    if (action.resumeId) {
-      const { error: resumeErr } = await supabase.from("user_plans").update({ status: "active", updated_at: new Date().toISOString() }).eq("id", action.resumeId);
-      if (resumeErr) throw new Error(resumeErr.message);
-      return { userPlanId: action.resumeId };
-    }
-    const { data: created, error: insErr } = await supabase
-      .from("user_plans")
-      .insert({ user_id: userId, plan_id: data.planId })
-      .select("id")
-      .single();
-    if (insErr) throw new Error(insErr.message);
-    return { userPlanId: created.id };
-  });
+  .handler(({ data, context }) => startPlanFor(context, data.planId, data.fresh));
 
 export type CrewOnPlanPerson = CrewOnPlan & { userId: string; avatarUrl: string | null; avatarColor: string };
 

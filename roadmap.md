@@ -1,3 +1,8 @@
+# Plan your workouts and meals (new signup)
+- [x] Pass 1, foundations: 41 photos in public/plan-setup, split rules (`training-split.ts`), split workout builder, `training_splits` table (migration 0192), `savePlanSetup` / `getMyTrainingSplit`, daily workout and 7 AM push wiring, tests. No screens, classic unchanged.
+- [ ] Pass 2, screens: waits on the owner's next message.
+- Known from pass 1: Arms with no equipment for a beginner can't be built; a Mobility day shows 20 min because workout times are 20/30/45/60 only.
+
 # Instagram import cache refresh
 - [x] Refresh missing/older result versions using the stored scrape/video when present; do not charge the hourly limit for refreshes; drop fills based on outdated results across open, screenshot and save paths.
 - [x] Focused cache/import/rate-limit tests: 49 pass; typecheck/build clean. Full suite: 2877 pass, 14 existing word-filter failures (this draft has zero configured blocked terms). No UI, example data, QA folder or publishing.

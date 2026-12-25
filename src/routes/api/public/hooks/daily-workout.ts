@@ -16,7 +16,8 @@ import {
  * Hourly cron: at 7 AM local, one "your workout today" push per new-version
  * member (claimed in daily_workout_push_sends, never the evening slot).
  * Skips members who already checked in, logged a workout, rest today, or
- * turned push / Daily workout off. Plan members get today's plan day.
+ * turned push / Daily workout off. Plan members get today's plan day; members
+ * with a training split get the split's part, and nothing on its rest days.
  */
 export const Route = createFileRoute("/api/public/hooks/daily-workout")({
   server: {
@@ -83,8 +84,10 @@ export const Route = createFileRoute("/api/public/hooks/daily-workout")({
               library ??= await loadMatchLibrary(supabaseAdmin);
               const inputs = await loadDailyInputs(supabaseAdmin, p.id, today);
               const seed = dailyWorkoutSeed(p.id, today);
-              const pick = pickDailyFocus({ setup: inputs.setup, recent: inputs.recent, localDate: today, seed, override: inputs.override });
-              const daily = buildDailyWorkout({ setup: inputs.setup, focus: pick.focus, library, localDate: today, seed });
+              const pick = pickDailyFocus({ setup: inputs.setup, recent: inputs.recent, localDate: today, seed, override: inputs.override, split: inputs.split });
+              // A rest day of their training split: nothing to train, so no push.
+              if (pick.source === "split-rest") continue;
+              const daily = buildDailyWorkout({ setup: inputs.setup, focus: pick.focus, library, localDate: today, seed, split: pick.source === "split" ? pick.split : null });
               if (daily) copy = dailyWorkoutPushCopy({ kind: "match", name: daily.workout.name, minutes: daily.workout.minutes, equipment: daily.equipment });
             }
             if (!copy) continue;

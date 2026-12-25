@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { planStartAction } from "../workout-plans";
+import { startPlanFor } from "../plan-start.server";
 
 const root = new URL("../../../", import.meta.url);
 
@@ -104,13 +104,11 @@ describe("free plan starts for an account without a trial or subscription", () =
       };
       return query;
     });
+    // The start button's server function hands straight to this shared helper.
     const source = readFileSync(new URL("src/lib/plans.functions.ts", root), "utf8").split("export const startPlan = ")[1];
-    if (!source) throw new Error("Missing startPlan");
-    const match = source.match(/\.handler\(async \(\{ data, context \}\) => \{([\s\S]*?)\n  \}\);/);
-    if (!match?.[1]) throw new Error("Missing startPlan handler");
-    // Remove only the type cast in the production handler's row mapping.
-    const body = match[1].replace(' as UserPlanRow["status"]', "");
-    const run = new Function("planStartAction", `return async ({data, context}) => {${body}}`)(planStartAction);
+    expect(source).toContain("startPlanFor(context, data.planId, data.fresh)");
+    const run = ({ data, context }: { data: { planId: string; fresh: boolean }; context: { supabase: { from: typeof from }; userId: string } }) =>
+      startPlanFor(context as unknown as Parameters<typeof startPlanFor>[0], data.planId, data.fresh);
     expect(await run({ data: { planId: "plan", fresh: false }, context: { supabase: { from }, userId: "unpaid" } })).toEqual({ userPlanId: "run" });
     expect(insert).toHaveBeenCalledExactlyOnceWith({ user_id: "unpaid", plan_id: "plan" });
   });

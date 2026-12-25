@@ -5,6 +5,8 @@
  * TODO(follow row): a "Follow people" row may be added later, but only into
  * the row set frozen when the card first appears (get_started.rows), never mid-way.
  */
+import { quizDaysFrom } from "./plan-quiz";
+
 export type GetStartedRowKey = "workout" | "meal" | "how";
 export const GET_STARTED_ROWS: GetStartedRowKey[] = ["workout", "meal", "how"];
 export const WORKOUT_QUESTIONS = 4;
@@ -94,7 +96,8 @@ export function workoutProgress(a: { workout_goal: string | null; experience: st
   if (a.workout_goal) next["goal"] = a.workout_goal;
   if (answered >= 2 && a.experience) next["exp"] = a.experience;
   if (answered >= 3 && a.equipment?.length) next["gear"] = a.equipment.join(",");
-  if (answered >= 4 && a.days) next["days"] = a.days;
+  const quizDays = quizDaysFrom(a.days);
+  if (answered >= 4 && quizDays) next["days"] = quizDays;
   return { answered, next };
 }
 

@@ -1,0 +1,229 @@
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadDailyInputs } from "../daily-workout.server";
+import { MEAL_PLAN_CATALOG } from "../meal-plans/content.server";
+import { loadTrainingSplit, savePlanSetupFor, type PlanSetupInput } from "../plan-setup.server";
+
+const base = "http://127.0.0.1:8001";
+const key = () => process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
+const admin = () => createClient(base, key(), { auth: { persistSession: false, autoRefreshToken: false } });
+const accounts: { id: string; client: SupabaseClient }[] = [];
+async function post(path: string, body: unknown) {
+  const r = await fetch(base + path, { method: "POST", headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("Test setup unavailable");
+  return r.json();
+}
+const ctx = (i: number) => ({ userId: accounts[i]!.id, supabase: accounts[i]!.client });
+const one = async <T,>(q: PromiseLike<{ data: T[] | null; error: unknown }>) => { const r = await q; expect(r.error).toBeNull(); return r.data ?? []; };
+
+// Wednesday.
+const today = "2026-12-23";
+const work: PlanSetupInput = { want: "work", goal: "muscle", experience: "regular", equipment: ["gym"], days: [0, 2, 4], split: "full", today };
+const meal = { diet: "classic", avoid: ["None"], dislikes: ["Olives"], rhythm: "3-meals" };
+const tag = randomUUID().slice(0, 8);
+const addedMealPlans: string[] = [];
+const planIds: Record<string, string> = {};
+const ADULT = 8;
+
+describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KEY"])("Plan setup save", () => {
+  beforeAll(async () => {
+    // 0-7 adults, 8 under 18.
+    for (let i = 0; i <= ADULT; i++) {
+      const email = `setup-test-${randomUUID()}@example.com`; const password = randomUUID();
+      const u = await post("/auth/v1/admin/users", { email, password, email_confirm: true });
+      const s = await post("/auth/v1/token?grant_type=password", { email, password });
+      accounts.push({ id: u.id, client: createClient(base, key(), { global: { headers: { Authorization: `Bearer ${s.access_token}` } }, auth: { persistSession: false, autoRefreshToken: false } }) });
+      await admin().from("profiles").update({ birthday: i === ADULT ? "2012-01-01" : "1996-01-01" }).eq("id", u.id);
+    }
+    // The draft has no meal plan or workout plan catalog: add what's missing for the run, minus keto, and take it out afterwards.
+    const have = new Set((await one(admin().from("meal_plans").select("slug"))).map((r) => r.slug as string));
+    const rows = MEAL_PLAN_CATALOG.filter((p) => !have.has(p.slug) && p.slug !== "keto-lean").map((p) => ({
+      slug: p.slug, name: p.name, summary: p.summary, weeks: p.weeks, days_per_week: p.days_per_week, goals: p.goals, diets: p.diets, primary_diet: p.primary_diet,
+      free_from: p.free_from, free_from_with_swaps: p.free_from_with_swaps, ingredients: p.ingredients, rhythms: p.rhythms, tags: p.tags, published: true, sort_order: p.sort_order,
+    }));
+    if (rows.length) expect((await admin().from("meal_plans").insert(rows)).error).toBeNull();
+    addedMealPlans.push(...rows.map((r) => r.slug));
+    for (const [goal, equipment_key] of [["run", "shoes"], ["beginner", "none"], ["muscle", "gym"]] as const) {
+      const { data, error } = await admin().from("plans").insert({
+        slug: `setup-test-${goal}-${tag}`, name: `Setup test ${goal}`, goal, level: "Beginner", weeks: 4, days_per_week: 3, minutes: "20", summary: "Test", progression_rule: "Test", safety_note: "Test",
+        equipment_key, is_published: true, sort_order: 9000,
+      }).select("id").single();
+      expect(error).toBeNull();
+      planIds[goal] = data!.id as string;
+      expect((await admin().from("plan_days").insert([1, 2, 3].map((n) => ({ plan_id: data!.id, day_number: n, week_number: null, title: `Day ${n} ${goal}` })))).error).toBeNull();
+    }
+  }, 60000);
+  afterAll(async () => {
+    for (const a of accounts) await admin().auth.admin.deleteUser(a.id);
+    const ids = Object.values(planIds);
+    if (ids.length) {
+      await admin().from("user_plans").delete().in("plan_id", ids);
+      await admin().from("plan_days").delete().in("plan_id", ids);
+      await admin().from("plans").delete().in("id", ids);
+    }
+    if (addedMealPlans.length) await admin().from("meal_plans").delete().in("slug", addedMealPlans);
+  }, 60000);
+
+  it("workouts only: saves the answers, the setup and the split, and no meal plan", async () => {
+    const r = await savePlanSetupFor(ctx(0), work);
+    expect(r).toMatchObject({ conflict: null, mealPlan: null, workout: { kind: "split", split: "full", label: "Full Body", startsOn: today, days: [2, 4, 0] } });
+    if (r.conflict || r.workout?.kind !== "split") throw new Error("expected a split");
+    expect(r.workout.week.map((d) => (d.rest ? "rest" : d.part))).toEqual(["Full Body", "rest", "Full Body", "rest", "Full Body", "rest", "rest"]);
+    expect(r.workout.week.filter((d) => !d.rest && d.abs)).toHaveLength(2);
+    expect(r.workout.week.filter((d) => !d.rest && d.calves)).toHaveLength(3);
+    const db = ctx(0).supabase;
+    expect(await one(db.from("training_splits").select("split, days, starts_on"))).toEqual([{ split: "full", days: [2, 4, 0], starts_on: today }]);
+    expect(await one(db.from("match_setups").select("equipment, level, goal, minutes"))).toEqual([{ equipment: ["gym"], level: "intermediate", goal: "muscle", minutes: 60 }]);
+    expect(await one(db.from("plan_answers").select("workout_goal, experience, equipment, days, meal_goal, diet, allergies, meal_rhythm")))
+      .toEqual([{ workout_goal: "muscle", experience: "regular", equipment: ["gym"], days: 3, meal_goal: null, diet: null, allergies: null, meal_rhythm: null }]);
+    expect(await one(db.from("member_meal_plans").select("plan_slug"))).toEqual([]);
+    expect(await one(db.from("user_plans").select("id"))).toEqual([]);
+    expect(await loadTrainingSplit(ctx(0))).toEqual({ split: "full", label: "Full Body", startsOn: today, days: [2, 4, 0], week: r.workout.week });
+    expect((await loadDailyInputs(db, ctx(0).userId, today)).split).toEqual({ split: "full", days: [2, 4, 0], startsOn: today });
+  });
+
+  it("a retry changes nothing: one row each, same reply", async () => {
+    const both: PlanSetupInput = { ...work, want: "both", goal: "glutes", split: "gl", days: [1, 3, 5, 6], experience: "new", equipment: ["dumbbells", "band"], ...meal };
+    const first = await savePlanSetupFor(ctx(1), both);
+    const db = ctx(1).supabase;
+    const before = { split: await one(db.from("training_splits").select("*")), meal: await one(db.from("member_meal_plans").select("*")) };
+    const second = await savePlanSetupFor(ctx(1), both);
+    // A late retry on another day keeps the same start and order.
+    const third = await savePlanSetupFor(ctx(1), { ...both, today: "2026-12-26" });
+    expect(second).toEqual(first);
+    expect(third.conflict === null && third.workout).toEqual(first.conflict === null && first.workout);
+    expect(await one(db.from("training_splits").select("*"))).toEqual(before.split);
+    expect(await one(db.from("member_meal_plans").select("*"))).toEqual(before.meal);
+    expect(await one(db.from("match_setups").select("user_id"))).toHaveLength(1);
+    expect(await one(db.from("plan_answers").select("user_id"))).toHaveLength(1);
+    // Both: glutes trains by the Glute Focus split and eats to build muscle.
+    expect(first).toMatchObject({ conflict: null, workout: { kind: "split", split: "gl", days: [3, 5, 6, 1] }, mealPlan: { slug: "classic-build", name: "Classic Build", startedOn: "2026-12-21" } });
+    expect(await one(db.from("match_setups").select("equipment, level, goal, minutes"))).toEqual([{ equipment: ["dumbbells", "bands"], level: "beginner", goal: "muscle", minutes: 60 }]);
+    expect(await one(db.from("plan_answers").select("workout_goal, days, meal_goal, diet, allergies, restrictions, dislikes, meal_rhythm")))
+      .toEqual([{ workout_goal: "glutes", days: 4, meal_goal: "build-muscle", diet: "classic", allergies: [], restrictions: [], dislikes: ["Olives"], meal_rhythm: "3-meals" }]);
+  });
+
+  it("meals only: starts the meal plan on this week's Monday and leaves training alone", async () => {
+    const db = ctx(2).supabase;
+    // Answers they were not asked stay as they are.
+    await db.from("plan_answers").upsert({ user_id: ctx(2).userId, workout_goal: "run", experience: "some", days: 4 });
+    const r = await savePlanSetupFor(ctx(2), { want: "meals", goal: "fat_loss", diet: "vegetarian", avoid: ["Peanuts", "Halal"], dislikes: [], rhythm: "3-meals-snacks", today });
+    expect(r).toMatchObject({ conflict: null, workout: null, mealPlan: { slug: "veggie-protein", startedOn: "2026-12-21" } });
+    if (r.conflict || !r.mealPlan) throw new Error("expected a meal plan");
+    expect(r.mealPlan.today.length).toBeGreaterThanOrEqual(3);
+    expect(r.mealPlan.today.map((m) => m.slot).slice(0, 3)).toEqual(["breakfast", "lunch", "dinner"]);
+    expect(r.mealPlan.today.every((m) => typeof m.name === "string" && m.name.length > 0)).toBe(true);
+    expect(await one(db.from("member_meal_plans").select("plan_slug, started_on"))).toEqual([{ plan_slug: "veggie-protein", started_on: "2026-12-21" }]);
+    expect(await one(db.from("plan_answers").select("workout_goal, experience, days, meal_goal, diet, allergies, restrictions")))
+      .toEqual([{ workout_goal: "run", experience: "some", days: 4, meal_goal: "lose-fat", diet: "vegetarian", allergies: ["Peanuts"], restrictions: ["Halal"] }]);
+    expect(await one(db.from("training_splits").select("user_id"))).toEqual([]);
+    expect(await one(db.from("match_setups").select("user_id"))).toEqual([]);
+  });
+
+  it("no safe meal plan: saves the answers and starts nothing", async () => {
+    const r = await savePlanSetupFor(ctx(3), { want: "meals", goal: "fat_loss", diet: "keto", avoid: ["Shellfish"], dislikes: [], rhythm: "3-meals", today });
+    expect(r).toEqual({ conflict: null, workout: null, mealPlan: null });
+    expect(await one(ctx(3).supabase.from("member_meal_plans").select("plan_slug"))).toEqual([]);
+    expect(await one(ctx(3).supabase.from("plan_answers").select("diet, allergies"))).toEqual([{ diet: "keto", allergies: ["Shellfish"] }]);
+  });
+
+  it("under 18: only Fuel my training or Eat healthier, and keto or 16:8 are refused", async () => {
+    const teen = ctx(ADULT);
+    await expect(savePlanSetupFor(teen, { ...work, want: "both", ...meal, diet: "keto" })).rejects.toThrow();
+    await expect(savePlanSetupFor(teen, { ...work, want: "both", ...meal, rhythm: "16-8" })).rejects.toThrow();
+    expect(await one(teen.supabase.from("plan_answers").select("user_id"))).toEqual([]);
+    expect(await one(teen.supabase.from("training_splits").select("user_id"))).toEqual([]);
+    const r = await savePlanSetupFor(teen, { ...work, want: "both", ...meal });
+    expect(r).toMatchObject({ conflict: null, workout: { kind: "split" }, mealPlan: { slug: "classic-fuel" } });
+    expect(await one(teen.supabase.from("plan_answers").select("meal_goal"))).toEqual([{ meal_goal: "fuel-training" }]);
+    const lose = await savePlanSetupFor(teen, { want: "meals", goal: "fat_loss", ...meal, today });
+    expect(lose).toMatchObject({ mealPlan: { slug: "classic-everyday" } });
+    expect(await one(teen.supabase.from("plan_answers").select("meal_goal"))).toEqual([{ meal_goal: "eat-healthier" }]);
+  });
+
+  it("an active workout plan: nothing is saved until they choose to replace it", async () => {
+    const c = ctx(4);
+    const run = await c.supabase.from("user_plans").insert({ user_id: c.userId, plan_id: planIds["muscle"]! }).select("id").single();
+    expect(run.error).toBeNull();
+    await c.supabase.from("match_setups").upsert({ user_id: c.userId, equipment: ["bodyweight"], level: "beginner", goal: "active", minutes: 30 });
+    const r = await savePlanSetupFor(c, { ...work, want: "both", ...meal });
+    expect(r).toEqual({ conflict: "active-plan", planName: "Setup test muscle" });
+    expect(await one(c.supabase.from("training_splits").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("plan_answers").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("member_meal_plans").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("match_setups").select("goal, minutes"))).toEqual([{ goal: "active", minutes: 30 }]);
+    expect(await one(c.supabase.from("user_plans").select("status"))).toEqual([{ status: "active" }]);
+
+    const replaced = await savePlanSetupFor(c, { ...work, want: "both", ...meal, replacePlan: true });
+    expect(replaced).toMatchObject({ conflict: null, workout: { kind: "split", split: "full" }, mealPlan: { slug: "classic-build" } });
+    // Ended like the plan page's End plan: stopped, not deleted.
+    expect(await one(c.supabase.from("user_plans").select("id, status"))).toEqual([{ id: run.data!.id, status: "stopped" }]);
+    // Their existing minutes stay.
+    expect(await one(c.supabase.from("match_setups").select("goal, level, minutes"))).toEqual([{ goal: "muscle", level: "intermediate", minutes: 30 }]);
+    expect(await savePlanSetupFor(c, { ...work, want: "both", ...meal })).toEqual(replaced);
+  });
+
+  it("run, get moving and mobility start the best ready-made plan of that goal, with no split", async () => {
+    const c = ctx(5);
+    const input: PlanSetupInput = { want: "work", goal: "run", experience: "new", equipment: ["none"], days: [5, 1, 3], today };
+    const r = await savePlanSetupFor(c, input);
+    expect(r).toEqual({ conflict: null, mealPlan: null, workout: { kind: "plan", slug: `setup-test-run-${tag}`, name: "Setup test run", trainingDays: [1, 3, 5], startsOn: today, days: [1, 2, 3].map((n) => ({ dayNumber: n, title: `Day ${n} run` })) } });
+    expect(await one(c.supabase.from("user_plans").select("plan_id, status, training_days, starts_on"))).toEqual([{ plan_id: planIds["run"], status: "active", training_days: [1, 3, 5], starts_on: today }]);
+    expect(await one(c.supabase.from("training_splits").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("match_setups").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("plan_answers").select("workout_goal, days"))).toEqual([{ workout_goal: "run", days: 3 }]);
+    // Retry, even days later: still one run with its start date.
+    expect(await savePlanSetupFor(c, { ...input, today: "2026-12-28" })).toEqual(r);
+    expect(await one(c.supabase.from("user_plans").select("id"))).toHaveLength(1);
+    // A split given by mistake for such a goal is ignored.
+    const moving = await savePlanSetupFor(ctx(6), { want: "work", goal: "beginner", experience: "new", equipment: ["gym"], days: [0], split: "full", today });
+    expect(moving).toMatchObject({ workout: { kind: "plan", slug: `setup-test-beginner-${tag}`, trainingDays: [0] } });
+    expect(await one(ctx(6).supabase.from("training_splits").select("user_id"))).toEqual([]);
+  });
+
+  it("refuses a split that isn't offered for the days, and missing answers", async () => {
+    const c = ctx(7);
+    await expect(savePlanSetupFor(c, { ...work, split: "ppl", days: [0, 1] })).rejects.toThrow();
+    await expect(savePlanSetupFor(c, { ...work, split: undefined })).rejects.toThrow();
+    await expect(savePlanSetupFor(c, { ...work, days: [] })).rejects.toThrow();
+    await expect(savePlanSetupFor(c, { want: "meals", goal: "muscle", diet: "classic", today })).rejects.toThrow();
+    expect(await one(c.supabase.from("plan_answers").select("user_id"))).toEqual([]);
+    expect(await one(c.supabase.from("training_splits").select("user_id"))).toEqual([]);
+    // All seven days: six workouts and a Mobility day.
+    const week = await savePlanSetupFor(c, { ...work, split: "ppl", days: [0, 1, 2, 3, 4, 5, 6] });
+    if (week.conflict || week.workout?.kind !== "split") throw new Error("expected a split");
+    expect(week.workout.days).toEqual([2, 3, 4, 5, 6, 0, 1]);
+    expect(week.workout.week.map((d) => (d.rest ? "rest" : d.part))).toEqual(["Legs", "Mobility", "Push", "Pull", "Legs", "Push", "Pull"]);
+    expect(await one(c.supabase.from("plan_answers").select("days"))).toEqual([{ days: 7 }]);
+  });
+
+  it("only the owner can read or change a split", async () => {
+    const owner = ctx(0); const other = ctx(1).supabase;
+    expect(await one(other.from("training_splits").select("*").eq("user_id", owner.userId))).toEqual([]);
+    expect((await other.from("training_splits").insert({ user_id: owner.userId, split: "ul", days: [0, 1], starts_on: today })).error).not.toBeNull();
+    await other.from("training_splits").update({ split: "ul" }).eq("user_id", owner.userId);
+    await other.from("training_splits").delete().eq("user_id", owner.userId);
+    expect(await one(owner.supabase.from("training_splits").select("split"))).toEqual([{ split: "full" }]);
+    expect((await loadDailyInputs(other, owner.userId, today)).split).toBeNull();
+    const anon = createClient(base, process.env["SUPABASE_ANON_KEY"] ?? process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "", { auth: { persistSession: false } });
+    expect((await anon.from("training_splits").select("*")).data ?? []).toEqual([]);
+  });
+
+  it("the database refuses days and splits that make no sense, and keeps 1 to 7 plan days", async () => {
+    const c = ctx(3);
+    const put = (split: string, days: number[]) => c.supabase.from("training_splits").upsert({ user_id: c.userId, split, days, starts_on: today });
+    expect((await put("full", [0, 0])).error).not.toBeNull();
+    expect((await put("full", [7])).error).not.toBeNull();
+    expect((await put("full", [-1])).error).not.toBeNull();
+    expect((await put("full", [])).error).not.toBeNull();
+    expect((await put("full", [0, 1, 2, 3, 4, 5, 6, 0])).error).not.toBeNull();
+    expect((await put("arms", [0])).error).not.toBeNull();
+    expect((await put("ul", [6, 0])).error).toBeNull();
+    const days = (n: number) => c.supabase.from("plan_answers").upsert({ user_id: c.userId, days: n });
+    expect((await days(0)).error).not.toBeNull();
+    expect((await days(8)).error).not.toBeNull();
+    expect((await days(1)).error).toBeNull();
+    expect((await days(7)).error).toBeNull();
+  });
+});

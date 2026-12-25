@@ -1,5 +1,5 @@
 /** Plan preferences rows (pure): labels, "Not set" values and which quiz step each row edits. */
-import { EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, QUIZ_GOALS } from "@/lib/plan-quiz";
+import { EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, QUIZ_GOALS, quizDaysFrom } from "@/lib/plan-quiz";
 import { MEAL_DIETS, MEAL_GOALS, MEAL_RHYTHMS, carriedMealGoal, joinAvoid, type PlanAnswersRow } from "@/lib/meal-quiz";
 
 export const NOT_SET = "Not set";
@@ -12,7 +12,7 @@ export function preferenceGroups(a: PlanAnswersRow): { label: string; rows: Pref
     goal: a.workout_goal ?? undefined,
     exp: a.experience ?? undefined,
     gear: a.equipment?.join(",") || undefined,
-    days: a.days ?? undefined,
+    days: quizDaysFrom(a.days),
   };
   const w = (step: number): PrefTarget => ({ quiz: "workout", step, search });
   const m = (step: number): PrefTarget => ({ quiz: "meal", step });

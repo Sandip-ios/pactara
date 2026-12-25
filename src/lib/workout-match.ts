@@ -4,12 +4,13 @@
  */
 import { PARTS, muscleLabel, type Part } from "@/lib/muscle-parts";
 import { exercisePopularity, exercisePopularityScore } from "@/lib/exercise-popularity";
+import type { SplitPart } from "@/lib/training-split";
 
 export type MatchEquipment = "gym" | "dumbbells" | "kettlebells" | "bands" | "bodyweight";
 export type MatchLevel = "beginner" | "intermediate" | "advanced";
 export type MatchGoal = "muscle" | "strength" | "fat" | "active";
 export type MatchMinutes = 20 | 30 | 45 | 60;
-export type FocusKey = "push" | "pull" | "legs" | "full" | "chest" | "back" | "shoulders" | "arms" | "biceps" | "triceps" | "glutes" | "core" | "back_bis" | "chest_tris";
+export type FocusKey = "push" | "pull" | "legs" | "full" | "chest" | "back" | "shoulders" | "arms" | "biceps" | "triceps" | "glutes" | "core" | "back_bis" | "chest_tris" | "upper" | "lower" | "legs_split" | "quads" | "hamstrings" | "mobility";
 
 export type MatchSetup = { equipment: MatchEquipment[]; level: MatchLevel; goal: MatchGoal; minutes: MatchMinutes | null };
 
@@ -64,8 +65,21 @@ const LEGACY_FOCUSES: Focus[] = [
   { key: "back_bis", title: "Back & Bis", subtitle: "Lats · traps · biceps", phrase: "back and biceps", name: "Back & Bis", parts: [...BACK, ...BICEPS] },
   { key: "chest_tris", title: "Chest & Tris", subtitle: "Chest · triceps", phrase: "chest and triceps", name: "Chest & Tris", parts: [...CHEST, ...TRICEPS] },
 ];
-const LEGACY_AS_CARDS: Partial<Record<FocusKey, FocusKey[]>> = { back_bis: ["back", "biceps"], chest_tris: ["chest", "triceps"] };
-const FOCUS = new Map([...FOCUSES, ...LEGACY_FOCUSES].map((f) => [f.key, f]));
+const LOWER = ["quads_rectus", "quads_lateralis", "quads_medialis", "hamstrings_hinge", "hamstrings_curl", "glutes_max", "glutes_medius"];
+/** Training-split parts: valid keys for a split day's workout, never in the picker or Home's row. */
+const HIDDEN_FOCUSES: Focus[] = [
+  { key: "upper", title: "Upper", subtitle: "Chest · back · shoulders · arms", phrase: "upper body", name: "Upper", parts: ["chest_upper", "chest_middle", "back_lats", "back_upper", "delts_side", "delts_rear", "biceps_long", "triceps_long"] },
+  { key: "lower", title: "Lower", subtitle: "Quads · hamstrings · glutes", phrase: "lower body", name: "Lower", parts: LOWER },
+  { key: "legs_split", title: "Legs", subtitle: "Quads · hamstrings · glutes", phrase: "legs", name: "Legs", parts: LOWER },
+  { key: "quads", title: "Quads", subtitle: "Quads · glutes", phrase: "quads", name: "Quads", parts: ["quads_rectus", "quads_lateralis", "quads_medialis", "glutes_max"] },
+  { key: "hamstrings", title: "Hamstrings", subtitle: "Hamstrings · glutes", phrase: "hamstrings", name: "Hamstrings", parts: ["hamstrings_hinge", "hamstrings_curl", "glutes_max", "glutes_medius"] },
+  { key: "mobility", title: "Mobility", subtitle: "Gentle stretches", phrase: "whole body", name: "Mobility", parts: [] },
+];
+const LEGACY_AS_CARDS: Partial<Record<FocusKey, FocusKey[]>> = {
+  back_bis: ["back", "biceps"], chest_tris: ["chest", "triceps"],
+  upper: ["chest", "back", "shoulders", "arms"], lower: ["legs"], legs_split: ["legs"], quads: ["legs"], hamstrings: ["legs"], mobility: ["full"],
+};
+const FOCUS = new Map([...FOCUSES, ...LEGACY_FOCUSES, ...HIDDEN_FOCUSES].map((f) => [f.key, f]));
 export const isFocusKey = (v: unknown): v is FocusKey => typeof v === "string" && FOCUS.has(v as FocusKey);
 
 /** Any number of cards: a tap adds the card or takes it off. */
@@ -189,6 +203,8 @@ export type BuildInput = {
   /** Show more matches: a different mix, skipping these signatures. */
   variant?: number;
   exclude?: readonly string[];
+  /** Names the workouts after this instead of the focus title (a split day's part). */
+  title?: string;
 };
 export type BuildResult = { workouts: MatchWorkout[]; reason: string | null };
 
@@ -437,7 +453,7 @@ export function buildMatches(input: BuildInput): BuildResult {
   for (const h of input.history) if (h.action === "start" && (!lastStart.has(h.signature) || h.day > lastStart.get(h.signature)!)) lastStart.set(h.signature, h.day);
 
   const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && isMatchWarmup(e) && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
-  const base = focusTitle(input.focus);
+  const base = input.title ?? focusTitle(input.focus);
   const accepted: { ids: string[]; built: Built }[] = [];
   const seed0 = input.today.split("-").reduce((a, n) => a * 31 + Number(n), 7) + input.focus.join("").length * 97 + (input.variant ?? 0) * 104729;
   const excluded = new Set(input.exclude ?? []);
@@ -538,4 +554,175 @@ export function swapInWorkout(items: readonly SavedItem[], fromId: string, to: {
   if (to.logType === "timed") next.seconds = old.seconds ?? 30;
   else next.reps = old.reps || "10";
   return items.map((x, k) => (k === i ? next : x));
+}
+
+/* ------------------------------ training splits ------------------------------ */
+
+/** The focus that builds each split part; the part name is the title. */
+export const SPLIT_PART_FOCUS: Record<SplitPart, FocusKey[]> = {
+  "Full Body": ["full"], Upper: ["upper"], Lower: ["lower"], Legs: ["legs_split"], Push: ["push"], Pull: ["pull"], Glutes: ["glutes"],
+  Quads: ["quads"], Hamstrings: ["hamstrings"], "Chest & Back": ["chest", "back"], "Shoulders & Arms": ["shoulders", "arms"],
+  "Chest & Triceps": ["chest", "triceps"], "Back & Biceps": ["back", "biceps"], Chest: ["chest"], Back: ["back"], Shoulders: ["shoulders"],
+  Arms: ["arms"], Mobility: ["mobility"],
+};
+
+export type SplitBuildInput = {
+  part: SplitPart;
+  abs: boolean;
+  calves: boolean;
+  /** Sets for the calf raise (about 12 a week across the calf days). */
+  calfSets: number;
+  equipment: MatchEquipment[];
+  level: MatchLevel;
+  goal: MatchGoal;
+  minutes: MatchMinutes;
+  library: readonly MatchExercise[];
+  /** yyyy-mm-dd, the member's local day. */
+  today: string;
+  /** Member + date seed, so the same member gets the same workout all day. */
+  seed: number;
+};
+export type SplitBuild = { focus: FocusKey[]; title: string; workout: MatchWorkout };
+
+const isCalfPart = (p: string) => p.startsWith("calves_");
+const isCorePart = (p: string) => p.startsWith("core_");
+/** A standing calf raise: never seated, bent-over or a balance hold. */
+export function isStandingCalfRaise(ex: Pick<MatchExercise, "name" | "logType" | "parts">): boolean {
+  return /calf raise/i.test(ex.name) && !/seated|donkey|hold|hack/i.test(ex.name) && ex.logType !== "timed" && ex.parts.some(isCalfPart);
+}
+/** A direct abs move: trains only the core and is never sorted with the compound lifts. */
+export function isAbsMove(ex: Pick<MatchExercise, "name" | "parts" | "category">): boolean {
+  return ex.parts.length > 0 && ex.parts.every(isCorePart) && !NOT_TRAINING.test(ex.category) && !isCompound(ex);
+}
+
+function bestOf(pool: readonly MatchExercise[], score: (e: MatchExercise) => number): MatchExercise | null {
+  let best = -Infinity;
+  let pick: MatchExercise | null = null;
+  for (const e of pool) {
+    const v = score(e);
+    if (v > best) { best = v; pick = e; }
+  }
+  return pick;
+}
+
+function pickCalfRaise(input: SplitBuildInput, taken: ReadonlySet<string>, rand: () => number): MatchExercise | null {
+  const eq = allowedEquipment(input.equipment);
+  const all = input.library.filter((e) => !e.custom && isStandingCalfRaise(e) && !taken.has(e.id));
+  const fits = all.filter((e) => eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
+  // The bodyweight or single-leg raise is always there, whatever the level says.
+  const pool = fits.length ? fits : all.filter((e) => e.equipment === "bodyweight");
+  return bestOf(pool, (e) => exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + (e.equipment === "bodyweight" ? 0 : 15) + rand() * 40);
+}
+
+function pickAbs(input: SplitBuildInput, taken: ReadonlySet<string>, rand: () => number): MatchExercise[] {
+  const eq = allowedEquipment(input.equipment);
+  const pool = input.library.filter((e) => !e.custom && isAbsMove(e) && !taken.has(e.id) && eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
+  const usual = pool.filter((e) => exercisePopularity(e.id) !== "niche");
+  const from = usual.some((e) => e.parts.includes("core_rectus")) && usual.some((e) => e.parts.some((p) => p !== "core_rectus")) ? usual : pool;
+  const score = (e: MatchExercise) => exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + rand() * 40;
+  const first = bestOf(from.filter((e) => e.parts.includes("core_rectus")), score);
+  const second = bestOf(
+    from.filter((e) => e !== first && e.parts.some((p) => p === "core_obliques" || p === "core_transverse") && !(e.variationGroup && e.variationGroup === first?.variationGroup)),
+    (e) => score(e) + e.parts.filter((p) => !first?.parts.includes(p)).length * 30,
+  );
+  return [first, second].filter((e): e is MatchExercise => !!e);
+}
+
+const MOBILITY_AREAS: RegExp[] = [
+  /hip|90\/90|pigeon|lizard|butterfly|frog|figure-4|low lunge|happy baby|garland|adductor|greatest stretch/i,
+  /\bcat\b|child|spinal|spine|thread the needle|cobra|sphinx|lat stretch|roll down|side bend|torso twist|knee-to-chest/i,
+  /hamstring|forward fold|half split|downward|pyramid|straddle/i,
+  /chest|shoulder|rear delt|triceps|cow face|puppy/i,
+];
+const MOBILITY_MOVING = /swing|flow|rock|pedal|cat-cow|twists|switch| to /i;
+const mobilityBase = (name: string) => name.toLowerCase().replace(/^banded /, "").replace(/ (flow|pose|stretch|hold|switch)$/, "");
+
+/** A gentle stretch round: hips, back, hamstrings and chest/shoulders, two each, bodyweight (bands only if they have them). */
+function buildMobility(input: SplitBuildInput): SplitBuild | null {
+  const eq = allowedEquipment(input.equipment);
+  const rand = rng(input.seed ^ 0x51ed270b);
+  const pool = input.library
+    .filter((e) => !e.custom && /stretch/i.test(e.category) && (e.equipment === "bodyweight" || (e.equipment === "band" && eq.has("band"))) && (e.difficulty ?? "beginner") === "beginner")
+    .map((e) => ({ e, area: MOBILITY_AREAS.findIndex((re) => re.test(e.name)), r: rand() }))
+    .filter((x) => x.area >= 0)
+    .sort((a, b) => a.r - b.r);
+  const chosen: MatchExercise[] = [];
+  const bases = new Set<string>();
+  const perArea = MOBILITY_AREAS.map(() => 0);
+  const take = (limit: number) => {
+    for (let round = 0; round < limit; round++) {
+      for (let area = 0; area < MOBILITY_AREAS.length; area++) {
+        if (chosen.length >= 8 || (perArea[area] ?? 0) > round) continue;
+        const next = pool.find((x) => x.area === area && !chosen.includes(x.e) && !bases.has(mobilityBase(x.e.name)));
+        if (!next) continue;
+        chosen.push(next.e);
+        bases.add(mobilityBase(next.e.name));
+        perArea[area] = (perArea[area] ?? 0) + 1;
+      }
+    }
+  };
+  take(2);
+  // An area short on stretches lets the others fill the round.
+  if (chosen.length < 8) take(8);
+  if (chosen.length < 3) return null;
+  const moves: MatchMove[] = chosen.map((e) => ({ exerciseId: e.id, name: e.name, parts: [], dose: { sets: 1, reps: "", restSeconds: 10, seconds: MOBILITY_MOVING.test(e.name) ? 30 : 40 } }));
+  const focus = SPLIT_PART_FOCUS.Mobility;
+  return {
+    focus,
+    title: "Mobility",
+    workout: { signature: signatureOf(chosen.map((e) => e.id)), name: "Mobility", focus: [...focus], minutes: 20, coverage: "every", warmup: [], moves, totalSets: moves.length, lastDone: null },
+  };
+}
+
+/**
+ * A split day's workout: the part built with the member's setup, with abs
+ * (two moves, last) and a standing calf raise (before the abs) taking the
+ * place of the last isolation moves, so the exercise count for their time
+ * stays the same. The same member and date always give the same workout.
+ */
+export function buildSplitWorkout(input: SplitBuildInput): SplitBuild | null {
+  if (input.part === "Mobility") return buildMobility(input);
+  const focus = SPLIT_PART_FOCUS[input.part];
+  const { workouts } = buildMatches({
+    focus, equipment: input.equipment, level: input.level, goal: input.goal, minutes: input.minutes, library: input.library, history: [], today: input.today, title: input.part,
+  });
+  const base = workouts.length ? workouts[input.seed % workouts.length] : undefined;
+  if (!base) return null;
+  if (!input.abs && !input.calves) return { focus, title: input.part, workout: base };
+
+  const byId = new Map(input.library.map((e) => [e.id, e]));
+  const rand = rng(input.seed ^ 0x2c1b3c6d);
+  const taken = new Set(base.moves.map((m) => m.exerciseId));
+  const calf = input.calves ? pickCalfRaise(input, taken, rand) : null;
+  const abs = input.abs ? pickAbs(input, taken, rand) : [];
+  const extras: MatchMove[] = [
+    ...(calf ? [{ exerciseId: calf.id, name: calf.name, parts: calf.parts.filter(isCalfPart), dose: { ...doseFor(input.goal, false, false), sets: Math.max(1, input.calfSets) } }] : []),
+    ...abs.map((e) => ({ exerciseId: e.id, name: e.name, parts: e.parts, dose: doseFor(input.goal, false, e.logType === "timed") })),
+  ];
+  if (!extras.length) return { focus, title: input.part, workout: base };
+
+  // Make room inside the same count: the last isolation moves go first, and at least one main move always stays.
+  const main = compoundFirst(base.moves);
+  let over = Math.max(0, main.length + extras.length - EXERCISE_COUNT[input.minutes]);
+  for (let i = main.length - 1; i >= 0 && over > 0; i--) {
+    if (!isCompound(main[i]!)) { main.splice(i, 1); over--; }
+  }
+  // Only when the workout has too few isolation moves to give up (short sessions).
+  while (over > 0 && main.length > 1) { main.pop(); over--; }
+
+  const moves = [...main, ...extras];
+  const target = partsForFocus(focus);
+  const covered = new Set(main.flatMap((m) => byId.get(m.exerciseId)?.parts ?? m.parts));
+  return {
+    focus,
+    title: input.part,
+    workout: {
+      ...base,
+      signature: signatureOf(moves.map((m) => m.exerciseId)),
+      coverage: target.every((p) => covered.has(p)) ? "every" : "main",
+      warmup: base.warmup.filter((w) => !moves.some((m) => m.exerciseId === w.exerciseId)),
+      moves,
+      totalSets: moves.reduce((n, m) => n + m.dose.sets, 0),
+    },
+  };
 }
