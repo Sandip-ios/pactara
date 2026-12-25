@@ -234,3 +234,15 @@ describe("change plan and stop", () => {
     expect(afterStop("meals", { workouts: false, meals: true })).toBe("home");
   });
 });
+
+describe("photos", () => {
+  it("the face lands clear of the text and the photo never leaves a gap at the top or the right", async () => {
+    const { placePhoto, PHOTO_FACE } = await import("@/lib/week-plan");
+    for (const name of Object.keys(PHOTO_FACE)) {
+      const p = placePhoto(name, { height: 300, atX: 0.6, atY: 44 });
+      expect(p.left).toMatch(/^max\(calc\(60% - \d+px\), calc\(100% - \d+px\)\)$/);
+      expect(Number.parseInt(p.top, 10)).toBeLessThanOrEqual(0);
+      expect(p.width).toBeGreaterThan(200);
+    }
+  });
+});

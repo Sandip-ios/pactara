@@ -280,4 +280,72 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect((await days(1)).error).toBeNull();
     expect((await days(7)).error).toBeNull();
   });
+  it("changing days or split keeps the place, today's finished workout and the history; meals are not touched", async () => {
+    const { advanceSplitFor } = await import("../split-progress.server");
+    const { loadMyWeek } = await import("../my-week.server");
+    const c = ctx(1); const db = c.supabase;
+    const both: PlanSetupInput = { ...work, want: "work", goal: "glutes", split: "gl", days: [1, 3, 5, 6], experience: "new", equipment: ["dumbbells", "band"] };
+    const meals = await one(db.from("member_meal_plans").select("*"));
+    const row = async () => (await one(db.from("training_splits").select("split, days, starts_on, position, last_done_on")))[0];
+    // Thursday: Glutes done, Upper is next.
+    expect(await advanceSplitFor(db, c.userId, "2026-12-24")).toBe(true);
+    await savePlanSetupFor(c, { ...both, days: [0, 2, 4, 6], today: "2026-12-24" });
+    expect(await row()).toEqual({ split: "gl", days: [4, 6, 0, 2], starts_on: "2026-12-24", position: 1, last_done_on: "2026-12-24" });
+    // Upper Lower has Upper first; Full Body has no Upper, so it starts from its first workout.
+    await savePlanSetupFor(c, { ...both, days: [0, 2, 4, 6], split: "ul", today: "2026-12-24" });
+    expect(await row()).toMatchObject({ split: "ul", position: 0, last_done_on: "2026-12-24" });
+    expect(await advanceSplitFor(db, c.userId, "2026-12-24", { part: "Upper" })).toBe(false);
+    expect(await one(db.from("split_workout_logs").select("local_date, split, part"))).toEqual([{ local_date: "2026-12-24", split: "gl", part: "Glutes" }]);
+    expect(await one(db.from("member_meal_plans").select("*"))).toEqual(meals);
+    const week = await loadMyWeek(c, "2026-12-24");
+    expect(week).toMatchObject({ workouts: "split", hasMeals: true, trainedToday: true, weekStart: "2026-12-21", next: { date: "2026-12-25", item: { kind: "split", part: "Upper" } } });
+    expect(week.days[3]!.slot).toMatchObject({ kind: "workout", status: "done", item: { part: "Glutes" } });
+    expect(week.days[3]!.meals.filter((m) => !m.snack).map((m) => m.label)).toEqual(["Breakfast", "Lunch", "Dinner"]);
+    expect(week.days[3]!.meals.every((m) => m.photo?.startsWith("/meal-photos/"))).toBe(true);
+    expect(week.answers).toMatchObject({ want: "both", split: "ul", days: [0, 2, 4, 6], diet: "classic" });
+  });
+
+  it("a ready-made plan shows the week they are really on, with done days from the plan's own records", async () => {
+    const { loadMyWeek } = await import("../my-week.server");
+    const c = ctx(5);
+    const run = (await one(c.supabase.from("user_plans").select("id")))[0]!.id as string;
+    expect((await admin().from("user_plans").update({ current_week: 3, next_day: 2 }).eq("id", run)).error).toBeNull();
+    expect((await admin().from("plan_workout_logs").insert({ user_plan_id: run, week: 3, day_number: 1, completed_at: "2027-01-05T12:00:00Z" })).error).toBeNull();
+    // Thursday Jan 7: Tuesday's run is done, today is week 3 day 2, Saturday day 3.
+    const week = await loadMyWeek(c, "2027-01-07");
+    const shown = week.days.map((d) => (d.slot.kind === "rest" ? "rest" : `${d.slot.status}:${d.slot.item?.kind === "plan" ? `${d.slot.item.week}.${d.slot.item.day}` : ""}`));
+    expect(shown).toEqual(["rest", "done:3.1", "rest", "today:3.2", "rest", "upcoming:3.3", "rest"]);
+    expect(week).toMatchObject({ workouts: "plan", planGoal: "run", trainedToday: false, next: { date: "2027-01-07", item: { title: "Day 2 run", week: 3, day: 2 } } });
+    // The last plan week is the last one that can be opened; back stops at the week they started.
+    expect(week.limits).toEqual({ first: "2026-12-21", last: "2027-01-11" });
+    const last = await loadMyWeek(c, "2027-01-07", "2027-01-11");
+    expect(last.days.filter((d) => d.slot.kind === "workout").map((d) => (d.slot.kind === "workout" && d.slot.item?.kind === "plan" ? `${d.slot.item.week}.${d.slot.item.day}` : ""))).toEqual(["4.1", "4.2", "4.3"]);
+    expect((await loadMyWeek(c, "2027-01-07", "2027-03-01")).weekStart).toBe("2027-01-11");
+    // A past week: what really happened.
+    const past = await loadMyWeek(c, "2027-01-07", "2026-12-28");
+    expect(past.days.filter((d) => d.slot.kind === "workout").every((d) => d.slot.kind === "workout" && d.slot.status === "missed" && d.slot.movedTo === null)).toBe(true);
+  });
+
+  it("stop meals and stop workouts each leave the other part and the history", async () => {
+    const { loadMyWeek, stopWorkoutsFor } = await import("../my-week.server");
+    const { endMealPlan } = await import("../meal-plans/meal-plan-page.server");
+    const c = ctx(1); const db = c.supabase;
+    await endMealPlan(c, "classic-build");
+    expect(await one(db.from("member_meal_plans").select("plan_slug"))).toEqual([]);
+    expect(await one(db.from("training_splits").select("split"))).toEqual([{ split: "ul" }]);
+    expect(await loadMyWeek(c, "2026-12-24")).toMatchObject({ workouts: "split", hasMeals: false });
+    await stopWorkoutsFor(c);
+    expect(await one(db.from("training_splits").select("split"))).toEqual([]);
+    expect(await one(db.from("split_workout_logs").select("part"))).toEqual([{ part: "Glutes" }]);
+    expect(await loadMyWeek(c, "2026-12-24")).toMatchObject({ workouts: null, hasMeals: false });
+    // Stopping workouts ends a ready-made plan the way End plan does (kept, not deleted) and never touches meals.
+    const p = ctx(5);
+    await stopWorkoutsFor(p);
+    expect(await one(p.supabase.from("user_plans").select("status"))).toEqual([{ status: "stopped" }]);
+    expect(await one(p.supabase.from("plan_workout_logs").select("week, day_number"))).toEqual([{ week: 3, day_number: 1 }]);
+    const m = ctx(2);
+    await stopWorkoutsFor(m);
+    expect(await one(m.supabase.from("member_meal_plans").select("plan_slug"))).toEqual([{ plan_slug: "veggie-protein" }]);
+    expect(await loadMyWeek(m, today)).toMatchObject({ workouts: null, hasMeals: true });
+  });
 });

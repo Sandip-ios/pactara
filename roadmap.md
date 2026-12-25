@@ -623,3 +623,11 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Stage B: 512 recipe photos, one per catalog recipe, every one checked against its name; shown on the recipe page and in the day view; a test that each recipe has its file.
 - [x] Stage C: workout and meal tiles and the slim crew line on Home; split progress (migration 0193, a missed workout carries over); a split rest day counts as a crew rest day in crews, nudges and reminders; /my-week; preview-only /today-demo.
 - [ ] Not checked on a real phone: status bar icons and safe areas on the tiles and My week.
+
+## Your week page (pass 4)
+- [x] Step 1: tile lines only wrap at the dot, full-width tile buttons span the tile, training weekdays shared only inside running crews (0193 edited in place, repeated in 0194 for this draft), split history table (0194), missed and moved rules, rest-day training, keeping your place.
+- [x] Step 2: /my-week is the light Your week page (one open day, real past weeks, projected future weeks, ready-made plan on its real week), "Today / See my week" on Home, rest-day tile shows the next workout.
+- [x] Step 3: Change plan sheet (each row opens only its own screens with Save), Stop workouts and Stop meals with their questions.
+- [x] Step 4: preview-only /week-demo with 16 states; checked at 320x640, 360x640, 393x852 and 430x932.
+- [ ] Not checked: exercise drawings on the week page (this draft's exercise library has no pictures), meals on the real page with a started meal plan, a real phone's status bar and safe areas.
+

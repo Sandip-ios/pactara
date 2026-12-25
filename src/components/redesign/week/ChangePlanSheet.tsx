@@ -62,7 +62,7 @@ export function ChangePlanSheet({ open, onOpenChange, answers, options, workouts
     <>
       <NewSheet open={open && !edit} onOpenChange={close} title={CHANGE_SHEET.title} hideTitle>
         <div className="wk-change-head">
-          <h2>{CHANGE_SHEET.title}</h2>
+          <p aria-hidden>{CHANGE_SHEET.title}</p>
           {stops.length ? (
             <div className="wk-dots">
               <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={22} aria-hidden /></button>

@@ -185,8 +185,25 @@ export function weekPartPhotos(parts: readonly (SplitPart | null)[]): (string | 
     return list[n % list.length] ?? PART_PHOTO[part];
   });
 }
-/** Where the person sits in a photo (object-position), so the face stays clear of the text on the left. */
-export const weekPhotoPosition = (name: string) => `${name === "upper" ? 16 : photoX(name)}% 0`;
+/** Where the face is in each photo (0 to 1 from the left and from the top), so it can be placed clear of the text. */
+export const PHOTO_FACE: Record<string, [number, number]> = {
+  upper: [0.18, 0.2], pull: [0.6, 0.33], legs: [0.4, 0.3], ham: [0.35, 0.27], full: [0.45, 0.17], push: [0.5, 0.35], chest: [0.2, 0.77],
+  strong: [0.65, 0.18], muscle: [0.63, 0.28], glutes: [0.72, 0.18], mob: [0.68, 0.45], run: [0.6, 0.18], fat: [0.72, 0.2], move: [0.67, 0.15],
+};
+/** Width over height of the photo files: the tall studio shots, and the wide ones. */
+const TALL_PHOTOS = new Set(["upper", "pull", "legs", "ham", "full", "push", "chest"]);
+export const photoRatio = (name: string) => (TALL_PHOTOS.has(name) ? 1000 / 1325 : 1300 / 867);
+export type PlacedPhoto = { width: number; height: number; left: string; top: string };
+/**
+ * Draws a photo `height` px tall inside a box so the face lands at `atX` of the
+ * box's width and `atY` px from its top, never leaving a gap at the top or the
+ * right edge (the left edge fades out and the bottom is covered).
+ */
+export function placePhoto(name: string, o: { height: number; atX: number; atY: number }): PlacedPhoto {
+  const [fx, fy] = PHOTO_FACE[name] ?? [photoX(name) / 100, 0.2];
+  const width = Math.round(o.height * photoRatio(name));
+  return { width, height: o.height, left: `max(calc(${Math.round(o.atX * 100)}% - ${Math.round(fx * width)}px), calc(100% - ${width}px))`, top: `${Math.min(0, Math.round(o.atY - fy * o.height))}px` };
+}
 
 /* ----------------------------------- text ----------------------------------- */
 

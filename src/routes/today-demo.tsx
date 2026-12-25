@@ -2,6 +2,7 @@ import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Bell, Search } from "lucide-react";
 import { EntryTileView, MealTileView, TilesRow, WorkoutTileView } from "@/components/redesign/home/TodayTileViews";
+import { TodayWeekLink } from "@/components/redesign/home/HomeTodayTiles";
 import { NewTodayCard } from "@/components/redesign/NewTodayCard";
 import { newToast } from "@/components/redesign/new-toast";
 import type { MealSlot } from "@/lib/meal-plans/types";
@@ -61,6 +62,7 @@ function TodayDemo() {
           <span className="h-9 w-9 rounded-full bg-[#EDE4FF]" />What's on your mind?
         </div>
 
+        {view.workout || view.meal ? <TodayWeekLink onOpen={() => note("See my week opens the Your week page. Its sample is at /week-demo.")} /> : null}
         <TilesRow layout={view.layout}>
           {view.layout.tiles.map((kind) => {
             if (kind === "entry") return <EntryTileView key="entry" onGo={() => note("this opens the plan setup. Its sample is at /plan-setup-demo.")} />;
@@ -73,9 +75,9 @@ function TodayDemo() {
               onAction={(a) => {
                 if (a === "start") return setLive("progress");
                 if (a === "resume") return setLive("done");
-                note(a === "week" ? "See my week opens the My week page." : "See workout opens the workout's moves.");
+                note(a === "week" ? "See my week opens the Your week page." : "See workout opens the workout's exercises.");
               }}
-              onTap={() => note(view.workout?.tap === "week" ? "a tap opens the My week page." : view.workout?.tap === "plan" ? "a tap opens the plan." : "a tap opens the workout's moves.")} /> : null;
+              onTap={() => note(view.workout?.tap === "week" ? "a tap opens the Your week page." : view.workout?.tap === "plan" ? "a tap opens the plan." : "a tap opens the workout's moves.")} /> : null;
           })}
         </TilesRow>
 

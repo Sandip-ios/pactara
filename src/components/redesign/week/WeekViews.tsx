@@ -44,7 +44,7 @@ function ClosedDay({ day, busy, onOpen, onStart }: { day: WeekDayView; busy: boo
   if (day.kind === "workout") {
     return (
       <div className="wk-band" data-status={day.status ?? undefined}>
-        {day.photo ? <div className="wk-band-photo" aria-hidden><img src={day.photo.src} alt="" loading="lazy" style={{ objectPosition: day.photo.position }} /></div> : null}
+        {day.photo ? <div className="wk-band-photo" aria-hidden><img src={day.photo.src} alt="" loading="lazy" style={day.photo.band} /></div> : null}
         <button type="button" className="wk-tap" aria-expanded={false} aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`} onClick={onOpen} />
         <DateBlock day={day} />
         <div className="wk-band-text">
@@ -82,7 +82,7 @@ function MealRow({ meal, onTap }: { meal: WeekMeal; onTap: () => void }) {
   return (
     <button type="button" className="wk-meal-row" onClick={onTap}>
       <MealArt meal={meal} />
-      <span><small>{meal.label}</small><b>{meal.name}</b></span>
+      <span className="wk-meal-text"><small>{meal.label}</small><b>{meal.name}</b></span>
       {meal.eaten ? <Eaten /> : <ChevronRight size={20} aria-hidden />}
     </button>
   );
@@ -135,7 +135,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
     return (
       <article className="wk-open" aria-label={`${day.dayLabel} ${day.dayNumber}: ${day.title}`}>
         <div className="wk-hero" data-status={day.status ?? undefined}>
-          {day.photo ? <div className="wk-hero-photo" aria-hidden><img src={day.photo.src} alt="" style={{ objectPosition: day.photo.position }} /></div> : null}
+          {day.photo ? <div className="wk-hero-photo" aria-hidden><img src={day.photo.src} alt="" style={day.photo.hero} /></div> : null}
           <button type="button" className="wk-tap" aria-label={`See ${day.title}`} onClick={() => h.onView(day)} />
           <div className="wk-hero-top">
             {isDone(day) ? <DonePill /> : day.status === "missed" ? <span className="wk-pill missed">Missed</span> : null}
@@ -162,7 +162,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
                   <span className={`wk-ex-art${e.image ? "" : " none"}`} style={e.image && e.bg ? { background: e.bg } : undefined}>
                     {e.image ? <img src={e.image} alt="" loading="lazy" /> : <Dumbbell size={30} aria-hidden />}
                   </span>
-                  <b>{e.name}</b><span>{e.dose}</span>
+                  <b>{e.name}</b><small>{e.dose}</small>
                 </>;
                 return e.id ? <button key={`${e.id}-${i}`} type="button" className="wk-ex" onClick={() => h.onExercise(day, e)}>{body}</button> : <div key={`${e.name}-${i}`} className="wk-ex">{body}</div>;
               })}
@@ -189,7 +189,7 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
       {day.isToday ? <div className="wk-rest-head">{head}</div> : <button type="button" className="wk-rest-head" aria-expanded onClick={onClose}>{head}</button>}
       {train ? (
         <div className="wk-train">
-          {train.photo ? <img src={train.photo.src} alt="" style={{ objectPosition: train.photo.position }} /> : <span className="wk-train-none" aria-hidden />}
+          <span className="wk-train-art" aria-hidden style={train.photo ? { backgroundImage: `url(${train.photo.src})`, backgroundSize: train.photo.thumb.size, backgroundPosition: train.photo.thumb.position } : undefined} />
           <div><b>{train.title}</b><span>{train.line}</span></div>
           <button type="button" disabled={busy} onClick={() => h.onTrain(day)}><Play size={14} fill="currentColor" aria-hidden />{train.button}</button>
         </div>

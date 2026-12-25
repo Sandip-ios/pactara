@@ -5,7 +5,8 @@
 import { DAY_NAMES, GOAL_PHOTO, PART_PHOTO, photoUrl } from "@/lib/plan-setup-flow";
 import type { SplitPart } from "@/lib/training-split";
 import {
-  closedLine, dayOfMonth, heroButton, heroEyebrow, heroLine, nextLine, restPlates, weekPartPhotos, weekPhotoPosition, weekProgress, weekRangeLabel, TRAIN_TODAY,
+  closedLine, dayOfMonth, heroButton, heroEyebrow, heroLine, nextLine, PHOTO_FACE, photoRatio, placePhoto, restPlates, weekPartPhotos, weekProgress, weekRangeLabel, TRAIN_TODAY,
+  type PlacedPhoto,
   type HeroButton, type WeekDay, type WeekMeal,
 } from "@/lib/week-plan";
 import type { PlanGoal } from "@/lib/workout-plans";
@@ -39,7 +40,8 @@ export type WeekData = {
 };
 
 export type WeekExercise = { id: string | null; name: string; dose: string; image: string | null; bg: string | null };
-export type WeekPhoto = { src: string; position: string };
+/** One photo with where to draw it on the closed band, in the open hero and in the small square of the rest-day box. */
+export type WeekPhoto = { src: string; band: PlacedPhoto; hero: PlacedPhoto; thumb: { size: string; position: string } };
 /** What the screen knows about one workout beyond the server's week: its exercises and real length. */
 export type BuiltWorkout = { exercises: WeekExercise[]; minutes: number | string | null };
 
@@ -74,7 +76,18 @@ export type WeekDayView = {
 export type WeekHeader = { range: string; count: string | null; segments: boolean[] };
 
 export const itemTitle = (item: WeekItem) => (item.kind === "split" ? item.part : item.title);
-const photoOf = (name: string | null): WeekPhoto | null => (name ? { src: photoUrl(name), position: weekPhotoPosition(name) } : null);
+export function photoOf(name: string | null): WeekPhoto | null {
+  if (!name) return null;
+  const tall = photoRatio(name) < 1;
+  const [fx, fy] = PHOTO_FACE[name] ?? [0.5, 0.2];
+  return {
+    src: photoUrl(name),
+    // The face sits right of the text on the band and above it in the hero.
+    band: placePhoto(name, { height: tall ? 300 : 230, atX: 0.6, atY: 44 }),
+    hero: placePhoto(name, { height: tall ? 440 : 360, atX: 0.68, atY: 72 }),
+    thumb: { size: tall ? "260%" : "380%", position: `${Math.round(fx * 100)}% ${Math.round(Math.max(0, fy - 0.06) * 100)}%` },
+  };
+}
 const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function weekHeader(data: Pick<WeekData, "weekStart" | "days" | "workouts">): WeekHeader {
