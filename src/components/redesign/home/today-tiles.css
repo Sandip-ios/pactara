@@ -35,7 +35,7 @@
 .tt-btn.purple { background: #7C3AED; color: #FFFFFF; }
 .tt-btn.white { background: #FFFFFF; color: #130C22; }
 .tt-btn.glass { background: rgba(255,255,255,.14); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-.tt-row.full .tt-btns { max-width: 60%; }
+/* One tile alone: the buttons span the whole tile (Start full width; Recipe and Ate it share it equally). */
 .tt-row.full .tt.entry .tt-btns { max-width: 340px; }
 .tt.skeleton { background: #E9E4DD; animation: tt-pulse 1.4s ease-in-out infinite; }
 .tt.skeleton::after { display: none; }

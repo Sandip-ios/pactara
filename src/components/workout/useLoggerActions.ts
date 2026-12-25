@@ -97,6 +97,7 @@ export function useLoggerActions(w: ActiveWorkout) {
           title: w.title,
           workoutId: w.workoutId,
           plan: w.plan ? { name: w.plan.planName, week: w.plan.week, day: w.plan.day } : null,
+          splitPart: w.splitPart ?? null,
           startedAt: new Date(w.startedAt).toISOString(),
           exercises: payload,
         },

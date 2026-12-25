@@ -310,6 +310,8 @@ export type FinishInput = {
   workoutId?: string | null;
   /** The plan day this workout was started from (only the plan's next day). */
   plan?: { name: string; week: number; day: number } | null;
+  /** Started from the app as that day's split workout (counts on a split rest day too). */
+  splitPart?: string | null;
   startedAt: string;
   exercises: {
     exerciseId: string;
@@ -356,6 +358,7 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
       input?.plan && Number.isFinite(input.plan.week) && Number.isFinite(input.plan.day)
         ? { name: String(input.plan.name).slice(0, 80), week: Math.max(1, Math.round(input.plan.week)), day: Math.max(1, Math.round(input.plan.day)) }
         : null,
+    splitPart: typeof input?.splitPart === "string" ? input.splitPart.slice(0, 40) : null,
     startedAt: String(input?.startedAt ?? new Date().toISOString()),
     exercises: (Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => ({
       exerciseId: String(e.exerciseId).slice(0, 120),
@@ -482,7 +485,7 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
       await supabase.from("workouts").update({ last_done_at: now.toISOString() }).eq("id", data.workoutId).eq("user_id", userId);
     }
     // Finishing a workout on a training day moves the member's split on.
-    await (await import("./split-progress.server")).advanceSplitFor(supabase as never, userId, today);
+    await (await import("./split-progress.server")).advanceSplitFor(supabase as never, userId, today, { part: data.splitPart ?? null, minutes: Number.isFinite(durationSeconds) && durationSeconds >= 60 ? durationSeconds / 60 : null });
     // The member's own calendar day (saved timezone), not the phone clock.
     return { sessionId, summary, prSets, localDate: today };
   });

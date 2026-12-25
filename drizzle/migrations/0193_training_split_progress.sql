@@ -17,9 +17,14 @@ AS $$
   FROM training_splits s
   WHERE s.user_id = auth.uid()
      OR EXISTS (
+       -- Only people in a crew with you now: crews that ended don't count, nor does a public crew's owner.
        SELECT 1 FROM group_members mine
        JOIN group_members theirs ON theirs.group_id = mine.group_id
+       JOIN groups g ON g.id = mine.group_id
        WHERE mine.user_id = auth.uid() AND theirs.user_id = s.user_id
+         AND g.ended_at IS NULL
+         AND crew_participant(g.is_public, g.owner_id, mine.user_id)
+         AND crew_participant(g.is_public, g.owner_id, theirs.user_id)
      )
 $$;
 REVOKE ALL ON FUNCTION public.crew_split_days() FROM PUBLIC, anon;

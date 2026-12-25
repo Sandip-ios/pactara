@@ -1359,6 +1359,13 @@
       "when": 1798197087555,
       "tag": "0193_training_split_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798200922694,
+      "tag": "0194_split_workout_logs",
+      "breakpoints": true
     }
   ]
 }

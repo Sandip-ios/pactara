@@ -67,6 +67,8 @@ export type ActiveWorkout = {
   startedAt: number;
   unit: WeightUnit;
   plan: PlanCheckIn | null;
+  /** Started from the app as that day's split workout: finishing it moves the split on, on a rest day too. */
+  splitPart?: string | null;
   /** Where it came from, for the new logger header ("Maya", "your plan"); null for your own. */
   from?: string | null;
   /** Plan moves with no library match: shown, not logged. */

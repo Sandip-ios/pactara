@@ -236,10 +236,11 @@ export function partForDate(saved: SavedSplit | null | undefined, localDate: str
   if (saved.position === undefined) return splitWeekView(saved)?.[splitWeekday(localDate)] ?? null;
   const slots = splitWeek(saved.split, saved.days);
   if (!slots?.length) return null;
-  if (!saved.days.includes(splitWeekday(localDate))) return REST;
   const n = slots.length;
-  const at = saved.lastDoneOn === localDate ? saved.position - 1 : saved.position;
-  return asToday(slots[((at % n) + n) % n]!);
+  // Done today (on a rest day too, when they chose to train): that workout stays today's.
+  if (saved.lastDoneOn === localDate) return asToday(slots[(((saved.position - 1) % n) + n) % n]!);
+  if (!saved.days.includes(splitWeekday(localDate))) return REST;
+  return asToday(slots[((saved.position % n) + n) % n]!);
 }
 
 export type SplitAheadDay = { date: string; offset: number; weekday: number; day: SplitToday };
@@ -260,8 +261,8 @@ export function splitAhead(saved: SavedSplit, today: string, count = 7): SplitAh
   return Array.from({ length: count }, (_, offset): SplitAheadDay => {
     const date = addDay(today, offset);
     const weekday = splitWeekday(date);
-    if (date < saved.startsOn || !saved.days.includes(weekday)) return { date, offset, weekday, day: REST };
     if (offset === 0 && saved.lastDoneOn === date) return { date, offset, weekday, day: asToday(slots[(((p - 1) % n) + n) % n]!) };
+    if (date < saved.startsOn || !saved.days.includes(weekday)) return { date, offset, weekday, day: REST };
     const day = asToday(slots[((p % n) + n) % n]!);
     p += 1;
     return { date, offset, weekday, day };
@@ -283,20 +284,43 @@ export function nextSplitWorkout(saved: SavedSplit, today: string): (SplitAheadD
   return hit && !hit.day.rest ? { ...hit, day: hit.day } : null;
 }
 
+/** The workout the member does next (the pattern at their position) with its extras; null for a split that doesn't fit its days. */
+export function dueSplitDay(saved: SavedSplit): Extract<SplitToday, { rest: false }> | null {
+  const slots = splitWeek(saved.split, saved.days);
+  if (!slots?.length) return null;
+  const n = slots.length;
+  const d = slots[((((saved.position ?? 0) % n) + n) % n)]!;
+  return { rest: false, part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets };
+}
+
 /**
  * Finishing today's workout (in the logger, or a check-in on a training day)
- * moves the split on by one, once per local day. A day they swapped to a
- * different part (`trained` given and not today's part) does not move it.
- * Null = nothing to save.
+ * moves the split on by one, once per local day. `trained` is the part they
+ * started from the app as that day's split workout: when given it must be the
+ * part that is due, and only then does a rest day count too. A plain check-in
+ * on a rest day (no `trained`) never moves it. Null = nothing to save.
  */
 export function advanceSplit(saved: SavedSplit, localDate: string, trained?: SplitPart | null): { position: number; lastDoneOn: string } | null {
   if (localDate < saved.startsOn || saved.lastDoneOn === localDate) return null;
   const slots = splitWeek(saved.split, saved.days);
-  if (!slots?.length || !saved.days.includes(splitWeekday(localDate))) return null;
+  if (!slots?.length) return null;
   const n = slots.length;
   const at = (((saved.position ?? 0) % n) + n) % n;
   if (trained && trained !== slots[at]!.part) return null;
+  if (!trained && !saved.days.includes(splitWeekday(localDate))) return null;
   return { position: (at + 1) % n, lastDoneOn: localDate };
+}
+
+/**
+ * Changing the days or the split keeps the member's place: the next workout
+ * stays the same part when the new week has it (its first spot there),
+ * otherwise the new week starts from its first workout. `days` in training order.
+ */
+export function keepSplitPlace(old: SavedSplit | null | undefined, next: { split: SplitKey; days: readonly number[] }): number {
+  const due = old ? dueSplitDay(old) : null;
+  if (!due) return 0;
+  const at = splitWeek(next.split, next.days)?.findIndex((d) => d.part === due.part) ?? -1;
+  return at < 0 ? 0 : at;
 }
 
 /** A rest day in the member's split: today is on or after the start and not one of their training weekdays. */

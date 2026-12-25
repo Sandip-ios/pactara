@@ -54,8 +54,11 @@ export function partPhoto(part: SplitPart): { name: string; position: string } {
 /** "tomorrow", then the weekday. */
 export const nextDayWord = (offset: number, weekday: number) => (offset === 1 ? "tomorrow" : DAY_NAMES[weekday] ?? "");
 export const nextLine = (part: string, offset: number, weekday: number) => `Next: ${part}, ${nextDayWord(offset, weekday)}`;
+/** Parts joined with a dot: each part holds together (non-breaking spaces inside), so a line only wraps at a dot. */
+export const dotLine = (parts: readonly (string | null | undefined | false)[]) =>
+  parts.filter((p): p is string => !!p).map((p) => p.replace(/ /g, "\u00A0")).join(" · ");
 const movesMinutes = (moves: number | null | undefined, minutes: number | null | undefined) =>
-  [moves ? `${moves} ${moves === 1 ? "move" : "moves"}` : null, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ");
+  dotLine([moves ? `${moves} ${moves === 1 ? "move" : "moves"}` : null, minutes ? `${minutes} min` : null]);
 
 export type SplitTileInput = {
   split: SavedSplit;
@@ -80,16 +83,17 @@ export function splitWorkoutTile(i: SplitTileInput): WorkoutTile | null {
   const nextText = next ? nextLine(next.day.part, next.offset, next.weekday) : null;
   if (day.rest) {
     const extras = next && next.day.part !== "Mobility" ? extrasLine(next.day.abs, next.day.calves, "With") : null;
-    const meta = [extras, i.minutes ? `${i.minutes} min` : null].filter(Boolean).join(" · ");
+    const meta = dotLine([extras, i.minutes ? `${i.minutes} min` : null]);
     return {
       state: "rest", eyebrow: "Today", title: "Rest day", lines: [nextText, meta || null].filter((l): l is string => !!l),
-      photo: next ? partPhoto(next.day.part) : null, button: { label: "See my week", tone: "glass", action: "week" }, tap: "week", done: false,
+      photo: next ? partPhoto(next.day.part) : null, // The week has its own link above the tiles, so the button shows the workout that comes next.
+      button: next ? { label: "See workout", tone: "glass", action: "view" } : { label: "See my week", tone: "glass", action: "week" }, tap: next ? "viewer" : "week", done: false,
     };
   }
   const photo = partPhoto(day.part);
   const done = i.split.lastDoneOn === i.today || !!i.checkedIn;
   if (i.live && !done) {
-    return { state: "in-progress", eyebrow: "Today's workout", title: day.part, lines: [`In progress · ${i.live.elapsedMinutes} min`], photo, button: { label: "Resume", tone: "purple", action: "resume" }, tap: "viewer", done: false };
+    return { state: "in-progress", eyebrow: "Today's workout", title: day.part, lines: [dotLine(["In progress", `${i.live.elapsedMinutes} min`])], photo, button: { label: "Resume", tone: "purple", action: "resume" }, tap: "viewer", done: false };
   }
   if (done) {
     return {
@@ -116,7 +120,7 @@ export type PlanTileInput = {
 export function planWorkoutTile(p: PlanTileInput): WorkoutTile {
   const photo = p.coverUrl ? { url: p.coverUrl } : null;
   const base = { eyebrow: "Today's workout", title: p.title || p.name, photo, tap: "plan" as const };
-  if (p.status === "in_progress") return { ...base, state: "in-progress", lines: [`In progress · ${p.elapsedMinutes} min`], button: { label: "Resume", tone: "purple", action: "resume" }, done: false };
+  if (p.status === "in_progress") return { ...base, state: "in-progress", lines: [dotLine(["In progress", `${p.elapsedMinutes} min`])], button: { label: "Resume", tone: "purple", action: "resume" }, done: false };
   if (p.status === "done" || p.status === "checked_in") return { ...base, state: "done", lines: [p.name], button: { label: "See workout", tone: "glass", action: "view" }, done: true };
   return { ...base, state: "start", lines: [p.name, p.minutes ? (/^\d+$/.test(p.minutes) ? `${p.minutes} min` : p.minutes) : null].filter((l): l is string => !!l), button: { label: "Start", tone: "purple", action: "start" }, done: false };
 }

@@ -10,7 +10,7 @@ import { MatchGrid } from "./MatchGrid";
 import { RoundButton, useRecordMatch } from "./MatchBits";
 import { MATCH_SETUP_KEY, localDay, useMatchHistory } from "./useMatchData";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
-import { getActiveWorkout } from "@/lib/active-workout";
+import { getActiveWorkout, updateActiveWorkout } from "@/lib/active-workout";
 import { MY_WORKOUTS_KEY, useExerciseMap, type LibraryExercise } from "@/lib/exercise-library";
 import { saveBuiltWorkout } from "@/lib/lifts.functions";
 import { saveMatchSetup } from "@/lib/match.functions";
@@ -83,7 +83,7 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
     void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
     return res.workout.id;
   };
-  const run = async (w: MatchWorkout, kind: "start" | "save") => {
+  const run = async (w: MatchWorkout, kind: "start" | "save", splitPart: string | null = null) => {
     if (busy) return;
     if (kind === "start" && getActiveWorkout()) {
       void navigate({ to: "/workout/log" });
@@ -96,6 +96,8 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
       if (kind === "start") {
         trackMatch("match_start_now", { signature: w.signature });
         await start.startSaved({ id, name: w.name, exercises: exercisesOf(w) });
+        // The split's own workout for the day: finishing it moves the split on, on a rest day too.
+        if (splitPart) updateActiveWorkout((x) => ({ ...x, splitPart }));
       } else {
         trackMatch("match_saved", { signature: w.signature });
         toast("Saved to your workouts", { success: true, action: { label: "View", onClick: () => void navigate({ to: "/workouts/$workoutId", params: { workoutId: id } }) } });
@@ -107,7 +109,7 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
       setBusy(false);
     }
   };
-  return { busy, start: (w: MatchWorkout) => void run(w, "start"), save: (w: MatchWorkout) => void run(w, "save") };
+  return { busy, start: (w: MatchWorkout, opts?: { splitPart?: string | null }) => void run(w, "start", opts?.splitPart ?? null), save: (w: MatchWorkout) => void run(w, "save") };
 }
 
 export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, onAnotherFocus }: {

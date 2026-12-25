@@ -233,6 +233,29 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(await row()).toEqual({ position: 2, last_done_on: "2026-12-28" });
   });
 
+  it("training on a rest day counts once when started as the next workout, and every move leaves one history row", async () => {
+    const { advanceSplitFor } = await import("../split-progress.server");
+    const c = ctx(0); const other = ctx(1).supabase;
+    const logs = () => one(c.supabase.from("split_workout_logs").select("local_date, split, part, minutes").order("local_date"));
+    expect(await logs()).toEqual([{ local_date: today, split: "full", part: "Full Body", minutes: null }, { local_date: "2026-12-28", split: "full", part: "Full Body", minutes: null }]);
+    // Tuesday is a rest day: a plain check-in doesn't count, the wrong part doesn't, the next workout started from the app does.
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-29")).toBe(false);
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-29", { part: "Upper" })).toBe(false);
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-29", { part: "Full Body", minutes: 41.4 })).toBe(true);
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-29", { part: "Full Body" })).toBe(false);
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-29")).toBe(false);
+    expect((await one(c.supabase.from("training_splits").select("position, last_done_on")))[0]).toEqual({ position: 0, last_done_on: "2026-12-29" });
+    expect((await logs()).at(-1)).toEqual({ local_date: "2026-12-29", split: "full", part: "Full Body", minutes: 41 });
+    // Only the owner reads, adds or removes their history.
+    expect(await one(other.from("split_workout_logs").select("*").eq("user_id", c.userId))).toEqual([]);
+    expect((await other.from("split_workout_logs").insert({ user_id: c.userId, local_date: "2026-12-31", split: "full", part: "Full Body" })).error).not.toBeNull();
+    await other.from("split_workout_logs").delete().eq("user_id", c.userId);
+    expect((await c.supabase.from("split_workout_logs").update({ part: "Upper" }).eq("user_id", c.userId).select("part")).data ?? []).toEqual([]);
+    expect((await logs()).length).toBe(3);
+    const anon = createClient(base, process.env["SUPABASE_ANON_KEY"] ?? process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "", { auth: { persistSession: false } });
+    expect((await anon.from("split_workout_logs").select("*")).data ?? []).toEqual([]);
+  });
+
   it("crewmates can read only the training weekdays, and strangers nothing", async () => {
     const owner = ctx(0);
     const mine = await one(owner.supabase.rpc("crew_split_days") as never);

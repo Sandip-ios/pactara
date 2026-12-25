@@ -17,9 +17,9 @@ describe("the preview-only Today sample", () => {
     for (const today of days) {
       const v = (s: Parameters<typeof todayDemoView>[0]) => todayDemoView(s, today);
       expect(v("morning")).toMatchObject({ layout: { tiles: ["workout", "meal"], full: false }, workout: { state: "start", title: "Upper" }, meal: { eyebrow: "Breakfast" }, selection: { crew: "single-not-checked" } });
-      expect(v("progress")).toMatchObject({ workout: { state: "in-progress", lines: ["In progress · 12 min"] }, meal: { eyebrow: "Next: Lunch" } });
+      expect(v("progress")).toMatchObject({ workout: { state: "in-progress", lines: ["In\u00A0progress · 12\u00A0min"] }, meal: { eyebrow: "Next: Lunch" } });
       expect(v("done")).toMatchObject({ workout: { state: "done", lines: ["58 min", "Next: Lower, tomorrow"] }, selection: { crew: "single-checked" } });
-      expect(v("rest")).toMatchObject({ workout: { state: "rest", title: "Rest day", lines: ["Next: Upper, tomorrow", expect.stringMatching(/60 min$/)] }, selection: { crew: "single-covered", cover: "rest" } });
+      expect(v("rest")).toMatchObject({ workout: { state: "rest", title: "Rest day", lines: ["Next: Upper, tomorrow", expect.stringMatching(/60\u00A0min$/)] }, selection: { crew: "single-covered", cover: "rest" } });
       expect(v("workouts")).toMatchObject({ layout: { tiles: ["workout"], full: true }, meal: null });
       expect(v("meals")).toMatchObject({ layout: { tiles: ["meal"], full: true }, workout: null });
       expect(v("none")).toMatchObject({ layout: { tiles: ["entry"], full: true }, workout: null, meal: null, selection: { crew: "empty" } });

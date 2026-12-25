@@ -11,7 +11,7 @@ import type { Experience, QuizPlan } from "./plan-quiz";
 import { dislikeHits } from "./meal-quiz";
 import { isSplitGoal, setupEquipmentText, setupMatchSetup, setupMealAnswers, setupMealMatch, setupReadyPlan, setupTeenViolation, wantsMeals, wantsWorkouts, type SetupWant } from "./plan-setup";
 import { leavePlanFor, setPlanScheduleFor, startPlanFor } from "./plan-start.server";
-import { isSplitOffered, splitLabel, splitWeekFrom, splitWeekday, trainingOrder, type SavedSplit, type SplitKey, type SplitToday } from "./training-split";
+import { isSplitOffered, keepSplitPlace, splitLabel, splitWeekFrom, splitWeekday, trainingOrder, type SavedSplit, type SplitKey, type SplitToday } from "./training-split";
 import type { MatchMinutes } from "./workout-match";
 import type { EquipmentKey, PlanGoal } from "./workout-plans";
 
@@ -81,9 +81,12 @@ async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experie
   let saved: SavedSplit;
   if (existing && existing.split === input.split && sameSet(existing.days, input.days)) saved = existing;
   else {
-    saved = { split: input.split, days: trainingOrder(input.days, splitWeekday(input.today)), startsOn: input.today, position: 0, lastDoneOn: null };
+    // New days or a new split keep their place: the next workout stays the same part when the new week has it,
+    // and a workout done today still counts for today. Finished workouts in the history are never touched.
+    const days = trainingOrder(input.days, splitWeekday(input.today));
+    saved = { split: input.split, days, startsOn: input.today, position: keepSplitPlace(existing, { split: input.split, days }), lastDoneOn: existing?.lastDoneOn ?? null };
     const { error } = await ctx.supabase.from("training_splits")
-      .upsert({ user_id: ctx.userId, split: saved.split, days: saved.days, starts_on: saved.startsOn, position: 0, last_done_on: null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      .upsert({ user_id: ctx.userId, split: saved.split, days: saved.days, starts_on: saved.startsOn, position: saved.position ?? 0, last_done_on: saved.lastDoneOn ?? null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) throw new Error("Could not save your training split");
   }
   const view = splitView(saved, input.today);

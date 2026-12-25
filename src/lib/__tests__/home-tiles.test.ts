@@ -20,12 +20,12 @@ describe("workout tile", () => {
   it("training day", () => {
     const t = splitWorkoutTile({ split, today: MON, moves: 9, minutes: 60 })!;
     expect(t).toMatchObject({ state: "start", eyebrow: "Today's workout", title: "Upper", button: { label: "Start", tone: "purple", action: "start" }, tap: "viewer", done: false });
-    expect(t.lines.at(-1)).toBe("9 moves · 60 min");
+    expect(t.lines.at(-1)).toBe("9\u00A0moves · 60\u00A0min");
     expect(t.lines[0]).toMatch(/^With (abs and calves|abs|calves)$/);
     expect(t.photo).toEqual({ name: "upper", position: "16% 0" });
   });
   it("in progress", () => {
-    expect(splitWorkoutTile({ split, today: MON, live: { elapsedMinutes: 12 } })).toMatchObject({ state: "in-progress", lines: ["In progress · 12 min"], button: { label: "Resume", action: "resume" } });
+    expect(splitWorkoutTile({ split, today: MON, live: { elapsedMinutes: 12 } })).toMatchObject({ state: "in-progress", lines: ["In\u00A0progress · 12\u00A0min"], button: { label: "Resume", action: "resume" } });
   });
   it("done after finishing in the logger or checking in", () => {
     const finished = splitWorkoutTile({ split: { ...split, position: 1, lastDoneOn: MON }, today: MON, doneMinutes: 58, live: { elapsedMinutes: 3 } })!;
@@ -34,9 +34,9 @@ describe("workout tile", () => {
   });
   it("rest day shows the next workout", () => {
     const t = splitWorkoutTile({ split: { ...split, position: 2 }, today: "2026-12-30", minutes: 60 })!;
-    expect(t).toMatchObject({ state: "rest", eyebrow: "Today", title: "Rest day", button: { label: "See my week", tone: "glass", action: "week" }, tap: "week" });
+    expect(t).toMatchObject({ state: "rest", eyebrow: "Today", title: "Rest day", button: { label: "See workout", tone: "glass", action: "view" }, tap: "viewer" });
     expect(t.lines[0]).toBe("Next: Upper, tomorrow");
-    expect(t.lines[1]).toMatch(/60 min$/);
+    expect(t.lines[1]).toMatch(/60\u00A0min$/);
     expect(t.photo).toEqual({ name: "upper", position: "16% 0" });
     expect(splitWorkoutTile({ split, today: "2027-01-02" })!.lines[0]).toBe("Next: Upper, Monday");
   });
@@ -46,7 +46,7 @@ describe("workout tile", () => {
   it("a ready-made plan uses its cover and day title", () => {
     const p = { name: "Strong Start", title: "Full body A", minutes: "45", coverUrl: "https://x/c.jpg", elapsedMinutes: 0 };
     expect(planWorkoutTile({ ...p, status: "not_started" })).toMatchObject({ state: "start", title: "Full body A", lines: ["Strong Start", "45 min"], photo: { url: "https://x/c.jpg" }, tap: "plan" });
-    expect(planWorkoutTile({ ...p, status: "in_progress", elapsedMinutes: 7 })).toMatchObject({ state: "in-progress", lines: ["In progress · 7 min"] });
+    expect(planWorkoutTile({ ...p, status: "in_progress", elapsedMinutes: 7 })).toMatchObject({ state: "in-progress", lines: ["In\u00A0progress · 7\u00A0min"] });
     expect(planWorkoutTile({ ...p, status: "done" })).toMatchObject({ state: "done", done: true });
     expect(planWorkoutTile({ ...p, status: "checked_in" })).toMatchObject({ state: "done", button: { label: "See workout" } });
   });
