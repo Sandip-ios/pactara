@@ -8,6 +8,7 @@ import { NewSheetButton, NewSheetChip } from "../NewSheet";
 import { newToast as toast } from "../new-toast";
 import { MatchGrid } from "./MatchGrid";
 import { RoundButton, useRecordMatch } from "./MatchBits";
+import { MoveList, SectionLabel } from "./MatchSections";
 import { MATCH_SETUP_KEY, localDay, useMatchHistory } from "./useMatchData";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { getActiveWorkout, updateActiveWorkout } from "@/lib/active-workout";
@@ -19,16 +20,17 @@ import { equipmentFromExercises } from "@/lib/new-workout-builder";
 import { trackMatch } from "@/lib/workout-analytics";
 import {
   EQUIPMENT_CHOICES,
+  MAIN_LABEL,
+  WARMUP_LABEL,
   buildMatches,
-  compoundFirst,
   coverageLine,
-  doseLabel,
   equipmentLabel,
   focusTitle,
   levelLabel,
-  partsText,
+  orderMoves,
   repeatPill,
   type MatchEquipment,
+  type MatchMove,
   type MatchSetup,
   type MatchWorkout,
 } from "@/lib/workout-match";
@@ -68,10 +70,9 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
   const record = useRecordMatch();
   const { map } = useExerciseMap();
   const [busy, setBusy] = useState(false);
-  const exercisesOf = (w: MatchWorkout) => [
-    ...w.warmup.map((m) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, tip: "Warm-up", ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) })),
-    ...compoundFirst(w.moves).map((m) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) })),
-  ];
+  const itemOf = (m: MatchMove) => ({ exerciseId: m.exerciseId, sets: m.dose.sets, restSeconds: m.dose.restSeconds, ...(m.dose.seconds ? { seconds: m.dose.seconds } : { reps: m.dose.reps }) });
+  // Warm-up first, then the exercises in the one shared order; saved to My workouts in the same shape as before.
+  const exercisesOf = (w: MatchWorkout) => [...w.warmup.map((m) => ({ ...itemOf(m), tip: "Warm-up" })), ...orderMoves(w.moves, w.focus).map(itemOf)];
   const ensureSaved = async (w: MatchWorkout): Promise<string> => {
     const saved = readSaved(userId);
     const existing = saved[w.signature];
@@ -95,7 +96,8 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
       record({ day: deck.day, focus: deck.focus, signatures: [w.signature], action: kind, workoutId: id });
       if (kind === "start") {
         trackMatch("match_start_now", { signature: w.signature });
-        await start.startSaved({ id, name: w.name, exercises: exercisesOf(w) });
+        // The logger keeps the warm-up apart: ticked, never logged as sets.
+        await start.startSaved({ id, name: w.name, exercises: exercisesOf(w) }, null, { warmupCount: w.warmup.length });
         // The split's own workout for the day: finishing it moves the split on, on a rest day too.
         if (splitPart) updateActiveWorkout((x) => ({ ...x, splitPart }));
       } else {
@@ -132,7 +134,7 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
   const nextCard = useRef<HTMLDivElement>(null);
   const today = deck.day;
   const topWorkout = deck.workouts[deck.pos];
-  const top = topWorkout ? { ...topWorkout, moves: compoundFirst(topWorkout.moves) } : null;
+  const top = topWorkout ? { ...topWorkout, moves: orderMoves(topWorkout.moves, topWorkout.focus) } : null;
   const nextWorkout = deck.workouts[deck.pos + 1];
   const ended = atEnd(deck);
   const title = focusTitle(deck.focus);
@@ -207,7 +209,7 @@ export function MatchDeck({ deck, setup, userId, onChange, onClose, onSettings, 
         {!ended && top ? (
           <>
             {nextWorkout && <div key={nextWorkout.signature} ref={nextCard} className="pointer-events-none absolute inset-0" style={{ transform: "translateY(8px) scale(.96)" }} aria-hidden inert>
-              <SwipeCard w={{ ...nextWorkout, moves: compoundFirst(nextWorkout.moves) }} map={map} setup={setup} today={today} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
+              <SwipeCard w={{ ...nextWorkout, moves: orderMoves(nextWorkout.moves, nextWorkout.focus) }} map={map} setup={setup} today={today} onDecide={() => {}} onUndo={() => {}} canUndo={false} preview />
             </div>}
             <SwipeCard key={top.signature} w={top} map={map} setup={setup} today={today} onDecide={decide} onUndo={doUndo} canUndo={deck.decisions.length > 0} underCard={nextCard} />
           </>
@@ -474,11 +476,11 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
           </div>
           {w.warmup.length > 0 && (
             <>
-              <SectionLabel left="Warm-up · 5 min" />
+              <SectionLabel left={WARMUP_LABEL} />
               <MoveList moves={w.warmup} map={map} numbered={false} />
             </>
           )}
-          <SectionLabel left="The workout · Big moves first" right={`${w.totalSets} sets`} />
+          <SectionLabel left={MAIN_LABEL} right={`${w.totalSets} sets`} />
           <MoveList moves={w.moves} map={map} numbered />
         </div>
       </div>
@@ -491,37 +493,6 @@ function SwipeCard({ w, map, setup, today, onDecide, onUndo, canUndo, underCard,
         <button type="button" aria-label="Match" onClick={() => flyOut("match")} className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: PURPLE, color: "#FFFFFF", boxShadow: "0 6px 16px rgba(124,58,237,.4)" }}><Heart size={28} fill="currentColor" /></button>
       </div>}
     </article>
-  );
-}
-
-function SectionLabel({ left, right }: { left: string; right?: string }) {
-  return (
-    <div className="mb-2 mt-5 flex items-center justify-between text-[12px] font-extrabold uppercase tracking-[0.6px]" style={{ color: MUTED }}>
-      <span>{left}</span>
-      {right && <span>{right}</span>}
-    </div>
-  );
-}
-function MoveList({ moves, map, numbered }: { moves: MatchWorkout["moves"]; map: ReadonlyMap<string, LibraryExercise>; numbered: boolean }) {
-  return (
-    <ol className="m-0 list-none p-0">
-      {moves.map((m, i) => {
-        const ex = map.get(m.exerciseId);
-        return (
-          <li key={`${m.exerciseId}-${i}`} className="flex items-center gap-3 py-2" style={{ borderTop: i ? `1px solid ${HAIR}` : undefined }}>
-            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[12px]" style={{ background: ex?.imageBg ?? "#D8F1FD" }}>
-              {ex?.imageStart && <img src={ex.imageStart} alt="" loading="lazy" className="h-full w-full object-cover" />}
-              {numbered && <span className="absolute left-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white" style={{ background: INK }}>{i + 1}</span>}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-[1.25]">{m.name}</span>
-              {m.parts.length > 0 && <span className="mt-0.5 block truncate text-[12px]" style={{ color: MUTED }}>{partsText(m.parts)}</span>}
-            </span>
-            <span className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-extrabold" style={{ background: "#EDE9FE", color: PURPLE_INK }}>{doseLabel(m.dose)}</span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

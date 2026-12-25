@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
-import { dailyMoves } from "@/lib/daily-workout";
+import { dailyCounts } from "@/lib/daily-workout";
 import { mealTile, planWorkoutTile, splitWorkoutTile, tilesLayout, type MealTileData, type WorkoutTile, type WorkoutTileAction } from "@/lib/home-tiles";
 import { setMealEaten } from "@/lib/meal-plans/meal-plan-page.functions";
 import { dailyWorkoutQuery, mealTileQuery } from "@/lib/new-home-queries";
@@ -60,7 +60,7 @@ export function HomeTodayTiles({ todayPlan, checkedIn }: { todayPlan: ReturnType
   else if (split) {
     workout = splitWorkoutTile({
       split, today, checkedIn, live,
-      moves: todayCard ? dailyMoves(todayCard.daily.workout).length : null,
+      moves: todayCard ? dailyCounts(todayCard.daily.workout).exercises : null,
       minutes: todayCard?.daily.workout.minutes ?? stories.inputs.data?.setup?.minutes ?? null,
       doneMinutes: stories.inputs.data?.doneMinutes ?? null,
     });

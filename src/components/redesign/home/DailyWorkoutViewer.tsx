@@ -4,11 +4,12 @@ import { Bookmark, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useExerciseMap } from "@/lib/exercise-library";
 import { getActiveWorkout } from "@/lib/active-workout";
-import { dailyMoves, dailyPostWorkout, dailyViewerMeta, dailyViewerStep, type DailyStoryCard } from "@/lib/daily-workout";
+import { dailyCounts, dailyMain, dailyViewerMeta, dailyViewerStep, dailyWarmup, type DailyStoryCard } from "@/lib/daily-workout";
 import { DAILY_WORKOUT_COVER_FALLBACK, sampleCoverColor } from "@/lib/daily-workout-cover";
-import type { FocusKey } from "@/lib/workout-match";
-import { PostWorkoutCard } from "../post/PostSections";
+import { doseText } from "@/lib/week-plan";
+import { MAIN_LABEL, WARMUP_LABEL, type FocusKey } from "@/lib/workout-match";
 import { useMatchActions } from "../match/MatchDeck";
+import { MoveList, SectionLabel } from "../match/MatchSections";
 
 const SLIDE_MS = 2400;
 const SWIPE_PX = 56;
@@ -172,7 +173,11 @@ function ViewerPage({ scrollRef, card, userId, today, onPickToday, splitPart }: 
   const { map } = useExerciseMap();
   const { daily, focus } = card;
   const actions = useMatchActions(userId, { day: today, focus });
-  const slides = dailyMoves(daily.workout).filter((m) => map.get(m.exerciseId)?.imageStart);
+  const main = dailyMain(daily.workout);
+  const warm = dailyWarmup(daily.workout);
+  const pictured = (m: { exerciseId: string }) => !!map.get(m.exerciseId)?.imageStart;
+  // The cover starts on the first main lift; a warm-up drawing only stands in when no exercise has one.
+  const slides = main.some(pictured) ? main.filter(pictured) : warm.filter(pictured);
   const fade = useCrossfade(slides.length);
   const current = slides[fade.idx];
   const currentExercise = current ? map.get(current.exerciseId) : undefined;
@@ -202,7 +207,7 @@ function ViewerPage({ scrollRef, card, userId, today, onPickToday, splitPart }: 
   }, [nextStart, nextPeak]);
 
   const coverBg = currentExercise?.imageBg ?? (sampled?.key === slideKey ? sampled.color : null) ?? DAILY_WORKOUT_COVER_FALLBACK;
-  const post = dailyPostWorkout(daily.workout, (id) => map.get(id)?.imageStart ?? null);
+  const { sets } = dailyCounts(daily.workout);
   const mask = "linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%)";
   const start = () => {
     // Same as the old chips: the group you actually train becomes today's pick.
@@ -252,7 +257,16 @@ function ViewerPage({ scrollRef, card, userId, today, onPickToday, splitPart }: 
         <p className="mt-1 text-[14px] font-semibold" style={{ color: "#78716C" }}>{dailyViewerMeta(daily)}</p>
       </div>
 
-      <PostWorkoutCard workout={post} isMine author={null} postId={`daily-${today}-${card.key}`} hideHeader />
+      <div className="px-4">
+        {warm.length > 0 ? (
+          <>
+            <SectionLabel left={WARMUP_LABEL} />
+            <MoveList moves={warm} map={map} numbered={false} dose={doseText} />
+            <SectionLabel left={MAIN_LABEL} right={`${sets} ${sets === 1 ? "set" : "sets"}`} />
+          </>
+        ) : <div className="h-3" aria-hidden />}
+        <MoveList moves={main} map={map} numbered dose={doseText} />
+      </div>
 
       </div>
 

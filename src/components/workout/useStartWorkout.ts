@@ -45,12 +45,19 @@ export function useStartWorkout() {
 
   return {
     /** A saved workout, or a past session done again (`id: null` when it isn't saved). */
-    async startSaved(workout: Pick<SavedWorkout, "name" | "exercises"> & { id: string | null }, from: string | null = null) {
+    async startSaved(workout: Pick<SavedWorkout, "name" | "exercises"> & { id: string | null }, from: string | null = null, opts: { /** A generated workout: its first items are the warm-up, ticked in the logger and never logged. */ warmupCount?: number } = {}) {
       const { lib, hist } = await load();
       const exercises: LiveExercise[] = [];
-      for (const it of workout.exercises) {
+      for (const [index, it] of workout.exercises.entries()) {
         const ex = lib.get(it.exerciseId);
         if (!ex) continue;
+        if (index < (opts.warmupCount ?? 0)) {
+          const target = it.seconds && ex.logType === "timed" ? { sets: 1, repsLo: null, repsHi: null, seconds: it.seconds } : null;
+          const built = buildLiveExercise(ex, undefined, { unit: hist.unit, count: 1, restSeconds: it.restSeconds, target });
+          const reps = built.logType === "reps" ? repsFromTarget(it.reps) ?? 10 : null;
+          exercises.push({ ...built, warmup: true, tip: null, sets: built.sets.slice(0, 1).map((s) => ({ ...s, weight: null, reps: reps ?? s.reps })) });
+          continue;
+        }
         // A timed move copied from a crewmate keeps their time as the target.
         const target = it.seconds && ex.logType === "timed" ? { sets: it.sets, repsLo: null, repsHi: null, seconds: it.seconds } : null;
         const built = buildLiveExercise(ex, hist.byExercise[ex.id], { unit: hist.unit, count: it.sets, restSeconds: it.restSeconds, target });

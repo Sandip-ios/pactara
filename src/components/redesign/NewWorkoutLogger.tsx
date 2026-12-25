@@ -9,7 +9,9 @@ import { NewSheet, NewSheetRow } from "./NewSheet";
 import { ExercisePicker } from "@/components/workout/ExercisePicker";
 import { useNow } from "@/components/workout/WorkoutBar";
 import { update, updateEx, useLoggerActions } from "@/components/workout/useLoggerActions";
-import { emptySet, withPrs, type ActiveWorkout, type LiveExercise, type LiveSet } from "@/lib/active-workout";
+import { emptySet, mainExercises, warmupDoseLine, warmupExercises, withPrs, type ActiveWorkout, type LiveExercise, type LiveSet } from "@/lib/active-workout";
+import { MAIN_LABEL, WARMUP_LABEL } from "@/lib/workout-match";
+import { SectionLabel } from "./match/MatchSections";
 import { useExerciseMap } from "@/lib/exercise-library";
 import { canCheckOffSet, fmtClock, fmtNum, lastCell, missingSetField } from "@/lib/lift-rules";
 import { hapticLight } from "@/lib/native";
@@ -49,6 +51,9 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
     else if (r === "confirm") setConfirm("finish");
   };
 
+  // A generated workout's warm-up sits apart from the exercises; any other workout has none and looks as it always did.
+  const warm = warmupExercises(w);
+  const main = mainExercises(w);
   const menuEx = w.exercises.find((e) => e.key === menuKey) ?? null;
   const removeEx = w.exercises.find((e) => e.key === removeKey) ?? null;
   const swapEx = picker?.replace ? w.exercises.find((e) => e.key === picker.replace) ?? null : null;
@@ -94,7 +99,39 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
       )}
 
       <div className="flex flex-col gap-[10px] px-4 pb-[calc(32px+env(safe-area-inset-bottom))] pt-3">
-        {w.exercises.map((ex) => (
+        {warm.length > 0 && (
+          <>
+            <div className="px-1 pt-1"><SectionLabel left={WARMUP_LABEL} flush /></div>
+            <section className="rounded-[18px] bg-white px-[14px]" aria-label="Warm-up">
+              {warm.map((ex, i) => {
+                const done = ex.sets.every((s) => s.done);
+                return (
+                  <div key={ex.key} className="grid min-h-[60px] grid-cols-[44px_minmax(0,1fr)_34px] items-center gap-3 py-2" style={{ borderTop: i ? "1px solid #F0EDE9" : undefined }}>
+                    <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[10px]" style={{ background: lib.get(ex.exerciseId)?.imageBg ?? "#E8F1FB" }} aria-hidden>
+                      {ex.imageStart && <img src={ex.imageStart} alt="" loading="lazy" className="h-full w-full object-contain" />}
+                    </span>
+                    <span className="min-w-0">
+                      <Link to="/exercises/$exerciseId" params={{ exerciseId: ex.exerciseId }} search={{ tab: "howto", ...(w.workoutId ? { workout: w.workoutId } : {}) }} className="block text-[15px] font-extrabold leading-[1.25]" style={{ color: PURPLE }}>{ex.name}</Link>
+                      <span className="block text-[13px]" style={{ color: MUTED }}>{warmupDoseLine(ex)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={done ? `Mark ${ex.name} not done` : `Mark ${ex.name} done`}
+                      aria-pressed={done}
+                      onClick={() => actions.toggleWarmup(ex)}
+                      className="flex h-[34px] w-[34px] items-center justify-center rounded-[8px]"
+                      style={done ? { background: GREEN, color: "#FFFFFF" } : { background: "#FFFFFF", border: "2px solid #D6D3D1", color: "#A8A29E" }}
+                    >
+                      {done && <Check size={18} strokeWidth={3} />}
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+            <div className="px-1 pt-2"><SectionLabel left={MAIN_LABEL} flush /></div>
+          </>
+        )}
+        {main.map((ex) => (
           <ExerciseCard key={ex.key} ex={ex} w={w} imageBg={lib.get(ex.exerciseId)?.imageBg ?? null} onMenu={() => setMenuKey(ex.key)} tipSetId={tip.target?.exKey === ex.key ? tip.target.setId : null} onTipDismiss={tip.dismiss} onToggle={(s) => { tip.dismiss(); actions.toggleSet(ex, s); }} />
         ))}
 
@@ -336,7 +373,7 @@ function useCheckTip(w: ActiveWorkout, restRunning: boolean) {
       return { uid, seenAt: (data as string | null) ?? null };
     },
   });
-  const show = shouldShowCheckTip({ loaded: q.isSuccess, seenAt: q.data?.seenAt ?? null, dismissed, restRunning: false, exercises: w.exercises });
+  const show = shouldShowCheckTip({ loaded: q.isSuccess, seenAt: q.data?.seenAt ?? null, dismissed, restRunning: false, exercises: mainExercises(w) });
   const dismiss = () => {
     if (!show) return;
     setDismissed(true);
@@ -346,7 +383,7 @@ function useCheckTip(w: ActiveWorkout, restRunning: boolean) {
   };
   // The rest timer starting also counts as dismissing it.
   useEffect(() => { if (restRunning) dismiss(); }, [restRunning]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { target: show && !restRunning ? checkTipTarget(w.exercises) : null, dismiss };
+  return { target: show && !restRunning ? checkTipTarget(mainExercises(w)) : null, dismiss };
 }
 
 function CheckTip({ onDismiss }: { onDismiss: () => void }) {

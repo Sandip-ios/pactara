@@ -175,7 +175,8 @@ describe("story row", () => {
 
   it("words the card and viewer meta lines", () => {
     const card = dailyStoryCards({ ...base, override: ["legs"] })[0]!;
-    const moves = [...card.daily.workout.warmup, ...card.daily.workout.moves];
+    // A warm-up is not an exercise: both lines count the main moves only.
+    const moves = card.daily.workout.moves;
     const sets = moves.reduce((n, m) => n + m.dose.sets, 0);
     expect(dailyStoryMeta(card.daily.workout)).toBe(`${card.daily.workout.minutes} min · ${moves.length} moves`);
     expect(dailyViewerMeta(card.daily)).toBe(`${moves.length} exercises · ${sets} sets · ${card.daily.workout.minutes} min · Dumbbells`);

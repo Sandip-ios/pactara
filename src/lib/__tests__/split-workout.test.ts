@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "./fixtures/match-library.json";
 import {
-  DAILY_CHIPS, HOME_STORY_GROUPS, dailyMoves,
+  DAILY_CHIPS, HOME_STORY_GROUPS, dailyMain,
 } from "../daily-workout";
 import {
   EXERCISE_COUNT, FOCUSES, SPLIT_PART_FOCUS, buildSplitWorkout, compoundFirst, focusTitle, isAbsMove, isCompound, isFocusKey, isStandingCalfRaise,
@@ -152,7 +152,7 @@ describe("extras stay last", () => {
     const built = buildSplitWorkout(input({ part: "Push" }))!;
     const renamed = built.workout.moves.map((m) => (m.extra ? { ...m, name: `${m.name} Dip Press` } : m));
     expect(compoundFirst(renamed).slice(-3).map((m) => m.extra)).toEqual(["calves", "abs", "abs"]);
-    expect(dailyMoves({ ...built.workout, moves: renamed }).slice(-3).map((m) => m.extra)).toEqual(["calves", "abs", "abs"]);
+    expect(dailyMain({ ...built.workout, moves: renamed }).slice(-3).map((m) => m.extra)).toEqual(["calves", "abs", "abs"]);
   });
 });
 

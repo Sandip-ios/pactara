@@ -7,7 +7,8 @@ import type { WidgetRunningWorkout } from "@pactara/widget";
  * the first with an unfinished set, else the last.
  */
 export function runningSnapshot(w: ActiveWorkout): WidgetRunningWorkout {
-  const list = w.exercises;
+  // The warm-up is not an exercise: "Exercise 2 of 8" counts the same eight as every screen.
+  const list = w.exercises.filter((e) => !e.warmup);
   let index = w.focusKey ? list.findIndex((e) => e.key === w.focusKey) : -1;
   if (index < 0) index = list.findIndex((e) => e.sets.some((s) => !s.done));
   if (index < 0) index = Math.max(0, list.length - 1);

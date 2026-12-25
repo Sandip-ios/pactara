@@ -23,10 +23,10 @@ export function adjustRest(rest: Rest | null, deltaSeconds: number, now: number)
 /** Skip clears the rest. */
 export const skipRest = (): Rest | null => null;
 
-/** Sets not checked off, for the Finish confirm. */
+/** Sets not checked off, for the Finish confirm. An unticked warm-up is not a set. */
 export function uncheckedSets(w: Pick<ActiveWorkout, "exercises">): number {
   let n = 0;
-  for (const e of w.exercises) n += e.sets.filter((s) => !s.done).length;
+  for (const e of w.exercises) if (!e.warmup) n += e.sets.filter((s) => !s.done).length;
   return n;
 }
 

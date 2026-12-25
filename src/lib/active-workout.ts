@@ -55,6 +55,13 @@ export type LiveExercise = {
   /** Heaviest set before today, for live personal bests. */
   best: SetEntry | null;
   sets: LiveSet[];
+  /**
+   * A generated workout's warm-up move: ticked in the logger, never an exercise.
+   * It has no part in the set counts, the Finish question, volume or personal
+   * bests, and it is not saved with the workout. Absent on anything else,
+   * including a workout that was already running before warm-ups were marked.
+   */
+  warmup?: boolean;
 };
 
 export type ActiveWorkout = {
@@ -199,25 +206,32 @@ export function withPrs(ex: LiveExercise, unit: WeightUnit): LiveExercise {
   return { ...ex, sets: ex.sets.map((s) => ({ ...s, pr: s.done ? prById.get(s.id) ?? false : false })) };
 }
 
-/** The exercise being worked on: the first with an unchecked set (or the one tapped). */
+/** The warm-up moves of a running workout (empty for anything that isn't a generated workout). */
+export const warmupExercises = (w: Pick<ActiveWorkout, "exercises">) => w.exercises.filter((e) => e.warmup);
+/** The exercises of a running workout: everything that is logged, counted and saved. */
+export const mainExercises = (w: Pick<ActiveWorkout, "exercises">) => w.exercises.filter((e) => !e.warmup);
+
+/** The exercise being worked on: the first with an unchecked set (or the one tapped). Never a warm-up. */
 export function currentKey(w: ActiveWorkout): string | null {
-  if (w.focusKey && w.exercises.some((e) => e.key === w.focusKey && e.sets.some((s) => !s.done))) return w.focusKey;
-  return w.exercises.find((e) => e.sets.some((s) => !s.done))?.key ?? null;
+  const main = mainExercises(w);
+  if (w.focusKey && main.some((e) => e.key === w.focusKey && e.sets.some((s) => !s.done))) return w.focusKey;
+  return main.find((e) => e.sets.some((s) => !s.done))?.key ?? null;
 }
 
+/** Sets done and to do, without the warm-up. */
 export function setCounts(w: ActiveWorkout) {
   let done = 0;
   let total = 0;
-  for (const e of w.exercises) {
+  for (const e of mainExercises(w)) {
     total += e.sets.length;
     done += e.sets.filter((s) => s.done).length;
   }
   return { done, total };
 }
 
-/** What gets saved: checked sets that have reps or time. */
+/** What gets saved: checked sets that have reps or time. A ticked warm-up is not a set, so it is left out. */
 export function finishPayload(w: ActiveWorkout) {
-  return w.exercises
+  return mainExercises(w)
     .map((e) => ({
       exerciseId: e.exerciseId,
       sets: e.sets
@@ -225,6 +239,26 @@ export function finishPayload(w: ActiveWorkout) {
         .map((s) => ({ weight: s.weight, unit: w.unit, reps: e.logType === "reps" ? s.reps : null, seconds: e.logType === "timed" ? s.seconds : null, doneAt: s.doneAt ?? new Date().toISOString() })),
     }))
     .filter((e) => e.sets.length > 0);
+}
+
+/** Ticks or unticks a warm-up move: no rest timer, no personal best, nothing logged. */
+export function toggleWarmupDone(w: ActiveWorkout, key: string, nowIso: string): ActiveWorkout {
+  return {
+    ...w,
+    exercises: w.exercises.map((e) => {
+      if (e.key !== key || !e.warmup) return e;
+      const done = !e.sets.every((s) => s.done);
+      return { ...e, sets: e.sets.map((s) => ({ ...s, done, doneAt: done ? nowIso : null, pr: false })) };
+    }),
+  };
+}
+
+/** "10 reps" or "30 sec" beside a warm-up move. */
+export function warmupDoseLine(e: Pick<LiveExercise, "logType" | "sets">): string {
+  const s = e.sets[0];
+  if (e.logType === "timed") return `${s?.seconds ?? 30} sec`;
+  const reps = s?.reps ?? 10;
+  return `${reps} ${reps === 1 ? "rep" : "reps"}`;
 }
 
 // ---------- The finished workout, for the done screen ----------

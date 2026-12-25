@@ -6,15 +6,16 @@
 import {
   buildMatches,
   buildSplitWorkout,
-  compoundFirst,
   equipmentLabel,
   FOCUSES,
   focusTitle,
   isFocusKey,
+  orderMoves,
   partsForFocus,
   SPLIT_PART_FOCUS,
   type FocusKey,
   type MatchExercise,
+  type MatchMove,
   type MatchSetup,
   type MatchWorkout,
 } from "@/lib/workout-match";
@@ -138,14 +139,23 @@ export function buildDailyWorkout(input: {
   return { focus: input.focus, title: focusTitle(input.focus), equipment: equipmentText(input.setup), workout };
 }
 
-/** Moves in the order they're shown and started: warm-up, then compound first. */
-export function dailyMoves(w: MatchWorkout) {
-  return [...w.warmup, ...compoundFirst(w.moves)];
+/** The exercises of a workout, in the one order every screen, Start and Save use. Warm-ups are not among them. */
+export function dailyMain(w: MatchWorkout): MatchMove[] {
+  return orderMoves(w.moves, w.focus);
+}
+/** The warm-up moves, shown and ticked apart from the exercises and never counted with them. */
+export function dailyWarmup(w: MatchWorkout): MatchMove[] {
+  return w.warmup;
+}
+/** Exercises and sets as every screen counts them: the main moves only. */
+export function dailyCounts(w: MatchWorkout): { exercises: number; sets: number } {
+  const main = dailyMain(w);
+  return { exercises: main.length, sets: main.reduce((n, m) => n + m.dose.sets, 0) };
 }
 
-/** Same shape the feed post workout block reads. */
+/** Same shape the feed post workout block reads: the exercises only, in their order. */
 export function dailyPostWorkout(w: MatchWorkout, imageOf: (id: string) => string | null): PostWorkout {
-  const moves = dailyMoves(w).map((m) => {
+  const moves = dailyMain(w).map((m) => {
     const reps = m.dose.seconds ? null : Number.parseInt(m.dose.reps, 10) || null;
     return {
       exerciseId: m.exerciseId,
@@ -213,22 +223,21 @@ export function dailyStoryCards(input: {
   return cards;
 }
 
-/** "60 min · 10 moves" under a story card. */
+/** "60 min · 8 moves" under a story card: the exercises, without the warm-up. */
 export function dailyStoryMeta(w: MatchWorkout): string {
-  const n = dailyMoves(w).length;
+  const n = dailyCounts(w).exercises;
   return `${w.minutes} min · ${n} ${n === 1 ? "move" : "moves"}`;
 }
 
-/** "10 exercises · 28 sets · 60 min · Full gym" in the viewer. */
+/** "8 exercises · 27 sets · 60 min · Full gym" in the viewer: the exercises, without the warm-up. */
 export function dailyViewerMeta(d: DailyWorkout): string {
-  const moves = dailyMoves(d.workout);
-  const sets = moves.reduce((n, m) => n + m.dose.sets, 0);
-  return `${moves.length} ${moves.length === 1 ? "exercise" : "exercises"} · ${sets} ${sets === 1 ? "set" : "sets"} · ${d.workout.minutes} min · ${d.equipment}`;
+  const { exercises, sets } = dailyCounts(d.workout);
+  return `${exercises} ${exercises === 1 ? "exercise" : "exercises"} · ${sets} ${sets === 1 ? "set" : "sets"} · ${d.workout.minutes} min · ${d.equipment}`;
 }
 
-/** The drawing on a story card: the first main move with a picture not already on an earlier card, else any pictured move. */
+/** The drawing on a story card: the first main move with a picture not already on an earlier card, else any pictured move (a warm-up only when no main move has one). */
 export function dailyStoryCoverId(w: MatchWorkout, hasImage: (id: string) => boolean, used: ReadonlySet<string> = new Set()): string | null {
-  const ids = [...compoundFirst(w.moves), ...w.warmup].map((m) => m.exerciseId).filter(hasImage);
+  const ids = [...dailyMain(w), ...w.warmup].map((m) => m.exerciseId).filter(hasImage);
   return ids.find((id) => !used.has(id)) ?? ids[0] ?? null;
 }
 

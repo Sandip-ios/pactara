@@ -225,6 +225,114 @@ export function compoundFirst<T extends { name: string; parts: string[]; extra?:
   return [...main.filter(isCompound), ...main.filter((m) => !isCompound(m)), ...moves.filter((m) => m.extra)];
 }
 
+/* ------------------------------ the order of a workout ------------------------------ */
+
+/** What the app calls the two blocks of a generated workout, wherever it shows them. */
+export const WARMUP_LABEL = "Warm-up · 5 min";
+export const MAIN_LABEL = "The workout · Big moves first";
+/** "2 moves · 5 min" under the combined warm-up card. */
+export const warmupCardLine = (count: number) => `${count} ${count === 1 ? "move" : "moves"} · 5 min`;
+
+/** A muscle group that takes turns with the others: its parts, and names that settle a move tagged for several groups. */
+type OrderGroup = { key: string; has: (part: string) => boolean; name?: RegExp };
+const partOf = (...prefixes: string[]) => (part: string) => prefixes.some((p) => part.startsWith(p));
+const OG = {
+  chest: { key: "chest", has: partOf("chest_"), name: /bench|chest|push[ -]?up|fly|pec|crossover|dip/i },
+  back: { key: "back", has: partOf("back_", "traps_"), name: /row|pull[ -]?up|chin[ -]?up|pull[ -]?down|deadlift|rack[ -]?pull|shrug|pullover|\blat\b/i },
+  /** In a pull workout the rear delts train with the back. */
+  backRear: { key: "back", has: partOf("back_", "traps_", "delts_rear"), name: /row|pull[ -]?up|chin[ -]?up|pull[ -]?down|deadlift|rack[ -]?pull|shrug|pullover|\blat\b|face[ -]?pull|rear/i },
+  shoulders: { key: "shoulders", has: partOf("delts_"), name: /shoulder|overhead|military|arnold|lateral|front raise|upright|delt|pike|handstand/i },
+  biceps: { key: "biceps", has: partOf("biceps_"), name: /curl/i },
+  triceps: { key: "triceps", has: partOf("triceps_"), name: /tricep|push[ -]?down|skull|kickback|close[ -]?grip|extension/i },
+  arms: { key: "arms", has: partOf("biceps_", "triceps_", "forearms_") },
+  quads: { key: "quads", has: partOf("quads_"), name: /squat|leg press|lunge|step[ -]?up|leg extension/i },
+  posterior: { key: "posterior", has: partOf("hamstrings_", "glutes_"), name: /deadlift|hinge|good[ -]?morning|thrust|bridge|leg curl|kickback/i },
+  quadsDay: { key: "quads", has: partOf("quads_", "glutes_") },
+  hamstringsDay: { key: "hamstrings", has: partOf("hamstrings_", "glutes_") },
+  glutes: { key: "glutes", has: partOf("glutes_") },
+  core: { key: "core", has: partOf("core_") },
+  legsAll: { key: "legs", has: partOf("quads_", "hamstrings_", "glutes_", "adductors_"), name: /squat|leg press|lunge|deadlift|thrust|bridge|leg curl|leg extension/i },
+  pushUpper: { key: "push", has: (p: string) => p.startsWith("chest_") || p === "delts_front" || p === "delts_side" || p.startsWith("triceps_"), name: /press|push[ -]?up|dip|fly|raise|extension|push[ -]?down/i },
+  pullUpper: { key: "pull", has: (p: string) => p.startsWith("back_") || p.startsWith("traps_") || p === "delts_rear" || p.startsWith("biceps_"), name: /row|pull|chin|curl|shrug|deadlift/i },
+} satisfies Record<string, OrderGroup>;
+/** The groups each pick alternates between, leader first. One group means one muscle: no taking turns. */
+const ORDER_GROUPS: Record<FocusKey, OrderGroup[]> = {
+  push: [OG.chest, OG.shoulders, OG.triceps], pull: [OG.backRear, OG.biceps], legs: [OG.quads, OG.posterior], legs_split: [OG.quads, OG.posterior], lower: [OG.quads, OG.posterior],
+  full: [OG.legsAll, OG.pushUpper, OG.pullUpper], upper: [OG.pushUpper, OG.pullUpper],
+  chest: [OG.chest], back: [OG.back], shoulders: [OG.shoulders], arms: [OG.arms], biceps: [OG.biceps], triceps: [OG.triceps], glutes: [OG.glutes], core: [OG.core],
+  back_bis: [OG.back, OG.biceps], chest_tris: [OG.chest, OG.triceps], quads: [OG.quadsDay], hamstrings: [OG.hamstringsDay], mobility: [],
+};
+const allParts = (parts: readonly string[], prefix: string) => parts.length > 0 && parts.every((p) => p.startsWith(prefix));
+
+/** The group a move trains most; a tie goes to the group its name says, then to the earlier group. -1 when it fits none. */
+function groupOf(move: { name: string; parts: readonly string[] }, groups: readonly OrderGroup[]): number {
+  const hits = groups.map((g) => move.parts.filter((p) => g.has(p)).length);
+  const top = Math.max(0, ...hits);
+  const named = groups.map((g) => !!g.name?.test(move.name));
+  if (top === 0) return named.indexOf(true);
+  const tied = hits.map((h, i) => (h === top ? i : -1)).filter((i) => i >= 0);
+  return tied.find((i) => named[i]) ?? tied[0] ?? -1;
+}
+
+/** The groups a pick alternates between, leader first (none for Mobility). */
+function orderGroups(focus: readonly FocusKey[]): OrderGroup[] {
+  const groups: OrderGroup[] = [];
+  for (const k of focus) for (const g of ORDER_GROUPS[k] ?? []) if (!groups.some((x) => x.key === g.key)) groups.push(g);
+  return focus.includes("mobility") ? [] : groups;
+}
+/** Which of the pick's groups a move takes its turn with ("chest", "back"); null when it fits none. */
+export function moveGroup(move: { name: string; parts: readonly string[] }, focus: readonly FocusKey[]): string | null {
+  const groups = orderGroups(focus);
+  return groups[groupOf(move, groups)]?.key ?? null;
+}
+
+/** Takes one move from each queue in turn, starting at `from`; a queue that runs out is skipped. */
+function takeTurns<T>(queues: T[][], from: number): { out: T[]; last: number } {
+  const out: T[] = [];
+  let last = -1;
+  let i = from;
+  let left = queues.reduce((n, q) => n + q.length, 0);
+  while (left > 0) {
+    const next = queues[i % queues.length]?.shift();
+    if (next !== undefined) { out.push(next); last = i % queues.length; left--; }
+    i++;
+  }
+  return { out, last };
+}
+
+/**
+ * The order a generated workout is shown, started, saved and counted in, the
+ * same everywhere. Big lifts first, then the small isolation moves; inside
+ * each, the pick's muscle groups take turns (the first one named leads) so one
+ * rests while the other works. A one-muscle pick has no turns: its own big
+ * lifts, borrowed big lifts, then the small moves. Plain calf and abs moves go
+ * after everything else, and a split day's extras (calves, then abs) stay last.
+ * Mobility keeps the order it always had. Pure and stable: the same moves give the same order,
+ * and ordering twice changes nothing.
+ */
+export function orderMoves<T extends { name: string; parts: string[]; extra?: string | undefined }>(moves: readonly T[], focus: readonly FocusKey[]): T[] {
+  const groups = orderGroups(focus);
+  // Mobility (and anything without a muscle group) keeps the order it has always had.
+  if (!groups.length) return compoundFirst(moves);
+  const extras = moves.filter((m) => m.extra);
+  const plain = moves.filter((m) => !m.extra);
+  // A calf raise or an abs move among other lifts waits until the end; a core-only or calves-only workout has nothing to wait for.
+  const isTail = (m: T) => (allParts(m.parts, "calves_") && !groups.some((g) => g.has("calves_gastroc"))) || (allParts(m.parts, "core_") && !groups.some((g) => g.key === "core" && groups.length === 1));
+  const tailAll = plain.every(isTail);
+  const main = tailAll ? plain : plain.filter((m) => !isTail(m));
+  const tail = tailAll ? [] : [...plain.filter((m) => allParts(m.parts, "calves_") && isTail(m)), ...plain.filter((m) => !allParts(m.parts, "calves_") && isTail(m))];
+  // One queue per group, plus one for moves that fit none (borrowed from a neighbor).
+  const slot = (m: T) => { const g = groupOf(m, groups); return g < 0 ? groups.length : g; };
+  const queuesOf = (list: T[]) => { const q: T[][] = Array.from({ length: groups.length + 1 }, () => []); for (const m of list) q[slot(m)]!.push(m); return q; };
+  const bigMoves = main.filter(isCompound);
+  const smallMoves = main.filter((m) => !isCompound(m));
+  // One muscle: its own lifts lead, borrowed ones follow.
+  if (groups.length === 1) return [...queuesOf(bigMoves).flat(), ...queuesOf(smallMoves).flat(), ...tail, ...extras];
+  const big = takeTurns(queuesOf(bigMoves), 0);
+  const small = takeTurns(queuesOf(smallMoves), big.last + 1);
+  return [...big.out, ...small.out, ...tail, ...extras];
+}
+
 /** Only explicitly light mobility/activation patterns, never main lifts. */
 export function isMatchWarmup(ex: Pick<MatchExercise, "name" | "equipment" | "difficulty">): boolean {
   return (ex.equipment === "bodyweight" || ex.equipment === "band")

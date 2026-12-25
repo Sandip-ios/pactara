@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { dailyMoves, type DailyStoryCard } from "@/lib/daily-workout";
+import { dailyMain, dailyWarmup, type DailyStoryCard } from "@/lib/daily-workout";
 import { doseText } from "@/lib/week-plan";
 import type { BuiltWorkout, WeekItem } from "@/lib/week-view";
 import { useSplitCard } from "../home/useSplitCard";
@@ -27,7 +27,8 @@ export function useWeekBuild(stories: ReturnType<typeof useDailyStories>) {
     if (item.kind === "plan") return { minutes: item.minutes, exercises: item.moves.map((m) => ({ id: m.exerciseId, name: m.name, dose: m.dose, ...art(m.exerciseId) })) };
     const card = cardOf(date, item);
     if (!card) return null;
-    return { minutes: card.daily.workout.minutes, exercises: dailyMoves(card.daily.workout).map((m) => ({ id: m.exerciseId, name: m.name, dose: doseText(m.dose), ...art(m.exerciseId) })) };
+    const tile = (m: { exerciseId: string; name: string; dose: Parameters<typeof doseText>[0] }) => ({ id: m.exerciseId, name: m.name, dose: doseText(m.dose), ...art(m.exerciseId) });
+    return { minutes: card.daily.workout.minutes, exercises: dailyMain(card.daily.workout).map(tile), warmup: dailyWarmup(card.daily.workout).map(tile) };
   }, [cardOf, map]);
   return { cardOf, build };
 }

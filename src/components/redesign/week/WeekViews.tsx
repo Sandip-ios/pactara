@@ -167,6 +167,17 @@ function OpenDay({ day, busy, onClose, h }: { day: WeekDayView; busy: boolean; o
               {h ? <button type="button" className="wk-see-all" onClick={() => h.onView(day)}>See all {day.exercises.length}<ChevronRight size={18} aria-hidden /></button> : null}
             </div>
             <div className="wk-ex-row">
+              {day.warmup ? (() => {
+                const body = <>
+                  <span className={`wk-ex-art warm${day.warmup.art.some((a) => a.image) ? "" : " none"}`}>
+                    {day.warmup.art.some((a) => a.image)
+                      ? day.warmup.art.map((a, i) => <span key={i} style={a.image && a.bg ? { background: a.bg } : undefined}>{a.image ? <img src={a.image} alt="" loading="lazy" /> : null}</span>)
+                      : <Dumbbell size={30} aria-hidden />}
+                  </span>
+                  <b>{day.warmup.title}</b><small>{day.warmup.line}</small>
+                </>;
+                return h ? <button type="button" className="wk-ex" onClick={() => h.onView(day)}>{body}</button> : <div className="wk-ex">{body}</div>;
+              })() : null}
               {day.exercises.map((e, i) => {
                 const body = <>
                   <span className={`wk-ex-art${e.image ? "" : " none"}`} style={e.image && e.bg ? { background: e.bg } : undefined}>

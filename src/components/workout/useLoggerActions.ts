@@ -12,6 +12,7 @@ import {
   setActiveWorkout,
   setCounts,
   setFinishedWorkout,
+  toggleWarmupDone,
   updateActiveWorkout,
   withPrs,
   type ActiveWorkout,
@@ -66,12 +67,18 @@ export function useLoggerActions(w: ActiveWorkout) {
       if (!set.done && changed?.done) {
         const e = exercises.find((y) => y.key === ex.key)!;
         const nextIdx = e.sets.findIndex((s) => !s.done);
-        const nextEx = exercises.find((y) => y.key !== ex.key && y.sets.some((s) => !s.done));
+        const nextEx = exercises.find((y) => y.key !== ex.key && !y.warmup && y.sets.some((s) => !s.done));
         const label = nextIdx >= 0 ? `Rest · next: set ${nextIdx + 1}` : nextEx ? `Rest · next: ${nextEx.name}` : "Rest · all sets done";
         rest = { endsAt: Date.now() + e.restSeconds * 1000, total: e.restSeconds, label, exKey: ex.key };
       }
       return { ...x, exercises, rest, focusKey: x.focusKey === ex.key && exercises.find((y) => y.key === ex.key)!.sets.every((s) => s.done) ? null : x.focusKey };
     });
+  };
+
+  /** A warm-up move's one checkbox: no rest timer starts and nothing is logged. */
+  const toggleWarmup = (ex: LiveExercise) => {
+    void hapticLight();
+    update((x) => toggleWarmupDone(x, ex.key, new Date().toISOString()));
   };
 
   /** Adds picked exercises, or swaps one in for `replaceKey`. */
@@ -147,5 +154,5 @@ export function useLoggerActions(w: ActiveWorkout) {
     if (sessionId) endFn({ data: { sessionId } }).catch(() => {}).finally(refresh);
   };
 
-  return { history, toggleSet, addExercises, finish, discard, saving, err };
+  return { history, toggleSet, toggleWarmup, addExercises, finish, discard, saving, err };
 }

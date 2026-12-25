@@ -9,6 +9,7 @@ import {
   type PlacedPhoto,
   type HeroButton, type WeekDay, type WeekMeal,
 } from "@/lib/week-plan";
+import { warmupCardLine } from "@/lib/workout-match";
 import type { PlanGoal } from "@/lib/workout-plans";
 
 export type WeekItem =
@@ -43,7 +44,13 @@ export type WeekExercise = { id: string | null; name: string; dose: string; imag
 /** One photo with where to draw it on the closed band, in the open hero and in the small square of the rest-day box. */
 export type WeekPhoto = { src: string; band: PlacedPhoto; hero: PlacedPhoto; thumb: { size: string; position: string } };
 /** What the screen knows about one workout beyond the server's week: its exercises and real length. */
-export type BuiltWorkout = { exercises: WeekExercise[]; minutes: number | string | null };
+export type BuiltWorkout = { exercises: WeekExercise[]; minutes: number | string | null; /** The warm-up moves, never among the exercises. */ warmup?: WeekExercise[] };
+/** The one combined warm-up card that leads the Exercises strip: its moves' drawings and "2 moves · 5 min". */
+export type WeekWarmup = { title: string; line: string; art: { image: string | null; bg: string | null }[] };
+export function weekWarmup(moves: readonly WeekExercise[] | undefined): WeekWarmup | null {
+  if (!moves?.length) return null;
+  return { title: "Warm-up", line: warmupCardLine(moves.length), art: moves.slice(0, 2).map((m) => ({ image: m.image, bg: m.bg })) };
+}
 
 export type WeekDayView = {
   date: string;
@@ -62,8 +69,10 @@ export type WeekDayView = {
   /** Tapping the closed row opens it. */
   expandable: boolean;
   hero: { eyebrow: string; line: string; button: HeroButton } | null;
-  /** Null hides the Exercises block. */
+  /** Null hides the Exercises block. The main moves in order; "See all" and the hero line count these. */
   exercises: WeekExercise[] | null;
+  /** The combined warm-up card in front of the exercises; null when the workout has no warm-up. */
+  warmup: WeekWarmup | null;
   meals: WeekMeal[];
   mealRef: { week: number; day: number } | null;
   /** Plates on the closed rest row; empty shows the moon when they have no meals. */
@@ -126,7 +135,7 @@ export function weekDayViews(data: WeekData, o: { running: boolean; build: (date
           line: heroLine({ abs: item?.kind === "split" && item.abs, calves: item?.kind === "split" && item.calves, exercises: built?.exercises.length ?? null, minutes: done && item?.doneMinutes ? item.doneMinutes : minutes }),
           button: heroButton({ isToday, done: done || status === "missed", running: o.running }),
         },
-        exercises: built?.exercises.length ? built.exercises : null, rest: null,
+        exercises: built?.exercises.length ? built.exercises : null, warmup: built?.exercises.length ? weekWarmup(built.warmup) : null, rest: null,
       };
     }
 
@@ -139,7 +148,7 @@ export function weekDayViews(data: WeekData, o: { running: boolean; build: (date
       title: mealsOnly ? mealsTitle(d.meals) ?? DAY_NAMES[d.weekday] ?? "" : "Rest day", line: "", photo: null, canPlay: false,
       // Without meals there is nothing to open, except today (the next workout and "Feel like training?").
       expandable: d.meals.length > 0 || (isToday && !mealsOnly),
-      hero: null, exercises: null,
+      hero: null, exercises: null, warmup: null,
       rest: mealsOnly ? null : {
         next: after ? nextLine(itemTitle(after.item), after.date, data.today) : null,
         train: canTrain && data.next ? { title: TRAIN_TODAY.title, line: TRAIN_TODAY.line(itemTitle(data.next.item)), button: TRAIN_TODAY.button, photo: photoOf(trainName) } : null,

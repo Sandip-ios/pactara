@@ -96,7 +96,8 @@ export function sampleBuild(item: WeekItem, long = false): BuiltWorkout {
     return { minutes: item.minutes, exercises: moves.map((m) => ({ id: null, name: m.name, dose: m.dose, image: null, bg: null })) };
   }
   const list = long ? LONG_MOVES : MOVES[item.part] ?? MOVES[["Lower", "Legs", "Quads", "Hamstrings", "Glutes"].includes(item.part) ? "Lower" : "Upper"]!;
-  return { minutes: 60, exercises: list.map(([name, dose]) => ({ id: `sample-${name}`, name, dose, image: null, bg: null })) };
+  // A split day leads with its warm-up, the way a generated workout does.
+  return { minutes: 60, exercises: list.map(([name, dose]) => ({ id: `sample-${name}`, name, dose, image: null, bg: null })), warmup: ["Cat-Cow", "Band Pull-Apart"].map((name) => ({ id: `sample-${name}`, name, dose: "1 × 10", image: null, bg: null })) };
 }
 /** The sample's meals for a date: three mains and a snack, each with its own photo. */
 export const sampleMeals = (date: string, today: string): WeekMeal[] => mealsFor("training", date, today, new Set());

@@ -49,14 +49,32 @@ describe("daily workout viewer tabs", () => {
     expect(html).not.toContain("Next workout");
   });
 
-  it.each([["pull", "Pull"], ["glutes,core", "Glutes + Core"]])("names the start action for %s and keeps one title plus the three-exercise preview", (key, title) => {
+  it.each([["pull", "Pull"], ["glutes,core", "Glutes + Core"]])("names the start action for %s and keeps one title and lists every exercise", (key, title) => {
     const html = render(key);
     expect(html).toContain(`Start ${title} workout`);
     expect(html).toContain('aria-label="Save to My workouts"');
     expect(html.split(`${title} Day`).length - 1).toBe(1);
     expect(html).not.toContain("new-post-section-heading");
-    expect(html).toContain("Exercise 3");
-    expect(html).not.toContain("Exercise 4");
-    expect(html).toContain("See all 4 exercises");
+    // Every move is listed; with no warm-up there are no section labels.
+    expect(html).toContain("Exercise 4");
+    expect(html).not.toContain("See all");
+    expect(html).not.toContain("Warm-up");
+    expect(html).not.toContain("Big moves first");
+  });
+});
+describe("daily workout viewer warm-up", () => {
+  it("lists the warm-up apart from the numbered exercises and counts only the exercises", () => {
+    const withWarm: DailyStoryCard[] = cards.map((c) => ({ ...c, daily: { ...c.daily, workout: { ...c.daily.workout, warmup: [
+      { exerciseId: "warm-1", name: "Cat-Cow", parts: [], dose: { sets: 1, reps: "10", restSeconds: 15 } },
+      { exerciseId: "warm-2", name: "Dead Hang", parts: [], dose: { sets: 1, reps: "", restSeconds: 15, seconds: 30 } },
+    ] } } }));
+    const html = renderToStaticMarkup(<DailyWorkoutViewer cards={withWarm} openKey="pull" userId="viewer" today="2026-12-16" onOpenKey={vi.fn()} onClose={vi.fn()} onPickToday={vi.fn()} />);
+    expect(html).toContain("Warm-up · 5 min");
+    expect(html).toContain("The workout · Big moves first");
+    expect(html).toContain("12 sets");
+    expect(html).toContain("4 exercises · 12 sets · 30 min");
+    expect(html.indexOf("Cat-Cow")).toBeLessThan(html.indexOf("Exercise 1"));
+    expect(html).toContain("1 × 30 sec");
+    expect(html).toContain("3 × 10");
   });
 });
