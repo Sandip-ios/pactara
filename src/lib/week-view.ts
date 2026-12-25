@@ -5,7 +5,7 @@
 import { DAY_NAMES, GOAL_PHOTO, PART_PHOTO, photoUrl } from "@/lib/plan-setup-flow";
 import type { SplitPart } from "@/lib/training-split";
 import {
-  closedLine, dayOfMonth, heroButton, heroEyebrow, heroLine, nextLine, PHOTO_FACE, photoRatio, placePhoto, restPlates, weekPartPhotos, weekProgress, weekRangeLabel, TRAIN_TODAY,
+  closedLine, dayOfMonth, mealsTitle, heroButton, heroEyebrow, heroLine, nextLine, PHOTO_FACE, photoRatio, placePhoto, restPlates, weekPartPhotos, weekProgress, weekRangeLabel, TRAIN_TODAY,
   type PlacedPhoto,
   type HeroButton, type WeekDay, type WeekMeal,
 } from "@/lib/week-plan";
@@ -82,16 +82,16 @@ export function photoOf(name: string | null): WeekPhoto | null {
   const [fx, fy] = PHOTO_FACE[name] ?? [0.5, 0.2];
   return {
     src: photoUrl(name),
-    // The face sits right of the text on the band and above it in the hero.
-    band: placePhoto(name, { height: tall ? 300 : 230, atX: 0.6, atY: 44 }),
-    hero: placePhoto(name, { height: tall ? 440 : 360, atX: 0.68, atY: 72 }),
+    // The face sits between the text and the pill on the band, and above the text in the hero.
+    band: placePhoto(name, { height: tall ? 300 : 230, atX: 0.42, atY: 46 }),
+    hero: placePhoto(name, { height: tall ? 440 : 360, atX: 0.68, atY: name === "chest" ? 108 : 72 }),
     thumb: { size: tall ? "260%" : "380%", position: `${Math.round(fx * 100)}% ${Math.round(Math.max(0, fy - 0.06) * 100)}%` },
   };
 }
 const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function weekHeader(data: Pick<WeekData, "weekStart" | "days" | "workouts">): WeekHeader {
-  const p = weekProgress(data.days);
+export function weekHeader(data: Pick<WeekData, "weekStart" | "days" | "workouts" | "today">): WeekHeader {
+  const p = weekProgress(data.days, data.weekStart > data.today);
   const segments: boolean[] = [];
   if (data.workouts) for (const d of data.days) if (d.slot.kind === "workout") segments.push(d.slot.status === "done" || d.slot.status === "checked");
   // Finished ones first, so the bar fills from the left.
@@ -136,7 +136,7 @@ export function weekDayViews(data: WeekData, o: { running: boolean; build: (date
     const trainName = data.next?.item.kind === "split" ? PART_PHOTO[data.next.item.part] : data.planGoal ? GOAL_PHOTO[data.planGoal] : null;
     return {
       ...base, kind: mealsOnly ? "meals" : "rest", status: null, item: null, trainItem: canTrain ? data.next : null,
-      title: mealsOnly ? DAY_NAMES[d.weekday] ?? "" : "Rest day", line: "", photo: null, canPlay: false,
+      title: mealsOnly ? mealsTitle(d.meals) ?? DAY_NAMES[d.weekday] ?? "" : "Rest day", line: "", photo: null, canPlay: false,
       // Without meals there is nothing to open, except today (the next workout and "Feel like training?").
       expandable: d.meals.length > 0 || (isToday && !mealsOnly),
       hero: null, exercises: null,

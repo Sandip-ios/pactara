@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { loadMyWeek, stopWorkoutsFor } from "./my-week.server";
+import { loadMyWeek, reschedulePlanFor, stopWorkoutsFor } from "./my-week.server";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -15,3 +15,9 @@ export const getMyWeek = createServerFn({ method: "GET" })
 export const stopMyWorkouts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(({ context }) => stopWorkoutsFor(context));
+
+/** Training days of the caller's active ready-made plan: only the weekdays change, never the plan or its progress. */
+export const rescheduleMyPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ days: z.array(z.number().int().min(0).max(6)).min(1).max(7) }).parse(d))
+  .handler(({ context, data }) => reschedulePlanFor(context, data.days));

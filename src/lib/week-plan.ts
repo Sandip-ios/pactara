@@ -151,7 +151,7 @@ export function weekDays<T>(src: WeekSource<T>, weekStart: string): WeekDay<T>[]
 }
 
 /** "1 of 4 workouts done" and the segments: one per planned workout of the week, finished ones filled. */
-export function weekProgress<T>(days: readonly WeekDay<T>[]): { done: number; total: number; line: string | null } {
+export function weekProgress<T>(days: readonly WeekDay<T>[], notStarted = false): { done: number; total: number; line: string | null } {
   let done = 0;
   let total = 0;
   for (const d of days) {
@@ -159,7 +159,17 @@ export function weekProgress<T>(days: readonly WeekDay<T>[]): { done: number; to
     total += 1;
     if (d.slot.status === "done" || d.slot.status === "checked") done += 1;
   }
-  return { done, total, line: total ? `${done} of ${total} ${total === 1 ? "workout" : "workouts"} done` : null };
+  const noun = total === 1 ? "workout" : "workouts";
+  // A week that hasn't started has nothing to be behind on.
+  return { done, total, line: !total ? null : notStarted ? `${total} ${noun} planned` : `${done} of ${total} ${noun} done` };
+}
+
+/** A meals-only day's name on its row and its open card: "3 meals, 1 snack". Null when nothing is planned that day. */
+export function mealsTitle(meals: readonly { snack: boolean }[]): string | null {
+  const snacks = meals.filter((m) => m.snack).length;
+  const mains = meals.length - snacks;
+  const parts = [mains ? `${mains} ${mains === 1 ? "meal" : "meals"}` : null, snacks ? `${snacks} ${snacks === 1 ? "snack" : "snacks"}` : null].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
 }
 
 /** The day that is open when the page shows a week: today in this week, nothing in any other. */
@@ -187,7 +197,7 @@ export function weekPartPhotos(parts: readonly (SplitPart | null)[]): (string | 
 }
 /** Where the face is in each photo (0 to 1 from the left and from the top), so it can be placed clear of the text. */
 export const PHOTO_FACE: Record<string, [number, number]> = {
-  upper: [0.18, 0.2], pull: [0.6, 0.33], legs: [0.4, 0.3], ham: [0.35, 0.27], full: [0.45, 0.17], push: [0.5, 0.35], chest: [0.2, 0.77],
+  upper: [0.18, 0.2], pull: [0.6, 0.33], legs: [0.4, 0.3], ham: [0.35, 0.27], full: [0.45, 0.17], push: [0.5, 0.35], chest: [0.2, 0.58],
   strong: [0.65, 0.18], muscle: [0.63, 0.28], glutes: [0.72, 0.18], mob: [0.68, 0.45], run: [0.6, 0.18], fat: [0.72, 0.2], move: [0.67, 0.15],
 };
 /** Width over height of the photo files: the tall studio shots, and the wide ones. */
@@ -312,7 +322,9 @@ export function changeRows(i: { answers: SetupAnswers; workouts: "split" | "plan
 }
 
 /** The screens one row opens, in order. The split screen follows the days only when the current split no longer fits. */
-export function changeSteps(key: ChangeKey, a: SetupAnswers, o: SetupOptions): SetupQuestion[] {
+export function changeSteps(key: ChangeKey, a: SetupAnswers, o: SetupOptions, readyPlan = false): SetupQuestion[] {
+  // On a ready-made plan "Training days" only moves the days: no other question, no other plan.
+  if (key === "days" && readyPlan) return ["days"];
   const splitGoal = !!a.goal && isSplitGoal(a.goal);
   const needsSplit = splitGoal && (!a.split || !isSplitOffered(a.split, a.days.length));
   switch (key) {

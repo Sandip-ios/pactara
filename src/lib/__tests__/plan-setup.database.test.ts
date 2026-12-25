@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadDailyInputs } from "../daily-workout.server";
 import { MEAL_PLAN_CATALOG } from "../meal-plans/content.server";
 import { loadTrainingSplit, savePlanSetupFor, type PlanSetupInput } from "../plan-setup.server";
+import { partForDate } from "../training-split";
 
 const base = "http://127.0.0.1:8001";
 const key = () => process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
@@ -28,8 +29,8 @@ const ADULT = 8;
 
 describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KEY"])("Plan setup save", () => {
   beforeAll(async () => {
-    // 0-7 adults, 8 under 18.
-    for (let i = 0; i <= ADULT; i++) {
+    // 0-7 adults, 8 under 18, 9 an adult.
+    for (let i = 0; i <= ADULT + 1; i++) {
       const email = `setup-test-${randomUUID()}@example.com`; const password = randomUUID();
       const u = await post("/auth/v1/admin/users", { email, password, email_confirm: true });
       const s = await post("/auth/v1/token?grant_type=password", { email, password });
@@ -80,7 +81,7 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(await one(db.from("member_meal_plans").select("plan_slug"))).toEqual([]);
     expect(await one(db.from("user_plans").select("id"))).toEqual([]);
     expect(await loadTrainingSplit(ctx(0), today)).toEqual({ split: "full", label: "Full Body", startsOn: today, days: [2, 4, 0], week: r.workout.week });
-    expect((await loadDailyInputs(db, ctx(0).userId, today)).split).toEqual({ split: "full", days: [2, 4, 0], startsOn: today, position: 0, lastDoneOn: null });
+    expect((await loadDailyInputs(db, ctx(0).userId, today)).split).toEqual({ split: "full", days: [2, 4, 0], startsOn: today, position: 0, lastDoneOn: null, lastDonePart: null });
   });
 
   it("a retry changes nothing: one row each, same reply", async () => {
@@ -303,6 +304,42 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(week.days[3]!.meals.filter((m) => !m.snack).map((m) => m.label)).toEqual(["Breakfast", "Lunch", "Dinner"]);
     expect(week.days[3]!.meals.every((m) => m.photo?.startsWith("/meal-photos/"))).toBe(true);
     expect(week.answers).toMatchObject({ want: "both", split: "ul", days: [0, 2, 4, 6], diet: "classic" });
+    // Today's finished workout keeps its real name everywhere: Glutes, not the new split's workout before Upper.
+    expect(partForDate((await loadDailyInputs(db, c.userId, "2026-12-24")).split, "2026-12-24")).toMatchObject({ rest: false, part: "Glutes" });
+    expect((await loadTrainingSplit(c, "2026-12-24"))!.week[3]).toMatchObject({ rest: false, part: "Glutes" });
+  });
+
+  it("a workout done today keeps its name after a change of split, and after a change of days that keeps the split", async () => {
+    const { advanceSplitFor } = await import("../split-progress.server");
+    const { loadMyWeek } = await import("../my-week.server");
+    const c = ctx(9); const db = c.supabase;
+    const shown = async (date: string) => {
+      const viewer = partForDate((await loadDailyInputs(db, c.userId, date)).split, date);
+      const plan = (await loadTrainingSplit(c, date))!.week[new Date(`${date}T12:00:00Z`).getUTCDay() === 0 ? 6 : new Date(`${date}T12:00:00Z`).getUTCDay() - 1];
+      const slot = (await loadMyWeek(c, date)).days.find((d) => d.date === date)!.slot;
+      return [viewer && !viewer.rest ? viewer.part : null, plan && !plan.rest ? plan.part : null, slot.kind === "workout" && slot.status === "done" && slot.item?.kind === "split" ? slot.item.part : null];
+    };
+    // Upper Lower on Mon, Tue, Thu, Fri. Monday Upper, Tuesday Lower: Upper is next.
+    const ul: PlanSetupInput = { ...work, split: "ul", days: [0, 1, 3, 4], today: "2026-12-21" };
+    await savePlanSetupFor(c, ul);
+    expect(await advanceSplitFor(db, c.userId, "2026-12-21")).toBe(true);
+    expect(await advanceSplitFor(db, c.userId, "2026-12-22")).toBe(true);
+    expect(await shown("2026-12-22")).toEqual(["Lower", "Lower", "Lower"]);
+    // Five days, same split: Upper stays next (the first spot), and the workout before that spot is Upper, not what they did.
+    await savePlanSetupFor(c, { ...ul, days: [0, 1, 2, 3, 4], today: "2026-12-22" });
+    expect((await one(db.from("training_splits").select("split, position, last_done_on")))[0]).toEqual({ split: "ul", position: 0, last_done_on: "2026-12-22" });
+    expect(await shown("2026-12-22")).toEqual(["Lower", "Lower", "Lower"]);
+    // Another split the same day: still Lower today, and no second workout today.
+    await savePlanSetupFor(c, { ...ul, split: "ppl", days: [0, 2, 4], today: "2026-12-22" });
+    expect(await shown("2026-12-22")).toEqual(["Lower", "Lower", "Lower"]);
+    expect(await advanceSplitFor(db, c.userId, "2026-12-22", { part: "Push" })).toBe(false);
+    expect((await loadMyWeek(c, "2026-12-22")).next).toMatchObject({ date: "2026-12-23", item: { part: "Push" } });
+    // The next day goes on from the new split.
+    expect(await advanceSplitFor(db, c.userId, "2026-12-23")).toBe(true);
+    expect(await shown("2026-12-23")).toEqual(["Push", "Push", "Push"]);
+    expect(await one(db.from("split_workout_logs").select("local_date, split, part").order("local_date"))).toEqual([
+      { local_date: "2026-12-21", split: "ul", part: "Upper" }, { local_date: "2026-12-22", split: "ul", part: "Lower" }, { local_date: "2026-12-23", split: "ppl", part: "Push" },
+    ]);
   });
 
   it("a ready-made plan shows the week they are really on, with done days from the plan's own records", async () => {
@@ -324,6 +361,33 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     // A past week: what really happened.
     const past = await loadMyWeek(c, "2027-01-07", "2026-12-28");
     expect(past.days.filter((d) => d.slot.kind === "workout").every((d) => d.slot.kind === "workout" && d.slot.status === "missed" && d.slot.movedTo === null)).toBe(true);
+  });
+
+  it("training days on a ready-made plan only reschedule: same plan, same week, same next day", async () => {
+    const { loadMyWeek, reschedulePlanFor } = await import("../my-week.server");
+    const c = ctx(5);
+    const run = () => one(c.supabase.from("user_plans").select("id, plan_id, status, starts_on, started_at, current_week, next_day, paused_at, training_days"));
+    const before = (await run())[0]!;
+    const logs = await one(c.supabase.from("plan_workout_logs").select("*"));
+    const answers = await one(c.supabase.from("plan_answers").select("workout_goal, experience, equipment, days"));
+    // Two days a week instead of the plan's three: it takes longer, in the same order.
+    await reschedulePlanFor(c, [3, 0, 3]);
+    expect(await run()).toEqual([{ ...before, training_days: [0, 3] }]);
+    expect(await one(c.supabase.from("plan_workout_logs").select("*"))).toEqual(logs);
+    expect(await one(c.supabase.from("plan_answers").select("workout_goal, experience, equipment, days"))).toEqual(answers);
+    expect(await one(c.supabase.from("training_splits").select("user_id"))).toEqual([]);
+    const label = (w: Awaited<ReturnType<typeof loadMyWeek>>) => w.days.map((d) => (d.slot.kind === "rest" ? "rest" : `${d.slot.status}:${d.slot.item?.kind === "plan" ? `${d.slot.item.week}.${d.slot.item.day}` : ""}`));
+    const week = await loadMyWeek(c, "2027-01-07");
+    expect(week).toMatchObject({ workouts: "plan", plan: { userPlanId: before.id }, next: { date: "2027-01-07", item: { week: 3, day: 2 } }, answers: { days: [0, 3] } });
+    expect(label(week)).toEqual(["missed:3.1", "done:3.1", "rest", "today:3.2", "rest", "rest", "rest"]);
+    expect(label(await loadMyWeek(c, "2027-01-07", "2027-01-11"))).toEqual(["upcoming:3.3", "rest", "rest", "upcoming:4.1", "rest", "rest", "rest"]);
+    // More days than the plan has a week: nothing skips ahead.
+    await reschedulePlanFor(c, [0, 1, 2, 3, 4, 5, 6]);
+    expect(await run()).toEqual([{ ...before, training_days: [0, 1, 2, 3, 4, 5, 6] }]);
+    expect((await loadMyWeek(c, "2027-01-07")).next).toMatchObject({ date: "2027-01-07", item: { week: 3, day: 2 } });
+    // Someone with no plan under way changes nothing.
+    await expect(reschedulePlanFor(ctx(0), [0, 2])).rejects.toThrow();
+    await reschedulePlanFor(c, [1, 3, 5]);
   });
 
   it("stop meals and stop workouts each leave the other part and the history", async () => {

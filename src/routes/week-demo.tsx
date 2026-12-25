@@ -102,6 +102,7 @@ function WeekDemo() {
         hasMeals={data.hasMeals}
         today={today}
         save={() => Promise.resolve({ conflict: null, workout: null, mealPlan: null })}
+        reschedule={() => Promise.resolve()}
         stop={() => Promise.resolve()}
         onStartOver={() => note("Start over opens the full setup from its first question. Its sample is at /plan-setup-demo.")}
         onSaved={(a, part) => {

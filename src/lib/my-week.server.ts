@@ -181,6 +181,20 @@ export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null):
 }
 
 /**
+ * "Training days" on a ready-made plan: only the weekdays move. The plan, its
+ * week and the next day stay as they are; with fewer days than the plan has a
+ * week it simply takes longer, in the same order.
+ */
+export async function reschedulePlanFor(ctx: Ctx, days: number[]): Promise<{ ok: true }> {
+  const trainingDays = [...new Set(days)].sort((a, b) => a - b);
+  const run = await ctx.supabase.from("user_plans").select("id").eq("user_id", ctx.userId).eq("status", "active").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  if (run.error || !run.data) throw new Error("Could not change your training days");
+  const { error } = await ctx.supabase.from("user_plans").update({ training_days: trainingDays, updated_at: new Date().toISOString() }).eq("id", run.data.id as string).eq("user_id", ctx.userId);
+  if (error) throw new Error("Could not change your training days");
+  return { ok: true };
+}
+
+/**
  * Stop workouts: the member's own split row goes, and an active ready-made
  * plan ends the way "End plan" does. Finished workouts, plan progress and the
  * split history stay. A workout running in the logger is not touched.

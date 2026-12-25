@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { savedSplitFrom } from "./daily-workout.server";
+import { loadSavedSplit } from "./daily-workout.server";
 import { signAvatarThumbs } from "./media-urls";
 import { getMealPlanContent } from "./meal-plans/content.server";
 import { startMealPlan } from "./meal-plans/meal-plan-page.server";
@@ -56,9 +56,8 @@ function splitView(saved: SavedSplit, today: string): TrainingSplitView | null {
 
 /** The caller's saved training split with its week, or null. */
 export async function loadTrainingSplit(ctx: Ctx, today: string = new Date().toISOString().slice(0, 10)): Promise<TrainingSplitView | null> {
-  const { data, error } = await ctx.supabase.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle();
+  const { saved, error } = await loadSavedSplit(ctx.supabase, ctx.userId);
   if (error) throw new Error("Could not load your training split");
-  const saved = savedSplitFrom(data);
   return saved ? splitView(saved, today) : null;
 }
 
@@ -74,9 +73,9 @@ async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experie
     .upsert({ user_id: ctx.userId, equipment: setup.equipment, level: setup.level, goal: setup.goal, minutes: setup.minutes, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   if (setupErr) throw new Error("Could not save your training setup");
 
-  const existingRes = await ctx.supabase.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle();
+  const existingRes = await loadSavedSplit(ctx.supabase, ctx.userId);
   if (existingRes.error) throw new Error("Could not save your training split");
-  const existing = savedSplitFrom(existingRes.data);
+  const existing = existingRes.saved;
   // A retry (or the same choice again) keeps the row as it is: same order, same start.
   let saved: SavedSplit;
   if (existing && existing.split === input.split && sameSet(existing.days, input.days)) saved = existing;
@@ -84,7 +83,7 @@ async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experie
     // New days or a new split keep their place: the next workout stays the same part when the new week has it,
     // and a workout done today still counts for today. Finished workouts in the history are never touched.
     const days = trainingOrder(input.days, splitWeekday(input.today));
-    saved = { split: input.split, days, startsOn: input.today, position: keepSplitPlace(existing, { split: input.split, days }), lastDoneOn: existing?.lastDoneOn ?? null };
+    saved = { split: input.split, days, startsOn: input.today, position: keepSplitPlace(existing, { split: input.split, days }), lastDoneOn: existing?.lastDoneOn ?? null, lastDonePart: existing?.lastDonePart ?? null };
     const { error } = await ctx.supabase.from("training_splits")
       .upsert({ user_id: ctx.userId, split: saved.split, days: saved.days, starts_on: saved.startsOn, position: saved.position ?? 0, last_done_on: saved.lastDoneOn ?? null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) throw new Error("Could not save your training split");

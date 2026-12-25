@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseFocus, type RecentPart } from "@/lib/daily-workout";
-import { isSplitKey, type SavedSplit } from "@/lib/training-split";
+import { isSplitKey, isSplitPart, type SavedSplit } from "@/lib/training-split";
 import type { FocusKey, MatchEquipment, MatchExercise, MatchGoal, MatchLevel, MatchMinutes, MatchSetup } from "@/lib/workout-match";
 
 export type DailyInputs = {
@@ -10,9 +10,25 @@ export type DailyInputs = {
 };
 
 /** A training_splits row in the shape the rules read; null for a row that can't be used. */
-export function savedSplitFrom(row: { split: string; days: number[] | null; starts_on: string; position?: number | null; last_done_on?: string | null } | null | undefined): SavedSplit | null {
+export function savedSplitFrom(
+  row: { split: string; days: number[] | null; starts_on: string; position?: number | null; last_done_on?: string | null } | null | undefined,
+  /** The newest split_workout_logs row: names the workout finished on `last_done_on`. */
+  lastLog?: { local_date: string; part: string } | null,
+): SavedSplit | null {
   if (!row || !isSplitKey(row.split) || !row.days?.length) return null;
-  return { split: row.split, days: row.days, startsOn: row.starts_on, position: row.position ?? 0, lastDoneOn: row.last_done_on ?? null };
+  const lastDoneOn = row.last_done_on ?? null;
+  const lastDonePart = lastDoneOn && lastLog?.local_date === lastDoneOn && isSplitPart(lastLog.part) ? lastLog.part : null;
+  return { split: row.split, days: row.days, startsOn: row.starts_on, position: row.position ?? 0, lastDoneOn, lastDonePart };
+}
+
+/** The member's saved split with the part they really trained last, read from the history. */
+export async function loadSavedSplit(db: SupabaseClient, userId: string): Promise<{ saved: SavedSplit | null; error: boolean }> {
+  const [row, log] = await Promise.all([
+    db.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", userId).maybeSingle(),
+    db.from("split_workout_logs").select("local_date, part").eq("user_id", userId).order("local_date", { ascending: false }).limit(1),
+  ]);
+  if (row.error) return { saved: null, error: true };
+  return { saved: savedSplitFrom(row.data, (log.data?.[0] as { local_date: string; part: string } | undefined) ?? null), error: false };
 }
 
 function minusDays(day: string, n: number): string {
@@ -25,7 +41,7 @@ export async function loadDailyInputs(db: SupabaseClient, userId: string, localD
     db.from("match_setups").select("equipment, level, goal, minutes").eq("user_id", userId).maybeSingle(),
     db.from("workout_set_logs").select("local_date, exercises(parts)").eq("user_id", userId).gte("local_date", minusDays(localDate, 6)).lte("local_date", localDate).limit(1000),
     db.from("daily_workout_choices").select("focus").eq("user_id", userId).eq("local_date", localDate).maybeSingle(),
-    db.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", userId).maybeSingle(),
+    loadSavedSplit(db, userId),
     db.from("workout_set_logs").select("workout_sessions(duration_seconds)").eq("user_id", userId).eq("local_date", localDate).order("done_at", { ascending: false }).limit(1),
   ]);
   if (setupRes.error) throw new Error(setupRes.error.message);
@@ -43,7 +59,7 @@ export async function loadDailyInputs(db: SupabaseClient, userId: string, localD
   const seconds = (Array.isArray(session) ? session[0] : session)?.duration_seconds ?? null;
   // A failed split read falls back to the daily workout everyone else gets.
   return {
-    setup, recent, override: parseFocus(choiceRes.data?.focus), split: splitRes.error ? null : savedSplitFrom(splitRes.data),
+    setup, recent, override: parseFocus(choiceRes.data?.focus), split: splitRes.saved,
     doneMinutes: seconds && seconds >= 60 ? Math.round(seconds / 60) : null,
   };
 }

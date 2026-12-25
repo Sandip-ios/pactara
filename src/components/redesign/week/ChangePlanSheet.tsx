@@ -27,6 +27,8 @@ export type ChangePlanSheetProps = {
   hasMeals: boolean;
   today: string;
   save: (input: SetupSaveInput) => Promise<PlanSetupResult>;
+  /** Training days on a ready-made plan: only the days move. */
+  reschedule: (days: number[]) => Promise<unknown>;
   stop: (kind: StopKind) => Promise<unknown>;
   onStartOver: () => void;
   /** After a row's Save: the answers as edited and the part that was saved. */
@@ -35,7 +37,7 @@ export type ChangePlanSheetProps = {
 };
 
 /** "Change plan": the sheet with one row per thing to change, the ••• menu with Stop, and the row's own setup screens. */
-export function ChangePlanSheet({ open, onOpenChange, answers, options, workouts, hasMeals, today, save, stop, onStartOver, onSaved, onStopped }: ChangePlanSheetProps) {
+export function ChangePlanSheet({ open, onOpenChange, answers, options, workouts, hasMeals, today, save, reschedule, stop, onStartOver, onSaved, onStopped }: ChangePlanSheetProps) {
   const [edit, setEdit] = useState<ChangeKey | null>(null);
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState<StopKind | null>(null);
@@ -87,7 +89,9 @@ export function ChangePlanSheet({ open, onOpenChange, answers, options, workouts
       </NewSheet>
       {edit ? (
         <PlanEdit kind={edit} initial={answers} options={options} today={today} save={save}
-          onClose={() => { setEdit(null); close(false); }}
+          reschedule={workouts === "plan" && edit === "days" ? reschedule : null}
+          // Back from a row's first screen returns to the sheet; closing the sheet returns to the week.
+          onClose={() => setEdit(null)}
           onSaved={(a) => { const part = changeSaves(edit); setEdit(null); close(false); onSaved(a, part); }} />
       ) : null}
       <NewConfirm open={!!ask} onOpenChange={(o) => { if (!o) setConfirm(null); }} title={ask?.title ?? ""} subtitle={ask?.body ?? ""} action={ask?.action ?? ""} cancelLabel={ask?.cancel ?? "Cancel"} busy={busy} error={error} onConfirm={() => void runStop()} />
@@ -96,21 +100,22 @@ export function ChangePlanSheet({ open, onOpenChange, answers, options, workouts
 }
 
 /** One row's own setup screens: the dark plan-setup look with a back arrow, no progress bar, and Save on the last one. */
-function PlanEdit({ kind, initial, options, today, save, onClose, onSaved }: {
+function PlanEdit({ kind, initial, options, today, save, reschedule, onClose, onSaved }: {
   kind: ChangeKey; initial: SetupAnswers; options: SetupOptions; today: string;
+  reschedule: ((days: number[]) => Promise<unknown>) | null;
   save: (input: SetupSaveInput) => Promise<PlanSetupResult>; onClose: () => void; onSaved: (answers: SetupAnswers) => void;
 }) {
   const part = changeSaves(kind);
   // Only the part being edited is asked about and saved.
   const o: SetupOptions = { teen: options.teen, mealsOn: true };
   const [answers, setAnswers] = useState<SetupAnswers>({ ...initial, want: part });
-  const [missing] = useState<SetupQuestion[]>(() => missingBasics(initial, part));
+  const [missing] = useState<SetupQuestion[]>(() => (reschedule ? [] : missingBasics(initial, part)));
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<{ planName: string; resolve: (replace: boolean) => void } | null>(null);
 
-  const steps = [...missing, ...changeSteps(kind, answers, o).filter((s) => !missing.includes(s))];
+  const steps = [...missing, ...changeSteps(kind, answers, o, !!reschedule).filter((s) => !missing.includes(s))];
   const at = Math.min(index, steps.length - 1);
   const step = steps[at]!;
   const last = at === steps.length - 1;
@@ -125,6 +130,11 @@ function PlanEdit({ kind, initial, options, today, save, onClose, onSaved }: {
 
   const submit = async (a: SetupAnswers) => {
     if (busy) return;
+    if (reschedule) {
+      setBusy(true); setError(null);
+      try { await reschedule(a.days); onSaved(a); } catch { setError("Couldn't save that. Try again."); } finally { setBusy(false); }
+      return;
+    }
     const input = setupSaveInput(a, o, today);
     if (!input) { setError("Something is missing. Go back and check your answers."); return; }
     setBusy(true); setError(null);
@@ -143,14 +153,15 @@ function PlanEdit({ kind, initial, options, today, save, onClose, onSaved }: {
   };
   const forward = (a: SetupAnswers = answers) => {
     if (!canContinueSetup(step, a, o)) return;
-    const list = [...missing, ...changeSteps(kind, a, o).filter((s) => !missing.includes(s))];
+    const list = [...missing, ...changeSteps(kind, a, o, !!reschedule).filter((s) => !missing.includes(s))];
     if (at >= list.length - 1) void submit(a); else setIndex(at + 1);
   };
   const pick = (patch: Partial<SetupAnswers>, done: boolean) => { const a = set(patch); if (done) forward(a); };
   const back = () => (at === 0 ? onClose() : setIndex(at - 1));
 
   const title = setupTitle(step, answers, o).slice(-1);
-  const sub = setupSub(step, answers);
+  // "Three is plenty to start." is for new members, not for someone changing their days.
+  const sub = kind === "days" && step === "days" ? null : setupSub(step, answers);
   const button = busy ? "Saving" : last ? "Save" : step === "avoid" || step === "split" ? setupButton(step, answers, o) ?? "Continue" : "Continue";
   let screen: React.ReactNode = null;
   switch (step) {

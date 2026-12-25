@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
 import { supabase } from "@/integrations/supabase/client";
 import { endMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
-import { stopMyWorkouts } from "@/lib/my-week.functions";
+import { rescheduleMyPlan, stopMyWorkouts } from "@/lib/my-week.functions";
 import type { MyWeek } from "@/lib/my-week.server";
 import { setupQuestions, type SetupOptions } from "@/lib/plan-setup-flow";
 import { savePlanSetup } from "@/lib/plan-setup.functions";
@@ -24,6 +24,7 @@ export function ChangePlan({ open, onOpenChange, week, today, onChanged, onGone 
   const navigate = useNavigate();
   const save = useServerFn(savePlanSetup);
   const stopWorkouts = useServerFn(stopMyWorkouts);
+  const reschedule = useServerFn(rescheduleMyPlan);
   const endMeals = useServerFn(endMyMealPlan);
   const meals = useMealPlansFlag();
   const [account, setAccount] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export function ChangePlan({ open, onOpenChange, week, today, onChanged, onGone 
       hasMeals={week.hasMeals}
       today={today}
       save={(input) => save({ data: input })}
+      reschedule={(days) => reschedule({ data: { days } })}
       stop={(kind) => (kind === "workouts" ? stopWorkouts() : week.mealPlan ? endMeals({ data: { slug: week.mealPlan.slug } }) : Promise.resolve())}
       onStartOver={() => {
         // The full setup reopens on its first question with their saved answers filled in.

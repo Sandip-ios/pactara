@@ -239,10 +239,77 @@ describe("photos", () => {
   it("the face lands clear of the text and the photo never leaves a gap at the top or the right", async () => {
     const { placePhoto, PHOTO_FACE } = await import("@/lib/week-plan");
     for (const name of Object.keys(PHOTO_FACE)) {
-      const p = placePhoto(name, { height: 300, atX: 0.6, atY: 44 });
-      expect(p.left).toMatch(/^max\(calc\(60% - \d+px\), calc\(100% - \d+px\)\)$/);
+      const p = placePhoto(name, { height: 300, atX: 0.42, atY: 46 });
+      expect(p.left).toMatch(/^max\(calc\(42% - \d+px\), calc\(100% - \d+px\)\)$/);
       expect(Number.parseInt(p.top, 10)).toBeLessThanOrEqual(0);
       expect(p.width).toBeGreaterThan(200);
     }
+  });
+});
+
+describe("fix pass", () => {
+  it("the band puts the face between the text and the pill; the chest hero sits lower so it shows the person", async () => {
+    const { photoOf } = await import("@/lib/week-view");
+    const { PHOTO_FACE, placePhoto } = await import("@/lib/week-plan");
+    expect(PHOTO_FACE["chest"]).toEqual([0.2, 0.58]);
+    for (const name of Object.keys(PHOTO_FACE)) {
+      const tall = ["upper", "pull", "legs", "ham", "full", "push", "chest"].includes(name);
+      const p = photoOf(name)!;
+      expect(p.band).toEqual(placePhoto(name, { height: tall ? 300 : 230, atX: 0.42, atY: 46 }));
+      expect(p.hero).toEqual(placePhoto(name, { height: tall ? 440 : 360, atX: 0.68, atY: name === "chest" ? 108 : 72 }));
+    }
+    // 0.58 of 440px is 255px down; 108px from the top leaves it 147px above the box.
+    expect(photoOf("chest")!.hero.top).toBe("-147px");
+  });
+
+  it("today's finished workout is the part from the history, whatever the split or days are now", () => {
+    const today = "2026-12-22"; // Tuesday
+    const done = (s: SavedSplit) => { const d = partForDate(s, today); return d && !d.rest ? d.part : null; };
+    // Upper Lower, Lower done today, then five days: Upper stays next at the first spot, where "the one before" is Upper.
+    const five: SavedSplit = { split: "ul", days: [1, 2, 3, 4, 0], startsOn: today, position: 0, lastDoneOn: today };
+    expect(done(five)).toBe("Upper");
+    expect(done({ ...five, lastDonePart: "Lower" })).toBe("Lower");
+    // Upper done today, then Push Pull Legs: never "Legs".
+    const ppl: SavedSplit = { split: "ppl", days: [2, 4, 0], startsOn: today, position: 0, lastDoneOn: today, lastDonePart: "Upper" };
+    expect(done({ ...ppl, lastDonePart: null })).toBe("Legs");
+    expect(partForDate(ppl, today)).toEqual({ rest: false, part: "Upper", abs: false, calves: false, calfSets: 0 });
+    // The days after it follow the new split, and a rest day they trained on shows it too.
+    expect(partForDate(ppl, "2026-12-23")).toMatchObject({ part: "Push" });
+    expect(done({ ...ppl, days: [2, 4, 0].filter((d) => d !== 1) })).toBe("Upper");
+    // Nothing changed: the history and the position agree, extras included.
+    const same: SavedSplit = { split: "ul", days: [0, 1, 3, 4], startsOn: "2026-12-21", position: 2, lastDoneOn: today };
+    expect(partForDate({ ...same, lastDonePart: "Lower" }, today)).toEqual(partForDate(same, today));
+  });
+
+  it("a week that hasn't started says what is planned", async () => {
+    const { weekHeader } = await import("@/lib/week-view");
+    const src = source({ today: "2026-12-09", trainingDays: [0, 1, 3, 4] });
+    const next = weekDays(src, "2026-12-14");
+    expect(weekProgress(next, true).line).toBe("4 workouts planned");
+    expect(weekProgress(weekDays(source({ today: "2026-12-09", trainingDays: [2] }), "2026-12-14"), true).line).toBe("1 workout planned");
+    const days = (list: typeof next) => list.map((d, i) => ({ ...d, weekday: i, meals: [], mealRef: null, nextAfter: null })) as never;
+    expect(weekHeader({ weekStart: "2026-12-14", today: "2026-12-09", workouts: "split", days: days(next) })).toMatchObject({ count: "4 workouts planned", segments: [false, false, false, false] });
+    // This week and past weeks keep the count.
+    expect(weekHeader({ weekStart: "2026-12-07", today: "2026-12-09", workouts: "split", days: days(weekDays(src, "2026-12-07")) }).count).toMatch(/^\d of 4 workouts done$/);
+    expect(weekHeader({ weekStart: "2026-11-30", today: "2026-12-09", workouts: "split", days: days(weekDays(src, "2026-11-30")) }).count).toMatch(/ of \d workouts? done$/);
+  });
+
+  it("a meals-only day is named by its meals", async () => {
+    const { mealsTitle } = await import("@/lib/week-plan");
+    const m = (mains: number, snacks: number) => [...Array.from({ length: mains }, () => ({ snack: false })), ...Array.from({ length: snacks }, () => ({ snack: true }))];
+    expect(mealsTitle(m(3, 0))).toBe("3 meals");
+    expect(mealsTitle(m(3, 1))).toBe("3 meals, 1 snack");
+    expect(mealsTitle(m(3, 2))).toBe("3 meals, 2 snacks");
+    expect(mealsTitle(m(1, 0))).toBe("1 meal");
+    expect(mealsTitle(m(0, 2))).toBe("2 snacks");
+    expect(mealsTitle([])).toBeNull();
+  });
+
+  it("training days on a ready-made plan open only the days screen", () => {
+    const a: SetupAnswers = { ...EMPTY_SETUP_ANSWERS, want: "work", goal: "muscle", experience: "regular", equipment: ["gym"], days: [0, 1, 2], split: "ul" };
+    const o = { teen: false, mealsOn: true };
+    expect(changeSteps("days", a, o)).toEqual(["days", "split"]);
+    expect(changeSteps("days", a, o, true)).toEqual(["days"]);
+    expect(changeSteps("goal", a, o, true)).toEqual(["goal", "experience", "equipment"]);
   });
 });
