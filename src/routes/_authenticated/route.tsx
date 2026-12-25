@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BottomTabs } from "@/components/BottomTabs";
 import { NewBottomTabs } from "@/components/redesign/NewBottomTabs";
@@ -8,15 +8,15 @@ import { FirstOpenFlow } from "@/components/redesign/FirstOpenFlow";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { WorkoutBar } from "@/components/workout/WorkoutBar";
 import { TimezoneSync } from "@/components/TimezoneSync";
-import { TrialEndedPaywall } from "@/components/TrialEndedPaywall";
-import { NewTrialEndedPaywall } from "@/components/redesign/NewTrialEndedPaywall";
-import { NewTrialOffer } from "@/components/redesign/NewTrialOffer";
+import { rememberLaunchHint } from "@/lib/launch-hint";
+import { primeExerciseLibrary } from "@/lib/exercise-library-device";
+import { loadClassicHome, loadNewHome } from "@/lib/home-chunks";
 import { getTrialEligibility } from "@/lib/revenuecat";
 import { areBottomTabsHidden, subscribeBottomTabsHidden } from "@/hooks/use-hide-bottom-tabs";
 import { getPendingPact } from "@/lib/pact.functions";
 import { getPendingGoal } from "@/lib/member-goal.functions";
 import { wasApprovedIntoCrew } from "@/lib/crew-join.functions";
-import { parseVersionParam, previewOverrideAllowed } from "@/lib/app-version";
+import { parseVersionParam, previewOverrideAllowed, resolveAppVersion } from "@/lib/app-version";
 import { hasActiveMembership } from "@/lib/membership";
 import { didStartupChecksRun, useLaunchHold } from "@/lib/launch-screen";
 import { setLayoutOverlayState } from "@/lib/app-overlays";
@@ -25,11 +25,18 @@ import { useApplyPendingFollow } from "@/hooks/use-apply-pending-follow";
 
 const TRIAL_DAYS = 7;
 
+// The paywalls only show once the trial check has answered, so their code loads then, not at launch.
+const TrialEndedPaywall = lazy(() => import("@/components/TrialEndedPaywall").then((m) => ({ default: m.TrialEndedPaywall })));
+const NewTrialEndedPaywall = lazy(() => import("@/components/redesign/NewTrialEndedPaywall").then((m) => ({ default: m.NewTrialEndedPaywall })));
+const NewTrialOffer = lazy(() => import("@/components/redesign/NewTrialOffer").then((m) => ({ default: m.NewTrialOffer })));
+
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ context }) => {
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
+    // The exercise catalog this device kept for this account (no-op once it is in memory).
+    primeExerciseLibrary(context.queryClient, data.session.user.id);
     return { user: data.session.user };
   },
   component: AuthLayout,
@@ -111,6 +118,17 @@ function AuthLayout() {
   );
   const appVersion = useAppVersion();
   const appPrefs = useAppPrefs();
+  // Remembered on the device only to start the right Home's data early at the next launch.
+  const prefsData = appPrefs.data;
+  useEffect(() => {
+    if (!appPrefs.isSuccess) return;
+    const version = resolveAppVersion(prefsData?.new_version_enabled, prefsData?.app_version);
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) rememberLaunchHint(data.session.user.id, { version });
+    });
+    // Home's code for this version, ready before the Home tab is tapped.
+    void (version === "new" ? loadNewHome() : loadClassicHome()).catch(() => undefined);
+  }, [appPrefs.isSuccess, prefsData?.new_version_enabled, prefsData?.app_version]);
   // A "Join free to follow" profile link, applied once after signup or login.
   useApplyPendingFollow(pactChecked && !onPactRoute);
   // New version: the nav shows only on the four tab roots (allow-list); every
@@ -230,6 +248,7 @@ function AuthLayout() {
       {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
       {appVersion === "new" && <ImportSheetOnRequest />}
       <WorkoutBar tabsVisible={!hideTabs} />
+      <Suspense fallback={null}>
       {introPaywall && !(trialState?.expired) && appVersion === "new" && (
         <NewTrialOffer
           onDismiss={() => {
@@ -255,6 +274,7 @@ function AuthLayout() {
           <TrialEndedPaywall firstName={trialState.firstName} daysActive={trialState.daysActive} />
         )
       )}
+      </Suspense>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getLiftHistory, getMyWorkouts } from "@/lib/lifts.functions";
 import type { Equipment, LogType } from "@/lib/lift-rules";
+import { saveDeviceLibrary } from "@/lib/exercise-library-device";
 
 /** A RepDB library exercise, or one a member created (custom). */
 export type LibraryExercise = {
@@ -34,7 +35,7 @@ export async function fetchExerciseLibrary(): Promise<LibraryExercise[]> {
     .order("name")
     .range(0, 2999);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((e) => ({
+  const items: LibraryExercise[] = (data ?? []).map((e) => ({
     id: e.id,
     name: e.name,
     primary: e.primary_muscles ?? [],
@@ -51,12 +52,20 @@ export async function fetchExerciseLibrary(): Promise<LibraryExercise[]> {
     variationGroup: e.variation_group ?? null,
     parts: e.parts ?? [],
   }));
+  // Kept on the device (per account), so the next launch has it before the network answers.
+  void supabase.auth.getSession().then(({ data: auth }) => {
+    const userId = auth.session?.user.id;
+    if (userId) saveDeviceLibrary(userId, items);
+  });
+  return items;
 }
 
 export const EXERCISE_LIBRARY_KEY = ["exercise-library"] as const;
 
+export const exerciseLibraryQuery = { queryKey: EXERCISE_LIBRARY_KEY, queryFn: fetchExerciseLibrary, staleTime: 60 * 60_000 };
+
 export function useExerciseLibrary() {
-  return useQuery({ queryKey: EXERCISE_LIBRARY_KEY, queryFn: fetchExerciseLibrary, staleTime: 60 * 60_000 });
+  return useQuery(exerciseLibraryQuery);
 }
 
 export function useExerciseMap() {

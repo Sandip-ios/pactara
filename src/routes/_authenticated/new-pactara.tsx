@@ -16,7 +16,7 @@ import {
   NotifyStep,
   GreetingStep,
   PersonalGoalStep,
-} from "@/routes/signup";
+} from "@/components/signup/ClassicSignup";
 import { createGroupForUser } from "@/lib/groups.functions";
 import { setMemberGoal } from "@/lib/member-goal.functions";
 import { useAppVersion } from "@/hooks/use-app-version";

@@ -19,7 +19,7 @@ import { FeedContext } from "@/components/feed/feed-context";
 import { isVideoUrl } from "@/components/feed/FeedMedia";
 import { MediaLightbox } from "@/components/MediaLightbox";
 import { useCheers } from "@/components/TimelineCard";
-import { GroupChatView } from "@/routes/_authenticated/chat.$groupId";
+import { GroupChatView } from "@/components/chat/GroupChatView";
 import { CrewAvatar, CrewAvatarOverlap } from "./CrewAvatars";
 import { MemberProfileLink } from "@/components/profile/MemberProfileLink";
 import type { FeedItem } from "@/lib/daily-posts.functions";

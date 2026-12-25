@@ -12,6 +12,26 @@ const pageInput = z.object({
     .nullable()
     .optional(),
 });
+type HomeCardContext = { supabase: unknown; userId: string };
+/**
+ * What each shown check-in card would otherwise ask for one request at a time: its attached
+ * workout and meal. Only for check-ins this page already returned; a part that fails is left
+ * out, so that card asks for it itself as before.
+ */
+async function loadHomeCards(supabase: SupabaseClient, context: HomeCardContext, entries: HomeEntry[]) {
+  const checkIns = entries.flatMap((e) => (e.kind === "checkin" ? [e.checkIn] : []));
+  const raw = (id: string) => id.replace(/^c-/, "");
+  const withWorkout = checkIns.filter((c) => c.workout || c.plan).map((c) => raw(c.id));
+  const [{ loadCheckInWorkout }, { shownCheckInMeals }] = await Promise.all([import("./checkin-workout.server"), import("./meals.server")]);
+  type CardWorkout = Awaited<ReturnType<typeof loadCheckInWorkout>>;
+  const [workoutList, meals] = await Promise.all([
+    Promise.all(withWorkout.map((id) => loadCheckInWorkout(supabase, context.userId, id).then((w) => [id, w] as const).catch(() => null))),
+    shownCheckInMeals(context as Parameters<typeof shownCheckInMeals>[0], checkIns.map((c) => raw(c.id))).catch(() => null),
+  ]);
+  const workouts: Record<string, CardWorkout> = {};
+  for (const pair of workoutList) if (pair) workouts[pair[0]] = pair[1];
+  return { workouts, meals: meals ?? {} };
+}
 export const getNewHomeFeed = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => pageInput.parse(data))
@@ -57,7 +77,8 @@ export const getNewHomeFeed = createServerFn({ method: "GET" })
       const check = checkByKey.get(ref.key);
       return check ? [check] : [];
     });
-    return stabilizeSignedUrls({ entries, next });
+    const cards = await loadHomeCards(supabase, context, entries);
+    return stabilizeSignedUrls({ entries, next, cards });
   });
 export const getNewHomeSuggestions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

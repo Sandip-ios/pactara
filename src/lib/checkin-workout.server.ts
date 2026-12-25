@@ -14,3 +14,12 @@ export async function visibleCheckInWorkout(supabase: SupabaseClient, checkInId:
   if (!session) throw new Error("That workout isn't available");
   return { detail, sessionId: session.id, authorId: checkIn.user_id, crewName: checkIn.groups?.name ?? null };
 }
+
+/** What a check-in card shows for its attached workout: the visible detail, its crew and the viewer's saved copy. */
+export async function loadCheckInWorkout(supabase: SupabaseClient, userId: string, checkInId: string) {
+  const { detail, sessionId, crewName } = await visibleCheckInWorkout(supabase, checkInId);
+  const { data: saved, error } = await supabase.from("workouts").select("id")
+    .eq("user_id", userId).eq("source_session_id", sessionId).limit(1).maybeSingle();
+  if (error) throw new Error("Could not load saved workout");
+  return { ...detail, crewName, savedWorkoutId: (saved?.id as string | undefined) ?? null };
+}

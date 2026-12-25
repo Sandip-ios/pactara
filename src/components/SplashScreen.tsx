@@ -14,10 +14,14 @@
  * skips it, so the member stays exactly where they were. So does the reload
  * that follows a failed page-code load (src/lib/chunk-recovery.ts marks it),
  * whatever the browser calls that load.
+ * The script starts with the boot watchdog (src/lib/boot-watchdog.ts), which
+ * reloads a launch that is stuck, but never one that is still downloading.
  *
  * The native launch screen (native-assets/ios) is drawn from these exact
  * values; change them together.
  */
+import { BOOT_WATCHDOG_SCRIPT } from "@/lib/boot-watchdog";
+
 export const LAUNCH_WORDMARK = {
   fontSize: 44,
   fontWeight: 900,
@@ -38,10 +42,9 @@ export const LAUNCH_CAP_MS = 2500;
 export const LAUNCH_SAFETY_MS = 8000;
 export const LAUNCH_FADE_MS = 200;
 
-export const BOOT_WATCHDOG_MS = 8000;
 
 export const SCRIPT = `(function(){
-try{setTimeout(function(){if(window.__pactaraMounted===true)return;if(navigator.onLine===false)return;try{var k='__pactara_boot_reload_at';var last=Number(sessionStorage.getItem(k)||0);var now=Date.now();if(last&&now-last<60000)return;sessionStorage.setItem(k,String(now));}catch(e){return;}location.reload();},Math.max(0,8000-performance.now()));}catch(e){}
+${BOOT_WATCHDOG_SCRIPT}
 var el=document.getElementById('launch-screen');
 var cap=window.Capacitor;
 function hideNative(){try{if(cap&&cap.nativePromise){cap.nativePromise('SplashScreen','hide',{fadeOutDuration:0}).catch(function(){});}}catch(e){}}

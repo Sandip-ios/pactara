@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getGroupsToday } from "@/lib/group-today.functions";
+import { groupsTodayQuery } from "@/lib/new-home-queries";
 import { crewPageCounts } from "@/lib/group-today-view";
 import { newActivityUnreadOptions } from "./social-query";
 import { beginNewCheckInForGroups } from "@/lib/redesign-checkin";
@@ -49,7 +49,7 @@ export function NewHome() {
   useOpenSharedPlan();
   useClaimInstagramImport();
   useOpenSharedMealPlan();
-  const crewsQuery = useQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 30_000 });
+  const crewsQuery = useQuery(groupsTodayQuery);
   const { data: notifications } = useQuery(newActivityUnreadOptions);
   const todayPlan = useTodayPlan();
   const cancelRest = useServerFn(cancelNewHomeRest);

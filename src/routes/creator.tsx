@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CREATOR_FONTS_HREF } from "@/lib/fonts";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, ArrowDown, MousePointerClick, Smartphone, UserPlus, Flame, Crown, ShieldCheck, Plus, Minus, Download } from "lucide-react";
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/creator")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    // This page's own fonts, in its head so it paints with them (the rest of the app loads them later).
+    links: [{ rel: "stylesheet", href: CREATOR_FONTS_HREF }],
   }),
   component: CreatorPage,
 });

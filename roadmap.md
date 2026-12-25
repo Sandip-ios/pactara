@@ -1,3 +1,9 @@
+# Faster launch and Home (draft "Speed: faster app launch and Home")
+- [x] Launch starts prefs, goal/pact checks and the right Home's data and code together (per-account version memory, prefetch only); feed returns each post's workout and meal in one request; exercise catalog kept on the device; watchdog reloads only when stuck; PostHog and non-Inter fonts load after the first screen; each Home, sign-up and chat out of the first download; libraries in their own stable files.
+- [x] Measured before/after on a production build (5 Mbit/200 ms and 1.5 Mbit/400 ms, CPU 4x, cold and warm). New tests for prefetch keys, goal/pact priority and the watchdog. Temporary member, crews, feed and catalog removed; no migrations, seed or QA files; not published.
+- [ ] Not built, described to the owner: showing the last seen Home from the device (crew data carries 1-hour photo links), a trimmed exercise catalog, preloading Home's code from the page itself, moving the remaining route-file exports (check-in mood list, public profile frame, admin section).
+- [ ] Unmeasured: a real iPhone, the live network path to the database, and the classic Home's timings.
+
 # Plan your workouts and meals (new signup)
 - [x] Pass 1, foundations: 41 photos in public/plan-setup, split rules (`training-split.ts`), split workout builder, `training_splits` table (migration 0192), `savePlanSetup` / `getMyTrainingSplit`, daily workout and 7 AM push wiring, tests. No screens, classic unchanged.
 - [ ] Pass 2, screens: waits on the owner's next message.

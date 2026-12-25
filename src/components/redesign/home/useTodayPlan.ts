@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMyPlans, usePlans } from "@/components/plans/PlanBits";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { useActiveWorkout } from "@/lib/active-workout";
-import { getNewHomePlanStatus } from "@/lib/home-today.functions";
+import { newHomePlanStatusQuery } from "@/lib/new-home-queries";
 import type { TodayPlanInput } from "@/lib/home-today";
 import { dayForWeek, dayMinutes } from "@/lib/workout-plans";
 import { newToast } from "../new-toast";
@@ -16,7 +16,7 @@ export function useTodayPlan() {
   const navigate = useNavigate();
   const mine = useMyPlans();
   const catalog = usePlans();
-  const planStatus = useQuery({ queryKey: ["new-home-plan-status"], queryFn: () => getNewHomePlanStatus(), staleTime: 30_000 });
+  const planStatus = useQuery(newHomePlanStatusQuery);
   const activeWorkout = useActiveWorkout();
   const starter = useStartWorkout();
 

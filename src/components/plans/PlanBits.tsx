@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { getCrewOnPlan, getCrewPlans, getMyPlans, listPlans } from "@/lib/plans.functions";
+import { myPlansQuery, plansQuery } from "@/lib/plan-queries";
+import { getCrewOnPlan, getCrewPlans } from "@/lib/plans.functions";
 import { useState } from "react";
 import type { Plan } from "@/lib/workout-plans";
 import { coverThumb, type GoalTileKey } from "@/lib/plan-filters";
@@ -50,11 +51,11 @@ const PLAN_BADGE: Record<string, { tint: string; ink: string }> = {
 export const planBadge = (slug: string) => PLAN_BADGE[slug] ?? { tint: "#EDE7FB", ink: "#5B21B6" };
 
 export function usePlans() {
-  return useQuery({ queryKey: ["plans"], queryFn: () => listPlans(), staleTime: 10 * 60_000 });
+  return useQuery(plansQuery);
 }
 
 export function useMyPlans() {
-  return useQuery({ queryKey: ["my-plans"], queryFn: () => getMyPlans(), staleTime: 30_000 });
+  return useQuery(myPlansQuery);
 }
 
 export function useCrewPlans() {

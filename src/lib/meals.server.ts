@@ -66,3 +66,16 @@ export async function attachmentSnapshot(context:Context,kind:'post'|'checkin',i
  const {data}=await admin.from('meal_attachments').select('snapshot').eq('kind',kind).eq('content_id',id).maybeSingle();
  return data?mealForViewer(normalizeMealSnapshot(data.snapshot as unknown as MealSnapshot),under18):null;
 }
+/**
+ * Meals attached to check-ins the caller was just shown (the ids come from the Home feed's own
+ * visibility-checked rows, never from the client), read in one query.
+ */
+export async function shownCheckInMeals(context:Context,ids:string[]):Promise<Record<string,MealSnapshot|null>> {
+ const out:Record<string,MealSnapshot|null>={};if(!ids.length) return out;
+ const {admin,under18}=await mealAccess(context);
+ const {data,error}=await admin.from('meal_attachments').select('content_id, snapshot').eq('kind','checkin').in('content_id',ids);
+ if(error) throw new Error('Meals unavailable');
+ for(const id of ids) out[id]=null;
+ for(const row of data??[]) out[row.content_id as string]=mealForViewer(normalizeMealSnapshot(row.snapshot as unknown as MealSnapshot),under18);
+ return out;
+}

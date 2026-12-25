@@ -20,6 +20,8 @@ import { ensureLaunchScreenGone, launchScreenUp, markLaunchRouteSettled } from "
 import { InAppNotifications } from "@/components/InAppNotifications";
 import { NativeBootstrap } from "@/components/NativeBootstrap";
 import { PostHogProvider } from "@/components/PostHogProvider";
+import { clearDeviceCachesOnSignOut } from "@/lib/device-caches";
+import { FIRST_FONTS_HREF, loadLaterFonts } from "@/lib/fonts";
 
 function NotFoundComponent() {
   return (
@@ -156,7 +158,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Caveat:wght@600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Bebas+Neue&display=swap",
+        href: FIRST_FONTS_HREF,
       },
     ],
   }),
@@ -224,6 +226,10 @@ function RootComponent() {
   useEffect(() => {
     (window as unknown as { __pactaraMounted?: boolean }).__pactaraMounted = true;
   }, []);
+
+  useEffect(() => clearDeviceCachesOnSignOut(), []);
+  // Fonts used beyond the first screen: fetched once the app is up, not before the first paint.
+  useEffect(() => loadLaterFonts(), []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

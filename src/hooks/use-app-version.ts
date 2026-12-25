@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { APP_PREFS_KEY, appPrefsQuery } from "@/lib/app-prefs";
 import {
   type AppVersion,
   VERSION_OVERRIDE_KEY,
@@ -9,16 +10,10 @@ import {
   resolveAppVersion,
 } from "@/lib/app-version";
 
-export const APP_PREFS_KEY = ["app-prefs"] as const;
-
-async function fetchAppPrefs() {
-  const { data, error } = await supabase.rpc("get_my_app_prefs");
-  if (error) throw error;
-  return (Array.isArray(data) ? data[0] : data) ?? null;
-}
+export { APP_PREFS_KEY };
 
 export function useAppPrefs(enabled = true) {
-  return useQuery({ queryKey: APP_PREFS_KEY, queryFn: fetchAppPrefs, staleTime: 5 * 60_000, enabled });
+  return useQuery({ ...appPrefsQuery, enabled });
 }
 
 function readOverride(): AppVersion | null {
@@ -59,7 +54,7 @@ export function useSetAppVersion() {
 
 /** Same answer as useAppVersion, but only reads prefs another screen already loaded (never fetches). */
 export function usePassiveAppVersion(): AppVersion {
-  const { data } = useQuery({ queryKey: APP_PREFS_KEY, queryFn: fetchAppPrefs, staleTime: 5 * 60_000, enabled: false });
+  const { data } = useQuery({ ...appPrefsQuery, enabled: false });
   const [override, setOverride] = useState<AppVersion | null>(null);
   useEffect(() => { setOverride(readOverride()); }, []);
   return resolveAppVersion(data?.new_version_enabled, data?.app_version, override);

@@ -13,6 +13,13 @@ import { markStartupChecksRan } from "@/lib/launch-screen";
 import { homeCrewQuery, myGroupsQuery } from "@/lib/home-queries";
 import { groupFeedQuery } from "@/components/feed/use-group-feed";
 import { parseFeedDeepLink } from "@/lib/feed-deeplink";
+import { resolveAppVersion, type AppVersion } from "@/lib/app-version";
+import { appPrefsQuery, mealFlagQuery } from "@/lib/app-prefs";
+import { readLaunchHint, rememberLaunchHint } from "@/lib/launch-hint";
+import { mealTileQuery, prefetchNewHome } from "@/lib/new-home-queries";
+import { primeExerciseLibrary } from "@/lib/exercise-library-device";
+import { loadClassicHome, loadNewHome } from "@/lib/home-chunks";
+import { localDay } from "@/lib/local-day";
 
 const orNull = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
@@ -41,8 +48,8 @@ async function inviteAtLaunch(native: boolean): Promise<string | null> {
   return null;
 }
 
-/** Home's first data, fetched while the launch screen is still up. */
-function prefetchHome(queryClient: QueryClient) {
+/** Classic Home's first data, fetched while the launch screen is still up. */
+function prefetchClassicHome(queryClient: QueryClient) {
   let stored: string | null = null;
   try {
     stored = localStorage.getItem("active-group-id");
@@ -62,6 +69,49 @@ function prefetchHome(queryClient: QueryClient) {
       await queryClient.prefetchQuery(homeCrewQuery(list[0]!.id));
     } catch {
       /* Home loads it itself */
+    }
+  })();
+}
+
+/** The Home this version shows: its code and its first data, started together. */
+function warmHome(queryClient: QueryClient, version: AppVersion, meals: boolean) {
+  if (version === "new") {
+    void loadNewHome().catch(() => undefined);
+    prefetchNewHome(queryClient, { today: localDay(), meals });
+  } else {
+    void loadClassicHome().catch(() => undefined);
+    prefetchClassicHome(queryClient);
+  }
+}
+
+/**
+ * Starts Home for a signed-in member the moment the session is known, next to
+ * the goal and pact checks (which still decide the first screen on their own).
+ *
+ * The device remembers which version this account last used. That memory only
+ * picks what to warm: with it, the right Home's data starts at once; without
+ * it, the member's preferences are fetched first and nothing is loaded that
+ * the other version would have needed. The preferences are always fetched, so
+ * a member who changed version elsewhere gets the right Home warmed as soon as
+ * they answer, and the memory is corrected for next time.
+ */
+export function startHomeForLaunch(queryClient: QueryClient, userId: string): void {
+  primeExerciseLibrary(queryClient, userId);
+  const hint = readLaunchHint(userId);
+  if (hint) warmHome(queryClient, hint.version, hint.meals);
+  void (async () => {
+    try {
+      const prefs = await queryClient.fetchQuery(appPrefsQuery);
+      const version = resolveAppVersion(prefs?.new_version_enabled, prefs?.app_version);
+      rememberLaunchHint(userId, { version });
+      if (hint?.version !== version) warmHome(queryClient, version, false);
+      if (version !== "new") return;
+      // The meal tile shows only while meal plans are on; remembered for the next launch.
+      const meals = await queryClient.fetchQuery(mealFlagQuery);
+      rememberLaunchHint(userId, { version, meals });
+      if (meals) void queryClient.prefetchQuery(mealTileQuery(localDay()));
+    } catch {
+      /* Home loads what is missing itself */
     }
   })();
 }
@@ -88,7 +138,9 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
   const signedIn = !!sessionRes.data.session;
   const resume = signedIn ? getSignupResume() : null;
 
-  if (signedIn && !resume) prefetchHome(queryClient);
+  const userId = sessionRes.data.session?.user.id ?? null;
+  // Home's data, the app preferences and the goal / pact checks all start here, together.
+  if (userId && !resume) startHomeForLaunch(queryClient, userId);
   const checksP =
     signedIn && !resume
       ? Promise.all([orNull(getPendingGoal()), orNull(getPendingPact())])
@@ -97,7 +149,8 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
   const linkPath = tapped ?? opened;
   // A tapped feed notification: start loading that crew's feed right away.
   const linkGroup = signedIn && linkPath?.startsWith("/home?") ? parseFeedDeepLink(linkPath.slice(5)).group : undefined;
-  if (linkGroup) {
+  // (Classic Home only: the new Home doesn't read these.)
+  if (linkGroup && userId && readLaunchHint(userId)?.version !== "new") {
     void queryClient.prefetchQuery(homeCrewQuery(linkGroup));
     void queryClient.prefetchInfiniteQuery(groupFeedQuery(linkGroup));
   }

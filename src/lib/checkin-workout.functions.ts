@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { visibleCheckInWorkout } from "./checkin-workout.server";
+import { loadCheckInWorkout, visibleCheckInWorkout } from "./checkin-workout.server";
 import { itemsFromLoggedWorkout } from "./workout-share";
 
 const input = z.object({ postId: z.string().uuid(), kind: z.enum(["workout", "meal"]).default("workout") });
@@ -10,11 +10,7 @@ export const getCheckInWorkout = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => input.parse(data))
   .handler(async ({ context, data }) => {
-    const { detail, sessionId, crewName } = await visibleCheckInWorkout(context.supabase as SupabaseClient, data.postId);
-    const { data: saved, error } = await context.supabase.from("workouts").select("id")
-      .eq("user_id", context.userId).eq("source_session_id", sessionId).limit(1).maybeSingle();
-    if (error) throw new Error("Could not load saved workout");
-    return { ...detail, crewName, savedWorkoutId: saved?.id ?? null };
+    return loadCheckInWorkout(context.supabase as SupabaseClient, context.userId, data.postId);
   });
 
 export const toggleCheckInWorkout = createServerFn({ method: "POST" })

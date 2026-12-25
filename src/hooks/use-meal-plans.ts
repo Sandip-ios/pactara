@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { previewOverrideAllowed } from "@/lib/app-version";
-import { MEAL_FLAG_KEY, MEAL_OVERRIDE_KEY, parseMealPlansParam, resolveMealPlans } from "@/lib/meal-flag";
+import { mealFlagQuery } from "@/lib/app-prefs";
+import { MEAL_OVERRIDE_KEY, parseMealPlansParam, resolveMealPlans } from "@/lib/meal-flag";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { getMealPlans, getMyPlanAnswers, saveMyPlanAnswers } from "@/lib/plan-answers.functions";
 import type { PlanAnswersRow } from "@/lib/meal-quiz";
@@ -26,16 +27,7 @@ export function useMealPlansFlag(): { enabled: boolean; ready: boolean } {
   const prefs = useAppPrefs();
   const [override, setOverride] = useState<boolean | null | undefined>(undefined);
   useEffect(() => { setOverride(readOverride()); }, []);
-  const flag = useQuery({
-    queryKey: ["app-flag", MEAL_FLAG_KEY],
-    enabled: version === "new",
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("app_flags").select("enabled").eq("key", MEAL_FLAG_KEY).maybeSingle();
-      if (error) return false;
-      return data?.enabled === true;
-    },
-  });
+  const flag = useQuery({ ...mealFlagQuery, enabled: version === "new" });
   const ready = override !== undefined && !prefs.isLoading && (version !== "new" || override !== null || !flag.isLoading);
   return { enabled: resolveMealPlans(version, flag.data, override ?? null), ready };
 }

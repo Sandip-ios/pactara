@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import { capturePosthog } from "@/lib/posthog-client";
 
 /**
  * Analytics for the Start workout loop. Kept in one place so every event
@@ -39,7 +39,7 @@ export function trackWorkout(event: WorkoutEvent, props: WorkoutEventProps = {})
     for (const [key, value] of Object.entries(props)) {
       if (value !== undefined && value !== null) clean[key] = value;
     }
-    posthog.capture(event, clean);
+    capturePosthog(event, clean);
   } catch {
     // Analytics must never break the workout flow.
   }
@@ -64,7 +64,7 @@ export function trackMatch(event: MatchEvent, props: Record<string, string | num
   try {
     const clean: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(props)) if (value !== undefined && value !== null) clean[key] = value;
-    posthog.capture(event, clean);
+    capturePosthog(event, clean);
   } catch {
     // Analytics must never break the flow.
   }
@@ -73,7 +73,7 @@ export function trackMatch(event: MatchEvent, props: Record<string, string | num
 /** Plan setup funnel: the step key and how they came in only, never an answer; never throws. */
 export function trackPlanSetup(event: "plan_setup_step_viewed" | "plan_setup_skipped" | "plan_setup_finished", props: { step: string; entry: "signup" | "page" }) {
   try {
-    posthog.capture(event, { step: props.step, entry: props.entry });
+    capturePosthog(event, { step: props.step, entry: props.entry });
   } catch {
     // Analytics must never break the flow.
   }

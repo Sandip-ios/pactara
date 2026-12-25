@@ -3,9 +3,10 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Globe, Users } from "lucide-react";
-import { getNewHomeFeed, getNewHomeSuggestions } from "@/lib/home-feed.functions";
+import { getNewHomeSuggestions } from "@/lib/home-feed.functions";
+import { homeFeedQuery } from "@/lib/new-home-queries";
 import { getSocialPost } from "@/lib/posts.functions";
-import { homeEmptyState, mergeHomeEntries, type HomeCursor, type HomeTab } from "@/lib/home-feed";
+import { homeEmptyState, mergeHomeEntries, type HomeTab } from "@/lib/home-feed";
 import { resetDraft } from "@/lib/post-draft";
 import { consumeHomePosts, subscribeHomePosts } from "@/lib/home-visit-posts";
 import { onPostLive } from "@/lib/posting-queue";
@@ -106,15 +107,8 @@ function HomeEmptyState({ tab }: { tab: HomeTab }) {
 }
 /** Both new-version Home tabs use the existing cards; cursor and visibility live on the server. */
 export function HomeSocialFeed({ tab = "for-you" }: { tab?: HomeTab }) {
-  const get = useServerFn(getNewHomeFeed);
   const getPost = useServerFn(getSocialPost);
-  const feed = useInfiniteQuery({
-    queryKey: ["home-social-posts", tab],
-    queryFn: ({ pageParam }) => get({ data: { tab, before: pageParam } }),
-    initialPageParam: null as HomeCursor | null,
-    getNextPageParam: (last) => last.next,
-    staleTime: 30_000,
-  });
+  const feed = useInfiniteQuery(homeFeedQuery(tab));
   const [own, setOwn] = useState<SocialPostView[]>([]);
   const add = useRef(getPost);
   add.current = getPost;

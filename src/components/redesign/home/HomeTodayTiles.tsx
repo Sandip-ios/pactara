@@ -7,7 +7,7 @@ import { useMealPlansFlag } from "@/hooks/use-meal-plans";
 import { dailyMoves } from "@/lib/daily-workout";
 import { mealTile, planWorkoutTile, splitWorkoutTile, tilesLayout, type MealTileData, type WorkoutTile, type WorkoutTileAction } from "@/lib/home-tiles";
 import { setMealEaten } from "@/lib/meal-plans/meal-plan-page.functions";
-import { getMealTile } from "@/lib/today-meal.functions";
+import { dailyWorkoutQuery, mealTileQuery } from "@/lib/new-home-queries";
 import { nextSplitWorkout } from "@/lib/training-split";
 import { HOME_WEEK_LINK } from "@/lib/week-plan";
 import type { DailyStoryCard } from "@/lib/daily-workout";
@@ -35,14 +35,20 @@ export function HomeTodayTiles({ todayPlan, checkedIn }: { todayPlan: ReturnType
   const stories = useDailyStories();
   const meals = useMealPlansFlag();
   const today = stories.today;
-  const mealKey = ["meal-tile", today];
-  const mealQ = useQuery({ queryKey: mealKey, queryFn: () => getMealTile({ data: { today } }), enabled: meals.enabled, staleTime: 30_000 });
+  const mealKey = mealTileQuery(today).queryKey;
+  const mealQ = useQuery({ ...mealTileQuery(today), enabled: meals.enabled });
   const saveEaten = useServerFn(setMealEaten);
   const [ticking, setTicking] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
 
   // A workout finished or a check-in posted elsewhere shows here as soon as Home opens again.
-  useEffect(() => { void qc.invalidateQueries({ queryKey: ["daily-workout"] }); }, [qc]);
+  // (An answer that is on its way or seconds old, as at launch, is already that fresh.)
+  useEffect(() => {
+    const state = qc.getQueryState(dailyWorkoutQuery(today).queryKey);
+    if (state && (state.fetchStatus === "fetching" || Date.now() - state.dataUpdatedAt < 15_000)) return;
+    void qc.invalidateQueries({ queryKey: ["daily-workout"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qc]);
 
   const plan = todayPlan.plan && todayPlan.plan.slug ? todayPlan.plan : null;
   const split = plan ? null : stories.inputs.data?.split ?? null;
