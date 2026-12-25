@@ -1,92 +1,194 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { savedSplitFrom } from "./daily-workout.server";
 import { getMealPlanContent } from "./meal-plans/content.server";
-import { dayEntries, planToday } from "./meal-plans/plan-view";
+import { loadEaten } from "./meal-plans/meal-plan-page.server";
+import { addDays, dayEntries, planToday } from "./meal-plans/plan-view";
+import { recipePhotoUrl } from "./meal-plans/recipe-photos";
+import type { MealSlot } from "./meal-plans/types";
 import { loadPlanAnswers } from "./plan-answers.server";
 import type { Experience } from "./plan-quiz";
-import { isSplitGoal, setupEquipmentText, type SetupWant } from "./plan-setup";
-import type { SetupAnswers } from "./plan-setup-flow";
-import { loadTrainingSplit, type PlanSetupResult, type SetupMealPlan, type SetupWorkout } from "./plan-setup.server";
-import { partForDate, splitWeekday } from "./training-split";
-import type { MatchEquipment } from "./workout-match";
-import type { EquipmentKey, PlanGoal } from "./workout-plans";
+import { isSplitGoal, type SetupWant } from "./plan-setup";
+import { SLOT_LABEL, type SetupAnswers } from "./plan-setup-flow";
+import { localDateIn } from "./streak-rules";
+import { isSplitPart, splitWeek, type SavedSplit } from "./training-split";
+import { clampWeek, landingDates, nextWorkout, weekDates, weekDays, weekLimits, type WeekMeal, type WeekSource } from "./week-plan";
+import type { WeekData, WeekItem, WeekNext } from "./week-view";
+import { advancePlan, type EquipmentKey, type PlanGoal, type PlanMove } from "./workout-plans";
 
 type Ctx = { supabase: SupabaseClient; userId: string };
-export type MyWeek = {
+export type MyWeek = WeekData & {
+  limits: { first: string; last: string };
   firstName: string;
   teen: boolean;
-  /** Their saved answers, in the shape the setup screens read (for the page and for "Change my plan"). */
+  /** Their saved answers, in the shape the setup screens read (for Change plan). */
   answers: SetupAnswers;
-  result: Extract<PlanSetupResult, { conflict: null }>;
-  /** Today is a training day whose workout isn't done yet. */
-  canStart: boolean;
+  plan: { slug: string; name: string; userPlanId: string } | null;
+  mealPlan: { slug: string; name: string } | null;
 };
 
-/** The My week page: the member's workout source (an active plan wins over a split), today's meals and their answers. */
-export async function loadMyWeek(ctx: Ctx, today: string): Promise<MyWeek> {
-  const [{ answers: saved, teen }, profile, planRes, splitRow, setupRes, mealRes] = await Promise.all([
+/** Training weekdays for a plan started without a schedule: spread over the week. */
+const DEFAULT_DAYS: Record<number, number[]> = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
+const GOAL_FROM_MEAL: Record<string, PlanGoal> = { "build-muscle": "muscle", "lose-fat": "fat_loss", "eat-healthier": "beginner", "fuel-training": "run" };
+
+function splitSource(saved: SavedSplit, today: string, logs: { local_date: string; part: string; minutes: number | null }[], active: Set<string>): WeekSource<WeekItem> | null {
+  const slots = splitWeek(saved.split, saved.days);
+  if (!slots?.length) return null;
+  const n = slots.length;
+  const at = (i: number) => slots[(((saved.position ?? 0) + i) % n + n) % n]!;
+  const done = new Map<string, WeekItem>();
+  for (const l of logs) if (isSplitPart(l.part)) done.set(l.local_date, { kind: "split", part: l.part, abs: false, calves: false, calfSets: 0, doneMinutes: l.minutes });
+  // A workout counted before the history existed still shows on its day.
+  if (saved.lastDoneOn && !done.has(saved.lastDoneOn)) { const d = at(-1); done.set(saved.lastDoneOn, { kind: "split", part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets, doneMinutes: null }); }
+  return {
+    today, startsOn: saved.startsOn, trainingDays: saved.days, done, active,
+    upcoming: (i) => { const d = at(i); return { kind: "split", part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets, doneMinutes: null }; },
+  };
+}
+
+type PlanDayRow = { day_number: number; week_number: number | null; title: string; minutes: string | null; moves: PlanMove[] | null };
+function planItem(days: PlanDayRow[], planMinutes: string | null, week: number, day: number): WeekItem | null {
+  // A week-specific day wins over the every-week one, like the plan page.
+  const row = days.find((d) => d.day_number === day && d.week_number === week) ?? days.find((d) => d.day_number === day && d.week_number === null);
+  if (!row) return null;
+  return { kind: "plan", title: row.title, week, day, minutes: row.minutes ?? planMinutes, doneMinutes: null, moves: (row.moves ?? []).map((m) => ({ exerciseId: m.exercise_id ?? null, name: m.name, dose: m.dose })) };
+}
+
+/** The Your week page: one week (Monday to Sunday) of the member's workouts and meals as they really went or will go. */
+export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null): Promise<MyWeek> {
+  const db = ctx.supabase;
+  const [{ answers: saved, teen }, profile, planRes, splitRow, setupRes, mealRes, firstLog] = await Promise.all([
     loadPlanAnswers(ctx),
-    ctx.supabase.from("profiles").select("name").eq("id", ctx.userId).maybeSingle(),
-    ctx.supabase.from("user_plans").select("id, plan_id, training_days, starts_on, plans(slug, name, goal)").eq("user_id", ctx.userId).eq("status", "active").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-    ctx.supabase.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle(),
-    ctx.supabase.from("match_setups").select("equipment, minutes").eq("user_id", ctx.userId).maybeSingle(),
-    ctx.supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("profiles").select("name, timezone").eq("id", ctx.userId).maybeSingle(),
+    db.from("user_plans").select("id, plan_id, training_days, starts_on, started_at, current_week, next_day, plans(slug, name, goal, weeks, days_per_week, minutes)").eq("user_id", ctx.userId).eq("status", "active").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("match_setups").select("minutes").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("split_workout_logs").select("local_date").eq("user_id", ctx.userId).order("local_date").limit(1),
   ]);
   if (planRes.error || splitRow.error || mealRes.error) throw new Error("Could not load your week");
-
-  let workout: SetupWorkout | null = null;
-  let canStart = false;
-  let days: number[] = [];
-  let planGoal: PlanGoal | null = null;
+  const timezone = (profile.data?.timezone as string | null | undefined) || "UTC";
   const run = planRes.data;
-  const split = savedSplitFrom(splitRow.data);
-  if (run) {
-    const plan = run.plans as unknown as { slug: string; name: string; goal: PlanGoal } | null;
-    const daysRes = await ctx.supabase.from("plan_days").select("day_number, week_number, title, minutes").eq("plan_id", run.plan_id as string).order("day_number");
+  const plan = run ? (run.plans as unknown as { slug: string; name: string; goal: PlanGoal; weeks: number; days_per_week: number; minutes: string | null } | null) : null;
+  const split = run && plan ? null : savedSplitFrom(splitRow.data);
+  const content = mealRes.data ? getMealPlanContent(mealRes.data.plan_slug as string) : null;
+  const mealStart = mealRes.data && content ? (mealRes.data.started_on as string) : null;
+  const planStart = run && plan ? ((run.starts_on as string | null) ?? localDateIn(timezone, new Date(run.started_at as string))) : null;
+
+  // Everything from the earliest day that can matter: the shown week, or the run of missed days before today.
+  const loadFrom = (w: string) => (w < addDays(today, -7) ? w : addDays(today, -7));
+  const horizon = addDays(today, 42);
+
+  let source: WeekSource<WeekItem> | null = null;
+  let planEnd: string | null = null;
+  let kind: "split" | "plan" | null = null;
+  const limitsFor = (ends: (string | null)[]) => weekLimits({ today, starts: [split?.startsOn, (firstLog.data?.[0]?.local_date as string | undefined) ?? null, planStart, mealStart], ends });
+  // The week isn't known until the limits are; the limits need the plan's end, which needs the plan's days.
+  let planDays: PlanDayRow[] = [];
+  if (run && plan) {
+    const daysRes = await db.from("plan_days").select("day_number, week_number, title, minutes, moves").eq("plan_id", run.plan_id as string).order("day_number");
     if (daysRes.error) throw new Error("Could not load your week");
-    const all = daysRes.data ?? [];
-    const firstWeek = all.some((d) => d.week_number === 1) ? all.filter((d) => d.week_number === 1) : all.filter((d) => d.week_number === null);
-    days = ((run.training_days as number[] | null) ?? []).slice().sort();
-    planGoal = plan?.goal ?? null;
-    if (plan && days.length) {
-      workout = { kind: "plan", slug: plan.slug, name: plan.name, trainingDays: days, startsOn: (run.starts_on as string | null) ?? null, days: firstWeek.map((d) => ({ dayNumber: d.day_number as number, title: d.title as string, minutes: (d.minutes as string | null) ?? null })) };
-      canStart = days.includes(splitWeekday(today));
+    planDays = (daysRes.data ?? []) as unknown as PlanDayRow[];
+  }
+  const preLimits = limitsFor([null]);
+  const from = loadFrom(clampWeek(week ?? today, preLimits));
+  const activeRes = await db.from("check_ins").select("checkin_date").eq("user_id", ctx.userId).gte("checkin_date", from).lte("checkin_date", today).limit(1000);
+  const active = new Set(((activeRes.data ?? []) as { checkin_date: string }[]).map((r) => r.checkin_date));
+
+  if (run && plan) {
+    const logsRes = await db.from("plan_workout_logs").select("week, day_number, completed_at").eq("user_plan_id", run.id as string).order("completed_at");
+    if (logsRes.error) throw new Error("Could not load your week");
+    const done = new Map<string, WeekItem>();
+    for (const l of (logsRes.data ?? []) as { week: number; day_number: number; completed_at: string }[]) {
+      const item = planItem(planDays, plan.minutes, l.week, l.day_number);
+      if (item) done.set(localDateIn(timezone, new Date(l.completed_at)), item);
     }
+    const shape = { weeks: plan.weeks, daysPerWeek: plan.days_per_week };
+    // The days still to do, from where they really are in the plan.
+    const ahead: WeekItem[] = [];
+    let pos: { week: number; day: number } | null = { week: run.current_week as number, day: run.next_day as number };
+    for (let i = 0; pos && i < 400; i++) {
+      const item = planItem(planDays, plan.minutes, pos.week, pos.day);
+      if (!item) break;
+      ahead.push(item);
+      const next = advancePlan(pos, shape);
+      pos = next.completed ? null : { week: next.week, day: next.day };
+    }
+    const set = ((run.training_days as number[] | null) ?? []).filter((d) => d >= 0 && d <= 6);
+    source = { today, startsOn: planStart ?? today, trainingDays: set.length ? set : DEFAULT_DAYS[Math.max(1, Math.min(7, plan.days_per_week))] ?? [0, 2, 4], done, active, upcoming: (i) => ahead[i] ?? null };
+    kind = "plan";
+    const landing = [...landingDates(source, horizon).keys()];
+    planEnd = landing.length >= ahead.length ? landing.at(-1) ?? today : null;
   } else if (split) {
-    const view = await loadTrainingSplit(ctx, today);
-    if (view) {
-      workout = { kind: "split", ...view, minutes: (setupRes.data?.minutes as number | null | undefined) ?? 60, equipment: setupEquipmentText(((setupRes.data?.equipment ?? []) as MatchEquipment[])) };
-      days = [...split.days].sort();
-      const day = partForDate(split, today);
-      canStart = !!day && !day.rest && split.lastDoneOn !== today;
-    }
+    const logsRes = await db.from("split_workout_logs").select("local_date, part, minutes").eq("user_id", ctx.userId).gte("local_date", from).order("local_date").limit(1000);
+    if (logsRes.error) throw new Error("Could not load your week");
+    source = splitSource(split, today, (logsRes.data ?? []) as { local_date: string; part: string; minutes: number | null }[], active);
+    if (source) kind = "split";
   }
 
-  let mealPlan: SetupMealPlan | null = null;
-  const content = mealRes.data ? getMealPlanContent(mealRes.data.plan_slug as string) : null;
-  if (mealRes.data && content) {
-    const startedOn = mealRes.data.started_on as string;
-    const { week, day } = planToday(startedOn, today, content.weeks);
-    mealPlan = { slug: content.slug, name: content.name, startedOn, avoidsAll: true, today: dayEntries(content, week, day).map((e) => ({ slot: e.slot, name: e.label })) };
-  }
+  const limits = limitsFor([...(kind === "plan" ? [planEnd] : kind === "split" ? [null] : []), ...(mealStart ? [null] : [])]);
+  const weekStart = clampWeek(week ?? today, limits);
+  const dates = weekDates(weekStart);
+  const slots = source ? weekDays(source, weekStart) : null;
+  const landing = source ? [...landingDates(source, addDays(dates[6]!, 8)).entries()] : [];
+  const next: WeekNext | null = source ? nextWorkout(source) : null;
+
+  const eaten = new Set<string>();
+  if (mealRes.data && content && mealStart) for (const e of await loadEaten(ctx, content.slug, dates[0]!, dates[6]!)) eaten.add(`${e.eaten_on}|${e.slot}`);
+  const recipes = new Map((content?.recipes ?? []).map((r) => [r.slug, r]));
+  const mealsOn = (date: string): { meals: WeekMeal[]; ref: { week: number; day: number } | null } => {
+    if (!content || !mealStart || date < mealStart) return { meals: [], ref: null };
+    const ref = planToday(mealStart, date, content.weeks);
+    const meals = dayEntries(content, ref.week, ref.day).map((e): WeekMeal => {
+      const slot = e.slot as MealSlot;
+      const slug = e.recipe_slug && recipes.has(e.recipe_slug) ? e.recipe_slug : null;
+      return { key: `${date}-${slot}`, slot, label: SLOT_LABEL[slot], name: e.label, photo: recipePhotoUrl(slug), recipeSlug: slug, eaten: eaten.has(`${date}|${slot}`), snack: slot.startsWith("snack") };
+    });
+    return { meals, ref };
+  };
+
+  const days = dates.map((date, i) => {
+    const slot = slots?.[i]?.slot ?? { kind: "rest" as const };
+    const m = mealsOn(date);
+    const after = slot.kind === "rest" && date >= today ? landing.find(([d]) => d > date) : undefined;
+    return { date, weekday: i, slot, meals: m.meals, mealRef: m.ref, nextAfter: after ? { date: after[0], item: after[1] } : null };
+  });
 
   const savedGoal = (saved.workout_goal as PlanGoal | null) ?? null;
-  // A split only goes with a split goal; a plan shows its own goal's photo.
-  const goal: PlanGoal | null = workout?.kind === "plan" ? planGoal ?? savedGoal : workout?.kind === "split" ? (savedGoal && isSplitGoal(savedGoal) ? savedGoal : "muscle") : savedGoal;
-  const want: SetupWant | null = workout && mealPlan ? "both" : workout ? "work" : mealPlan ? "meals" : null;
+  const goal: PlanGoal | null = kind === "plan" ? plan?.goal ?? savedGoal : kind === "split" ? (savedGoal && isSplitGoal(savedGoal) ? savedGoal : "muscle") : savedGoal ?? (saved.meal_goal ? GOAL_FROM_MEAL[saved.meal_goal] ?? null : null);
+  const hasMeals = !!(content && mealStart);
+  const want: SetupWant | null = kind && hasMeals ? "both" : kind ? "work" : hasMeals ? "meals" : null;
   const answers: SetupAnswers = {
     want, goal,
     experience: (saved.experience as Experience | null) ?? null,
     equipment: ((saved.equipment ?? []) as EquipmentKey[]),
-    days,
-    split: workout?.kind === "split" ? workout.split : null,
+    days: kind ? [...(source?.trainingDays ?? [])].sort((a, b) => a - b) : [],
+    split: kind === "split" && split ? split.split : null,
     diet: saved.diet ?? null,
     avoid: [...(saved.allergies ?? []), ...(saved.restrictions ?? [])],
     dislikes: saved.dislikes ?? [],
     rhythm: saved.meal_rhythm ?? null,
   };
   return {
+    today, weekStart, limits, workouts: kind, hasMeals, days, next,
+    minutes: kind === "split" ? ((setupRes.data?.minutes as number | null | undefined) ?? 60) : null,
+    planGoal: kind === "plan" ? plan?.goal ?? null : null,
+    trainedToday: !!source?.done.has(today),
     firstName: ((profile.data?.name as string | null | undefined) ?? "").trim().split(/\s+/)[0] ?? "",
-    teen, answers, result: { conflict: null, workout, mealPlan }, canStart,
+    teen, answers,
+    plan: kind === "plan" && run && plan ? { slug: plan.slug, name: plan.name, userPlanId: run.id as string } : null,
+    mealPlan: content && mealStart ? { slug: content.slug, name: content.name } : null,
   };
+}
+
+/**
+ * Stop workouts: the member's own split row goes, and an active ready-made
+ * plan ends the way "End plan" does. Finished workouts, plan progress and the
+ * split history stay. A workout running in the logger is not touched.
+ */
+export async function stopWorkoutsFor(ctx: Ctx): Promise<{ ok: true }> {
+  const ended = await ctx.supabase.from("user_plans").update({ status: "stopped", updated_at: new Date().toISOString() }).eq("user_id", ctx.userId).eq("status", "active");
+  if (ended.error) throw new Error("Could not stop your workouts");
+  const { error } = await ctx.supabase.from("training_splits").delete().eq("user_id", ctx.userId);
+  if (error) throw new Error("Could not stop your workouts");
+  return { ok: true };
 }

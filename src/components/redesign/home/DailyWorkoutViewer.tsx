@@ -55,7 +55,7 @@ function useCrossfade(count: number) {
 }
 
 /** Full-screen tabbed viewer for Home's daily workouts; workouts never auto-advance. */
-export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, onClose, onPickToday }: {
+export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, onClose, onPickToday, splitPart = null }: {
   cards: DailyStoryCard[];
   openKey: string;
   userId: string;
@@ -64,6 +64,8 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
   onClose: () => void;
   /** Remembers a non-today group as today's focus once it is started. */
   onPickToday: (focus: FocusKey[]) => void;
+  /** The cards are the split's own workout for the day: starting one counts for the split (no body-part swap is saved). */
+  splitPart?: string | null;
 }) {
   const found = cards.findIndex((c) => c.key === openKey);
   const index = found < 0 ? 0 : found;
@@ -151,6 +153,7 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
               userId={userId}
               today={today}
               onPickToday={onPickToday}
+              splitPart={splitPart && (card.isToday || cards.length === 1) ? splitPart : null}
             />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -158,12 +161,13 @@ export function DailyWorkoutViewer({ cards, openKey, userId, today, onOpenKey, o
   );
 }
 
-function ViewerPage({ scrollRef, card, userId, today, onPickToday }: {
+function ViewerPage({ scrollRef, card, userId, today, onPickToday, splitPart }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   card: DailyStoryCard;
   userId: string;
   today: string;
   onPickToday: (focus: FocusKey[]) => void;
+  splitPart: string | null;
 }) {
   const { map } = useExerciseMap();
   const { daily, focus } = card;
@@ -202,6 +206,7 @@ function ViewerPage({ scrollRef, card, userId, today, onPickToday }: {
   const mask = "linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%)";
   const start = () => {
     // Same as the old chips: the group you actually train becomes today's pick.
+    if (splitPart) return actions.start(daily.workout, { splitPart });
     if (!card.isToday && !getActiveWorkout()) onPickToday(focus);
     actions.start(daily.workout);
   };

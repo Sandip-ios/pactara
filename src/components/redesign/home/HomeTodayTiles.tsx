@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
@@ -7,12 +8,16 @@ import { dailyMoves } from "@/lib/daily-workout";
 import { mealTile, planWorkoutTile, splitWorkoutTile, tilesLayout, type MealTileData, type WorkoutTile, type WorkoutTileAction } from "@/lib/home-tiles";
 import { setMealEaten } from "@/lib/meal-plans/meal-plan-page.functions";
 import { getMealTile } from "@/lib/today-meal.functions";
+import { nextSplitWorkout } from "@/lib/training-split";
+import { HOME_WEEK_LINK } from "@/lib/week-plan";
+import type { DailyStoryCard } from "@/lib/daily-workout";
 import { setTodayResumeVisible } from "@/lib/today-resume";
 import { useMatchActions } from "../match/MatchDeck";
 import { newToast } from "../new-toast";
 import { DailyWorkoutViewer } from "./DailyWorkoutViewer";
 import { EntryTileView, MealTileView, TilesRow, TilesSkeleton, WorkoutTileView } from "./TodayTileViews";
 import { useDailyStories } from "./useDailyStories";
+import { useSplitCard } from "./useSplitCard";
 import type { useTodayPlan } from "./useTodayPlan";
 
 export const TODAY_TILES_ANCHOR = "today-tiles";
@@ -127,6 +132,7 @@ export function HomeTodayTiles({ todayPlan, checkedIn }: { todayPlan: ReturnType
 
   return (
     <div ref={rowRef} id={TODAY_TILES_ANCHOR} className="scroll-mt-4">
+      {workout || meal ? <TodayWeekLink /> : null}
       <TilesRow layout={layout}>
         {layout.tiles.map((kind) => {
           if (kind === "entry") return <EntryTileView key="entry" onGo={() => void navigate({ to: "/plan-setup" })} />;
@@ -141,19 +147,39 @@ export function HomeTodayTiles({ todayPlan, checkedIn }: { todayPlan: ReturnType
   );
 }
 
+/** "Today" with the link to the week, above the tiles of anyone who has a split, a plan or a meal plan. */
+export function TodayWeekLink({ onOpen }: { onOpen?: () => void }) {
+  const cls = "flex min-h-11 items-center gap-0.5 text-[15px] font-bold text-[#6D28D9]";
+  return (
+    <div className="mx-4 mt-3 flex items-center justify-between">
+      <h2 className="text-[19px] font-extrabold tracking-[-0.01em]">{HOME_WEEK_LINK.title}</h2>
+      {onOpen
+        ? <button type="button" className={cls} onClick={onOpen}>{HOME_WEEK_LINK.link}<ChevronRight size={18} aria-hidden /></button>
+        : <Link to="/my-week" className={cls}>{HOME_WEEK_LINK.link}<ChevronRight size={18} aria-hidden /></Link>}
+    </div>
+  );
+}
+
 /** The split member's tile: Start logs today's workout like the daily workout does; a tap opens the workout viewer. */
 function SplitTile({ tile, stories }: { tile: WorkoutTile; stories: Stories }) {
   const navigate = useNavigate();
-  const card = stories.cards?.find((c) => c.isToday) ?? null;
+  const today = stories.cards?.find((c) => c.isToday) ?? null;
+  const split = stories.inputs.data?.split ?? null;
+  const cardFor = useSplitCard(stories);
+  // A rest day shows the workout that comes next; started from here it counts today.
+  const next = tile.state === "rest" && split ? nextSplitWorkout(split, stories.today) : null;
+  const nextCard: DailyStoryCard | null = next ? cardFor(next.date, next.day) : null;
+  const card = tile.state === "rest" ? nextCard : today;
+  const due = split && !stories.inputs.data?.override ? (next ? next.day.part : tile.state === "start" ? tile.title : null) : null;
   const actions = useMatchActions(stories.userId ?? "", { day: stories.today, focus: card?.focus ?? [] });
   const [openKey, setOpenKey] = useState<string | null>(null);
-  // The library couldn't build today's workout: the week and the Start a workout screen still work.
+  // The library couldn't build the workout: the week and the Start a workout screen still work.
   const view = () => { if (card) setOpenKey(card.key); else void navigate({ to: "/my-week" }); };
   const onAction = (action: WorkoutTileAction) => {
     if (action === "week") return void navigate({ to: "/my-week" });
     if (action === "resume") return void navigate({ to: "/workout/log" });
     if (action === "view") return view();
-    if (card && stories.userId) actions.start(card.daily.workout);
+    if (card && stories.userId) actions.start(card.daily.workout, { splitPart: due });
     else void navigate({ to: "/workout" });
   };
   const waiting = tile.button.action === "start" && !stories.ready && !stories.inputs.isError;
@@ -161,7 +187,7 @@ function SplitTile({ tile, stories }: { tile: WorkoutTile; stories: Stories }) {
     <>
       <WorkoutTileView tile={tile} busy={actions.busy || waiting} onAction={onAction} onTap={() => (tile.tap === "week" ? void navigate({ to: "/my-week" }) : view())} />
       {stories.cards && stories.userId && openKey !== null && (
-        <DailyWorkoutViewer cards={stories.cards} openKey={openKey} userId={stories.userId} today={stories.today} onOpenKey={setOpenKey} onClose={() => setOpenKey(null)} onPickToday={stories.pickToday} />
+        <DailyWorkoutViewer cards={nextCard ? [nextCard] : stories.cards} openKey={openKey} userId={stories.userId} today={stories.today} onOpenKey={setOpenKey} onClose={() => setOpenKey(null)} onPickToday={nextCard ? () => undefined : stories.pickToday} splitPart={due} />
       )}
     </>
   );

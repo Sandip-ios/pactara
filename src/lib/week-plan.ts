@@ -304,9 +304,21 @@ export function changeSteps(key: ChangeKey, a: SetupAnswers, o: SetupOptions): S
     case "goal": return ["goal", "experience", "equipment"];
     case "meals": return ["diet", "avoid", "rhythm"];
     case "add-work": return splitGoal ? ["goal", "experience", "equipment", "days", "split"] : ["goal", "experience", "equipment", "days"];
-    case "add-meals": return [...(a.goal ? [] : ["goal" as const]), "diet", "avoid", "rhythm"];
+    case "add-meals": return ["diet", "avoid", "rhythm"];
   }
   void o;
+}
+/**
+ * Questions the part being saved needs but the member never answered (someone
+ * who started a plan from its page has no experience or equipment saved):
+ * asked first, once, before the row's own screens.
+ */
+export function missingBasics(a: SetupAnswers, saves: "work" | "meals"): SetupQuestion[] {
+  const out: SetupQuestion[] = [];
+  if (!a.goal) out.push("goal");
+  if (saves === "work" && !a.experience) out.push("experience");
+  if (saves === "work" && !a.equipment.length) out.push("equipment");
+  return out;
 }
 /** Which part a row saves: changing meals never touches workouts and the other way round. */
 export const changeSaves = (key: ChangeKey): "work" | "meals" => (key === "meals" || key === "add-meals" ? "meals" : "work");
