@@ -65,13 +65,24 @@ export function WeekPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, running, cards, map]);
 
-  // Coming back from a recipe or an exercise: the same scroll position, once the week is drawn.
-  const restored = useRef(false);
+  // Coming back from a recipe or an exercise: the same scroll position. The page keeps growing after the
+  // first draw (the exercises arrive, the open day settles), so the position is put back until it holds,
+  // and never once they touch the page.
+  const hasViews = !!views;
   useEffect(() => {
-    if (restored.current || !views) return;
-    restored.current = true;
-    if (back && scroller.current) scroller.current.scrollTop = back.top;
-  }, [views, back]);
+    const el = scroller.current;
+    if (!back || !hasViews || !el) return;
+    let live = true;
+    const stop = () => { live = false; ro?.disconnect(); window.clearTimeout(timer); for (const e of EVENTS) el.removeEventListener(e, stop); };
+    const apply = () => { if (!live) return; el.scrollTop = back.top; if (Math.abs(el.scrollTop - back.top) < 2) stop(); };
+    const EVENTS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+    for (const e of EVENTS) el.addEventListener(e, stop, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+    if (ro) for (const child of Array.from(el.children)) ro.observe(child);
+    const timer = window.setTimeout(stop, 3000);
+    apply();
+    return stop;
+  }, [back, hasViews]);
 
   const empty = !!q.data && !q.isPlaceholderData && !q.data.workouts && !q.data.hasMeals;
   // Nothing set up: the setup is where a week comes from.
