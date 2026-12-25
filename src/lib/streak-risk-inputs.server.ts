@@ -4,6 +4,7 @@ import { localDateIn } from "./streak-rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RiskGroupInput } from "@/lib/streak-risk-plan";
 import type { hasNoCountingCrew } from "./personal-streak";
+import { withSplitRestToday } from "./split-rest";
 
 const PAGE = 1000;
 
@@ -97,7 +98,16 @@ export async function loadRiskInputs(
     if (!g) continue;
     (f.kind === "rest" ? g.rests : g.freezes).add(f.freeze_date);
   }
-  for (const [userId, byGroup] of byUser) result.set(userId, [...byGroup.values()]);
+  // A rest day in a member's training split covers today in crews that still have a rest day left.
+  const splits = byUser.size
+    ? await fetchAll<{ user_id: string; days: number[] | null; starts_on: string }>((from, to) =>
+        admin.from("training_splits").select("user_id, days, starts_on").in("user_id", [...byUser.keys()]).order("user_id").range(from, to),
+      ).catch(() => [])
+    : [];
+  const splitByUser = new Map(splits.filter((r) => r.days?.length).map((r) => [r.user_id, { days: r.days!, startsOn: r.starts_on }]));
+  for (const [userId, byGroup] of byUser) {
+    result.set(userId, withSplitRestToday([...byGroup.values()], splitByUser.get(userId), tzByUser.get(userId) ?? "UTC", now));
+  }
   return result;
 }
 

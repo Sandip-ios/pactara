@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { restLeftAfterToday, restUsedInWeek, splitRestCovers } from "../split-rest";
+import { restLeftAfterToday, restUsedInWeek, splitRestCovers, withSplitRestToday } from "../split-rest";
+import { atRiskGroups, eveningReminderGroups, morningReminderGroups, type RiskGroupInput } from "../streak-risk-plan";
 
 // 2026-12-30 is a Wednesday; the split trains Mon, Tue, Thu, Fri.
 const split = { days: [0, 1, 3, 4], startsOn: "2026-12-28" };
@@ -28,5 +29,39 @@ describe("split rest day = crew rest day", () => {
     expect(restLeftAfterToday(2, 0, true)).toBe(1);
     expect(restLeftAfterToday(2, 1, false)).toBe(1);
     expect(restLeftAfterToday(2, 2, true)).toBe(0);
+  });
+});
+
+describe("reminders on a split rest day", () => {
+  // Wednesday 2026-12-30, 9 PM UTC: a rest day in the split.
+  const now = new Date("2026-12-30T21:00:00Z");
+  const streak = ["2026-12-28", "2026-12-29"];
+  const crew = (over: Partial<RiskGroupInput> = {}): RiskGroupInput => ({
+    groupId: "g1", name: "FitFam", schedule: { frequency: "daily", days_per_week: 7 }, checkIns: new Set(streak), rests: new Set(), freezes: new Set(), ...over,
+  });
+  it("skips the morning reminder while a rest day is left", () => {
+    expect(morningReminderGroups("UTC", [crew()], now)).toHaveLength(1);
+    expect(morningReminderGroups("UTC", withSplitRestToday([crew()], split, "UTC", now), now)).toEqual([]);
+  });
+  it("keeps every reminder when the crew's rest days are used up", () => {
+    // A weekly crew of 6 days has one rest day, already used on Monday... so today still needs a check-in.
+    const used = crew({ schedule: { frequency: "weekly", days_per_week: 6 }, checkIns: new Set(["2026-12-27", "2026-12-29"]), rests: new Set(["2026-12-28"]) });
+    const after = withSplitRestToday([used], split, "UTC", now);
+    expect(after[0]!.rests.has("2026-12-30")).toBe(false);
+    expect(morningReminderGroups("UTC", after, now)).toHaveLength(1);
+    expect(eveningReminderGroups(17, "UTC", after, now)).toHaveLength(1);
+    expect(atRiskGroups("UTC", after, now).map((g) => g.groupId)).toEqual(["g1"]);
+  });
+  it("leaves training days, checked-in days and members without a split exactly as they were", () => {
+    const groups = [crew()];
+    expect(withSplitRestToday(groups, null, "UTC", now)).toBe(groups);
+    expect(withSplitRestToday(groups, split, "UTC", new Date("2026-12-31T21:00:00Z"))[0]).toBe(groups[0]);
+    const done = [crew({ checkIns: new Set([...streak, "2026-12-30"]) })];
+    expect(withSplitRestToday(done, split, "UTC", now)[0]).toBe(done[0]);
+  });
+  it("never changes the crew it was given", () => {
+    const g = crew();
+    withSplitRestToday([g], split, "UTC", now);
+    expect(g.rests.size).toBe(0);
   });
 });

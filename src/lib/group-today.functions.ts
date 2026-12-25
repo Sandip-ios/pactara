@@ -3,9 +3,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateFor } from "@/lib/daily-posts.functions";
 import { WORKOUT_SESSION_TTL_MS } from "@/lib/workouts.functions";
-import { currentStreak, groupStreak as computeGroupStreak, localDateIn } from "@/lib/streak-rules";
+import { currentStreak, groupStreak as computeGroupStreak, localDateIn, restAllowance, weekEndIso, weekStartIso } from "@/lib/streak-rules";
 import { memberOwnToday } from "@/lib/group-today-view";
 import type { NudgeResult } from "@/lib/nudge-rules";
+import { restLeftAfterToday, restUsedInWeek, splitRestCovers, type SplitDays } from "@/lib/split-rest";
 import { daysShownUp, pactLastDay, pactPhase, type PactPhase } from "@/lib/pact-cycle";
 import { loadOwnPactWindowCheckIns } from "@/lib/pact-window-checkins.server";
 import { crewParticipant } from "@/lib/public-crew";
@@ -139,7 +140,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
       return [{ crewId: g.id as string, start, lastDay: pactLastDay(start, duration) }];
     });
 
-    const [profilesRes, checkinsRes, postsRes, freezesRes, workoutsRes, pactWindowCheckIns] = await Promise.all([
+    const [profilesRes, checkinsRes, postsRes, freezesRes, workoutsRes, pactWindowCheckIns, splitDaysRes] = await Promise.all([
       supabase.from("profiles").select("id, name, avatar_color, avatar_url, timezone").in("id", safeIds),
       supabase
         .rpc('crew_checkin_status')
@@ -171,7 +172,14 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         .eq("status", "active")
         .gte("started_at", new Date(Date.now() - WORKOUT_SESSION_TTL_MS).toISOString()),
       loadOwnPactWindowCheckIns(supabase, userId, finishedPacts),
+      // Training weekdays only: a rest day in a member's split counts as a crew rest day.
+      supabase.rpc("crew_split_days").in("user_id", safeIds),
     ]);
+    // A failed read simply leaves split rest days out.
+    const splitByUser = new Map<string, SplitDays>();
+    for (const row of (splitDaysRes.data ?? []) as { user_id: string; days: number[] | null; starts_on: string }[]) {
+      if (row.days?.length) splitByUser.set(row.user_id, { days: row.days, startsOn: row.starts_on });
+    }
 
 
     const profileById = new Map<string, { name: string; color: string; url: string | null; tz: string }>();
@@ -192,6 +200,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
     const checkInsByKey = new Map<string, Set<string>>();
     const coveredByKey = new Map<string, Set<string>>();
     const coverKindByKey = new Map<string, Map<string, "rest" | "freeze">>();
+    const restsByKey = new Map<string, Set<string>>();
     const addTo = (map: Map<string, Set<string>>, key: string, date: string) => {
       let set = map.get(key);
       if (!set) map.set(key, (set = new Set()));
@@ -217,6 +226,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
       addTo(coveredByKey, key, row.freeze_date as string);
       const kinds = coverKindByKey.get(key) ?? new Map<string, "rest" | "freeze">();
       kinds.set(row.freeze_date as string, row.kind === "rest" ? "rest" : "freeze");
+      if (row.kind === "rest") addTo(restsByKey, key, row.freeze_date as string);
       coverKindByKey.set(key, kinds);
     }
 
@@ -265,6 +275,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         );
 
       const byUser = daysByGroupUser.get(gid) ?? new Map<string, Set<string>>();
+      let myRestLeft: number | undefined;
 
       const members: MemberToday[] = roster.map((m) => {
         const uid = m.user_id as string;
@@ -274,13 +285,22 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         // Status, count and nudge come only from the member's own today.
         const ownToday = memberToday(uid);
         const post = postByKey.get(`${gid}:${uid}:${ownToday}`);
-        const { status, resting } = memberOwnToday({
+        const own = memberOwnToday({
           ownToday,
           checkInDates: checkInsByKey.get(`${gid}:${uid}`),
           coveredDates: coveredByKey.get(`${gid}:${uid}`),
           post,
           workingOut: Boolean(workout),
         });
+        // A rest day in their split is a rest day here while the crew has one left this week (read only, nothing is written).
+        const restUsed = restUsedInWeek(restsByKey.get(`${gid}:${uid}`) ?? [], weekStartIso(ownToday), weekEndIso(ownToday));
+        const allowance = restAllowance({ frequency: (g as { frequency?: string | null }).frequency ?? null, days_per_week: (g as { days_per_week?: number | null }).days_per_week ?? null });
+        const splitRest = own.status !== "working_out" && splitRestCovers({
+          split: splitByUser.get(uid), today: ownToday, checkedIn: own.status === "done", covered: own.resting, allowance, restUsedThisWeek: restUsed,
+        });
+        if (uid === userId) myRestLeft = restLeftAfterToday(allowance, restUsed, splitRest);
+        const status = splitRest ? "not_committed" as const : own.status;
+        const resting = own.resting || splitRest;
 
         const name = prof?.name ?? "Member";
         return {
@@ -333,6 +353,7 @@ export const getGroupsToday = createServerFn({ method: "GET" })
         dayNumber,
         daysLeft: Math.max(0, duration - dayNumber),
         memberCount: members.length,
+        ...(myRestLeft === undefined ? {} : { myRestLeft }),
         doneCount: members.filter((m) => m.status === "done").length,
         groupStreak,
         isPublic,

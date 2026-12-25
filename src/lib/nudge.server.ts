@@ -34,7 +34,7 @@ export async function sendNudge(supabase: SupabaseClient, userId: string, groupI
     if (!theirs) throw new Error("That member is not in this group");
 
     const [{ data: group }, { data: people }] = await Promise.all([
-      supabase.from("groups").select("name, is_public").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
+      supabase.from("groups").select("name, is_public, frequency, days_per_week").is("ended_at", null).eq("id", data.groupId).maybeSingle(),
       supabase.from("profiles").select("id, name, timezone").in("id", [userId, data.userId]),
     ]);
     const { crewPushAllowed } = await import("./public-crew");
@@ -72,14 +72,30 @@ export async function sendNudge(supabase: SupabaseClient, userId: string, groupI
         .eq("freeze_date", targetToday),
     ]);
 
+    const checkedIn = new Set((checkIns ?? []).map((c) => c.checkin_date as string));
+    const coveredDates = new Set((covers ?? []).map((f) => f.freeze_date as string));
+    let targetCoveredToday = dayCovered(targetToday, checkedIn, coveredDates);
+    if (!targetCoveredToday) {
+      // A rest day in their training split counts as a rest day here while the crew has one left this week.
+      const { restAllowance, weekEndIso, weekStartIso } = await import("@/lib/streak-rules");
+      const { restUsedInWeek, splitRestCovers } = await import("@/lib/split-rest");
+      const [{ data: splits }, { data: weekRests }] = await Promise.all([
+        supabase.rpc("crew_split_days").eq("user_id", data.userId),
+        supabase.from("streak_freezes_used").select("freeze_date").eq("group_id", data.groupId).eq("user_id", data.userId).eq("kind", "rest")
+          .gte("freeze_date", weekStartIso(targetToday)).lte("freeze_date", weekEndIso(targetToday)),
+      ]);
+      const row = ((splits ?? []) as { days: number[] | null; starts_on: string }[])[0];
+      targetCoveredToday = splitRestCovers({
+        split: row?.days?.length ? { days: row.days, startsOn: row.starts_on } : null,
+        today: targetToday, checkedIn: false, covered: false,
+        allowance: restAllowance({ frequency: (group as { frequency?: string | null } | null)?.frequency ?? null, days_per_week: (group as { days_per_week?: number | null } | null)?.days_per_week ?? null }),
+        restUsedThisWeek: restUsedInWeek((weekRests ?? []).map((r) => r.freeze_date as string), weekStartIso(targetToday), weekEndIso(targetToday)),
+      });
+    }
     const blocked = nudgeDecision({
       firstName: targetFirst,
       alreadyNudgedToday: (prior ?? []).length > 0,
-      targetCoveredToday: dayCovered(
-        targetToday,
-        new Set((checkIns ?? []).map((c) => c.checkin_date as string)),
-        new Set((covers ?? []).map((f) => f.freeze_date as string)),
-      ),
+      targetCoveredToday,
     });
     if (blocked) return blocked;
 

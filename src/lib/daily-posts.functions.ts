@@ -14,6 +14,8 @@ import {
   weekDayStates,
   weeklyTarget,
   weekStartIso,
+  weekEndIso,
+  restAllowance,
   type WeekDayState,
 } from "./streak-rules";
 import { memberOwnToday } from "./group-today-view";
@@ -1590,7 +1592,7 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
     // Teammates' own today can be up to two days either side of yours.
     const dayBefore = addDaysIso(today, -2);
     const dayAfter = addDaysIso(today, 2);
-    const [{ data: group }, { data: members }, { data: nearCheckIns }, { data: nearCovered }] = await Promise.all([
+    const [{ data: group }, { data: members }, { data: nearCheckIns }, { data: nearCoveredAll }, { data: splitRows }] = await Promise.all([
       supabase.from("groups").select("name, frequency, days_per_week, is_public, owner_id").eq("id", groupId).maybeSingle(),
       supabase.from("group_members").select("user_id, groups!inner(ended_at)").is("groups.ended_at", null).eq("group_id", groupId),
       supabase
@@ -1601,11 +1603,23 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
         .lte("checkin_date", dayAfter),
       supabase
         .from("streak_freezes_used")
-        .select("user_id, freeze_date")
+        .select("user_id, freeze_date, kind")
         .eq("group_id", groupId)
-        .gte("freeze_date", dayBefore)
+        .gte("freeze_date", addDaysIso(dayBefore, -7))
         .lte("freeze_date", dayAfter),
+      // Training weekdays only: a rest day in a teammate's split counts as a crew rest day.
+      supabase.rpc("crew_split_days"),
     ]);
+    const nearCovered = (nearCoveredAll ?? []).filter((f) => ((f as any).freeze_date as string) >= dayBefore);
+    const splitRest = await import("./split-rest");
+    const splitDaysBy = new Map<string, { days: number[]; startsOn: string }>();
+    for (const r of (splitRows ?? []) as { user_id: string; days: number[] | null; starts_on: string }[]) if (r.days?.length) splitDaysBy.set(r.user_id, { days: r.days, startsOn: r.starts_on });
+    const restDatesBy = new Map<string, string[]>();
+    for (const f of nearCoveredAll ?? []) {
+      if ((f as any).kind !== "rest") continue;
+      const u = (f as any).user_id as string;
+      restDatesBy.set(u, [...(restDatesBy.get(u) ?? []), (f as any).freeze_date as string]);
+    }
     const checkInDatesBy = new Map<string, Set<string>>();
     for (const c of nearCheckIns ?? []) {
       const u = (c as any).user_id as string;
@@ -1632,12 +1646,19 @@ export const getCheckInCelebrationData = createServerFn({ method: "GET" })
     const signedMap = await signAvatarThumbs(supabase as SupabaseClient, avatarPaths);
     // Each teammate is judged only by their own today (same rule as the Groups list and Home).
     const teammates: CelebrationTeammate[] = (profs ?? []).map((p: any) => {
-      const own = memberOwnToday({
-        ownToday: localDateIn(p.timezone || "UTC"),
+      const ownToday = localDateIn(p.timezone || "UTC");
+      const base = memberOwnToday({
+        ownToday,
         checkInDates: checkInDatesBy.get(p.id),
         coveredDates: coveredBy.get(p.id),
         workingOut: false,
       });
+      const bySplit = splitRest.splitRestCovers({
+        split: splitDaysBy.get(p.id), today: ownToday, checkedIn: base.status === "done", covered: base.resting,
+        allowance: restAllowance((group ?? {}) as { frequency?: string | null; days_per_week?: number | null }),
+        restUsedThisWeek: splitRest.restUsedInWeek(restDatesBy.get(p.id) ?? [], weekStartIso(ownToday), weekEndIso(ownToday)),
+      });
+      const own = { status: base.status, resting: base.resting || bySplit };
       return {
         id: p.id,
         initial: (p.name ?? "?").trim().charAt(0).toUpperCase() || "•",

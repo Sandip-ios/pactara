@@ -3,6 +3,7 @@
  * decided at read time, never written. The nightly job gives that day one of
  * the crew's rest days anyway, so screens and reminders only show it early.
  */
+import { localWeek, restAllowance, type GroupSchedule } from "@/lib/streak-rules";
 import { isSplitRestDay } from "@/lib/training-split";
 
 export type SplitDays = { days: readonly number[]; startsOn: string };
@@ -38,4 +39,24 @@ export function splitRestCovers(input: {
 /** Rest days still open this week once today's split rest day is counted. */
 export function restLeftAfterToday(allowance: number, restUsedThisWeek: number, coveredBySplit: boolean): number {
   return Math.max(0, allowance - restUsedThisWeek - (coveredBySplit ? 1 : 0));
+}
+
+/**
+ * For the reminder jobs: on a split rest day, each crew that still has a rest
+ * day left reads as resting today (today joins its rest days in memory), so
+ * the morning, evening and streak-risk pushes all leave it alone. Crews with
+ * no rest day left are returned unchanged, and so are their reminders.
+ */
+export function withSplitRestToday<T extends { schedule: GroupSchedule; checkIns: Set<string>; rests: Set<string>; freezes: Set<string> }>(
+  groups: T[], split: SplitDays | null | undefined, timezone: string, now: Date = new Date(),
+): T[] {
+  if (!split) return groups;
+  const { today, weekStart, weekEnd } = localWeek(timezone, now);
+  return groups.map((g) => {
+    const covers = splitRestCovers({
+      split, today, checkedIn: g.checkIns.has(today), covered: g.rests.has(today) || g.freezes.has(today),
+      allowance: restAllowance(g.schedule), restUsedThisWeek: restUsedInWeek(g.rests, weekStart, weekEnd),
+    });
+    return covers ? { ...g, rests: new Set([...g.rests, today]) } : g;
+  });
 }
