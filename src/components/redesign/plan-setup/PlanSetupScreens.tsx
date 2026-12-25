@@ -3,7 +3,7 @@ import { Check, Plus, Search, X } from 'lucide-react';
 import { visibleFoods } from '@/lib/meal-quiz';
 import {
   AVOID_CHIPS, AVOID_TILES, DAY_LETTERS, DAY_NAMES, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, GOAL_PHOTO, WANT_OPTIONS, chosenSplit, daysCountLine, dietOptions,
-  goalOptions, photoUrl, photoX, previewSplitCards, rhythmArc, rhythmOptions, setupSplitOffers, splitCardsFor, toggleItem, toggleSetupDay, toggleSetupEquipment,
+  goalOptions, photoUrl, photoX, previewSplitCards, rhythmArc, rhythmOptions, setupSplitOffers, splitCardsFor, splitPatternLine, toggleItem, toggleSetupDay, toggleSetupEquipment,
   type SetupAnswers, type SetupOptions,
 } from '@/lib/plan-setup-flow';
 import type { Experience } from '@/lib/plan-quiz';
@@ -168,7 +168,7 @@ export function SplitScreen({ title, sub, answers, today, button, onPick, onCont
           return <div key={o.key} className={`ps-split ps-rise${on ? ' on' : ''}`} style={rise(i + 2)}>
             <button type="button" role="radio" aria-checked={on} className="ps-split-head" onClick={() => onPick(o.key)}>
               <span className="ps-split-name"><strong>{o.label}</strong>{o.recommended ? <em>Our pick</em> : null}</span>
-              <span className="ps-split-pattern">{o.key === 'full' ? 'Your whole body, every workout' : patternText(o.pattern)}</span>
+              <span className="ps-split-pattern">{splitPatternLine(o)}</span>
               <span className={`ps-split-freq${twice ? ' twice' : ''}`}>{twice ? <Check aria-hidden="true" /> : null}{o.frequency}</span>
             </button>
             <div className="ps-split-week" aria-hidden={!on}>
@@ -186,15 +186,6 @@ export function SplitScreen({ title, sub, answers, today, button, onPick, onCont
     </>}
     foot={<button type="button" className="ps-primary" disabled={!chosen} onClick={onContinue}>{button}</button>} />;
 }
-/** A repeating pattern is shown once: "Push · Pull · Legs". */
-function patternText(all: string[]): string {
-  const pattern = all.filter(p => p !== 'Mobility');
-  for (let len = 1; len <= pattern.length; len++) {
-    if (pattern.every((p, i) => p === pattern[i % len])) return pattern.slice(0, len).join(' · ');
-  }
-  return pattern.join(' · ');
-}
-
 /* 7 Diet */
 export function DietScreen({ title, sub, value, teen, button, onPick, onContinue }: { title: string[]; sub: string | null; value: string | null; teen: boolean; button: string; onPick: (v: string) => void; onContinue: () => void }) {
   const options = dietOptions(teen);
@@ -264,10 +255,10 @@ export function RhythmScreen({ title, value, diet, teen, button, onPick, onConti
   return <Screen
     body={<>
       <Title lines={title} />
-      <div className="ps-arc ps-rise" style={rise(1)} aria-hidden="true">
+      <div className={`ps-arc ps-rise${arc.window ? ' window' : ''}`} style={rise(1)} aria-hidden="true">
         <svg viewBox="0 0 320 180" preserveAspectRatio="none">
           <path d={path} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="2" strokeDasharray="3 7" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {arc.window ? <path d={arcSegment(arc.window[0], arc.window[1])} fill="none" stroke="#7C3AED" strokeWidth="18" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".9" /> : null}
+          {arc.window ? <path d={arcSegment(arc.window[0], arc.window[1])} fill="none" stroke="#7C3AED" strokeWidth="10" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".9" /> : null}
         </svg>
         {arc.plates.map((p, i) => {
           const at = arcPoint(p.t);

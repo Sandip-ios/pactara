@@ -168,10 +168,10 @@ export type ArcPlate = { photo: string; t: number };
 /** Plates on the morning-to-night arc for a rhythm (t: 0 = morning, 1 = night); `window` is the eating window. */
 export function rhythmArc(rhythm: string | null, diet: string | null): { plates: ArcPlate[]; window: [number, number] | null } {
   const p = dietPlates(diet);
-  if (rhythm === "3-meals") return { plates: [{ photo: p.breakfast, t: 0.18 }, { photo: p.lunch, t: 0.5 }, { photo: p.dinner, t: 0.82 }], window: null };
-  if (rhythm === "3-meals-snacks") return { plates: [{ photo: p.breakfast, t: 0.12 }, { photo: p.lunch, t: 0.37 }, { photo: p.snack, t: 0.63 }, { photo: p.dinner, t: 0.88 }], window: null };
-  if (rhythm === "2-meals") return { plates: [{ photo: p.lunch, t: 0.36 }, { photo: p.dinner, t: 0.76 }], window: null };
-  if (rhythm === "16-8") return { plates: [{ photo: p.breakfast, t: 0.27 }, { photo: p.lunch, t: 0.5 }, { photo: p.dinner, t: 0.73 }], window: [0.17, 0.83] };
+  if (rhythm === "3-meals") return { plates: [{ photo: p.breakfast, t: 0.1 }, { photo: p.lunch, t: 0.5 }, { photo: p.dinner, t: 0.9 }], window: null };
+  if (rhythm === "3-meals-snacks") return { plates: [{ photo: p.breakfast, t: 0.06 }, { photo: p.lunch, t: 0.36 }, { photo: p.snack, t: 0.66 }, { photo: p.dinner, t: 0.94 }], window: null };
+  if (rhythm === "2-meals") return { plates: [{ photo: p.lunch, t: 0.32 }, { photo: p.dinner, t: 0.74 }], window: null };
+  if (rhythm === "16-8") return { plates: [{ photo: p.breakfast, t: 0.28 }, { photo: p.lunch, t: 0.5 }, { photo: p.dinner, t: 0.72 }], window: [0.22, 0.78] };
   return { plates: [], window: null };
 }
 export function slotPlate(slot: MealSlot, diet: string | null): string {
@@ -195,6 +195,9 @@ export function chosenSplit(a: SetupAnswers): SplitKey | null {
   if (a.split && isSplitOffered(a.split, a.days.length)) return a.split;
   return recommendedSplit(a.days.length, a.goal as SplitGoal, a.experience as SplitExperience | null);
 }
+
+/** The line under a split's name: the whole week in order; Full Body keeps its sentence. */
+export const splitPatternLine = (offer: Pick<SplitOffer, "key" | "pattern">) => (offer.key === "full" ? "Your whole body, every workout" : offer.pattern.join(" · "));
 
 /** Drops answers the member can no longer have (under-18 limits, a split that no longer fits, unused paths). */
 export function cleanSetupAnswers(a: SetupAnswers, o: SetupOptions): SetupAnswers {

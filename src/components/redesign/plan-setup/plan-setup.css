@@ -1,6 +1,6 @@
 /* Plan setup (new signup, after the photo): dark studio look. Values are from the approved prototype. */
 .ps-backdrop { position: fixed; inset: 0; z-index: 59; background: #08060F; }
-.ps-root { --v: #7C3AED; --l: #C4B0FF; --e: cubic-bezier(.22,.9,.24,1); position: fixed; inset: 0; z-index: 60; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; overflow: clip; background: #08060F; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.ps-root { --ps-head: calc(max(env(safe-area-inset-top), 44px) + 34px); --v: #7C3AED; --l: #C4B0FF; --e: cubic-bezier(.22,.9,.24,1); position: fixed; inset: 0; z-index: 60; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; overflow: clip; background: #08060F; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .ps-root::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 46% at 80% 0, rgba(109,50,220,.34), transparent); pointer-events: none; }
 .ps-root *, .ps-root *::before, .ps-root *::after { box-sizing: border-box; }
 .ps-root button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -13,6 +13,9 @@
 .ps-body::-webkit-scrollbar { display: none; }
 .ps-body:last-child { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 .ps-foot { position: relative; z-index: 2; flex-shrink: 0; padding: 14px 20px max(18px, env(safe-area-inset-bottom)); }
+/* A soft fade above the pinned button, so a list that continues under it reads as scrolling. */
+.ps-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(180deg, rgba(8,6,15,0), #08060F); pointer-events: none; }
+.ps-handoff + .ps-foot::before, .ps-pay + .ps-foot::before, .ps-why + .ps-foot::before { display: none; }
 .ps-h1 { margin: 0; font-size: clamp(27px, 7.6vw, 33px); font-weight: 800; line-height: 1.08; letter-spacing: -.032em; text-wrap: balance; overflow-wrap: break-word; }
 .ps-h1 span { display: block; }
 .ps-sub { margin: 7px 0 0; font-size: 16px; line-height: 1.4; color: rgba(255,255,255,.78); text-wrap: pretty; }
@@ -25,7 +28,8 @@
 @keyframes ps-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
 
 /* 0 Handoff */
-.ps-hero { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* The photo runs under the header to the very top, so the bar floats over it. */
+.ps-hero { position: absolute; inset: calc(-1 * var(--ps-head)) 0 0; z-index: 0; overflow: hidden; }
 .ps-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; animation: ps-settle 7s var(--e) both; }
 @keyframes ps-settle { from { transform: scale(1.08); } to { transform: scale(1); } }
 .ps-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,6,15,.55), transparent 22%, transparent 34%, rgba(8,6,15,.66) 52%, rgba(8,6,15,.94) 68%, #08060F 88%); }
@@ -110,8 +114,10 @@
 
 /* 6 Split */
 .ps-splits { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
-.ps-split { position: relative; border-radius: 20px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); transition: box-shadow .25s ease; }
-.ps-split.on { box-shadow: inset 0 0 0 2.5px #FFFFFF; }
+.ps-split { position: relative; border-radius: 20px; background: rgba(255,255,255,.07); }
+/* The ring is drawn above the week's photo cards, so it is never covered. */
+.ps-split::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); pointer-events: none; transition: box-shadow .25s ease; }
+.ps-split.on::after { box-shadow: inset 0 0 0 2.5px #FFFFFF; }
 .ps-root .ps-split-head { display: block; width: 100%; padding: 14px 16px; border-radius: 20px; }
 .ps-split-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .ps-split-name strong { font-size: 17px; font-weight: 700; line-height: 1.25; }
@@ -123,7 +129,7 @@
 .ps-split-week { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s var(--e); }
 .ps-split.on .ps-split-week { grid-template-rows: 1fr; }
 .ps-split-week > div { min-height: 0; overflow: hidden; }
-.ps-week-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 16px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.ps-week-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 16px; scroll-padding-inline: 16px; scrollbar-width: none; scroll-snap-type: x proximity; }
 .ps-week-row::-webkit-scrollbar { display: none; }
 .ps-week-card { position: relative; flex: 0 0 132px; height: 174px; overflow: hidden; border-radius: 16px; background: #120D1E; scroll-snap-align: start; }
 .ps-week-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -166,6 +172,7 @@
 .ps-arc-plate { position: absolute; width: 17.5%; max-width: 64px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; transform: translate(-50%, -50%); box-shadow: 0 10px 24px rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.9); animation: ps-pop .5s var(--e) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .ps-arc-plate img { width: 100%; height: 100%; object-fit: cover; }
 @keyframes ps-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.ps-arc.window .ps-arc-plate { width: 15.5%; max-width: 58px; }
 .ps-arc-label { position: absolute; bottom: 0; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.7); }
 .ps-rhythms { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .ps-rhythms .ps-option { min-height: 68px; padding: 11px 14px; }
@@ -220,9 +227,8 @@
 .ps-pay-tile span { position: absolute; z-index: 1; left: 9px; top: 8px; font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,.9); }
 .ps-pay-tile strong { position: absolute; z-index: 1; left: 9px; right: 9px; bottom: 8px; font-size: 14px; font-weight: 700; line-height: 1.15; }
 .ps-pay-tile:not(.work) strong { color: rgba(255,255,255,.6); font-weight: 600; }
-.ps-pay-plates { margin-top: 14px; display: flex; gap: 14px; padding: 0 20px 4px; overflow-x: auto; scrollbar-width: none; }
-.ps-pay-plates::-webkit-scrollbar { display: none; }
-.ps-pay-plates figure { margin: 0; flex: 0 0 auto; width: 62px; text-align: center; }
+.ps-pay-plates { margin-top: 14px; display: flex; justify-content: space-between; gap: 6px; padding: 0 20px 4px; }
+.ps-pay-plates figure { margin: 0; flex: 0 1 auto; min-width: 0; width: 62px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .ps-pay-plates img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
 .ps-pay-plates figcaption { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.8); }
 .ps-pay-note { margin: 14px 20px 0; font-size: 14px; line-height: 1.35; color: rgba(255,255,255,.72); }
@@ -242,7 +248,10 @@
   .ps-pay-tile { height: 96px; }
   .ps-pay-plates img, .ps-pay-plates figure { width: 54px; }
   .ps-pay-plates img { height: 54px; }
-  .ps-more { margin-top: 14px; }
+  .ps-more { margin-top: 10px; }
+  .ps-avoid { gap: 8px; }
+  .ps-avoid-tile b { margin-top: 4px; }
+  .ps-more + .ps-chips { margin-top: 8px; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ps-root *, .ps-root *::before, .ps-root *::after { animation: none !important; transition: none !important; }

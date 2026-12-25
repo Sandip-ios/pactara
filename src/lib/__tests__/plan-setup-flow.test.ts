@@ -3,7 +3,7 @@ import { nextSignupStep, signupProgressPercent, signupSteps } from "../new-signu
 import { DEMO_CREWS, demoAnswers, demoSetupResult, parseDemoOptions, planSetupDemoAllowed } from "../plan-setup-demo";
 import {
   EMPTY_SETUP_ANSWERS, SIGNUP_PLAN_RANGE, avoidButtonLabel, buildingLines, buildingPhotos, canContinueSetup, chosenSplit, cleanSetupAnswers, crewStepTitle, dietOptions,
-  dietPlates, goalOptions, heroAndNext, nextSetupStep, parseSetupSaved, payoffButton, planCards, previousSetupStep, rhythmArc, rhythmOptions, setupButton, setupFunnelProps,
+  dietPlates, goalOptions, heroAndNext, nextSetupStep, parseSetupSaved, payoffButton, planCards, previousSetupStep, rhythmArc, rhythmOptions, splitPatternLine, setupButton, setupFunnelProps,
   setupProgressPercent, setupQuestions, setupSaveInput, setupSub, setupTitle, splitCardsFor, toggleSetupEquipment, whyButton, whyHeadline, whyRows,
   type SetupAnswers, type SetupOptions, type SetupStep,
 } from "../plan-setup-flow";
@@ -278,10 +278,22 @@ describe("copy", () => {
     expect(window.plates).toHaveLength(3);
     expect(window.plates.every((p) => p.t > window.window![0] && p.t < window.window![1])).toBe(true);
     expect(rhythmArc(null, null).plates).toEqual([]);
+    // Where the plates sit along the arc (approved positions).
+    const at = (r: string) => rhythmArc(r, "classic").plates.map((p) => Math.round(p.t * 100));
+    expect(at("3-meals")).toEqual([10, 50, 90]);
+    expect(at("3-meals-snacks")).toEqual([6, 36, 66, 94]);
+    expect(at("2-meals")).toEqual([32, 74]);
+    expect(at("16-8")).toEqual([28, 50, 72]);
+    expect(rhythmArc("16-8", "classic").window).toEqual([0.22, 0.78]);
   });
 });
 
 describe("the week", () => {
+  it("shows a split's whole week under its name, and Full Body keeps its sentence", () => {
+    expect(splitPatternLine({ key: "ul", pattern: ["Upper", "Lower", "Upper", "Lower"] })).toBe("Upper · Lower · Upper · Lower");
+    expect(splitPatternLine({ key: "ppl", pattern: ["Push", "Pull", "Legs", "Push", "Pull", "Legs", "Mobility"] })).toBe("Push · Pull · Legs · Push · Pull · Legs · Mobility");
+    expect(splitPatternLine({ key: "full", pattern: ["Full Body", "Full Body"] })).toBe("Your whole body, every workout");
+  });
   it("starts today and names the first workout Today, Tomorrow or its weekday", () => {
     // 2026-12-25 is a Friday.
     const cards = splitCardsFor("ul", [0, 1, 3, 4], "2026-12-25");
