@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { getGroupsToday } from "@/lib/group-today.functions";
 import { crewPageCounts } from "@/lib/group-today-view";
 import { newActivityUnreadOptions } from "./social-query";
-import { useMyPlans, usePlans } from "@/components/plans/PlanBits";
 import { beginNewCheckInForGroups } from "@/lib/redesign-checkin";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
@@ -18,14 +17,10 @@ import { useClaimSharedWorkout } from "@/components/workout/useClaimSharedWorkou
 import { useOpenSharedPlan } from "@/components/plans/useOpenSharedPlan";
 import { useClaimInstagramImport } from "./import/useClaimInstagramImport";
 import { useOpenSharedMealPlan } from "@/components/plans/useOpenSharedMealPlan";
-import { useStartWorkout } from "@/components/workout/useStartWorkout";
-import { useActiveWorkout } from "@/lib/active-workout";
-import { dayForWeek, dayMinutes } from "@/lib/workout-plans";
-import { cancelNewHomeRest, getNewHomePlanStatus } from "@/lib/home-today.functions";
-import { selectTodayState, type TodayPlanInput } from "@/lib/home-today";
-import { getTodayMeal } from "@/lib/today-meal.functions";
-import { localToday } from "@/lib/meal-plans/plan-view";
-import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
+import { cancelNewHomeRest } from "@/lib/home-today.functions";
+import { selectTodayState } from "@/lib/home-today";
+import { HomeTodayTiles } from "./home/HomeTodayTiles";
+import { useTodayPlan } from "./home/useTodayPlan";
 import { NewNotifBanner } from "./NewNotifBanner";
 import { PostingStrip } from "./post/PostingStrip";
 import { HOME_INITIAL_TAB, showHomeToday, type HomeTab } from "@/lib/home-feed";
@@ -33,10 +28,8 @@ import { HomeSocialFeed } from "./HomeSocialFeed";
 import { NewTodayCard } from "./NewTodayCard";
 import { PactCompleteCard } from "./home/PactCompleteCard";
 import { crewsPactOver, crewsStillCounting } from "@/lib/pact-cycle";
-import { DailyWorkoutCard } from "./home/DailyWorkoutCard";
 import { WhatsOnYourMindRow } from "./home/WhatsOnYourMindRow";
 import { newToast } from "./new-toast";
-import { GetStartedCard } from "./home/GetStartedCard";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
 import { FeatureIntrosOnHome } from "./intro/FeatureIntrosOnHome";
 
@@ -58,14 +51,7 @@ export function NewHome() {
   useOpenSharedMealPlan();
   const crewsQuery = useQuery({ queryKey: ["groups-today"], queryFn: () => getGroupsToday(), staleTime: 30_000 });
   const { data: notifications } = useQuery(newActivityUnreadOptions);
-  const mine = useMyPlans();
-  const catalog = usePlans();
-  const planStatus = useQuery({ queryKey: ["new-home-plan-status"], queryFn: () => getNewHomePlanStatus(), staleTime: 30_000 });
-  const mealsOn = useMealPlansEnabled();
-  const mealToday = localToday();
-  const mealQuery = useQuery({ queryKey: ["today-meal", mealToday], queryFn: () => getTodayMeal({ data: { today: mealToday } }), staleTime: 30_000, enabled: mealsOn });
-  const activeWorkout = useActiveWorkout();
-  const starter = useStartWorkout();
+  const todayPlan = useTodayPlan();
   const cancelRest = useServerFn(cancelNewHomeRest);
   const [tab, setTab] = useState<HomeTab>(HOME_INITIAL_TAB);
   const noCrews = !!crewsQuery.data && crewsStillCounting(crewsQuery.data.groups ?? []).length === 0;
@@ -84,46 +70,16 @@ export function NewHome() {
       checkedInCount: counts.done,
       dueCount: counts.due,
       isPublic: group.isPublic,
+      ...(typeof group.myRestLeft === "number" ? { restLeft: group.myRestLeft } : {}),
       ...(group.pactPhase === "last_day" ? { lastDay: true } : {}),
     };
   });
 
-  const active = mine.data?.active ?? null;
-  const finished = planStatus.data?.completedDay;
-  const completedRun = !active && finished ? mine.data?.completed.find(run => run.id === finished.userPlanId) : null;
-  const activePlan = (catalog.data ?? []).find(item => active ? item.id === active.planId : item.slug === completedRun?.slug) ?? null;
-  const live = active && activeWorkout?.plan?.userPlanId === active.id;
-  const position = finished && !live && (!active || finished.userPlanId === active.id)
-    ? finished : active ? { week: active.currentWeek, day: active.nextDay } : null;
-  const activeDay = activePlan && position ? dayForWeek(activePlan, position.day, position.week) : null;
-  let plan: TodayPlanInput | null = null;
-  if (activePlan && activeDay && position) {
-    plan = {
-      slug: activePlan.slug,
-      name: activePlan.name,
-      week: position.week,
-      day: position.day,
-      title: activeDay.title,
-      minutes: dayMinutes(activeDay, activePlan),
-      coverUrl: activePlan.coverUrl,
-      status: live ? "in_progress" : planStatus.data?.checkedInToday ? "checked_in" : planStatus.data?.doneNotCheckedIn ? "done" : "not_started",
-      elapsedMinutes: live && activeWorkout ? Math.max(0, Math.floor((Date.now() - activeWorkout.startedAt) / 60000)) : 0,
-    };
-  }
-
-  if (!plan && planStatus.data?.checkedInToday) {
-    plan = { slug: "", name: "", week: 1, day: 1, title: "", minutes: "", coverUrl: null, status: "checked_in", elapsedMinutes: 0 };
-  }
-
-  const planLoading = mine.isLoading || catalog.isLoading || planStatus.isLoading;
-  // A failed or loading meal call just leaves the meal row out; it never blocks the card.
-  const meal = mealsOn && mealQuery.isSuccess ? mealQuery.data : null;
+  // The crew line only needs the crews; workouts and meals have their own tiles.
   const selection = selectTodayState({
-    status: crewsQuery.isError ? "error" : crewsQuery.isLoading || !crewsQuery.data || planLoading ? "loading" : "ready",
+    status: crewsQuery.isError ? "error" : crewsQuery.isLoading || !crewsQuery.data ? "loading" : "ready",
     crews,
-    plan,
-    meal,
-    mealPending: mealsOn && mealQuery.isPending,
+    plan: null,
   });
 
   const openCheckIn = (ids: string[]) => {
@@ -142,18 +98,6 @@ export function NewHome() {
       newToast("Couldn't open check-in. Try again.");
     }
   };
-  const startPlan = async () => {
-    if (activeWorkout) {
-      await navigate({ to: "/workout/log" });
-      return;
-    }
-    if (!activePlan || !active) return;
-    try {
-      await starter.startPlan(activePlan, active, { week: active.currentWeek, day: active.nextDay });
-    } catch {
-      newToast("Couldn't start the workout. Try again.");
-    }
-  };
 
   return (
     <div ref={scrollRef} data-scroll-root className="redesign-step3 fixed inset-0 overflow-y-auto overscroll-none bg-[var(--new-bg)] pb-[calc(104px+env(safe-area-inset-bottom))] text-[var(--new-ink)]">
@@ -167,30 +111,28 @@ export function NewHome() {
       <nav className="new-home-tabs" role="tablist" aria-label="Home feed">
         {(["following", "for-you"] as const).map((value) => <Button key={value} variant="ghost" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{value === "following" ? "Following" : "For you"}</Button>)}
       </nav>
-      <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["new-activity-unread"], ["new-home-plan-status"], ["today-meal"], ["home-suggestions"], ["home-social-posts", tab]])}>
+      <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [["groups-today"], ["new-activity-unread"], ["new-home-plan-status"], ["today-meal"], ["meal-tile"], ["daily-workout"], ["home-suggestions"], ["home-social-posts", tab]])}>
       {showHomeToday(tab) && <WhatsOnYourMindRow />}
       <PostingStrip />
       {crewsQuery.data && <NewNotifBanner crewNames={crewsQuery.data.groups.map((group) => group.name)} />}
+      {showHomeToday(tab) && finishedPacts.length > 0 && (
+        <section aria-label="Pact complete" className="mx-3 mt-3 space-y-2.5 rounded-[20px] bg-[var(--new-white)] p-3.5">
+          {finishedPacts.map((crew) => <PactCompleteCard key={crew.id} crew={crew} />)}
+        </section>
+      )}
+      {showHomeToday(tab) && <HomeTodayTiles todayPlan={todayPlan} checkedIn={crews.some((crew) => crew.checkedIn)} />}
       {showHomeToday(tab) && (
         <NewTodayCard
           selection={selection}
           crews={crews}
-          plan={plan}
-          meal={meal}
-          onOpenMeal={(m) => void navigate({ to: "/meal-plans/$slug", params: { slug: m.slug }, search: { view: "day", week: m.week, day: m.day } })}
           onRetry={() => void crewsQuery.refetch()}
           onOpenCrew={(groupId) => void navigate({ to: "/crews/$groupId", params: { groupId } })}
           onCheckIn={openCheckIn}
           onCheckInAnyway={(ids) => void checkInAnyway(ids)}
           onStartCrew={() => void navigate({ to: "/new-pactara" })}
           {...(personal.data?.streak ? { personalStreak: personal.data.streak } : {})}
-          onStartPlan={startPlan}
-          onResumePlan={() => void navigate({ to: "/workout/log" })}
-          top={finishedPacts.length ? finishedPacts.map((crew) => <PactCompleteCard key={crew.id} crew={crew} />) : null}
         />
       )}
-      {showHomeToday(tab) && !active && !mine.isLoading && <DailyWorkoutCard />}
-      {showHomeToday(tab) && <GetStartedCard />}
       <HomeSocialFeed tab={tab} />
       </PullToRefresh>
       <WidgetPromptSheet />

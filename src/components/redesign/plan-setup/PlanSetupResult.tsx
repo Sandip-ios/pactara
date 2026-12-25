@@ -80,7 +80,13 @@ export function WhyScreen({ answers, options, result, today, onNext }: { answers
 }
 
 /* 12 Payoff */
-export function PayoffScreen({ answers, options, result, today, firstName, button, busy, onNext }: { answers: SetupAnswers; options: SetupOptions; result: SetupDone; today: string; firstName: string; button: string; busy: boolean; onNext: () => void }) {
+export function PayoffScreen({ answers, options, result, today, firstName, button, busy, onNext, onBack, secondary, flash = true }: {
+  answers: SetupAnswers; options: SetupOptions; result: SetupDone; today: string; firstName: string;
+  /** The main button; null hides it (My week on a day with nothing to start). */
+  button: string | null; busy: boolean; onNext: () => void;
+  /** My week: a back arrow before the top line, and a text button under the main one. */
+  onBack?: () => void; secondary?: { label: string; onClick: () => void }; flash?: boolean;
+}) {
   const want = setupWant(answers, options) ?? 'both';
   const goal = answers.goal ?? 'muscle';
   const week = heroAndNext(resultCards(result, answers, today));
@@ -96,10 +102,13 @@ export function PayoffScreen({ answers, options, result, today, firstName, butto
       <div className="ps-pay-photo" aria-hidden="true">{photo
         ? <img src={photoUrl(photo)} alt="" style={{ objectPosition: `${tallPhotoX(photo)}% 18%` }} />
         : <img src={photoUrl(slotPlate('dinner', answers.diet))} alt="" style={{ objectPosition: '50% 30%' }} />}</div>
-      <div className="ps-flash" aria-hidden="true" />
+      {flash ? <div className="ps-flash" aria-hidden="true" /> : null}
     </>}
     body={<>
-      <p className="ps-pay-top ps-rise" style={rise(0)}>{firstName ? `Here's your plan, ${firstName}` : "Here's your plan"}</p>
+      <p className={`ps-pay-top ps-rise${onBack ? ' with-back' : ''}`} style={rise(0)}>
+        {onBack ? <button type="button" className="ps-pay-back" aria-label="Back" onClick={onBack}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button> : null}
+        <span>{firstName ? `Here's your plan, ${firstName}` : "Here's your plan"}</span>
+      </p>
       <div className="ps-pay-main">
         {week ? <>
           <p className="ps-pay-day ps-rise" style={rise(1)}>{week.hero.label}</p>
@@ -128,5 +137,8 @@ export function PayoffScreen({ answers, options, result, today, firstName, butto
       {plates}
       {want !== 'work' && !meals && week ? <p className="ps-pay-note">No meals yet: we don't have a plan that's safe for everything you avoid.</p> : null}
     </>}
-    foot={<button type="button" className="ps-primary" disabled={busy} onClick={onNext}>{button}</button>} />;
+    foot={button || secondary ? <>
+      {button ? <button type="button" className="ps-primary" disabled={busy} onClick={onNext}>{button}</button> : null}
+      {secondary ? <button type="button" className="ps-text" onClick={secondary.onClick}>{secondary.label}</button> : null}
+    </> : undefined} />;
 }

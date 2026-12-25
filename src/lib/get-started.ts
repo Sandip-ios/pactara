@@ -46,6 +46,7 @@ export type GetStartedLink =
   | { to: "/plans/$slug"; slug: string }
   | { to: "/meal-plans/$slug"; slug: string }
   | { to: "/plan-setup" }
+  | { to: "/my-week" }
   | { to: "how" };
 export type GetStartedRow = { key: GetStartedRowKey; title: string; subtitle: string; done: boolean; link: GetStartedLink };
 export type GetStartedView =
@@ -55,7 +56,7 @@ export type GetStartedView =
 
 export function workoutRow(w: WorkoutInput): GetStartedRow {
   // An active plan still comes first, as it does for the daily workout.
-  if (w.split && !w.plan?.active) return { key: "workout", title: `${w.split.label} split`, subtitle: `Started · ${w.split.days} ${w.split.days === 1 ? "day" : "days"} a week`, done: true, link: { to: "/plan-setup" } };
+  if (w.split && !w.plan?.active) return { key: "workout", title: `${w.split.label} split`, subtitle: `Started · ${w.split.days} ${w.split.days === 1 ? "day" : "days"} a week`, done: true, link: { to: "/my-week" } };
   if (w.plan || w.priorPlan) {
     if (w.plan?.active) return { key: "workout", title: w.plan.name, subtitle: "Started · It's on your Today card", done: true, link: { to: "/plans/$slug", slug: w.plan.slug } };
     if (w.plan) return { key: "workout", title: w.plan.name, subtitle: "Open your plan", done: true, link: { to: "/plans/$slug", slug: w.plan.slug } };

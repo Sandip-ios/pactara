@@ -48,6 +48,8 @@ export type MemberToday = {
 };
 
 export type GroupToday = {
+  /** Rest days the viewer still has in this crew this week (their own week), once today's rest is counted. */
+  myRestLeft?: number;
   id: string;
   name: string;
   emoji: string;

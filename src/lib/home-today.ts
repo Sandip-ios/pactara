@@ -10,6 +10,8 @@ export type TodayCrewInput = {
   isPublic?: boolean;
   /** Today is the crew's last pact day. */
   lastDay?: boolean;
+  /** Rest days the member still has in this crew this week. */
+  restLeft?: number;
 };
 
 export type TodayPlanInput = {

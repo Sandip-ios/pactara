@@ -1,0 +1,48 @@
+/* Home's Today tiles (new version). Sizes are minimums: with large text both tiles grow together. */
+.tt-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 12px 0; font-family: Inter, system-ui, sans-serif; }
+.tt-row.full { grid-template-columns: minmax(0, 1fr); }
+.tt { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: 288px; overflow: hidden; border-radius: 20px; background: #120D1E; color: #FFFFFF; text-align: left; }
+.tt-row.full .tt { min-height: 252px; }
+.tt-photo { position: absolute; inset: 0 0 auto 0; z-index: 0; height: 78%; overflow: hidden; }
+.tt.meal .tt-photo { height: 66%; }
+.tt-row.full .tt-photo { inset: 0 0 0 auto; width: 64%; height: 100%; mask-image: linear-gradient(90deg, transparent, #000 38%); }
+.tt-row.full .tt.entry .tt-photo { inset: 0; width: 100%; mask-image: none; }
+.tt-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-photo img.flip { transform: rotate(180deg); }
+.tt::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(0deg, rgba(8,6,15,.96) 34%, rgba(8,6,15,.8) 56%, transparent 80%); }
+.tt-row.full .tt::after { background: linear-gradient(0deg, rgba(8,6,15,.9) 0, rgba(8,6,15,.55) 26%, transparent 52%), linear-gradient(90deg, rgba(8,6,15,.82), rgba(8,6,15,.35) 46%, transparent 70%); }
+.tt-row.full .tt.entry::after { background: linear-gradient(0deg, rgba(8,6,15,.96) 22%, rgba(8,6,15,.7) 48%, rgba(8,6,15,.15) 76%, transparent 90%); }
+.tt-row.full .tt:not(.entry) .tt-eyebrow, .tt-row.full .tt:not(.entry) .tt-title, .tt-row.full .tt:not(.entry) .tt-line { max-width: 60%; }
+.tt-tap { position: absolute; inset: 0; z-index: 2; border-radius: 20px; }
+.tt-tap:focus-visible, .tt-btn:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
+.tt-btn:focus-visible { outline-offset: 2px; }
+.tt-done { position: absolute; z-index: 3; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; background: #DCFCE7; color: #15803D; font-size: 13px; font-weight: 700; pointer-events: none; }
+.tt-body { position: relative; z-index: 3; padding: 14px; pointer-events: none; }
+.tt-body.swap { animation: tt-fade .28s ease both; }
+@keyframes tt-fade { from { opacity: 0; } to { opacity: 1; } }
+.tt-eyebrow { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.25; color: #C4B5FD; }
+.tt-title { margin: 3px 0 0; font-size: 25px; font-weight: 800; line-height: 1.08; letter-spacing: -.02em; overflow-wrap: break-word; text-wrap: balance; }
+.tt-title.long { font-size: 21px; }
+.tt.meal .tt-title { font-size: 17px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tt-row.full .tt.entry .tt-title { font-size: 25px; }
+.tt-line { margin: 4px 0 0; font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.82); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tt-line span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-btns { display: flex; gap: 6px; margin-top: 10px; }
+.tt-btn { pointer-events: auto; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 10px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; transition: transform .15s ease; }
+.tt-btn:active { transform: scale(.97); }
+.tt-btn:disabled { opacity: .6; }
+.tt-btn.purple { background: #7C3AED; color: #FFFFFF; }
+.tt-btn.white { background: #FFFFFF; color: #130C22; }
+.tt-btn.glass { background: rgba(255,255,255,.14); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.tt-row.full .tt-btns { max-width: 60%; }
+.tt-row.full .tt.entry .tt-btns { max-width: 340px; }
+.tt.skeleton { background: #E9E4DD; animation: tt-pulse 1.4s ease-in-out infinite; }
+.tt.skeleton::after { display: none; }
+@keyframes tt-pulse { 50% { opacity: .55; } }
+@media (max-width: 374px) {
+  .tt-body { padding: 12px; }
+  .tt-btn { font-size: 14px; padding: 0 8px; }
+  .tt-title { font-size: 23px; }
+  .tt-title.long { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) { .tt-body.swap, .tt.skeleton { animation: none; } .tt-btn { transition: none; } }

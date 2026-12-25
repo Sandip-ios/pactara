@@ -34,6 +34,7 @@ import { Route as AuthenticatedFollowRequestsRouteImport } from './routes/_authe
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedImportReelRouteImport } from './routes/_authenticated/import-reel'
 import { Route as AuthenticatedMatchRouteImport } from './routes/_authenticated/match'
+import { Route as AuthenticatedMyWeekRouteImport } from './routes/_authenticated/my-week'
 import { Route as AuthenticatedNewPactaraRouteImport } from './routes/_authenticated/new-pactara'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedNotificationsOffRouteImport } from './routes/_authenticated/notifications-off'
@@ -267,6 +268,11 @@ const AuthenticatedImportReelRoute = AuthenticatedImportReelRouteImport.update({
 const AuthenticatedMatchRoute = AuthenticatedMatchRouteImport.update({
   id: '/match',
   path: '/match',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMyWeekRoute = AuthenticatedMyWeekRouteImport.update({
+  id: '/my-week',
+  path: '/my-week',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedNewPactaraRoute = AuthenticatedNewPactaraRouteImport.update({
@@ -887,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AuthenticatedHomeRoute
   '/import-reel': typeof AuthenticatedImportReelRoute
   '/match': typeof AuthenticatedMatchRoute
+  '/my-week': typeof AuthenticatedMyWeekRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -1017,6 +1024,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeRoute
   '/import-reel': typeof AuthenticatedImportReelRoute
   '/match': typeof AuthenticatedMatchRoute
+  '/my-week': typeof AuthenticatedMyWeekRoute
   '/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -1151,6 +1159,7 @@ export interface FileRoutesById {
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/import-reel': typeof AuthenticatedImportReelRoute
   '/_authenticated/match': typeof AuthenticatedMatchRoute
+  '/_authenticated/my-week': typeof AuthenticatedMyWeekRoute
   '/_authenticated/new-pactara': typeof AuthenticatedNewPactaraRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/notifications-off': typeof AuthenticatedNotificationsOffRoute
@@ -1285,6 +1294,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/import-reel'
     | '/match'
+    | '/my-week'
     | '/new-pactara'
     | '/notifications'
     | '/notifications-off'
@@ -1415,6 +1425,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/import-reel'
     | '/match'
+    | '/my-week'
     | '/new-pactara'
     | '/notifications'
     | '/notifications-off'
@@ -1548,6 +1559,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home'
     | '/_authenticated/import-reel'
     | '/_authenticated/match'
+    | '/_authenticated/my-week'
     | '/_authenticated/new-pactara'
     | '/_authenticated/notifications'
     | '/_authenticated/notifications-off'
@@ -1881,6 +1893,13 @@ declare module '@tanstack/react-router' {
       path: '/match'
       fullPath: '/match'
       preLoaderRoute: typeof AuthenticatedMatchRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/my-week': {
+      id: '/_authenticated/my-week'
+      path: '/my-week'
+      fullPath: '/my-week'
+      preLoaderRoute: typeof AuthenticatedMyWeekRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/new-pactara': {
@@ -2672,6 +2691,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedImportReelRoute: typeof AuthenticatedImportReelRoute
   AuthenticatedMatchRoute: typeof AuthenticatedMatchRoute
+  AuthenticatedMyWeekRoute: typeof AuthenticatedMyWeekRoute
   AuthenticatedNewPactaraRoute: typeof AuthenticatedNewPactaraRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedNotificationsOffRoute: typeof AuthenticatedNotificationsOffRoute
@@ -2743,6 +2763,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedImportReelRoute: AuthenticatedImportReelRoute,
   AuthenticatedMatchRoute: AuthenticatedMatchRoute,
+  AuthenticatedMyWeekRoute: AuthenticatedMyWeekRoute,
   AuthenticatedNewPactaraRoute: AuthenticatedNewPactaraRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedNotificationsOffRoute: AuthenticatedNotificationsOffRoute,

@@ -57,5 +57,7 @@ export function useDailyStories() {
     });
   };
 
-  return { cards, covers, map, userId, today, inputs, pickToday };
+  /** Everything the cards are built from has loaded (the cards can still be missing when the library can't build them). */
+  const ready = !!userId && !!inputs.data && lib !== undefined;
+  return { cards, covers, map, userId, today, inputs, pickToday, ready };
 }

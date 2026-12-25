@@ -17,7 +17,7 @@ describe("Get started card", () => {
   });
   it("a training split from the plan setup counts as the workout plan", () => {
     const v = card({ ...base, workout: { ...base.workout, split: { label: "Upper Lower", days: 4 } } });
-    expect(v.rows[0]).toMatchObject({ key: "workout", title: "Upper Lower split", subtitle: "Started · 4 days a week", done: true, link: { to: "/plan-setup" } });
+    expect(v.rows[0]).toMatchObject({ key: "workout", title: "Upper Lower split", subtitle: "Started · 4 days a week", done: true, link: { to: "/my-week" } });
     expect(v.done).toBe(1);
     // An active ready-made plan still comes first, as it does for the daily workout.
     const withPlan = card({ ...base, workout: { ...base.workout, split: { label: "Full Body", days: 1 }, plan: { slug: "x", name: "First 5K", week: 1, weeks: 8, active: true } } });

@@ -212,6 +212,9 @@
 .ps-pay-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #08060F calc(max(env(safe-area-inset-top), 44px) + 4px), rgba(8,6,15,.55) calc(max(env(safe-area-inset-top), 44px) + 52px), rgba(8,6,15,0) calc(max(env(safe-area-inset-top), 44px) + 120px)), linear-gradient(180deg, transparent 30%, rgba(8,6,15,.62) 48%, rgba(8,6,15,.93) 64%, #08060F 84%); }
 .ps-body.ps-pay { padding: calc(max(env(safe-area-inset-top), 44px) + 12px) 0 6px; }
 .ps-pay-top { margin: 0; padding: 0 20px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.ps-pay-top.with-back { display: flex; align-items: center; gap: 2px; padding-left: 8px; }
+.ps-pay-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -11px 0; border-radius: 50%; color: #FFFFFF; flex-shrink: 0; }
+.ps-pay-back:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .ps-pay-main { margin-top: auto; padding: 24px 20px 0; }
 .ps-pay-day { margin: 0; font-size: 17px; font-weight: 700; color: var(--l); }
 .ps-pay-part { margin: 4px 0 0; font-size: clamp(50px, 15vw, 64px); font-weight: 800; line-height: .94; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: break-word; }

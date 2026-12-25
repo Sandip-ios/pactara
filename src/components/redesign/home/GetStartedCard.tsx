@@ -75,6 +75,7 @@ export function GetStartedCard() {
     if (l.to === "/plans/$slug") return void navigate({ to: "/plans/$slug", params: { slug: l.slug } });
     if (l.to === "/meal-plans/$slug") return void navigate({ to: "/meal-plans/$slug", params: { slug: l.slug } });
     if (l.to === "/plan-setup") return void navigate({ to: "/plan-setup" });
+    if (l.to === "/my-week") return void navigate({ to: "/my-week" });
     if (l.to === "/find-plan") return void navigate({ to: "/find-plan", search: l.search as never });
     return void navigate({ to: "/find-meal-plan", search: l.search as never });
   };
