@@ -19,6 +19,7 @@ import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
 import { EndMealPlanConfirm, EndMealPlanRow } from "./EndMealPlanConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
 import type { MealPlanPage } from "@/lib/meal-plans/meal-plan-page.server";
+import { recipePhotoUrl } from "@/lib/meal-plans/recipe-photos";
 import type { MealPlanContent, MealPlanEntry, MealRecipe, MealSlot } from "@/lib/meal-plans/types";
 import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate, mealPlanSubtitle } from "@/lib/meal-plans/week-view";
 import {
@@ -130,6 +131,21 @@ export function Tile({ name, size = 44 }: { name: string; size?: number }) {
   return <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: size, height: size, background: t.tint, fontSize: size * 0.5 }} aria-hidden>{t.emoji}</span>;
 }
 
+/** The recipe's photo when we have one, else the emoji tile the screen always had. */
+export function MealThumb({ slug, name, size = 44, radius = 12 }: { slug?: string | null; name: string; size?: number; radius?: number }) {
+  const url = recipePhotoUrl(slug);
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <Tile name={name} size={size} />;
+  return <img src={url} alt="" loading="lazy" decoding="async" width={size} height={size} onError={() => setFailed(true)} className="shrink-0 object-cover" style={{ width: size, height: size, borderRadius: radius, background: "#1C1917" }} />;
+}
+
+function RecipePhoto({ slug, name }: { slug: string; name: string }) {
+  const url = recipePhotoUrl(slug);
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <Tile name={name} size={88} />;
+  return <img src={url} alt="" loading="lazy" decoding="async" width={720} height={720} onError={() => setFailed(true)} className="aspect-square w-full max-w-[300px] rounded-[24px] object-cover" style={{ background: "#1C1917" }} />;
+}
+
 function Tag({ children, swapped }: { children: React.ReactNode; swapped?: boolean }) {
   return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={swapped ? { background: "#EDE9FE", color: PURPLE_TEXT } : { background: "#F0EDE8", color: G700 }}>{swapped && <Sparkles size={11} aria-hidden />}{children}</span>;
 }
@@ -162,7 +178,7 @@ function MealRow({ row, first, onOpen, eaten, onToggle, nutrition }: { row: Row;
   const { entry, recipe } = row;
   const body = (
     <>
-      <Tile name={entry.label} />
+      <MealThumb slug={entry.recipe_slug} name={entry.label} size={52} />
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-bold leading-snug">{entry.label}</span>
         {(recipe || nutrition) && <span className="block text-[13px]" style={{ color: MUTED }}>{recipe ? mealLine(recipe, nutrition) : fruitLine(nutrition)}</span>}
@@ -473,7 +489,7 @@ function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: M
           </div>
         )}
         <div className="mt-4 flex flex-col items-center gap-3 text-center">
-          <Tile name={r.name} size={88} />
+          <RecipePhoto slug={r.slug} name={r.name} />
           <h1 className="text-[24px] font-extrabold leading-tight tracking-[-0.4px]">{r.name}</h1>
           <div className="flex flex-wrap justify-center gap-1.5"><Chip>{cap(r.meal)}</Chip><Chip>{r.time}</Chip><Chip>{servingsText(r)}</Chip></div>
         </div>
