@@ -14,12 +14,13 @@ import { saveMyTimezone } from '@/lib/daily-posts.functions';
 import { checkSignupUsername, finishNewSignupSetup, saveSignupCrewDetails, signNewSignupCrew } from '@/lib/new-signup.functions';
 import { inviteLinkFor } from '@/components/groups/GroupOverflowMenu';
 import { usePushPermission } from '@/lib/use-push-permission';
-import { ageBand, nextSignupStep, previousSignupStep, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
+import { ageBand, nextSignupStep, previousSignupStep, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, signupProgressPercent, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
 import { PickUsernameScreen } from '../PickUsernameScreen';
 import { PickBirthdayScreen } from '../PickBirthdayScreen';
 import { PickPrivacyScreen } from '../PickPrivacyScreen';
 import { CrewNameScreen, InviteFriendsScreen, MembersSayScreen, MethodScreen, NotifyScreen, PactScreen, type SignupMethod } from './NewCrewSignupScreens';
 import { AccountScreen, NameScreen, PhotoScreen, TeenPrivateScreen, TooYoungScreen, WelcomeScreen, type AccountState } from './NewSignupScreens';
+import { PlanSetupSignedIn } from '../plan-setup/PlanSetupSignedIn';
 import '../first-open.css';
 import './new-signup.css';
 
@@ -73,6 +74,9 @@ export function NewSignupFlow() {
   const [crew, setCrewState] = useState<CrewDraft | null>(null);
   const setCrew = (next: CrewDraft) => { setCrewState(next); try { localStorage.setItem(CREW_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ } };
   const path: SignupPath = invitedGroupId ? 'invited' : 'crew';
+  const [planSkipped, setPlanSkipped] = useState(false);
+  /** Where the big photo sat on the photo step, so the handoff can shrink it into place. */
+  const [photoRect, setPhotoRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
     // Closing the app after the account exists resumes on the saved step.
@@ -85,6 +89,7 @@ export function NewSignupFlow() {
           setAccountExists(true);
           if (resume.groupId) setInvitedGroupId(resume.groupId);
           if (savedCrew) setCrewState(savedCrew);
+          if (resume.planSkipped) setPlanSkipped(true);
           setDraft(d => ({ ...d, name: resume.firstName ?? d.name, step }));
         } else { clearSignupResume(); clearCrew(); }
         setReady(true);
@@ -98,17 +103,17 @@ export function NewSignupFlow() {
   useEffect(() => {
     if (!ready) return;
     if (accountExists) {
-      if (resumeSignupStep(resumeStepKey(draft.step), true)) saveSignupResume({ step: resumeStepKey(draft.step), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}) });
+      if (resumeSignupStep(resumeStepKey(draft.step), true)) saveSignupResume({ step: resumeStepKey(draft.step), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}), ...(planSkipped ? { planSkipped: true } : {}) });
       return;
     }
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
-  }, [draft, ready, accountExists, invitedGroupId]);
+  }, [draft, ready, accountExists, invitedGroupId, planSkipped]);
 
   if (!ready) return <div className="redesign-step3 new-first-open-shell" />;
   const band: AgeBand | null = draft.birthday ? ageBand(draft.birthday, new Date()) : null;
   const go = (step: NewSignupStep) => setDraft(d => ({ ...d, step }));
   const back = () => go(previousSignupStep(draft.step, band, path));
-  const progress = (step: NewSignupStep) => ({ ...signupProgress(step, band, path), label: 'Signup progress' });
+  const progress = (step: NewSignupStep) => ({ ...signupProgress(step, band, path), percent: signupProgressPercent(step, band, path), label: 'Signup progress' });
   const check = async (candidate: string) => (await checkName({ data: { candidate } })).available;
 
   const createAccount = async (email: string, password: string) => {
@@ -175,9 +180,15 @@ export function NewSignupFlow() {
     setBusy(true);
     try { await avatar.savePending(); } catch { /* photo stays optional */ }
     setBusy(false);
-    // Invitees already joined their crew; everyone else sees the crew signup step.
-    if (path === 'invited') await leave('/home');
-    else go('method');
+    // Everyone plans their workouts and meals next; the round photo travels into that screen.
+    setPhotoRect(document.querySelector('.new-signup-photo, .new-signup-avatar')?.getBoundingClientRect() ?? null);
+    go('plan');
+  };
+  /** After the plan (or its skip): invitees already joined their crew; everyone else sees the crew step. */
+  const afterPlan = async (skipped: boolean) => {
+    if (path === 'invited') { await leave('/home'); return; }
+    setPlanSkipped(skipped);
+    go('method');
   };
   const pickMethod = (m: SignupMethod) => {
     if (m === 'crew') { if (!crew) setCrew(newCrew()); go('crew-name'); }
@@ -250,7 +261,8 @@ export function NewSignupFlow() {
       <input ref={avatar.input} type="file" accept="image/*" hidden onChange={avatar.onChange} />
       <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={avatar.onChange} />
     </>);
-    case 'method': return shell(<MethodScreen progress={progress('method')} busy={busy} onPick={pickMethod} onJoined={groupId => void leave('/home', groupId)} />);
+    case 'plan': return shell(<PlanSetupSignedIn entry="signup" toFeed={path === 'invited'} fromRect={photoRect} preview={avatar.preview} fallbackName={draft.name} fallbackTeen={band === 'teen'} onSkip={() => void afterPlan(true)} onFinish={() => afterPlan(false)} />);
+    case 'method': return shell(<MethodScreen skippedPlan={planSkipped} progress={progress('method')} busy={busy} onPick={pickMethod} onJoined={groupId => void leave('/home', groupId)} />);
     case 'crew-name': return shell(<CrewNameScreen progress={progress('crew-name')} busy={busy} initial={{ name: crew?.name ?? '', about: crew?.about ?? '', goal: crew?.goal ?? '' }} onBack={back} onSubmit={submitCrewName} />);
     case 'pact': return shell(<PactScreen progress={progress('pact')} busy={busy} initial={crew?.pact ?? 30} initialCustom={crew?.custom ?? ''} onBack={back} onSubmit={submitPact} />);
     case 'members': return shell(<MembersSayScreen progress={progress('members')} onBack={back} onContinue={() => go('invite')} />);

@@ -4,6 +4,8 @@ export type SignupResume = {
   step: string;
   firstName?: string;
   groupId?: string;
+  /** New signup: they skipped planning their workouts and meals (the crew step's heading changes). */
+  planSkipped?: boolean;
   // Older saves may still carry `method` / `onPartner` from the retired
   // partner signup; they are ignored.
 };

@@ -8,9 +8,9 @@ import { NewAvatarFallback } from '../NewAvatarFallback';
 import { NewSheet, NewSheetIcon, NewSheetRow } from '../NewSheet';
 
 /** Standard step layout: progress header, scrolling content, pinned Continue. */
-export function SignupStep({ progress, onBack, children, footer, className = '' }: { progress?: ProgressOverride | undefined; onBack?: (() => void) | undefined; children: ReactNode; footer: ReactNode; className?: string }) {
-  return <div className={`redesign-step3 new-pick-username new-signup-step ${className}`}>
-    {progress ? <FirstOpenProgress steps={[]} step="username" onBack={onBack} override={progress} />
+export function SignupStep({ progress, onBack, children, footer, className = '', dark = false }: { progress?: ProgressOverride | undefined; onBack?: (() => void) | undefined; children: ReactNode; footer: ReactNode; className?: string; /** The dark studio look (crew step). */ dark?: boolean }) {
+  return <div className={`redesign-step3 new-pick-username new-signup-step ${dark ? 'new-signup-dark ' : ''}${className}`}>
+    {progress ? <FirstOpenProgress steps={[]} step="username" onBack={onBack} override={dark ? { ...progress, dark: true } : progress} />
       : <div className="new-first-progress">{onBack ? <Button variant="ghost" className="new-first-back" aria-label="Back" onClick={onBack}><ChevronLeft /></Button> : null}</div>}
     <div className="new-username-content">{children}</div>
     <div className="new-username-footer">{footer}</div>

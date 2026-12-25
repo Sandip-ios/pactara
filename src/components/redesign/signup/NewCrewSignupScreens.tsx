@@ -5,7 +5,8 @@ import { useServerFn } from '@tanstack/react-start';
 import { getSignupCrews } from '@/lib/crew-onboarding.functions';
 import { withoutCrew } from '@/lib/public-crew-join-cache';
 import { joinPublicCrew, requestCrewJoin } from '@/lib/crew-join.functions';
-import { FIND_CREW_LEAD_PUBLIC } from '@/lib/crew-join';
+import { CREW_STEP_SUB, crewStepTitle } from '@/lib/plan-setup-flow';
+import { useLightStatusBar } from '../plan-setup/PlanSetupFlow';
 import { publicCrewMeta } from '@/lib/public-crew';
 import { CrewFaceTile } from '../CrewFaceTile';
 import type { SignupCrew } from '@/lib/signup-crews';
@@ -21,7 +22,7 @@ import { PactEndDateCard, PactEndDateSheet } from '../PactEndDate';
 
 export type SignupMethod = 'crew' | 'join' | 'solo';
 
-export function MethodScreen({ progress, busy, onPick, onJoined }: { progress: ProgressOverride; busy: boolean; onPick: (m: SignupMethod) => void; onJoined: (groupId: string) => void }) {
+export function MethodScreen({ progress, busy, skippedPlan = false, onPick, onJoined }: { progress: ProgressOverride; busy: boolean; skippedPlan?: boolean; onPick: (m: SignupMethod) => void; onJoined: (groupId: string) => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['signup-crews'], queryFn: () => getSignupCrews(), staleTime: 30_000 });
   const ask = useServerFn(requestCrewJoin);
@@ -49,20 +50,23 @@ export function MethodScreen({ progress, busy, onPick, onJoined }: { progress: P
     } catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't ask right now. Try again."); }
     finally { setAsking(null); }
   };
-  return <JoinCrewSignupScreen progress={progress} busy={busy || asking !== null} crews={crews} loading={query.isPending} error={query.isError} hasRequest={hasRequest} requested={requested} onRequest={crew => void request(crew)} onRetry={() => void query.refetch()} onPick={onPick} />;
+  return <JoinCrewSignupScreen skippedPlan={skippedPlan} progress={progress} busy={busy || asking !== null} crews={crews} loading={query.isPending} error={query.isError} hasRequest={hasRequest} requested={requested} onRequest={crew => void request(crew)} onRetry={() => void query.refetch()} onPick={onPick} />;
 }
 
-export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, error = false, hasRequest, requested = [], onRequest, onRetry, onPick }: {
+export function JoinCrewSignupScreen({ progress, busy, crews, loading = false, error = false, hasRequest, requested = [], skippedPlan = false, onRequest, onRetry, onPick }: {
   progress: ProgressOverride; busy: boolean; crews: SignupCrew[]; loading?: boolean; error?: boolean; hasRequest: boolean; requested?: string[];
+  /** They skipped planning their workouts and meals, so the heading drops its "Now". */
+  skippedPlan?: boolean;
   onRequest: (crew: SignupCrew) => void; onRetry: () => void; onPick: (method: SignupMethod) => void;
 }) {
   const empty = !loading && !error && crews.length === 0;
-  return <SignupStep progress={progress} className="new-signup-join" footer={<>
+  useLightStatusBar();
+  return <SignupStep dark progress={progress} className="new-signup-join" footer={<>
     <Button variant="ghost" disabled={busy} className={`new-signup-join-main${empty || hasRequest ? ' solid' : ''}`} onClick={() => onPick(hasRequest ? 'join' : 'crew')}>{hasRequest ? 'Continue' : 'Start my own crew'}</Button>
     {hasRequest ? null : <Button variant="ghost" disabled={busy} className="new-signup-text-button" onClick={() => onPick('solo')}>Skip for now</Button>}
   </>}>
-    <h1 className="new-signup-wrap">{empty ? 'Start a crew' : 'Join a crew'}</h1>
-    <p>{empty ? 'People here notice when you skip.' : crews.some(crew => crew.isPublic) ? FIND_CREW_LEAD_PUBLIC : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
+    <h1 className="new-signup-wrap">{empty ? 'Start a crew' : crewStepTitle(skippedPlan)}</h1>
+    <p>{empty ? 'People here notice when you skip.' : crews.some(crew => crew.isPublic) ? CREW_STEP_SUB : "People here notice when you skip. Ask to join and the crew's owner lets you in."}</p>
     {loading ? <div className="new-signup-crew-list" aria-label="Loading crews">{[0, 1, 2].map(n => <div key={n} className="new-signup-crew-card h-[88px] animate-pulse" />)}</div>
       : error ? <div className="new-signup-crew-empty"><p>Couldn't load crews. Try again.</p><Button variant="ghost" onClick={onRetry}>Try again</Button></div>
       : empty ? <div className="new-signup-crew-empty">No open crews right now. Start one and invite a friend or two. They join right away.</div>

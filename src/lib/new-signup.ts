@@ -1,9 +1,9 @@
 // New signup (Phase 7, part 1A): pure step, age and validation rules.
 import { birthdayAge, type BirthdayParts } from './birthday';
 
-export type NewSignupStep = 'welcome' | 'name' | 'username' | 'birthday' | 'too-young' | 'privacy' | 'teen' | 'account' | 'photo'
+export type NewSignupStep = 'welcome' | 'name' | 'username' | 'birthday' | 'too-young' | 'privacy' | 'teen' | 'account' | 'photo' | 'plan'
   | 'method' | 'crew-name' | 'pact' | 'members' | 'invite' | 'notify';
-/** 'invited' ends at Photo (the invite's crew is joined); 'crew' continues to Method and Start a crew. */
+/** Everyone plans their workouts and meals after Photo. 'invited' ends there (the invite's crew is joined); 'crew' continues to Method and Start a crew. */
 export type SignupPath = 'invited' | 'crew';
 export const CREW_STEPS: NewSignupStep[] = ['method', 'crew-name', 'pact', 'members', 'invite', 'notify'];
 export type AgeBand = 'under13' | 'teen' | 'adult';
@@ -15,13 +15,26 @@ export function ageBand(value: BirthdayParts, today: Date): AgeBand {
 }
 /** The progress-bar steps for this person's path (Welcome and Too young are not counted). */
 export function signupSteps(band: AgeBand | null, path: SignupPath = 'invited'): NewSignupStep[] {
-  const base: NewSignupStep[] = ['name', 'username', 'birthday', band === 'teen' ? 'teen' : 'privacy', 'account', 'photo'];
+  const base: NewSignupStep[] = ['name', 'username', 'birthday', band === 'teen' ? 'teen' : 'privacy', 'account', 'photo', 'plan'];
   return path === 'crew' ? [...base, ...CREW_STEPS] : base;
 }
 export function signupProgress(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited') {
   const steps = signupSteps(band, path);
   const index = steps.indexOf(step);
   return { index: index + 1, total: steps.length };
+}
+/** The one signup bar: steps before Photo spread evenly below it, the plan questions fill 38 to 88 (see plan-setup-flow), the crew steps finish it. */
+export const SIGNUP_PERCENT = { photo: 32, plan: 38, planEnd: 88, method: 94 } as const;
+export function signupProgressPercent(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited'): number {
+  if (step === 'photo') return SIGNUP_PERCENT.photo;
+  if (step === 'plan') return SIGNUP_PERCENT.plan;
+  const steps = signupSteps(band, path);
+  const before = steps.slice(0, steps.indexOf('photo'));
+  const i = before.indexOf(step);
+  if (i >= 0) return (SIGNUP_PERCENT.photo * (i + 1)) / (before.length + 1);
+  const c = CREW_STEPS.indexOf(step);
+  if (c < 0) return 0;
+  return SIGNUP_PERCENT.method + ((100 - SIGNUP_PERCENT.method) * c) / (CREW_STEPS.length - 1);
 }
 export function nextSignupStep(step: NewSignupStep, band: AgeBand | null, path: SignupPath = 'invited'): NewSignupStep {
   if (step === 'welcome') return 'name';
@@ -36,7 +49,7 @@ export function previousSignupStep(step: NewSignupStep, band: AgeBand | null, pa
   return steps[steps.indexOf(step) - 1] ?? 'welcome';
 }
 /** Steps after the account exists that a reopened app can resume on (Photo has no back step). */
-export const RESUMABLE_STEPS: NewSignupStep[] = ['photo', ...CREW_STEPS];
+export const RESUMABLE_STEPS: NewSignupStep[] = ['photo', 'plan', ...CREW_STEPS];
 /** True for a resume saved by the new signup (any step after the account exists). */
 export const isNewSignupResume = (key: string | undefined) => resumeSignupStep(key, true) !== null;
 export const resumeStepKey = (step: NewSignupStep) => `new-${step}`;

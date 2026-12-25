@@ -130,3 +130,32 @@ textarea.new-signup-field:focus { border: 1.5px solid #7C3AED; }
 .new-signup-notify-row > div { min-width: 0; }
 .new-signup-notify-meta { font-size: 12px; color: #6B6660; }
 .new-signup-notify-meta strong { color: #141218; }
+
+/* Crew step, dark studio look (same values as the plan setup screens). Behavior and data are unchanged. */
+.new-first-open-shell:has(.new-signup-dark) { background: #08060F; }
+.new-signup-step.new-signup-dark { max-width: 440px; margin: 0 auto; overflow: clip; background: #08060F; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; }
+.new-signup-step.new-signup-dark::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 46% at 80% 0, rgba(109,50,220,.34), transparent); pointer-events: none; }
+.new-signup-step.new-signup-dark > .new-first-progress { position: relative; padding: calc(max(env(safe-area-inset-top), 44px) + 12px) 20px 0; }
+.new-signup-step.new-signup-dark .new-username-content { position: relative; padding: 22px 20px 8px; scrollbar-width: none; }
+.new-signup-step.new-signup-dark .new-username-content h1 { font-size: clamp(27px, 7.6vw, 33px); font-weight: 800; line-height: 1.08; letter-spacing: -.032em; text-wrap: balance; white-space: normal; color: #FFFFFF; animation: new-signup-rise .55s cubic-bezier(.22,.9,.24,1) both; }
+.new-signup-step.new-signup-dark .new-username-content > h1 + p { margin: 7px 0 0; font-size: 16px; line-height: 1.4; color: rgba(255,255,255,.78); text-wrap: pretty; animation: new-signup-rise .55s cubic-bezier(.22,.9,.24,1) 50ms both; }
+.new-signup-step.new-signup-dark .new-username-footer { position: relative; padding: 14px 20px max(18px, env(safe-area-inset-bottom)); background: transparent; }
+.new-signup-dark .new-signup-crew-list { margin-top: 18px; animation: new-signup-rise .55s cubic-bezier(.22,.9,.24,1) 100ms both; }
+.new-signup-dark .new-signup-crew-card { grid-template-columns: 56px minmax(0,1fr) auto; gap: 12px; padding: 14px; border: 0; border-radius: 20px; background: rgba(255,255,255,.07); }
+.new-signup-dark .new-signup-crew-card .crew-face-tile { width: 56px; height: 56px; border-radius: 16px; }
+.new-signup-dark .new-signup-crew-copy strong { font-size: 17px; font-weight: 700; color: #FFFFFF; }
+.new-signup-dark .new-signup-crew-copy span { font-size: 13px; color: rgba(255,255,255,.72); white-space: normal; }
+.new-signup-dark .new-signup-crew-copy small { font-size: 13px; font-weight: 600; color: #C4B0FF; white-space: normal; }
+.new-signup-dark .new-signup-crew-card .new-signup-crew-ask, .new-signup-dark .new-signup-crew-card .new-signup-crew-join { height: 44px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #130C22; font-size: 14px; font-weight: 700; }
+.new-signup-dark .new-signup-crew-card .new-signup-crew-ask:hover { background: #FFFFFF; color: #130C22; }
+.new-signup-dark .new-signup-crew-card .new-signup-crew-ask:disabled { background: rgba(255,255,255,.16); color: rgba(255,255,255,.6); }
+.new-signup-dark .new-signup-crew-empty { margin-top: 18px; border: 1px dashed rgba(255,255,255,.22); color: rgba(255,255,255,.78); }
+.new-signup-dark .new-signup-crew-empty button { color: #FFFFFF; }
+.new-signup-dark.new-signup-join .new-signup-join-main { height: 54px; border-radius: 999px; border: 0; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); backdrop-filter: blur(12px); color: #FFFFFF; }
+.new-signup-dark.new-signup-join .new-signup-join-main:hover { background: rgba(255,255,255,.08); color: #FFFFFF; }
+.new-signup-dark.new-signup-join .new-signup-join-main.solid, .new-signup-dark.new-signup-join .new-signup-join-main.solid:hover { background: #FFFFFF; box-shadow: none; color: #130C22; }
+.new-signup-dark.new-signup-join .new-signup-join-main:active { transform: scale(.98); }
+.new-signup-dark .new-signup-text-button, .new-signup-dark .new-signup-text-button:hover { margin-top: 4px; font-size: 16px; font-weight: 600; color: rgba(255,255,255,.85); }
+.new-signup-dark button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+@keyframes new-signup-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .new-signup-dark * { animation: none !important; } }
