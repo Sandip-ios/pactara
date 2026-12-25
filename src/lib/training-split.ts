@@ -200,9 +200,16 @@ export function aimLine(n: number): string {
   return `Aim to train every muscle twice a week. Calves get ${Math.min(days, 5)} days, abs get 2.`;
 }
 
-/** What is stored in training_splits: `days` in training order. */
-export type SavedSplit = { split: SplitKey; days: number[]; startsOn: string };
+/**
+ * What is stored in training_splits: `days` in training order. `position` is
+ * how far into the pattern the member is (a missed workout carries over to the
+ * next training day) and `lastDoneOn` the local date it last moved. Without a
+ * position (the setup preview) the week is laid out by weekday.
+ */
+export type SavedSplit = { split: SplitKey; days: number[]; startsOn: string; position?: number | undefined; lastDoneOn?: string | null | undefined };
 export type SplitToday = { rest: false; part: SplitPart; abs: boolean; calves: boolean; calfSets: number } | { rest: true };
+const REST: SplitToday = { rest: true };
+const asToday = (d: SplitWorkoutDay): SplitToday => ({ rest: false, part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets });
 
 /** Mon..Sun for the weekly plan: each weekday's workout, or rest. Null for a split that doesn't fit its days. */
 export function splitWeekView(saved: Pick<SavedSplit, "split" | "days">): SplitToday[] | null {
@@ -210,16 +217,89 @@ export function splitWeekView(saved: Pick<SavedSplit, "split" | "days">): SplitT
   if (!week) return null;
   return Array.from({ length: 7 }, (_, weekday): SplitToday => {
     const d = week.find((w) => w.weekday === weekday);
-    return d ? { rest: false, part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets } : { rest: true };
+    return d ? asToday(d) : REST;
   });
 }
 
+const addDay = (localDate: string, n: number) => new Date(Date.parse(`${localDate}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
 /**
- * What a saved split means on one local date: the part with its extras, or
- * rest. Null before the start date or when the saved row doesn't fit, so the
- * caller falls back to the behavior without a split.
+ * What a saved split means on one local date (as that member's today): the
+ * part with its extras, or rest. On a training day the part is the pattern at
+ * the current position, so a skipped workout waits for the next training day;
+ * once today's workout is done it stays today's. Abs and calves belong to the
+ * pattern position. Null before the start date or when the saved row doesn't
+ * fit, so the caller falls back to the behavior without a split.
  */
 export function partForDate(saved: SavedSplit | null | undefined, localDate: string): SplitToday | null {
   if (!saved || localDate < saved.startsOn) return null;
-  return splitWeekView(saved)?.[splitWeekday(localDate)] ?? null;
+  if (saved.position === undefined) return splitWeekView(saved)?.[splitWeekday(localDate)] ?? null;
+  const slots = splitWeek(saved.split, saved.days);
+  if (!slots?.length) return null;
+  if (!saved.days.includes(splitWeekday(localDate))) return REST;
+  const n = slots.length;
+  const at = saved.lastDoneOn === localDate ? saved.position - 1 : saved.position;
+  return asToday(slots[((at % n) + n) % n]!);
+}
+
+export type SplitAheadDay = { date: string; offset: number; weekday: number; day: SplitToday };
+/** Today and the days after it: each training day takes the next part in the pattern from where the member is. */
+export function splitAhead(saved: SavedSplit, today: string, count = 7): SplitAheadDay[] | null {
+  const slots = splitWeek(saved.split, saved.days);
+  if (!slots?.length) return null;
+  const n = slots.length;
+  if (saved.position === undefined) {
+    const week = splitWeekView(saved)!;
+    return Array.from({ length: count }, (_, offset) => {
+      const date = addDay(today, offset);
+      const weekday = splitWeekday(date);
+      return { date, offset, weekday, day: date < saved.startsOn ? REST : week[weekday]! };
+    });
+  }
+  let p = saved.position;
+  return Array.from({ length: count }, (_, offset): SplitAheadDay => {
+    const date = addDay(today, offset);
+    const weekday = splitWeekday(date);
+    if (date < saved.startsOn || !saved.days.includes(weekday)) return { date, offset, weekday, day: REST };
+    if (offset === 0 && saved.lastDoneOn === date) return { date, offset, weekday, day: asToday(slots[(((p - 1) % n) + n) % n]!) };
+    const day = asToday(slots[((p % n) + n) % n]!);
+    p += 1;
+    return { date, offset, weekday, day };
+  });
+}
+
+/** Mon..Sun as the next seven days from today will go (weekday labels follow the position). */
+export function splitWeekFrom(saved: SavedSplit, today: string): SplitToday[] | null {
+  const ahead = splitAhead(saved, today, 7);
+  if (!ahead) return null;
+  const week: SplitToday[] = Array.from({ length: 7 }, () => REST);
+  for (const d of ahead) week[d.weekday] = d.day;
+  return week;
+}
+
+/** The first workout after today: "Next: Lower, tomorrow". */
+export function nextSplitWorkout(saved: SavedSplit, today: string): (SplitAheadDay & { day: Extract<SplitToday, { rest: false }> }) | null {
+  const hit = splitAhead(saved, today, 8)?.find((d) => d.offset > 0 && !d.day.rest);
+  return hit && !hit.day.rest ? { ...hit, day: hit.day } : null;
+}
+
+/**
+ * Finishing today's workout (in the logger, or a check-in on a training day)
+ * moves the split on by one, once per local day. A day they swapped to a
+ * different part (`trained` given and not today's part) does not move it.
+ * Null = nothing to save.
+ */
+export function advanceSplit(saved: SavedSplit, localDate: string, trained?: SplitPart | null): { position: number; lastDoneOn: string } | null {
+  if (localDate < saved.startsOn || saved.lastDoneOn === localDate) return null;
+  const slots = splitWeek(saved.split, saved.days);
+  if (!slots?.length || !saved.days.includes(splitWeekday(localDate))) return null;
+  const n = slots.length;
+  const at = (((saved.position ?? 0) % n) + n) % n;
+  if (trained && trained !== slots[at]!.part) return null;
+  return { position: (at + 1) % n, lastDoneOn: localDate };
+}
+
+/** A rest day in the member's split: today is on or after the start and not one of their training weekdays. */
+export function isSplitRestDay(split: { days: readonly number[]; startsOn: string } | null | undefined, localDate: string): boolean {
+  return !!split && split.days.length > 0 && localDate >= split.startsOn && !split.days.includes(splitWeekday(localDate));
 }

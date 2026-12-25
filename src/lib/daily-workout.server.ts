@@ -6,9 +6,9 @@ import type { FocusKey, MatchEquipment, MatchExercise, MatchGoal, MatchLevel, Ma
 export type DailyInputs = { setup: MatchSetup | null; recent: RecentPart[]; override: FocusKey[] | null; split: SavedSplit | null };
 
 /** A training_splits row in the shape the rules read; null for a row that can't be used. */
-export function savedSplitFrom(row: { split: string; days: number[] | null; starts_on: string } | null | undefined): SavedSplit | null {
+export function savedSplitFrom(row: { split: string; days: number[] | null; starts_on: string; position?: number | null; last_done_on?: string | null } | null | undefined): SavedSplit | null {
   if (!row || !isSplitKey(row.split) || !row.days?.length) return null;
-  return { split: row.split, days: row.days, startsOn: row.starts_on };
+  return { split: row.split, days: row.days, startsOn: row.starts_on, position: row.position ?? 0, lastDoneOn: row.last_done_on ?? null };
 }
 
 function minusDays(day: string, n: number): string {
@@ -21,7 +21,7 @@ export async function loadDailyInputs(db: SupabaseClient, userId: string, localD
     db.from("match_setups").select("equipment, level, goal, minutes").eq("user_id", userId).maybeSingle(),
     db.from("workout_set_logs").select("local_date, exercises(parts)").eq("user_id", userId).gte("local_date", minusDays(localDate, 6)).lte("local_date", localDate).limit(1000),
     db.from("daily_workout_choices").select("focus").eq("user_id", userId).eq("local_date", localDate).maybeSingle(),
-    db.from("training_splits").select("split, days, starts_on").eq("user_id", userId).maybeSingle(),
+    db.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", userId).maybeSingle(),
   ]);
   if (setupRes.error) throw new Error(setupRes.error.message);
   const s = setupRes.data;

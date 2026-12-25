@@ -1352,6 +1352,13 @@
       "when": 1798160903349,
       "tag": "0192_training_splits",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798197087555,
+      "tag": "0193_training_split_progress",
+      "breakpoints": true
     }
   ]
 }

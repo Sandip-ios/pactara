@@ -328,7 +328,11 @@ export const recordCheckIn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (data.solo) return recordSoloCheckIn(supabase as SupabaseClient, userId, data);
+    if (data.solo) {
+      const solo = await recordSoloCheckIn(supabase as SupabaseClient, userId, data);
+      await (await import("./split-progress.server")).advanceSplitFor(supabase as SupabaseClient, userId);
+      return solo;
+    }
     const { groupIds, timezone } = await getMyTargetGroupsAndTz(
       supabase,
       userId,
@@ -471,6 +475,9 @@ export const recordCheckIn = createServerFn({ method: "POST" })
         console.error("[check-in] workout link failed", err);
       }
     }
+
+    // A check-in on a training day counts as that day's split workout.
+    await (await import("./split-progress.server")).advanceSplitFor(supabase as SupabaseClient, userId, today);
 
     return { ok: true as const, solo: false as const, checkInId: null as string | null, userId, firstCheckIn, newBadges: Array.from(newBadgeSet), streakByGroup, badgesByGroup, countedByGroup, groupCount: groupIds.length, plan, soloStreak: 0, today };
 

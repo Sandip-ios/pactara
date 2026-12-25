@@ -32,7 +32,8 @@ export const savePlanSetup = createServerFn({ method: "POST" })
 /** The caller's training split and its week (Mon..Sun), or null. */
 export const getMyTrainingSplit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }) => loadTrainingSplit(context));
+  .inputValidator((input: unknown) => z.object({ today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).optional().parse(input))
+  .handler(({ context, data }) => loadTrainingSplit(context, data?.today));
 
 /** First name, profile photo and the under-18 limits for the setup screens. */
 export const getPlanSetupStart = createServerFn({ method: "GET" })

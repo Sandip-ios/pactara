@@ -481,6 +481,8 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
     if (data.workoutId) {
       await supabase.from("workouts").update({ last_done_at: now.toISOString() }).eq("id", data.workoutId).eq("user_id", userId);
     }
+    // Finishing a workout on a training day moves the member's split on.
+    await (await import("./split-progress.server")).advanceSplitFor(supabase as never, userId, today);
     // The member's own calendar day (saved timezone), not the phone clock.
     return { sessionId, summary, prSets, localDate: today };
   });

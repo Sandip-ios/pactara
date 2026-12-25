@@ -11,7 +11,7 @@ import type { Experience, QuizPlan } from "./plan-quiz";
 import { dislikeHits } from "./meal-quiz";
 import { isSplitGoal, setupEquipmentText, setupMatchSetup, setupMealAnswers, setupMealMatch, setupReadyPlan, setupTeenViolation, wantsMeals, wantsWorkouts, type SetupWant } from "./plan-setup";
 import { leavePlanFor, setPlanScheduleFor, startPlanFor } from "./plan-start.server";
-import { isSplitOffered, splitLabel, splitWeekView, splitWeekday, trainingOrder, type SavedSplit, type SplitKey, type SplitToday } from "./training-split";
+import { isSplitOffered, splitLabel, splitWeekFrom, splitWeekday, trainingOrder, type SavedSplit, type SplitKey, type SplitToday } from "./training-split";
 import type { MatchMinutes } from "./workout-match";
 import type { EquipmentKey, PlanGoal } from "./workout-plans";
 
@@ -48,17 +48,18 @@ export type PlanSetupResult =
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((d) => b.includes(d));
 
-function splitView(saved: SavedSplit): TrainingSplitView | null {
-  const week = splitWeekView(saved);
+function splitView(saved: SavedSplit, today: string): TrainingSplitView | null {
+  // Weekday labels follow where the member is in the pattern, as of their today.
+  const week = splitWeekFrom(saved, today);
   return week ? { split: saved.split, label: splitLabel(saved.split), startsOn: saved.startsOn, days: saved.days, week } : null;
 }
 
 /** The caller's saved training split with its week, or null. */
-export async function loadTrainingSplit(ctx: Ctx): Promise<TrainingSplitView | null> {
-  const { data, error } = await ctx.supabase.from("training_splits").select("split, days, starts_on").eq("user_id", ctx.userId).maybeSingle();
+export async function loadTrainingSplit(ctx: Ctx, today: string = new Date().toISOString().slice(0, 10)): Promise<TrainingSplitView | null> {
+  const { data, error } = await ctx.supabase.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle();
   if (error) throw new Error("Could not load your training split");
   const saved = savedSplitFrom(data);
-  return saved ? splitView(saved) : null;
+  return saved ? splitView(saved, today) : null;
 }
 
 async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experience; equipment: EquipmentKey[]; days: number[]; split: SplitKey }, activePlanId: string | null): Promise<SetupWorkout> {
@@ -73,19 +74,19 @@ async function saveSplit(ctx: Ctx, input: PlanSetupInput & { experience: Experie
     .upsert({ user_id: ctx.userId, equipment: setup.equipment, level: setup.level, goal: setup.goal, minutes: setup.minutes, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   if (setupErr) throw new Error("Could not save your training setup");
 
-  const existingRes = await ctx.supabase.from("training_splits").select("split, days, starts_on").eq("user_id", ctx.userId).maybeSingle();
+  const existingRes = await ctx.supabase.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle();
   if (existingRes.error) throw new Error("Could not save your training split");
   const existing = savedSplitFrom(existingRes.data);
   // A retry (or the same choice again) keeps the row as it is: same order, same start.
   let saved: SavedSplit;
   if (existing && existing.split === input.split && sameSet(existing.days, input.days)) saved = existing;
   else {
-    saved = { split: input.split, days: trainingOrder(input.days, splitWeekday(input.today)), startsOn: input.today };
+    saved = { split: input.split, days: trainingOrder(input.days, splitWeekday(input.today)), startsOn: input.today, position: 0, lastDoneOn: null };
     const { error } = await ctx.supabase.from("training_splits")
-      .upsert({ user_id: ctx.userId, split: saved.split, days: saved.days, starts_on: saved.startsOn, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      .upsert({ user_id: ctx.userId, split: saved.split, days: saved.days, starts_on: saved.startsOn, position: 0, last_done_on: null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) throw new Error("Could not save your training split");
   }
-  const view = splitView(saved);
+  const view = splitView(saved, input.today);
   if (!view) throw new Error("Could not save your training split");
   return { kind: "split", ...view, minutes: setup.minutes ?? 60, equipment: setupEquipmentText(setup.equipment) };
 }

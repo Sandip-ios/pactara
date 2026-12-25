@@ -2987,6 +2987,8 @@ export type Database = {
         Row: {
           created_at: string
           days: number[]
+          last_done_on: string | null
+          position: number
           split: string
           starts_on: string
           updated_at: string
@@ -2995,6 +2997,8 @@ export type Database = {
         Insert: {
           created_at?: string
           days: number[]
+          last_done_on?: string | null
+          position?: number
           split: string
           starts_on: string
           updated_at?: string
@@ -3003,6 +3007,8 @@ export type Database = {
         Update: {
           created_at?: string
           days?: number[]
+          last_done_on?: string | null
+          position?: number
           split?: string
           starts_on?: string
           updated_at?: string
@@ -3652,6 +3658,14 @@ export type Database = {
       crew_participant: {
         Args: { _is_public: boolean; _owner: string; _user: string }
         Returns: boolean
+      }
+      crew_split_days: {
+        Args: never
+        Returns: {
+          days: number[]
+          starts_on: string
+          user_id: string
+        }[]
       }
       crew_workout_status: {
         Args: never

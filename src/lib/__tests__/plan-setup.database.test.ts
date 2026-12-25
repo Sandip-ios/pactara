@@ -79,8 +79,8 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
       .toEqual([{ workout_goal: "muscle", experience: "regular", equipment: ["gym"], days: 3, meal_goal: null, diet: null, allergies: null, meal_rhythm: null }]);
     expect(await one(db.from("member_meal_plans").select("plan_slug"))).toEqual([]);
     expect(await one(db.from("user_plans").select("id"))).toEqual([]);
-    expect(await loadTrainingSplit(ctx(0))).toEqual({ split: "full", label: "Full Body", startsOn: today, days: [2, 4, 0], week: r.workout.week });
-    expect((await loadDailyInputs(db, ctx(0).userId, today)).split).toEqual({ split: "full", days: [2, 4, 0], startsOn: today });
+    expect(await loadTrainingSplit(ctx(0), today)).toEqual({ split: "full", label: "Full Body", startsOn: today, days: [2, 4, 0], week: r.workout.week });
+    expect((await loadDailyInputs(db, ctx(0).userId, today)).split).toEqual({ split: "full", days: [2, 4, 0], startsOn: today, position: 0, lastDoneOn: null });
   });
 
   it("a retry changes nothing: one row each, same reply", async () => {
@@ -92,7 +92,10 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     // A late retry on another day keeps the same start and order.
     const third = await savePlanSetupFor(ctx(1), { ...both, today: "2026-12-26" });
     expect(second).toEqual(first);
-    expect(third.conflict === null && third.workout).toEqual(first.conflict === null && first.workout);
+    // The saved split is the same; only the weekday labels follow the day it is read on.
+    const { week: _w1, ...firstSplit } = (first.conflict === null && first.workout ? first.workout : {}) as { week?: unknown };
+    const { week: _w3, ...thirdSplit } = (third.conflict === null && third.workout ? third.workout : {}) as { week?: unknown };
+    expect(thirdSplit).toEqual(firstSplit);
     expect(await one(db.from("training_splits").select("*"))).toEqual(before.split);
     expect(await one(db.from("member_meal_plans").select("*"))).toEqual(before.meal);
     expect(await one(db.from("match_setups").select("user_id"))).toHaveLength(1);
@@ -208,6 +211,34 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect((await loadDailyInputs(other, owner.userId, today)).split).toBeNull();
     const anon = createClient(base, process.env["SUPABASE_ANON_KEY"] ?? process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "", { auth: { persistSession: false } });
     expect((await anon.from("training_splits").select("*")).data ?? []).toEqual([]);
+  });
+
+  it("a finished workout or check-in moves the split on once per local day, never on a rest day", async () => {
+    const { advanceSplitFor } = await import("../split-progress.server");
+    const c = ctx(0);
+    const row = async () => (await one(c.supabase.from("training_splits").select("position, last_done_on")))[0];
+    // Thursday is a rest day in this split.
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-24")).toBe(false);
+    expect(await row()).toEqual({ position: 0, last_done_on: null });
+    expect(await advanceSplitFor(c.supabase, c.userId, today)).toBe(true);
+    expect(await advanceSplitFor(c.supabase, c.userId, today)).toBe(false);
+    expect(await row()).toEqual({ position: 1, last_done_on: today });
+    // A day swapped to another body part leaves the split where it is.
+    expect((await c.supabase.from("daily_workout_choices").upsert({ user_id: c.userId, local_date: "2026-12-25", focus: "push" }, { onConflict: "user_id,local_date" })).error).toBeNull();
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-25")).toBe(false);
+    expect(await advanceSplitFor(c.supabase, c.userId, "2026-12-28")).toBe(true);
+    expect(await row()).toEqual({ position: 2, last_done_on: "2026-12-28" });
+    // Nobody else can move it.
+    expect(await advanceSplitFor(ctx(1).supabase, c.userId, "2026-12-30")).toBe(false);
+    expect(await row()).toEqual({ position: 2, last_done_on: "2026-12-28" });
+  });
+
+  it("crewmates can read only the training weekdays, and strangers nothing", async () => {
+    const owner = ctx(0);
+    const mine = await one(owner.supabase.rpc("crew_split_days") as never);
+    expect(mine).toEqual([{ user_id: owner.userId, days: [2, 4, 0], starts_on: today }]);
+    const stranger = await one(ctx(4).supabase.rpc("crew_split_days") as never) as { user_id: string }[];
+    expect(stranger.some((r) => r.user_id === owner.userId)).toBe(false);
   });
 
   it("the database refuses days and splits that make no sense, and keeps 1 to 7 plan days", async () => {
