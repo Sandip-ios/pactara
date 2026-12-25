@@ -59,6 +59,15 @@ describe("reminders on a split rest day", () => {
     const done = [crew({ checkIns: new Set([...streak, "2026-12-30"]) })];
     expect(withSplitRestToday(done, split, "UTC", now)[0]).toBe(done[0]);
   });
+  it("counts the whole week's rest days even when the job only loaded the last two days", () => {
+    // Sunday 2027-01-03: rest rows on Wednesday and Saturday, but a two-day lookback only saw Saturday.
+    const sunday = new Date("2027-01-03T08:00:00Z");
+    const short = crew({ checkIns: new Set(["2027-01-01"]), rests: new Set(["2027-01-02"]) });
+    expect(withSplitRestToday([short], split, "UTC", sunday)[0]!.rests.has("2027-01-03")).toBe(true);
+    const whole = withSplitRestToday([short], split, "UTC", sunday, new Map([["g1", ["2026-12-30", "2027-01-02"]]]));
+    expect(whole[0]).toBe(short);
+    expect(morningReminderGroups("UTC", whole, sunday)).toHaveLength(1);
+  });
   it("never changes the crew it was given", () => {
     const g = crew();
     withSplitRestToday([g], split, "UTC", now);

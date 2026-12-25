@@ -105,8 +105,22 @@ export async function loadRiskInputs(
       ).catch(() => [])
     : [];
   const splitByUser = new Map(splits.filter((r) => r.days?.length).map((r) => [r.user_id, { days: r.days!, startsOn: r.starts_on }]));
+  // The whole Mon–Sun week of rest days, whatever the caller's lookback: a short one must not make a used-up week look open.
+  const weekSince = new Date(now.getTime() - 8 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const splitUsers = [...splitByUser.keys()];
+  const weekRows = splitUsers.length && weekSince < since
+    ? await fetchAll<{ user_id: string; group_id: string; freeze_date: string }>((from, to) =>
+        admin.from("streak_freezes_used").select("user_id, group_id, freeze_date").in("user_id", splitUsers).eq("kind", "rest").gte("freeze_date", weekSince).order("id").range(from, to),
+      )
+    : [];
+  const weekRests = new Map<string, Map<string, string[]>>();
+  for (const r of weekRows) {
+    const byGroup = weekRests.get(r.user_id) ?? new Map<string, string[]>();
+    byGroup.set(r.group_id, [...(byGroup.get(r.group_id) ?? []), r.freeze_date]);
+    weekRests.set(r.user_id, byGroup);
+  }
   for (const [userId, byGroup] of byUser) {
-    result.set(userId, withSplitRestToday([...byGroup.values()], splitByUser.get(userId), tzByUser.get(userId) ?? "UTC", now));
+    result.set(userId, withSplitRestToday([...byGroup.values()], splitByUser.get(userId), tzByUser.get(userId) ?? "UTC", now, weekRests.get(userId)));
   }
   return result;
 }

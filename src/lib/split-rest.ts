@@ -49,13 +49,16 @@ export function restLeftAfterToday(allowance: number, restUsedThisWeek: number, 
  */
 export function withSplitRestToday<T extends { schedule: GroupSchedule; checkIns: Set<string>; rests: Set<string>; freezes: Set<string> }>(
   groups: T[], split: SplitDays | null | undefined, timezone: string, now: Date = new Date(),
+  /** This week's rest dates per crew, when the caller's own `rests` don't reach back to Monday. */
+  weekRests?: ReadonlyMap<string, Iterable<string>>,
 ): T[] {
   if (!split) return groups;
   const { today, weekStart, weekEnd } = localWeek(timezone, now);
   return groups.map((g) => {
     const covers = splitRestCovers({
       split, today, checkedIn: g.checkIns.has(today), covered: g.rests.has(today) || g.freezes.has(today),
-      allowance: restAllowance(g.schedule), restUsedThisWeek: restUsedInWeek(g.rests, weekStart, weekEnd),
+      allowance: restAllowance(g.schedule),
+      restUsedThisWeek: restUsedInWeek(new Set([...g.rests, ...(weekRests?.get((g as { groupId?: string }).groupId ?? "") ?? [])]), weekStart, weekEnd),
     });
     return covers ? { ...g, rests: new Set([...g.rests, today]) } : g;
   });
