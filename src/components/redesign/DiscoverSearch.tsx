@@ -114,6 +114,8 @@ export function DiscoverSearch({
     enabled: !!debounced,
     staleTime: 15_000,
     retry: 1,
+    // Without a connection it fails at once and shows Try again, instead of loading forever.
+    networkMode: "always",
   });
   const values: SearchResults = {
     people: result.data?.people ?? [],
