@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as BadgePreviewRouteImport } from './routes/badge-preview'
+import { Route as BookmarkQaRouteImport } from './routes/bookmark-qa'
 import { Route as CreatorRouteImport } from './routes/creator'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ImportRouteImport } from './routes/import'
@@ -163,6 +164,11 @@ const AdminRouteRoute = AdminRouteRouteImport.update({
 const BadgePreviewRoute = BadgePreviewRouteImport.update({
   id: '/badge-preview',
   path: '/badge-preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookmarkQaRoute = BookmarkQaRouteImport.update({
+  id: '/bookmark-qa',
+  path: '/bookmark-qa',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreatorRoute = CreatorRouteImport.update({
@@ -898,6 +904,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/badge-preview': typeof BadgePreviewRoute
+  '/bookmark-qa': typeof BookmarkQaRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/import': typeof ImportRoute
@@ -1034,6 +1041,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/badge-preview': typeof BadgePreviewRoute
+  '/bookmark-qa': typeof BookmarkQaRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/import': typeof ImportRoute
@@ -1172,6 +1180,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/badge-preview': typeof BadgePreviewRoute
+  '/bookmark-qa': typeof BookmarkQaRoute
   '/creator': typeof CreatorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/import': typeof ImportRoute
@@ -1311,6 +1320,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/badge-preview'
+    | '/bookmark-qa'
     | '/creator'
     | '/forgot-password'
     | '/import'
@@ -1447,6 +1457,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/badge-preview'
+    | '/bookmark-qa'
     | '/creator'
     | '/forgot-password'
     | '/import'
@@ -1584,6 +1595,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin'
     | '/badge-preview'
+    | '/bookmark-qa'
     | '/creator'
     | '/forgot-password'
     | '/import'
@@ -1723,6 +1735,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   BadgePreviewRoute: typeof BadgePreviewRoute
+  BookmarkQaRoute: typeof BookmarkQaRoute
   CreatorRoute: typeof CreatorRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ImportRoute: typeof ImportRoute
@@ -1798,6 +1811,13 @@ declare module '@tanstack/react-router' {
       path: '/badge-preview'
       fullPath: '/badge-preview'
       preLoaderRoute: typeof BadgePreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bookmark-qa': {
+      id: '/bookmark-qa'
+      path: '/bookmark-qa'
+      fullPath: '/bookmark-qa'
+      preLoaderRoute: typeof BookmarkQaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/creator': {
@@ -2959,6 +2979,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   BadgePreviewRoute: BadgePreviewRoute,
+  BookmarkQaRoute: BookmarkQaRoute,
   CreatorRoute: CreatorRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ImportRoute: ImportRoute,

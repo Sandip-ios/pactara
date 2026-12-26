@@ -8,7 +8,7 @@ import { newToast } from "../new-toast";
 /** The member's own meals list (MealViews reads the same key). */
 const MY_MEALS_KEY = ["my-meals"];
 
-/** Applies the heart to the wall's list right away, so every screen that reads it agrees. */
+/** Applies the saved state to the wall's list right away, so every screen that reads it agrees. */
 export function useSaveRecipe() {
   const save = useServerFn(saveExploreRecipe);
   const qc = useQueryClient();
@@ -25,11 +25,11 @@ export function useSaveRecipe() {
       };
     });
   return useMutation({
-    // Without a connection it fails at once (heart back off, a message) instead of waiting silently.
+    // Without a connection it fails at once (saved state back off, a message) instead of waiting silently.
     networkMode: "always",
     mutationFn: (v: { slug: string; save: boolean }) => save({ data: v }),
     onMutate: async (v) => {
-      // A background check that is on its way would bring the heart's old state back.
+      // A background check that is on its way would bring the saved state back.
       await qc.cancelQueries({ queryKey: EXPLORE_MEALS_KEY });
       set(v.slug, v.save);
     },

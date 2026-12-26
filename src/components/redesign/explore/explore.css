@@ -499,7 +499,7 @@
 }
 .xl-root[data-kind="meal"] .xl-round[aria-pressed="true"] {
   background: #fff;
-  color: #e11d48;
+  color: #7c3aed;
 }
 .xl-root[data-kind="meal"] .xl-main {
   background: #fff;
@@ -934,7 +934,7 @@
   color: #12304a;
 }
 .xl-root[data-kind="workout"] .xl-round[aria-pressed="true"] {
-  color: #e11d48;
+  color: #7c3aed;
 }
 .xl-root[data-kind="workout"] .xl-main {
   background: #7c3aed;

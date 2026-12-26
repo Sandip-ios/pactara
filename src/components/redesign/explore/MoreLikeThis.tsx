@@ -11,7 +11,7 @@ import {
 import { Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Heart, Plus, X } from "lucide-react";
+import { Bookmark, Check, Plus, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { saveDiscoverWorkout } from "@/lib/discover-page.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
@@ -761,7 +761,7 @@ export function MoreLikeThis({
               disabled={save.isPending}
               onClick={() => save.mutate({ slug: current.meal.s, save: !saved })}
             >
-              <Heart size={24} fill={saved ? "currentColor" : "none"} aria-hidden />
+              <Bookmark size={24} fill={saved ? "currentColor" : "none"} aria-hidden />
             </button>
             <Link
               to="/discover/explore/recipe/$slug"
@@ -791,7 +791,7 @@ export function MoreLikeThis({
             </Link>
           )
         ) : current.kind === "daily" ? (
-          // The viewer's own Save keeps no saved state to show here, so there is no heart: See workout takes the row.
+          // The viewer's own Save keeps no saved state to show here, so there is no bookmark: See workout takes the row.
           <button
             type="button"
             className="xl-main xl-wide"
@@ -817,7 +817,7 @@ export function MoreLikeThis({
                   : saveWorkout.mutate(current.workout.code)
               }
             >
-              <Heart size={24} fill={workoutSaved ? "currentColor" : "none"} aria-hidden />
+              <Bookmark size={24} fill={workoutSaved ? "currentColor" : "none"} aria-hidden />
             </button>
             <button type="button" className="xl-main" onClick={() => setSheet(current.workout)}>
               See workout

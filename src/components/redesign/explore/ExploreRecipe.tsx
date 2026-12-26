@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { EXPLORE_RECHECK, exploreRecipeKey } from "@/lib/explore/explore-cache";
 import { useExploreUserId } from "./use-explore-user";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, Plus } from "lucide-react";
+import { Bookmark, ChevronLeft } from "lucide-react";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
 import { getExploreRecipe } from "@/lib/explore/explore.functions";
@@ -11,6 +11,44 @@ import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { useBack } from "@/lib/use-back";
 import { Circle, RecipeView, Shell } from "../RecipeView";
 import { useSaveRecipe } from "./use-save-recipe";
+
+
+export function ExploreRecipeSaveButton({
+  saved,
+  disabled,
+  onClick,
+}: {
+  saved: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={saved}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
+      style={
+        saved
+          ? { background: "#F3EEFF", color: "#6D28D9", border: "1.5px solid #7C3AED" }
+          : { background: "#7C3AED", color: "#FFF" }
+      }
+    >
+      {saved ? (
+        <>
+          <Bookmark size={19} strokeWidth={2.4} fill="currentColor" aria-hidden />
+          <span className="[text-box:trim-both_cap_alphabetic]">Saved to your meals</span>
+        </>
+      ) : (
+        <>
+          <Bookmark size={19} strokeWidth={2.4} fill="none" aria-hidden />
+          <span className="[text-box:trim-both_cap_alphabetic]">Save to my meals</span>
+        </>
+      )}
+    </button>
+  );
+}
 
 /** One catalog recipe on its own, outside of any plan: no "Mark as eaten", no plan swaps, "Save to my meals" at the bottom. */
 export function ExploreRecipe({ slug }: { slug: string }) {
@@ -88,28 +126,11 @@ export function ExploreRecipe({ slug }: { slug: string }) {
       onBack={back}
       photoUrl={explorePhotoUrl(slug, "m")}
       bottom={
-        <button
-          type="button"
-          aria-pressed={saved}
+        <ExploreRecipeSaveButton
+          saved={saved}
           disabled={save.isPending}
           onClick={() => save.mutate({ slug, save: !saved })}
-          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
-          style={
-            saved
-              ? { background: "#F3EEFF", color: "#6D28D9", border: "1.5px solid #7C3AED" }
-              : { background: "#7C3AED", color: "#FFF" }
-          }
-        >
-          {saved ? (
-            <>
-              <Check size={18} strokeWidth={3} aria-hidden /> Saved to your meals
-            </>
-          ) : (
-            <>
-              <Plus size={18} strokeWidth={3} aria-hidden /> Save to my meals
-            </>
-          )}
-        </button>
+        />
       }
     />
   );
