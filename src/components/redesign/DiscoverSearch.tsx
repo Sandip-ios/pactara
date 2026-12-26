@@ -1,5 +1,5 @@
 import { DiscoverMealSearch } from "./DiscoverMeals";
-import { DiscoverMealPlanSearch, useMealDiscover } from "./DiscoverMealPlans";
+import { useMealDiscover } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
 import { searchMealPlans } from "@/lib/meal-discover";
 import { useEffect, useMemo, useState } from "react";
@@ -18,7 +18,13 @@ import {
   type SearchResults,
 } from "@/lib/discover-page";
 import { followUser, unfollowUser } from "@/lib/follows.functions";
-import type { Plan } from "@/lib/workout-plans";
+import { searchPlans, type Plan } from "@/lib/workout-plans";
+import { minutesLabel, MEAL_CODE_LABEL, searchWallMeals, type WallMeal } from "@/lib/explore/explore-meals";
+import { explorePhotoUrl } from "@/lib/explore/explore-photos";
+import { planKey, planLineParts, type WallPlan } from "@/lib/explore/explore-plans";
+import { exploreMemory } from "@/lib/explore/explore-state";
+import { mealKey, toWallWorkout, workoutKey, type WallExercise } from "@/lib/explore/explore-wall";
+import { PlanArt, WorkoutArt } from "./explore/ExploreTile";
 import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
 import { NewAvatarFallback } from "./NewAvatarFallback";
@@ -29,31 +35,51 @@ import { searchExercises, searchLayout, understandQuery } from "@/lib/exercise-s
 import { togglePick } from "@/lib/search-selection";
 
 const MUSCLE_CHIPS = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Glutes", "Quads", "Hamstrings", "Calves", "Adductors", "Forearms", "Core"];
-const POPULAR_CHIPS = ["Hip thrust", "Lat pulldown", "Bench press", "Romanian deadlift", "Lateral raise"];
+const POPULAR_CHIPS = ["Hip thrust", "Salmon", "Squat", "Chicken", "Lose fat", "Vegan"];
+const GROUP_TITLE: Record<string, string> = { workouts: "Workouts", people: "People", plans: "Plans" };
 import type { SearchWorkout } from "@/lib/search-workouts";
 import { newToast } from "./new-toast";
 export function DiscoverSearch({
   query,
   onQuery,
   plans,
+  wallPlans,
+  meals,
+  wallExercises,
+  picked,
+  onPicked,
+  showTray,
+  onLike,
   onWorkout,
 }: {
   query: string;
   onQuery: (q: string) => void;
   plans: Plan[];
+  /** Every plan the member can reach, as the wall shows them (pictures, "Your plan"). */
+  wallPlans: readonly WallPlan[];
+  /** The wall's recipes, already filtered on the server for this member; null when they may not show (off, loading or failed). */
+  meals: readonly WallMeal[] | null;
+  /** The exercises More like this can open on. */
+  wallExercises: readonly WallExercise[];
+  /** The picks are the wall's own, so they stay when the member goes back to it. */
+  picked: string[];
+  onPicked: (next: string[]) => void;
+  /** False while More like this is open on top (it shows the tray itself). */
+  showTray: boolean;
+  /** Open More like this on an item. */
+  onLike: (key: string) => void;
+  /** A workout that has no picture of its own opens its sheet, as before. */
   onWorkout: (c: DiscoverCard) => void;
 }) {
   const mealsOn = useMealPlansEnabled();
   const mealPlans = useMealDiscover(mealsOn);
   const navigate = useNavigate();
   const [recent, setRecent] = useState<string[]>([]);
-  const [debounced, setDebounced] = useState("");
+  // Coming back to an open search: the words are still there, so the results are too, at once.
+  const [debounced, setDebounced] = useState(() => query.trim());
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string[]>([]);
   const [opened, setOpened] = useState<LibraryExercise | null>(null);
   const [adding, setAdding] = useState(false);
-  // Picks belong to one search: new text (or Cancel) clears them.
-  useEffect(() => setPicked([]), [query]);
   useEffect(() => {
     try {
       setRecent(readRecentSearches(localStorage));
@@ -107,10 +133,49 @@ export function DiscoverSearch({
   const tabs = layout.kind === "tabs" ? layout : null;
   const byId = useMemo(() => new Map((library.data ?? []).map((e) => [e.id, e])), [library.data]);
   const picks = picked.map((id) => byId.get(id)).filter((e): e is LibraryExercise => !!e);
-  const toggle = (id: string) => setPicked((p) => togglePick(p, id));
-  const openEx = (e: LibraryExercise) => { save(); setOpened(e); };
+  const toggle = (id: string) => onPicked(togglePick(picked, id));
+  // An exercise the wall has opens More like this; one it leaves out (a stretch, a member's own) opens its sheet as before.
+  const openEx = (e: LibraryExercise) => {
+    save();
+    if (wallExercises.some((x) => x.id === e.id)) onLike(`e.${e.id}`);
+    else setOpened(e);
+  };
+  const openWorkout = (c: DiscoverCard) => {
+    save();
+    const workout = toWallWorkout(c);
+    if (!workout) return onWorkout(c);
+    exploreMemory.tapped[workoutKey(c.code)] = workout;
+    onLike(workoutKey(c.code));
+  };
+  const openPlan = (slug: string) => {
+    save();
+    const plan = wallPlans.find((p) => p.kind === "workout" && p.slug === slug);
+    if (plan) onLike(planKey(plan));
+    else void navigate({ to: "/plans/$slug", params: { slug } });
+  };
+  const openMealPlan = (slug: string) => {
+    save();
+    const plan = wallPlans.find((p) => p.kind === "meal" && p.slug === slug);
+    if (plan) onLike(planKey(plan));
+    else void navigate({ to: "/meal-plans/$slug", params: { slug } });
+  };
   const searchWorkouts = (result.data?.workouts ?? []) as SearchWorkout[];
   const mealResults = mealsOn ? searchMealPlans(mealPlans.data?.plans ?? [], debounced, mealPlans.data?.teen ?? true) : [];
+  // Our recipes: only from the list the server filtered for this member.
+  const recipeResults = useMemo(() => (mealsOn && meals ? searchWallMeals(meals, debounced) : []), [mealsOn, meals, debounced]);
+  // A popular word is offered only when it finds this member something.
+  const popular = useMemo(
+    () =>
+      POPULAR_CHIPS.filter(
+        (word) =>
+          searchExercises(library.data ?? [], word, understandQuery(word)).length > 0 ||
+          (mealsOn && !!meals && searchWallMeals(meals, word).length > 0) ||
+          searchPlans(plans, word).length > 0 ||
+          (mealsOn && searchMealPlans(mealPlans.data?.plans ?? [], word, mealPlans.data?.teen ?? true).length > 0),
+      ),
+    [library.data, mealsOn, meals, plans, mealPlans.data],
+  );
+  const planOf = (slug: string, kind: "workout" | "meal") => wallPlans.find((p) => p.kind === kind && p.slug === slug);
   if (!query.trim())
     return (
       <section className="p5-white p7-empty p7-search-page">
@@ -163,10 +228,14 @@ export function DiscoverSearch({
         <div className="p7-chip-wrap">
           {MUSCLE_CHIPS.map((c) => <Button key={c} variant="ghost" className="p7-qchip" onClick={() => onQuery(c)}>{c}</Button>)}
         </div>
-        <h2 className="p7-empty-title">Popular exercises</h2>
-        <div className="p7-chip-wrap">
-          {POPULAR_CHIPS.map((c) => <Button key={c} variant="ghost" className="p7-qchip" onClick={() => onQuery(c)}>{c}</Button>)}
-        </div>
+        {popular.length > 0 && (
+          <>
+            <h2 className="p7-empty-title">Popular</h2>
+            <div className="p7-chip-wrap">
+              {popular.map((c) => <Button key={c} variant="ghost" className="p7-qchip" onClick={() => onQuery(c)}>{c}</Button>)}
+            </div>
+          </>
+        )}
       </section>
     );
   if (query.trim() !== debounced || result.isPending || library.isPending || (mealsOn && mealPlans.isPending))
@@ -179,7 +248,7 @@ export function DiscoverSearch({
         <DiscoverError kind="results" retry={() => void result.refetch()} />
       </div>
     );
-  if (!groups.length && !mealResults.length && !exerciseResults.length)
+  if (!groups.length && !mealResults.length && !exerciseResults.length && !recipeResults.length)
     return (
       <>
       <div className="p5-empty">
@@ -207,7 +276,7 @@ export function DiscoverSearch({
       {groups.map((group) => (
         <div key={group.key}>
           <div className="p5-group-heading">
-            <h2>{group.key.toUpperCase()}</h2>
+            <h2>{GROUP_TITLE[group.key] ?? group.key}</h2>
             {group.seeAll && !expanded.includes(group.key) && (
               <Button
                 variant="ghost"
@@ -240,15 +309,18 @@ export function DiscoverSearch({
                     <Button
                       variant="ghost"
                       className="p5-result-main"
-                      onClick={() => {
-                        save();
-                        onWorkout(c);
-                      }}
+                      onClick={() => openWorkout(c)}
                     >
-                      <DiscoverImage
-                        url={c.coverUrl}
-                        className="h-[52px] w-[52px] rounded-[12px]"
-                      />
+                      {toWallWorkout(c)?.drawings.length ? (
+                        <span className="xs-pic xs-draw">
+                          <WorkoutArt workout={toWallWorkout(c)!} load />
+                        </span>
+                      ) : (
+                        <DiscoverImage
+                          url={c.coverUrl}
+                          className="h-[52px] w-[52px] rounded-[12px]"
+                        />
+                      )}
                       <span className="min-w-0 flex-1">
                         <strong className="line-clamp-2">{c.name}</strong>
                         <small>
@@ -266,16 +338,13 @@ export function DiscoverSearch({
                     <Button
                       variant="ghost"
                       className="p5-result-main"
-                      onClick={() => {
-                        save();
-                        void navigate({ to: "/plans/$slug", params: { slug: p.slug } });
-                      }}
+                      onClick={() => openPlan(p.slug)}
                     >
-                      <DiscoverImage
-                        url={p.coverUrl}
-                        className="h-[52px] w-[52px] rounded-[12px]"
-                      />
+                      <span className="xs-pic">
+                        {planOf(p.slug, "workout") && <PlanArt plan={planOf(p.slug, "workout")!} size="s" load />}
+                      </span>
                       <span className="min-w-0 flex-1">
+                        {planOf(p.slug, "workout")?.mine && <span className="xs-tag">Your plan</span>}
                         <strong className="line-clamp-2">{p.name}</strong>
                         <small>
                           {p.weeks} weeks · {p.daysPerWeek} days a week · {p.minutes} min
@@ -287,12 +356,75 @@ export function DiscoverSearch({
                 ))}
         </div>
       ))}
+      {mealResults.length > 0 && (
+        <div>
+          <div className="p5-group-heading">
+            <h2>Meal plans</h2>
+            {mealResults.length > 3 && !expanded.includes("mealplans") && (
+              <Button variant="ghost" className="p5-link text-[13px]" onClick={() => setExpanded((e) => [...e, "mealplans"])}>
+                See all {mealResults.length}
+              </Button>
+            )}
+          </div>
+          {mealResults.slice(0, expanded.includes("mealplans") ? undefined : 3).map((p) => {
+            const plan = planOf(p.slug, "meal");
+            return (
+              <div key={p.slug} className="p5-result">
+                <Button variant="ghost" className="p5-result-main" onClick={() => openMealPlan(p.slug)}>
+                  <span className="xs-pic">{plan && <PlanArt plan={plan} size="s" load />}</span>
+                  <span className="min-w-0 flex-1">
+                    {plan?.mine && <span className="xs-tag">Your plan</span>}
+                    <strong className="line-clamp-2">{p.name}</strong>
+                    <small>{plan ? planLineParts(plan).join(" · ") : `${p.weeks}-week meal plan`}</small>
+                  </span>
+                  <ChevronRight />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {recipeResults.length > 0 && (
+        <div>
+          <div className="p5-group-heading">
+            <h2>Recipes</h2>
+            {recipeResults.length > 3 && !expanded.includes("recipes") && (
+              <Button variant="ghost" className="p5-link text-[13px]" onClick={() => setExpanded((e) => [...e, "recipes"])}>
+                See all {recipeResults.length}
+              </Button>
+            )}
+          </div>
+          {recipeResults.slice(0, expanded.includes("recipes") ? 60 : 3).map((m) => (
+            <div key={m.s} className="p5-result">
+              <Button
+                variant="ghost"
+                className="p5-result-main"
+                onClick={() => {
+                  save();
+                  onLike(mealKey(m.s));
+                }}
+              >
+                <span className="xs-pic">
+                  <img src={explorePhotoUrl(m.s, "s")} alt="" loading="lazy" decoding="async" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong className="line-clamp-2">{m.n}</strong>
+                  <small>
+                    {MEAL_CODE_LABEL[m.t] === "Snacks" ? "Snack" : MEAL_CODE_LABEL[m.t]} · {minutesLabel(m.m)}
+                    {m.p != null ? ` · ${m.p} g protein` : ""}
+                  </small>
+                </span>
+                <ChevronRight />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
       <DiscoverMealSearch q={debounced} />
-      {mealsOn && <DiscoverMealPlanSearch q={debounced} />}
     </>
   );
   return (
-    <section className={`p5-white p7-search-page${picks.length ? " p7-has-tray" : ""}`}>
+    <section className={`p5-white p7-search-page xs-results${picks.length ? " p7-has-tray" : ""}`}>
       {tabs ? (
         <MuscleResults layout={tabs} picked={picked} onToggle={toggle} onOpen={openEx} after={sections} />
       ) : (
@@ -301,9 +433,9 @@ export function DiscoverSearch({
           {sections}
         </>
       )}
-      <PickTray picks={picks} layout={tabs} onToggle={toggle} onClear={() => setPicked([])} onAdd={() => setAdding(true)} />
+      {showTray && <PickTray picks={picks} layout={tabs} onToggle={toggle} onClear={() => onPicked([])} onAdd={() => setAdding(true)} />}
       {opened && <ExerciseSheet ex={opened} selected={picked.includes(opened.id)} onToggle={() => toggle(opened.id)} onClose={() => setOpened(null)} />}
-      {adding && <AddPicksSheet picks={picks} layout={tabs} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setPicked([]); }} />}
+      {adding && <AddPicksSheet picks={picks} layout={tabs} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); onPicked([]); }} />}
     </section>
   );
 }

@@ -627,6 +627,13 @@ export function ExploreScreen({
             query={query}
             onQuery={setQuery}
             plans={catalog.data ?? []}
+            wallPlans={plans.all}
+            meals={meals}
+            wallExercises={exercises}
+            picked={picked}
+            onPicked={setExplorePicks}
+            showTray={!like}
+            onLike={open}
             onWorkout={setSheet}
           />
         </div>

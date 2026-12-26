@@ -198,6 +198,40 @@ export function mealLineParts(m: WallMeal): string[] {
   return parts;
 }
 
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+/**
+ * Search over the wall's own list, which the server already filtered for this member: a recipe
+ * that is not cleared for them is not in it, so it can never be a result. Every typed word must
+ * be a word of the name, the main ingredient, the meal type or what the meal is (vegan, low carb,
+ * high protein). Names that start with the words come first.
+ */
+export function searchWallMeals(meals: readonly WallMeal[], query: string): WallMeal[] {
+  const words = plain(query).split(" ").filter(Boolean);
+  if (!words.length) return [];
+  const q = words.join(" ");
+  const hits: { meal: WallMeal; rank: number; at: number }[] = [];
+  meals.forEach((meal, at) => {
+    const name = plain(meal.n);
+    const type = MEAL_CODE_LABEL[meal.t];
+    const hay = ` ${name} ${plain(meal.i ?? "")} ${type.toLowerCase()} ${type === "Snacks" ? "snack" : ""} ${
+      meal.f.includes("V") ? "vegan vegetarian" : meal.f.includes("v") ? "vegetarian" : ""
+    } ${meal.f.includes("c") ? "low carb" : ""} ${
+      meal.p != null && meal.p >= HIGH_PROTEIN_G ? "high protein" : ""
+    } `;
+    // Whole words only (also their plural): "glute" must not find gluten-free, "egg" must not find eggplant.
+    if (!words.every((w) => hay.includes(` ${w} `) || hay.includes(` ${w}s `) || hay.includes(` ${w}es `)))
+      return;
+    hits.push({ meal, at, rank: name.startsWith(q) ? 0 : ` ${name} `.includes(` ${q} `) ? 1 : 2 });
+  });
+  return hits.sort((a, b) => a.rank - b.rank || a.at - b.at).map((h) => h.meal);
+}
+
 /**
  * The wall's list as one short piece of text. Sent as plain objects, the app's own wire format
  * wraps every value and the list is about three times the size; on a slow connection that is the
