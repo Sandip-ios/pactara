@@ -8,7 +8,7 @@ import { suggestNextPlan } from "@/lib/workout-plans";
 import { PlansDiscover } from "@/components/plans/PlansDiscover";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { ExploreScreen } from "@/components/redesign/explore/ExploreScreen";
-import { LIKE_KEY } from "@/lib/explore/explore-wall";
+import { LIKE_KEY } from "@/lib/explore/like-key";
 import {
   FILTER_KEYS,
   cleanFilter,

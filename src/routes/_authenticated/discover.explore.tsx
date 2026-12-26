@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LIKE_KEY } from "@/lib/explore/explore-wall";
+import { LIKE_KEY } from "@/lib/explore/like-key";
 
 /** The wall's first address. It is the Discover tab now: links that were already shared land there, More like this included. */
 export const Route = createFileRoute("/_authenticated/discover/explore")({

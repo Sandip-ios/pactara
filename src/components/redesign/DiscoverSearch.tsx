@@ -21,7 +21,7 @@ import { followUser, unfollowUser } from "@/lib/follows.functions";
 import { searchPlans, type Plan } from "@/lib/workout-plans";
 import { minutesLabel, MEAL_CODE_LABEL, searchWallMeals, type WallMeal } from "@/lib/explore/explore-meals";
 import { explorePhotoUrl } from "@/lib/explore/explore-photos";
-import { planKey, planLineParts, type WallPlan } from "@/lib/explore/explore-plans";
+import { planKey, type WallPlan } from "@/lib/explore/explore-plans";
 import { exploreMemory } from "@/lib/explore/explore-state";
 import { mealKey, toWallWorkout, workoutKey, type WallExercise } from "@/lib/explore/explore-wall";
 import { PlanArt, WorkoutArt } from "./explore/ExploreTile";
@@ -347,7 +347,9 @@ export function DiscoverSearch({
                         {planOf(p.slug, "workout")?.mine && <span className="xs-tag">Your plan</span>}
                         <strong className="line-clamp-2">{p.name}</strong>
                         <small>
-                          {p.weeks} weeks · {p.daysPerWeek} days a week · {p.minutes} min
+                          <span className="xs-part">{p.weeks} weeks</span> ·{" "}
+                          <span className="xs-part">{p.daysPerWeek} days a week</span> ·{" "}
+                          <span className="xs-part">{p.minutes} min</span>
                         </small>
                       </span>
                       <ChevronRight />
@@ -375,7 +377,10 @@ export function DiscoverSearch({
                   <span className="min-w-0 flex-1">
                     {plan?.mine && <span className="xs-tag">Your plan</span>}
                     <strong className="line-clamp-2">{p.name}</strong>
-                    <small>{plan ? planLineParts(plan).join(" · ") : `${p.weeks}-week meal plan`}</small>
+                    <small>
+                      <span className="xs-part">{p.weeks}-week meal plan</span>
+                      {plan?.diet ? <> · <span className="xs-part">{plan.diet}</span></> : null}
+                    </small>
                   </span>
                   <ChevronRight />
                 </Button>
@@ -410,8 +415,9 @@ export function DiscoverSearch({
                 <span className="min-w-0 flex-1">
                   <strong className="line-clamp-2">{m.n}</strong>
                   <small>
-                    {MEAL_CODE_LABEL[m.t] === "Snacks" ? "Snack" : MEAL_CODE_LABEL[m.t]} · {minutesLabel(m.m)}
-                    {m.p != null ? ` · ${m.p} g protein` : ""}
+                    <span className="xs-part">{MEAL_CODE_LABEL[m.t] === "Snacks" ? "Snack" : MEAL_CODE_LABEL[m.t]}</span> ·{" "}
+                    <span className="xs-part">{minutesLabel(m.m)}</span>
+                    {m.p != null ? <> · <span className="xs-part">{m.p} g protein</span></> : null}
                   </small>
                 </span>
                 <ChevronRight />

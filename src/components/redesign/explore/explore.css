@@ -986,3 +986,25 @@
   font-size: 13px;
   font-weight: 800;
 }
+
+/* On a small tile the "Your match" tag takes the top row, so the stack icon steps aside. */
+.xw-tile[data-big="false"][data-match="true"] .xw-stack {
+  display: none;
+}
+.xs-root .p5-result-main small span.xs-part {
+  white-space: nowrap;
+}
+
+/* Narrower than any current iPhone (or a zoomed display): the tabs get smaller rather than cut. */
+@container (max-width: 319px) {
+  .xw-top {
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+  .xw-top .xw-tabs {
+    gap: 8px;
+  }
+  .xw-top .xw-tab {
+    font-size: 13px;
+  }
+}

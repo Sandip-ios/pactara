@@ -244,6 +244,7 @@ export const ExploreTile = memo(function ExploreTile({
         className="xw-tile"
         data-kind="plan"
         data-big={cell.big}
+        data-match={!!p.match}
         style={style}
         aria-label={`${p.name}, ${planSpoken(p)}`}
         onClick={() => onOpen(item.key)}
