@@ -23,7 +23,7 @@ import { minutesLabel, MEAL_CODE_LABEL, searchWallMeals, type WallMeal } from "@
 import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { planKey, type WallPlan } from "@/lib/explore/explore-plans";
 import { exploreMemory } from "@/lib/explore/explore-state";
-import { mealKey, toWallWorkout, workoutKey, type WallExercise } from "@/lib/explore/explore-wall";
+import { dailyKey, dailySearchFocus, mealKey, searchDaily, toWallWorkout, workoutKey, type WallDaily, type WallExercise } from "@/lib/explore/explore-wall";
 import { PlanArt, WorkoutArt } from "./explore/ExploreTile";
 import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
@@ -46,6 +46,8 @@ export function DiscoverSearch({
   wallPlans,
   meals,
   wallExercises,
+  daily,
+  dailyLoading,
   picked,
   onPicked,
   showTray,
@@ -61,6 +63,9 @@ export function DiscoverSearch({
   meals: readonly WallMeal[] | null;
   /** The exercises More like this can open on. */
   wallExercises: readonly WallExercise[];
+  /** Today's workouts by muscle: a muscle's own one leads the Workouts section. */
+  daily: readonly WallDaily[];
+  dailyLoading: boolean;
   /** The picks are the wall's own, so they stay when the member goes back to it. */
   picked: string[];
   onPicked: (next: string[]) => void;
@@ -162,6 +167,32 @@ export function DiscoverSearch({
     else void navigate({ to: "/meal-plans/$slug", params: { slug } });
   };
   const searchWorkouts = (result.data?.workouts ?? []) as SearchWorkout[];
+  const dailyResults = useMemo(() => searchDaily(daily, debounced), [daily, debounced]);
+  const dailyRows = dailyResults.map((d) => (
+    <div key={d.focus} className="p5-result">
+      <Button
+        variant="ghost"
+        className="p5-result-main"
+        onClick={() => {
+          save();
+          onLike(dailyKey(d));
+        }}
+      >
+        <span className="xs-pic xs-daily">{d.img && <img src={d.img} alt="" decoding="async" />}</span>
+        <span className="min-w-0 flex-1">
+          <strong className="line-clamp-2">{d.name}</strong>
+          <small>
+            <span className="xs-part">Today's workout</span> ·{" "}
+            <span className="xs-part">
+              {d.exercises} {d.exercises === 1 ? "exercise" : "exercises"}
+            </span>{" "}
+            · <span className="xs-part">{d.minutes} min</span>
+          </small>
+        </span>
+        <ChevronRight />
+      </Button>
+    </div>
+  ));
   const mealResults = mealsOn ? searchMealPlans(mealPlans.data?.plans ?? [], debounced, mealPlans.data?.teen ?? true) : [];
   // Our recipes: only from the list the server filtered for this member.
   const recipeResults = useMemo(() => (mealsOn && meals ? searchWallMeals(meals, debounced) : []), [mealsOn, meals, debounced]);
@@ -240,7 +271,9 @@ export function DiscoverSearch({
         )}
       </section>
     );
-  if (query.trim() !== debounced || result.isPending || library.isPending || (mealsOn && mealPlans.isPending))
+  // A muscle's workout for today is still being built: wait for it, so it does not push the rows down later.
+  const dailyWait = dailyLoading && dailySearchFocus(debounced).length > 0;
+  if (query.trim() !== debounced || result.isPending || library.isPending || dailyWait || (mealsOn && mealPlans.isPending))
     return (
       <DiscoverListSkeleton n={6} search />
     );
@@ -250,7 +283,7 @@ export function DiscoverSearch({
         <DiscoverError kind="results" retry={() => void result.refetch()} />
       </div>
     );
-  if (!groups.length && !mealResults.length && !exerciseResults.length && !recipeResults.length)
+  if (!groups.length && !mealResults.length && !exerciseResults.length && !recipeResults.length && !dailyResults.length)
     return (
       <>
       <div className="p5-empty">
@@ -275,6 +308,14 @@ export function DiscoverSearch({
     );
   const sections = (
     <>
+      {dailyRows.length > 0 && !groups.some((g) => g.key === "workouts") && (
+        <div>
+          <div className="p5-group-heading">
+            <h2>Workouts</h2>
+          </div>
+          {dailyRows}
+        </div>
+      )}
       {groups.map((group) => (
         <div key={group.key}>
           <div className="p5-group-heading">
@@ -294,6 +335,7 @@ export function DiscoverSearch({
               </Button>
             )}
           </div>
+          {group.key === "workouts" && dailyRows}
           {group.key === "people"
             ? values.people.slice(0, expanded.includes("people") ? undefined : 3).map((person) => (
                 <PeopleResult

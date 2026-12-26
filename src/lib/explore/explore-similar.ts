@@ -12,6 +12,8 @@ import {
   muscleLabel,
   noGymNeeded,
   planMatches,
+  type DailyFocus,
+  type WallDaily,
   type WallExercise,
   type WallWorkout,
 } from "./explore-wall";
@@ -296,4 +298,26 @@ export function indexAfterChoice<T>(
   if (!current) return 0;
   const at = items.findIndex((x) => same(x, current));
   return at < 0 ? 0 : at;
+}
+
+const DAILY_GROUPS: { id: string; label: string; focus: DailyFocus[] }[] = [
+  { id: "upper", label: "Upper body", focus: ["chest", "back", "shoulders", "biceps", "triceps"] },
+  { id: "lower", label: "Legs and core", focus: ["legs", "glutes", "core"] },
+  { id: "combined", label: "Combined", focus: ["push", "pull", "full"] },
+];
+/** Today's workouts: all of them starting with the one tapped, and the ones of its own group. */
+export function dailyChoices(
+  tapped: WallDaily,
+  all: readonly WallDaily[],
+): { choices: Choice<WallDaily>[]; open: string } {
+  const others = all.filter((d) => d.focus !== tapped.focus);
+  const group = DAILY_GROUPS.find((g) => g.focus.includes(tapped.focus));
+  const choices: Choice<WallDaily>[] = [
+    { id: "all", label: "All today", items: [tapped, ...others] },
+  ];
+  if (group) {
+    const items = [tapped, ...others.filter((d) => group.focus.includes(d.focus))];
+    if (items.length > 1) choices.push({ id: group.id, label: group.label, items });
+  }
+  return { choices, open: "all" };
 }

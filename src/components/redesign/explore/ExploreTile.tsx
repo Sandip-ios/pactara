@@ -6,6 +6,7 @@ import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { mealTileLabel } from "@/lib/explore/explore-meals";
 import { planPhotoUrl, planSpoken, planTileSub, type WallPlan } from "@/lib/explore/explore-plans";
 import {
+  dailyTileSub,
   muscleLabel,
   workoutBy,
   type Cell,
@@ -159,13 +160,14 @@ export function WorkoutArt({
   load,
   high = false,
 }: {
-  workout: WallWorkout;
+  /** The drawings; a member's workout without any shows its own cover. */
+  workout: Pick<WallWorkout, "drawings"> & { coverUrl?: string | null };
   load: boolean;
   high?: boolean;
 }) {
   if (!load) return null;
   if (!workout.drawings.length) {
-    const cover = coverThumb(workout.coverUrl, 520);
+    const cover = coverThumb(workout.coverUrl ?? null, 520);
     return cover ? <Picture src={cover} className="xw-photo" high={high} /> : null;
   }
   return (
@@ -197,7 +199,9 @@ export const ExploreTile = memo(function ExploreTile({
   const ref = useRef<HTMLButtonElement & HTMLSpanElement>(null);
   const { near: close, onScreen } = useNearScreen(ref, TILE_MARGIN);
   const near = useTurn(close, onScreen);
-  const moves = item.kind === "exercise" && cell.big && !!item.ex.img2;
+  const moves =
+    cell.big &&
+    ((item.kind === "exercise" && !!item.ex.img2) || (item.kind === "daily" && !!item.daily.img2));
   const playing = useOnScreen(ref, moves && near);
   const span = cell.big ? 2 : 1;
   const style = { gridColumn: `${cell.col} / span ${span}`, gridRow: `${cell.row} / span ${span}` };
@@ -234,6 +238,32 @@ export const ExploreTile = memo(function ExploreTile({
   }
   if (item.kind === "hold")
     return <span ref={ref} className="xw-tile" data-kind="hold" data-holds={item.holds} style={style} aria-hidden />;
+  if (item.kind === "daily") {
+    const d = item.daily;
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className="xw-tile"
+        data-kind="daily"
+        data-big={cell.big}
+        data-play={playing}
+        style={style}
+        aria-label={`${d.name}, today's workout, ${d.minutes} min`}
+        onClick={() => onOpen(item.key)}
+      >
+        <span className="xw-draw" style={heroStyle}>
+          {near && d.img && <Picture src={d.img} className="" high={onScreen} />}
+          {near && moves && <Picture src={d.img2!} className="xw-b" high={false} />}
+        </span>
+        <Layers className="xw-stack" size={cell.big ? 20 : 16} aria-hidden />
+        <span className="xw-base" aria-hidden>
+          <span className="xw-name">{d.name}</span>
+          <span className="xw-sub">{dailyTileSub(d, cell.big)}</span>
+        </span>
+      </button>
+    );
+  }
   if (item.kind === "plan") {
     const p = item.plan;
     const sub = planTileSub(p);

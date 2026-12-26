@@ -58,6 +58,7 @@ import { DiscoverSearch } from "../DiscoverSearch";
 import { DiscoverWorkoutSheet } from "../DiscoverWorkoutSheet";
 import { ExploreTile } from "./ExploreTile";
 import { MoreLikeThis } from "./MoreLikeThis";
+import { useExploreDaily } from "./use-explore-daily";
 import { useExplorePlans } from "./use-explore-plans";
 import { useExploreUserId } from "./use-explore-user";
 import "../discover-page.css";
@@ -181,12 +182,24 @@ export function ExploreScreen({
   const teen = mealsQuery.data?.ok ? mealsQuery.data.teen : true;
   const mealsFailed = mealsOn && (mealsQuery.isError || mealsQuery.data?.ok === false);
   const mealsLoading = !flag.ready || (mealsOn && mealsQuery.isPending);
-  const viewer = useMemo(
-    () => ({ meals: mealsOn, teen, plans: plans.all.filter((p) => !p.mine), workouts }),
-    [mealsOn, teen, plans.all, workouts],
-  );
-  const tabs = tabsFor(viewer);
+  const tabs = tabsFor({ meals: mealsOn, teen });
   const shownTab: ExploreTab = tabs.includes(tab) ? tab : "explore";
+  // Today's workouts by muscle are only built for the Exercises tab, a link to one, or a search.
+  const daily = useExploreDaily(
+    userId,
+    library.data,
+    shownTab === "exercises" || !!like?.startsWith("d.") || (searching && !!query.trim()),
+  );
+  const viewer = useMemo(
+    () => ({
+      meals: mealsOn,
+      teen,
+      plans: plans.all.filter((p) => !p.mine),
+      workouts,
+      daily: daily.done ? (daily.wall ?? []) : null,
+    }),
+    [mealsOn, teen, plans.all, workouts, daily.done, daily.wall],
+  );
 
   const exercises = useMemo(
     () => (library.data ?? []).map(toWallExercise).filter((e): e is WallExercise => !!e),
@@ -203,11 +216,13 @@ export function ExploreScreen({
     () => chips.filter((id) => chipsFor(shownTab, [], viewer).some((c) => c.id === id)),
     [chips, shownTab, viewer],
   );
+  // With only today's workouts asked for, there is nothing to show until they are built.
+  const dailyWait = shownTab === "exercises" && activeChips.includes("today") && !daily.done;
   // The tiles on the screen keep their places when plans or more workouts arrive, and on the way back.
   const builtFor = `${shownTab}|${activeChips.join(",")}|${seed}`;
   const items = useMemo(
     () =>
-      ready && seed
+      ready && seed && !dailyWait
         ? buildWall({
             tab: shownTab,
             chips: activeChips,
@@ -215,7 +230,12 @@ export function ExploreScreen({
             exercises,
             plans: plans.all,
             workouts,
-            pending: { plans: plans.loading, workouts: community.isPending },
+            daily: daily.wall ?? [],
+            pending: {
+              plans: plans.loading,
+              workouts: community.isPending,
+              daily: shownTab === "exercises" && !daily.done,
+            },
             seed,
             keep: exploreMemory.frozen.for === builtFor ? exploreMemory.frozen.keys : [],
           })
@@ -231,14 +251,17 @@ export function ExploreScreen({
       plans.loading,
       workouts,
       community.isPending,
+      daily.wall,
+      daily.done,
+      dailyWait,
       builtFor,
     ],
   );
   const shown = shownCount(wanted, items.length);
   useEffect(() => {
-    if (ready)
+    if (ready && !dailyWait)
       exploreMemory.frozen = { for: builtFor, keys: items.slice(0, shown).map((x) => x.key) };
-  }, [ready, builtFor, items, shown]);
+  }, [ready, dailyWait, builtFor, items, shown]);
   // More members' workouts, a page at a time, once the wall has used nearly all it has.
   const workoutsShown = useMemo(
     () => items.slice(0, shown).filter((x) => x.kind === "workout").length,
@@ -407,7 +430,7 @@ export function ExploreScreen({
   const libraryFailed = library.isError && !exercises.length;
   const mealsOnly = shownTab === "meals";
   const plansTab = shownTab === "plans";
-  const nothingToShow = ready && !items.length;
+  const nothingToShow = ready && !dailyWait && !items.length;
   const covered = !!like || searching;
   // The meal quiz card shows a meal this member may see: the first dinner of their own list.
   const quizMeal = meals?.find((m) => m.t === "d") ?? meals?.[0];
@@ -513,7 +536,7 @@ export function ExploreScreen({
                 </button>
               </p>
             )}
-            {!ready ? (
+            {!ready || dailyWait ? (
               <div className="xw-grid" aria-busy aria-label="Loading">
                 {SKELETON.map((cell, i) => (
                   <span
@@ -630,6 +653,8 @@ export function ExploreScreen({
             wallPlans={plans.all}
             meals={meals}
             wallExercises={exercises}
+            daily={daily.wall ?? []}
+            dailyLoading={!daily.done}
             picked={picked}
             onPicked={setExplorePicks}
             showTray={!like}
@@ -650,6 +675,7 @@ export function ExploreScreen({
           plansLoading={plans.loading}
           workouts={workouts}
           workoutsLoading={community.isPending}
+          daily={daily}
           wallChips={activeChips}
           picked={picked}
           onTogglePick={togglePicked}

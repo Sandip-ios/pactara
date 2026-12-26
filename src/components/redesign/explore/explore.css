@@ -1008,3 +1008,86 @@
     font-size: 13px;
   }
 }
+
+/* ---- Today's workouts by muscle: blue, one drawing lifted and smaller, on a solid purple base that fades into the blue ---- */
+.xw-tile[data-kind="daily"],
+.xw-tile[data-kind="hold"][data-holds="daily"] {
+  background: #daf0fc;
+}
+.xw-tile[data-kind="daily"] .xw-draw {
+  transform: translateY(-16%) scale(0.7);
+}
+.xw-tile[data-kind="daily"][data-big="true"] .xw-draw {
+  transform: translateY(-17%) scale(0.76);
+}
+.xw-tile[data-kind="daily"] .xw-stack {
+  color: #12304a;
+  filter: none;
+}
+/* The text sits in the solid part; the fade is drawn above it, so text is never on the fade. */
+.xw-base {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* The solid part: about the bottom quarter to third of the tile, and never less than the two lines need. */
+  min-height: 27%;
+  padding: 1px 7px 4px;
+  background: #6d28d9;
+  color: #fff;
+}
+.xw-base::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  height: 14px;
+  background: linear-gradient(to bottom, rgb(109 40 217 / 0), #6d28d9);
+  pointer-events: none;
+}
+.xw-base .xw-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.xw-base .xw-sub {
+  font-size: 12px;
+  line-height: 14px;
+  opacity: 0.94;
+}
+.xw-tile[data-big="true"] .xw-base {
+  padding: 2px 12px 10px;
+}
+.xw-tile[data-big="true"] .xw-base::before {
+  height: 24px;
+}
+.xw-tile[data-big="true"] .xw-base .xw-name {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 21px;
+}
+.xw-tile[data-big="true"] .xw-base .xw-sub {
+  font-size: 14px;
+  line-height: 18px;
+}
+/* Search: the same drawing on blue with the purple base, at 52px. */
+.xs-pic.xs-daily {
+  background: #daf0fc;
+}
+.xs-pic.xs-daily > img {
+  object-fit: contain;
+  mix-blend-mode: darken;
+  transform: translateY(-10%) scale(0.86);
+}
+.xs-pic.xs-daily::after {
+  content: "";
+  position: absolute;
+  inset: 62% 0 0 0;
+  background: linear-gradient(to bottom, rgb(109 40 217 / 0), #6d28d9 55%);
+}

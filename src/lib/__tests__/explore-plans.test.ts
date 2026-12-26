@@ -326,10 +326,10 @@ describe("the mix on Explore and Exercises", () => {
     expect(only).toHaveLength(20);
     expect(only.every((x) => x.kind === "workout")).toBe(true);
     const viewer = { meals: true, teen: false, workouts: WORKOUTS };
-    expect(chipsFor("exercises", [], viewer)[0]!.label).toBe("Members' workouts");
+    expect(chipsFor("exercises", [], viewer).slice(0, 2).map((c) => c.label)).toEqual(["Today's workouts", "Members' workouts"]);
     expect(chipsFor("exercises", [], { meals: true, teen: false, workouts: [] }).some((c) => c.id === "members")).toBe(false);
     // With it on, only chips that still leave a workout stay (these are all glutes workouts with dumbbells).
-    expect(chipsFor("exercises", ["members"], viewer).map((c) => c.id)).toEqual(["members", "glutes", "dumbbells"]);
+    expect(chipsFor("exercises", ["members"], viewer).map((c) => c.id)).toEqual(["today", "members", "glutes", "dumbbells"]);
   });
 });
 

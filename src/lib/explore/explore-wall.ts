@@ -3,6 +3,7 @@
  * exercises, and the gap-free mosaic. Pure.
  */
 import type { DiscoverCard } from "../discover-workouts";
+import type { FocusKey } from "../workout-match";
 import { HIGH_PROTEIN_G, type WallMeal } from "./explore-meals";
 import { planKey, plansApart, plansInTurn, type WallPlan } from "./explore-plans";
 
@@ -43,13 +44,56 @@ export function workoutLineParts(w: Pick<DiscoverCard, "author" | "exercises" | 
   ];
 }
 
+/** The 11 workouts built for today, one per muscle or group, in the order Discover shows them. */
+export const DISCOVER_DAILY = [
+  "chest",
+  "back",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "legs",
+  "glutes",
+  "core",
+  "push",
+  "pull",
+  "full",
+] as const satisfies readonly FocusKey[];
+export type DailyFocus = (typeof DISCOVER_DAILY)[number];
+/** One of today's workouts on the wall, as the tile, More like this and search show it. */
+export type WallDaily = {
+  focus: DailyFocus;
+  /** "Chest", "Full body" */
+  name: string;
+  /** The local day it was built for. */
+  date: string;
+  minutes: number;
+  /** The exercises, without the warm-up. */
+  exercises: number;
+  /** The tile's drawing: the first exercise with a picture (and its finish picture). */
+  img: string | null;
+  img2: string | null;
+  /** The first four exercise drawings, for More like this. */
+  drawings: string[];
+  /** What its exercises need, as the library names it ("dumbbell", "bodyweight"). */
+  gear: string[];
+};
+/** The day is part of the address: yesterday's link does not open today's workout as if it were the same. */
+export const dailyKey = (d: Pick<WallDaily, "focus" | "date">) => `d.${d.focus}_${d.date}`;
+export function dailyLineParts(d: WallDaily): string[] {
+  return ["Today", `${d.exercises} ${d.exercises === 1 ? "exercise" : "exercises"}`, `${d.minutes} min`];
+}
+/** "Today · 45 min" on a small tile, "Today's workout · 45 min" on a big one. */
+export const dailyTileSub = (d: Pick<WallDaily, "minutes">, big: boolean) =>
+  `${big ? "Today's workout" : "Today"} · ${d.minutes} min`;
+
 export type WallItem =
   | { kind: "meal"; key: string; meal: WallMeal }
   | { kind: "exercise"; key: string; ex: WallExercise }
   | { kind: "plan"; key: string; plan: WallPlan }
   | { kind: "workout"; key: string; workout: WallWorkout }
-  /** A place held for a plan or a member's workout that is still loading: an empty tile, filled in place when it arrives. */
-  | { kind: "hold"; key: string; holds: "plan" | "workout" };
+  | { kind: "daily"; key: string; daily: WallDaily }
+  /** A place held for a plan, a member's workout or one of today's workouts that is still loading: an empty tile, filled in place when it arrives. */
+  | { kind: "hold"; key: string; holds: "plan" | "workout" | "daily" };
 export const mealKey = (slug: string) => `m.${slug}`;
 export const exerciseKey = (id: string) => `e.${id}`;
 export const workoutKey = (code: string) => `w.${code}`;
@@ -149,6 +193,7 @@ export const CHIPS: Record<string, Chip> = Object.fromEntries(
     C("barbell", "Barbell", "equipment", "exercise"),
     C("none", "No equipment", "equipment", "exercise"),
     C("beginner", "Beginner", "level", "exercise"),
+    C("today", "Today's workouts", "source", "exercise"),
     C("members", "Members' workouts", "source", "exercise"),
     C("wplans", "Workout plans", "ptype", "plan"),
     C("mplans", "Meal plans", "ptype", "plan"),
@@ -177,6 +222,7 @@ const TAB_CHIPS: Record<ExploreTab, string[]> = {
     "lowcarb",
   ],
   exercises: [
+    "today",
     "members",
     "glutes",
     "legs",
@@ -212,6 +258,8 @@ export type WallViewer = {
   plans?: readonly WallPlan[];
   /** Members' workouts that are loaded: without any, their chip is left out. */
   workouts?: readonly WallWorkout[];
+  /** Today's workouts by muscle, once built (null before that). Built and empty: their chip is left out. */
+  daily?: readonly WallDaily[] | null;
 };
 
 export function tabsFor(v: WallViewer): ExploreTab[] {
@@ -257,9 +305,19 @@ export function chipsFor(tab: ExploreTab, active: readonly string[], v: WallView
   if (tab === "plans")
     return list.filter((c) => active.includes(c.id) || leaves(c, v.plans ?? [], planMatches));
   const workouts = v.workouts ?? [];
-  if (active.includes("members"))
-    return list.filter((c) => active.includes(c.id) || leaves(c, workouts, workoutMatches));
-  return list.filter((c) => c.id !== "members" || workouts.length > 0);
+  // "Today's workouts" and "Members' workouts" replace each other, so both stay while either is on.
+  const shown = list.filter(
+    (c) =>
+      active.includes(c.id) ||
+      (c.id === "members"
+        ? workouts.length > 0
+        : c.id !== "today" || v.daily == null || v.daily.length > 0),
+  );
+  const only = <T>(all: readonly T[], test: (x: T, id: string) => boolean) =>
+    shown.filter((c) => c.group === "source" || active.includes(c.id) || leaves(c, all, test));
+  if (active.includes("members")) return only(workouts, workoutMatches);
+  if (active.includes("today")) return only(v.daily ?? [], dailyMatches);
+  return shown;
 }
 
 /** Tap a chip: off if it was on; otherwise on, replacing the chip of the same group. A chip of the other kind starts over. */
@@ -348,6 +406,59 @@ export function workoutMatches(w: WallWorkout, id: string): boolean {
     default:
       return false;
   }
+}
+/** Which of today's workouts a muscle chip brings up. Full body has no muscle chip. */
+const DAILY_FOR_CHIP: Record<string, DailyFocus[]> = {
+  chest: ["chest", "push"],
+  back: ["back", "pull"],
+  shoulders: ["shoulders", "push"],
+  arms: ["biceps", "triceps", "push", "pull"],
+  legs: ["legs"],
+  glutes: ["glutes"],
+  core: ["core"],
+};
+/**
+ * One of today's workouts against the Exercises chips. An equipment chip keeps it only when
+ * every exercise fits: that equipment, or nothing at all. Beginner keeps none.
+ */
+export function dailyMatches(d: WallDaily, id: string): boolean {
+  if (id === "today") return true;
+  const set = DAILY_FOR_CHIP[id];
+  if (set) return set.includes(d.focus);
+  const just = (gear: string) =>
+    d.gear.includes(gear) && d.gear.every((g) => g === gear || g === "bodyweight");
+  switch (id) {
+    case "dumbbells":
+      return just("dumbbell");
+    case "barbell":
+      return just("barbell");
+    case "none":
+      return d.gear.length > 0 && d.gear.every((g) => g === "bodyweight");
+    default:
+      return false;
+  }
+}
+const DAILY_WORDS: Record<DailyFocus, string[]> = {
+  chest: ["chest"],
+  back: ["back"],
+  shoulders: ["shoulders", "shoulder"],
+  biceps: ["biceps", "bicep"],
+  triceps: ["triceps", "tricep"],
+  legs: ["legs", "leg"],
+  glutes: ["glutes", "glute"],
+  core: ["core", "abs"],
+  push: ["push"],
+  pull: ["pull"],
+  full: ["full body"],
+};
+/** Search: the muscles or groups the words name as whole words ("chest", "biceps"), in Discover's order. */
+export function dailySearchFocus(q: string): DailyFocus[] {
+  const text = ` ${q.toLowerCase().replace(/[^a-z]+/g, " ").trim()} `;
+  return DISCOVER_DAILY.filter((k) => DAILY_WORDS[k].some((w) => text.includes(` ${w} `)));
+}
+export function searchDaily(all: readonly WallDaily[], q: string): WallDaily[] {
+  const keys = dailySearchFocus(q);
+  return all.filter((d) => keys.includes(d.focus));
 }
 /** Only bodyweight or dumbbell moves. */
 export const noGymNeeded = (w: WallWorkout) =>
@@ -496,10 +607,12 @@ export type WallInput = {
   plans?: readonly WallPlan[];
   /** Members' workouts loaded so far. */
   workouts?: readonly WallWorkout[];
+  /** Today's workouts by muscle, in Discover's order. Only the Exercises tab shows them. */
+  daily?: readonly WallDaily[];
   /** Changes once a day (member + local date), so the order is new each day and steady during a visit. */
   seed: string;
   /** Still loading: their places on the wall are held, so nothing moves when they arrive. */
-  pending?: { plans?: boolean; workouts?: boolean };
+  pending?: { plans?: boolean; workouts?: boolean; daily?: boolean };
   /**
    * The tiles already on the screen, in order. They keep their places whatever arrives later
    * (plans, more members' workouts); only what comes after them is decided again.
@@ -516,6 +629,25 @@ const asWorkout = (workout: WallWorkout): WallItem => ({
   workout,
 });
 
+const asDaily = (daily: WallDaily): WallItem => ({ kind: "daily", key: dailyKey(daily), daily });
+/** Today's workouts on Exercises: one at least every third tile after the last. */
+const DAILY_EVERY = 3;
+const isBigSlot = (index: number) => index % BLOCK === 0 || index % BLOCK === 6;
+/** Where each tile sits while the blocks around it are whole, to tell which tiles share an edge. */
+const GRID = mosaicCells(BLOCK * 6);
+function tilesTouch(a: number, b: number): boolean {
+  const x = GRID[a],
+    y = GRID[b];
+  if (!x || !y) return false;
+  const sx = x.big ? 2 : 1,
+    sy = y.big ? 2 : 1;
+  const colsOverlap = x.col < y.col + sy && y.col < x.col + sx;
+  const rowsOverlap = x.row < y.row + sy && y.row < x.row + sx;
+  const colsMeet = x.col + sx === y.col || y.col + sy === x.col;
+  const rowsMeet = x.row + sx === y.row || y.row + sy === x.row;
+  return (colsOverlap && rowsMeet) || (rowsOverlap && colsMeet);
+}
+
 /** Explore: a plan on these two spots of every block of 12 (about every 6 tiles), never a 2x2. */
 const PLAN_SLOTS = [4, 10];
 /** Explore: a member's workout about every 10 tiles. These never land on a 2x2 or a plan's spot. */
@@ -527,9 +659,10 @@ export function buildWall(input: WallInput): WallItem[] {
   const mealChips = chips.filter((id) => CHIPS[id]?.kind === "meal");
   const exChips = chips.filter((id) => CHIPS[id]?.kind === "exercise");
   const membersOnly = tab === "exercises" && exChips.includes("members");
+  const todayOnly = tab === "exercises" && exChips.includes("today");
   const wantMeals = !!meals && (tab === "explore" || tab === "meals") && !exChips.length;
   const wantExercises =
-    (tab === "explore" || tab === "exercises") && !mealChips.length && !membersOnly;
+    (tab === "explore" || tab === "exercises") && !mealChips.length && !membersOnly && !todayOnly;
   const m = wantMeals
     ? spreadOut(
         shuffled(
@@ -566,7 +699,16 @@ export function buildWall(input: WallInput): WallItem[] {
       ? (input.workouts ?? []).filter((x) => exChips.every((id) => workoutMatches(x, id)))
       : [];
 
+  // Today's workouts: the Exercises tab only. With their own chip or a muscle chip they lead; otherwise they are spread out.
+  const d =
+    tab === "exercises"
+      ? (input.daily ?? []).filter((x) => exChips.every((id) => dailyMatches(x, id)))
+      : [];
+  const muscleChip = exChips.find((id) => CHIPS[id]?.group === "muscle");
+  const dailyLead = todayOnly || !!muscleChip;
+
   const pools = new Map<string, WallItem>();
+  for (const x of d) pools.set(dailyKey(x), asDaily(x));
   for (const x of m) pools.set(mealKey(x.s), asMeal(x));
   for (const x of e) pools.set(exerciseKey(x.id), asEx(x));
   for (const x of p) pools.set(planKey(x), asPlan(x));
@@ -578,9 +720,15 @@ export function buildWall(input: WallInput): WallItem[] {
   const eq = e.filter((x) => !kept.has(exerciseKey(x.id)));
   const pq = p.filter((x) => !kept.has(planKey(x)));
   const wq = w.filter((x) => !kept.has(workoutKey(x.code)));
+  const dq = d.filter((x) => !kept.has(dailyKey(x)));
   const holdPlans = !!input.pending?.plans && tab === "explore" && !chips.length;
   const holdWorkouts =
     !!input.pending?.workouts && ((tab === "explore" && !chips.length) || tab === "exercises");
+  const holdDaily =
+    !!input.pending?.daily &&
+    tab === "exercises" &&
+    !membersOnly &&
+    !exChips.includes("beginner");
   const out: WallItem[] = [];
 
   if (tab === "plans") {
@@ -607,7 +755,7 @@ export function buildWall(input: WallInput): WallItem[] {
     if (ex) return asEx(ex);
     return mq.length ? asMeal(mq.shift()!) : undefined;
   };
-  const hold = (holds: "plan" | "workout"): WallItem => ({
+  const hold = (holds: "plan" | "workout" | "daily"): WallItem => ({
     kind: "hold",
     key: `h.${holds[0]}.${out.length}`,
     holds,
@@ -619,18 +767,45 @@ export function buildWall(input: WallInput): WallItem[] {
       continue;
     }
     // A held place: what it waited for, once that is here; if there is none after all, the next meal or exercise.
-    const forPlan = key.startsWith("h.p.");
-    if (forPlan ? holdPlans : holdWorkouts) out.push(hold(forPlan ? "plan" : "workout"));
+    const held = key.startsWith("h.p.") ? "plan" : key.startsWith("h.d.") ? "daily" : "workout";
+    if (held === "plan" ? holdPlans : held === "daily" ? holdDaily : holdWorkouts)
+      out.push(hold(held));
     else {
-      const arrived = forPlan ? pq.shift() : wq.shift();
-      const filled = arrived
-        ? forPlan
-          ? asPlan(arrived as WallPlan)
-          : asWorkout(arrived as WallWorkout)
-        : base(out.length % BLOCK);
+      const plan = held === "plan" ? pq.shift() : undefined;
+      const daily = held === "daily" ? dq.shift() : undefined;
+      const workout = held === "workout" ? wq.shift() : undefined;
+      const filled = plan
+        ? asPlan(plan)
+        : daily
+          ? asDaily(daily)
+          : workout
+            ? asWorkout(workout)
+            : base(out.length % BLOCK);
       if (filled) out.push(filled);
     }
   }
+  // Today's workouts still to place; while they are being built, that many places are held.
+  const isDaily = (x: WallItem) => x.kind === "daily" || (x.kind === "hold" && x.holds === "daily");
+  let dailyHolds = holdDaily
+    ? Math.max(
+        0,
+        (todayOnly ? 0 : muscleChip ? (DAILY_FOR_CHIP[muscleChip]?.length ?? 0) : DISCOVER_DAILY.length) -
+          out.filter(isDaily).length,
+      )
+    : 0;
+  /**
+   * Leading: one after the other at the top. Spread out: the first tile, then about every third:
+   * never a 2x2 after the first, never a member's workout's spot, and never a tile that shares an
+   * edge with another of today's workouts (beside it or right under it).
+   */
+  const dailyDue = (index: number) => {
+    if (dailyLead) return true;
+    let lastAt = out.length - 1;
+    while (lastAt >= 0 && !isDaily(out[lastAt]!)) lastAt -= 1;
+    if (lastAt < 0 && index === 0) return true;
+    if (index < lastAt + DAILY_EVERY || isBigSlot(index) || isWorkoutSpot(tab, index)) return false;
+    return !out.some((x, at) => isDaily(x) && tilesTouch(at, index));
+  };
 
   const last = () => out.at(-1)?.kind;
   for (;;) {
@@ -643,6 +818,14 @@ export function buildWall(input: WallInput): WallItem[] {
       else break;
       continue;
     }
+    if ((dq.length || dailyHolds > 0) && dailyDue(index)) {
+      if (dq.length) out.push(asDaily(dq.shift()!));
+      else if (left > 0) {
+        out.push(hold("daily"));
+        dailyHolds -= 1;
+      } else break;
+      continue;
+    }
     if (isWorkoutSpot(tab, index) && (wq.length || holdWorkouts)) {
       if (wq.length) out.push(asWorkout(wq.shift()!));
       else if (mq.length || left > 0) out.push(hold("workout"));
@@ -652,6 +835,7 @@ export function buildWall(input: WallInput): WallItem[] {
     const next = base(slot);
     if (next) out.push(next);
     // Meals and exercises ran out: the others continue, taking turns while both last.
+    else if (dq.length) out.push(asDaily(dq.shift()!));
     else if (pq.length && (last() !== "plan" || !wq.length)) out.push(asPlan(pq.shift()!));
     else if (wq.length) out.push(asWorkout(wq.shift()!));
     else break;

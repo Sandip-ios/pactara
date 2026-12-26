@@ -154,6 +154,7 @@ describe("chips", () => {
       "Low carb",
     ]);
     expect(chipsFor("exercises", [], adult).map((c) => c.label)).toEqual([
+      "Today's workouts",
       "Glutes",
       "Legs",
       "Chest",
