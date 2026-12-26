@@ -45,8 +45,44 @@ export const weekNav = (weekStart: string, limits: { first: string; last: string
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthDay = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${Number(date.slice(8, 10))}`;
-/** "Dec 28 to Jan 3". */
-export const weekRangeLabel = (weekStart: string) => `${monthDay(weekStart)} to ${monthDay(addDays(weekStart, 6))}`;
+/** "Dec 28 to Jan 3". In the week they started it begins on their first day: "Dec 25 to Dec 27" (one day alone: "Dec 27"). */
+export function weekRangeLabel(weekStart: string, first: string = weekStart): string {
+  const end = addDays(weekStart, 6);
+  const from = first > weekStart && first <= end ? first : weekStart;
+  return from === end ? monthDay(end) : `${monthDay(from)} to ${monthDay(end)}`;
+}
+
+/**
+ * A stretch of time the member had a ready-made plan, a split or meals:
+ * `from` is the day they really started it, `to` the day it ended (null while
+ * it is still running).
+ */
+export type WeekSpan = { from: string; to: string | null };
+/**
+ * The first day a week shows. Every week is Monday to Sunday, except the week
+ * they started in: that one begins on the day they started, so no days from
+ * before their plan existed are drawn as rest days.
+ *  - Anything they already had going into the week (even something they have
+ *    since changed or ended) keeps the whole week.
+ *  - Otherwise the week begins on the earliest thing that happened in it: a
+ *    start, or a finished workout or ticked meal from before the start, which
+ *    always shows, and every day after it with it.
+ */
+export function firstShownDay(weekStart: string, i: { spans: readonly WeekSpan[]; finished: readonly string[] }): string {
+  const end = addDays(weekStart, 6);
+  if (i.spans.some((s) => s.from < weekStart && (s.to === null || s.to >= weekStart))) return weekStart;
+  const inWeek = [...i.spans.map((s) => s.from), ...i.finished].filter((d) => d >= weekStart && d <= end);
+  return inWeek.length ? inWeek.reduce((a, b) => (a < b ? a : b)) : weekStart;
+}
+/**
+ * The day meals really started. The stored start is always that week's Monday
+ * (it places them in the plan), so the real day is when the row was written,
+ * as long as that is inside the same week; anything else can't be told apart
+ * and keeps the Monday.
+ */
+export function mealRealStart(startedOn: string, writtenOn: string | null): string {
+  return writtenOn && writtenOn > startedOn && writtenOn <= addDays(startedOn, 6) ? writtenOn : startedOn;
+}
 export const dayOfMonth = (date: string) => Number(date.slice(8, 10));
 
 /* ----------------------------------- days ----------------------------------- */

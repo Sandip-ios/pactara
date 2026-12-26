@@ -388,7 +388,10 @@ export const PART_PHOTO: Record<SplitPart, string> = {
 /** Where the subject sits when a photo is cropped narrow (object-position x, in %). */
 export const PHOTO_X: Record<string, number> = { muscle: 84, fat: 86, glutes: 72, strong: 84, move: 84, mob: 86, run: 88, upper: 14, pull: 40, push: 50, legs: 46, full: 55, chest: 50, ham: 50 };
 export const photoX = (name: string) => PHOTO_X[name] ?? 50;
-export const photoUrl = (name: string) => `/plan-setup/${name}.webp`;
+/** In a build these come from a folder under /assets/ that the phone keeps for a year (scripts/photo-addresses.ts). */
+declare const __PLAN_SETUP_PHOTOS_BASE__: string | undefined;
+const PHOTO_BASE = typeof __PLAN_SETUP_PHOTOS_BASE__ === "string" ? __PLAN_SETUP_PHOTOS_BASE__ : "/plan-setup";
+export const photoUrl = (name: string) => `${PHOTO_BASE}/${name}.webp`;
 
 const PART_MUSCLE_TEXT: Record<SplitPart, string> = {
   "Full Body": "Chest, back, shoulders, arms, legs", Upper: "Chest, back, shoulders, arms", Lower: "Quads, hamstrings, glutes", Legs: "Quads, hamstrings, glutes",

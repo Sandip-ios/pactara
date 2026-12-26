@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { capturePosthog, loadPosthog, withPosthog } from "@/lib/posthog-client";
 import { launchScreenUp } from "@/lib/launch-screen";
+import { HOME_SHOWING_LIMIT_MS, whenHomeShowing } from "@/lib/home-showing";
 import { supabase } from "@/integrations/supabase/client";
 import { recordAppOpen } from "@/lib/admin/analytics.functions";
 import { isNative } from "@/lib/native";
@@ -31,13 +32,22 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // PostHog's own code loads once the first screen is up, so it never
-    // competes with the app's code and data on a slow connection.
+    // PostHog's own code (and with it session recording, when it is on) loads once
+    // the first screen is up, and on Home once its tiles and first photo are in, so
+    // it never competes with what the member is looking at on a slow connection.
+    // Everything recorded before then is queued with its own time (posthog-client).
     let started = false;
+    let cancelHome = () => {};
     const start = () => {
+      window.removeEventListener("pactara:launch-done", start);
+      if (started) return;
+      // Other screens start as before; Home never waits longer than the limit.
+      if (window.location.pathname === "/home") cancelHome = whenHomeShowing(load, { limitMs: HOME_SHOWING_LIMIT_MS });
+      else load();
+    };
+    const load = () => {
       if (started) return;
       started = true;
-      window.removeEventListener("pactara:launch-done", start);
       const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       if (idle) idle(() => void loadPosthog(), { timeout: 4000 });
       else window.setTimeout(() => void loadPosthog(), 1500);
@@ -45,10 +55,11 @@ export function PostHogProvider({ children }: { children: ReactNode }) {
     if (launchScreenUp()) {
       window.addEventListener("pactara:launch-done", start);
       // Never later than this, whatever the launch does.
-      window.setTimeout(start, 12_000);
+      window.setTimeout(load, 12_000);
     } else start();
     return () => {
       sub.subscription.unsubscribe();
+      cancelHome();
       window.removeEventListener("pactara:launch-done", start);
     };
   }, []);

@@ -3,7 +3,7 @@ import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ import { HOME_WARM_WAVES } from "@/lib/tab-pending";
 import { newToast } from "./new-toast";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
 import { FeatureIntrosOnHome } from "./intro/FeatureIntrosOnHome";
+import { homeTilesIn, whenHomeShowing } from "@/lib/home-showing";
+import { homeFeedQuery } from "@/lib/new-home-queries";
 
 export function NewHome() {
   const navigate = useNavigate();
@@ -40,7 +42,7 @@ export function NewHome() {
   // Warm the header and bottom-bar destinations' code and data once Home is idle, so taps open instantly.
   // In waves, so the later ones never crowd out Home's own photos and feed on a slow connection.
   useEffect(() => {
-    const warm = () => { void HOME_WARM_WAVES.reduce<Promise<unknown>>((done, wave) => done.then(() => Promise.all(wave.map((to) => router.preloadRoute({ to }).catch(() => {})))), Promise.resolve()); };
+    const warm = () => whenHomeShowing(() => { void HOME_WARM_WAVES.reduce<Promise<unknown>>((done, wave) => done.then(() => Promise.all(wave.map((to) => router.preloadRoute({ to }).catch(() => {})))), Promise.resolve()); });
     if (typeof window.requestIdleCallback === "function") { const id = window.requestIdleCallback(warm, { timeout: 3000 }); return () => window.cancelIdleCallback(id); }
     const t = window.setTimeout(warm, 1500); return () => window.clearTimeout(t);
   }, [router]);
@@ -54,6 +56,9 @@ export function NewHome() {
   const crewsQuery = useQuery(groupsTodayQuery);
   const { data: notifications } = useQuery(newActivityUnreadOptions);
   const todayPlan = useTodayPlan();
+  // "Home is showing" (src/lib/home-showing.ts): the tiles and the feed's first page are in, or failed.
+  const feedSettled = useInfiniteQuery({ ...homeFeedQuery(HOME_INITIAL_TAB), notifyOnChangeProps: ["status"] }).status !== "pending";
+  useEffect(() => { if (!crewsQuery.isLoading && !todayPlan.loading && feedSettled) homeTilesIn(); }, [crewsQuery.isLoading, todayPlan.loading, feedSettled]);
   const cancelRest = useServerFn(cancelNewHomeRest);
   const [tab, setTab] = useState<HomeTab>(HOME_INITIAL_TAB);
   const noCrews = !!crewsQuery.data && crewsStillCounting(crewsQuery.data.groups ?? []).length === 0;

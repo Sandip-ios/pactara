@@ -4,6 +4,8 @@ import { attachVideoDurationFix, effectiveDuration } from "@/lib/video-playback"
 import { MemberPhoto } from "@/components/MemberPhoto";
 import { usePassiveAppVersion } from '@/hooks/use-app-version';
 import { NewAvatarFallback } from '@/components/redesign/NewAvatarFallback';
+import { useNearScreen, VIDEO_MARGIN } from "@/lib/near-screen";
+import { useVisiblePhotoReport } from "@/lib/home-showing";
 
 const VIDEO_RE = /\.(mp4|mov|webm|m4v|ogg)(\?|$)/i;
 export const isVideoUrl = (url: string) => VIDEO_RE.test(url);
@@ -57,13 +59,25 @@ function RetryBlock({ label, onRetry }: { label: string; onRetry: () => void }) 
 }
 
 /**
- * Feed video: muted autoplay while on screen, downloads only near the
- * viewport, poster frame first. Shows a blurred "Processing video…" state
+ * Feed video: muted autoplay while on screen. The poster loads when the card
+ * comes near the screen and holds the space; the video's own address is only
+ * given closer still. Shows a blurred "Processing video…" state
  * instead of a black box, and a retry when loading fails.
  */
 export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame = false }: { src: string; poster?: string | null; onOpen: () => void; variant?: "classic" | "redesign"; postFrame?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [near, setNear] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const posterNear = useNearScreen(box);
+  const { near } = useNearScreen(box, VIDEO_MARGIN);
+  const posterIn = useVisiblePhotoReport(posterNear.onScreen && !!poster);
+  // The poster on the screen counts as Home's first photo: watch it arrive (same address, one download).
+  useEffect(() => {
+    if (!posterNear.onScreen || !poster) return;
+    const probe = new Image();
+    probe.onload = probe.onerror = () => posterIn();
+    probe.src = poster;
+    return () => { probe.onload = probe.onerror = null; };
+  }, [posterNear.onScreen, poster, posterIn]);
   const [ready, setReady] = useState(false);
   const [slow, setSlow] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -78,16 +92,6 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
     if (!v) return;
     primedRef.current = false;
     const detach = attachVideoDurationFix(v);
-    const preloadObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setNear(true);
-          preloadObserver.disconnect();
-        }
-      },
-      { rootMargin: "240px" },
-    );
-    preloadObserver.observe(v);
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -107,7 +111,6 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
     io.observe(v);
     return () => {
       io.disconnect();
-      preloadObserver.disconnect();
       detach();
     };
   }, [attempt]);
@@ -129,6 +132,7 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
 
   return (
     <div
+      ref={box}
       role="button"
       tabIndex={0}
       aria-label="Open video"
@@ -145,7 +149,7 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
         key={attempt}
         ref={ref}
         src={near ? src : undefined}
-        poster={poster ?? undefined}
+        poster={posterNear.near && poster ? poster : undefined}
         muted={muted}
         playsInline
         preload="metadata"
@@ -193,7 +197,7 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
       />
       {processing && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden bg-gradient-to-br from-stone-700 to-stone-500">
-          {poster && (
+          {poster && posterNear.near && (
             <img src={poster} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-md brightness-50" />
           )}
           <Loader2 size={22} className="relative animate-spin text-white" aria-hidden />
@@ -246,20 +250,32 @@ export function FeedVideo({ src, poster, onOpen, variant = "classic", postFrame 
   );
 }
 
-export function FeedImage({ src, onOpen }: { src: string; onOpen: () => void }) {
+/**
+ * Feed photo: its box keeps the space; the photo itself loads when the card
+ * comes near the screen, and first when it is on the screen. `load` lets a
+ * row of photos bring in the next one before it is swiped to.
+ */
+export function FeedImage({ src, onOpen, load, onIn }: { src: string; onOpen: () => void; load?: boolean; onIn?: () => void }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const lazy = useNearScreen(box);
+  const arrived = useVisiblePhotoReport(lazy.onScreen);
   return (
-    <div className="relative aspect-square w-full overflow-hidden bg-[#EDE9E4]">
+    <div ref={box} className="relative aspect-square w-full overflow-hidden bg-[#EDE9E4]">
       <button type="button" onClick={onOpen} aria-label="Open photo" className="block h-full w-full">
-        <img
-          key={attempt}
-          src={src}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
+        {(lazy.near || load) && (
+          <img
+            key={attempt}
+            src={src}
+            alt=""
+            decoding="async"
+            fetchPriority={lazy.onScreen ? "high" : "auto"}
+            onLoad={() => { arrived(); onIn?.(); }}
+            onError={() => { arrived(); onIn?.(); setFailed(true); }}
+            className="h-full w-full object-cover"
+          />
+        )}
       </button>
       {failed && (
         <RetryBlock

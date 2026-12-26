@@ -300,9 +300,11 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(await one(db.from("member_meal_plans").select("*"))).toEqual(meals);
     const week = await loadMyWeek(c, "2026-12-24");
     expect(week).toMatchObject({ workouts: "split", hasMeals: true, trainedToday: true, weekStart: "2026-12-21", next: { date: "2026-12-25", item: { kind: "split", part: "Upper" } } });
-    expect(week.days[3]!.slot).toMatchObject({ kind: "workout", status: "done", item: { part: "Glutes" } });
-    expect(week.days[3]!.meals.filter((m) => !m.snack).map((m) => m.label)).toEqual(["Breakfast", "Lunch", "Dinner"]);
-    expect(week.days[3]!.meals.every((m) => m.photo?.startsWith("/meal-photos/"))).toBe(true);
+    // By date, not by position: the week they started in begins on their first day.
+    const thursday = week.days.find((d) => d.date === "2026-12-24")!;
+    expect(thursday.slot).toMatchObject({ kind: "workout", status: "done", item: { part: "Glutes" } });
+    expect(thursday.meals.filter((m) => !m.snack).map((m) => m.label)).toEqual(["Breakfast", "Lunch", "Dinner"]);
+    expect(thursday.meals.every((m) => m.photo?.startsWith("/meal-photos/"))).toBe(true);
     expect(week.answers).toMatchObject({ want: "both", split: "ul", days: [0, 2, 4, 6], diet: "classic" });
     // Today's finished workout keeps its real name everywhere: Glutes, not the new split's workout before Upper.
     expect(partForDate((await loadDailyInputs(db, c.userId, "2026-12-24")).split, "2026-12-24")).toMatchObject({ rest: false, part: "Glutes" });

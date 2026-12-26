@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SocialPostItem } from "@/lib/social-post-types";
+import { carouselLoadUpTo, useNearScreen, VIDEO_MARGIN } from "@/lib/near-screen";
+import { useVisiblePhotoReport } from "@/lib/home-showing";
 
 export const INK = "#1C1917";
 export const MUTED = "#57534E";
@@ -53,11 +55,22 @@ export function AudienceChip({ label, on, onClick, disabled }: { label: string; 
   );
 }
 
-/** Muted loop inside the trim window, with a progress bar and the sound button. */
-export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoster, className = "h-full w-full", onDimensions }: {
-  src: string; poster?: string | null; trimStart?: number | null; trimEnd?: number | null; muted?: boolean; className?: string; onDimensions?: (width: number, height: number) => void;
+/**
+ * Muted loop inside the trim window, with a progress bar and the sound button.
+ * The video's address is only given once it is near the screen (`load` false
+ * holds even the poster back, for a carousel slide not reached yet).
+ */
+export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoster, className = "h-full w-full", onDimensions, load = true, onPosterIn }: {
+  src: string; poster?: string | null; trimStart?: number | null; trimEnd?: number | null; muted?: boolean; className?: string; onDimensions?: (width: number, height: number) => void; load?: boolean; onPosterIn?: () => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const visible = useRef(false);
+  const posterNear = useNearScreen(box);
+  const videoNear = useNearScreen(box, VIDEO_MARGIN);
+  const near = load && videoNear.near;
+  const showPoster = load && posterNear.near && !!poster;
+  const posterIn = useVisiblePhotoReport(showPoster && posterNear.onScreen);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
   const start = trimStart ?? 0;
@@ -65,6 +78,7 @@ export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoste
     const v = ref.current;
     if (!v) return;
     const io = new IntersectionObserver(([e]) => {
+      visible.current = !!e?.isIntersecting;
       if (e?.isIntersecting) void v.play().catch(() => {});
       else v.pause();
     }, { threshold: 0.4 });
@@ -72,18 +86,20 @@ export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoste
     return () => io.disconnect();
   }, []);
   return (
-    <div className={`relative overflow-hidden bg-[var(--new-post-letterbox)] ${className}`}>
-      {poster && <img src={poster} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-contain" onLoad={(e) => onDimensions?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} />}
+    <div ref={box} className={`relative overflow-hidden bg-[var(--new-post-letterbox)] ${className}`}>
+      {showPoster && <img src={poster ?? undefined} alt="" aria-hidden decoding="async" fetchPriority={posterNear.onScreen ? "high" : "auto"} className="pointer-events-none absolute inset-0 h-full w-full object-contain" onLoad={(e) => { posterIn(); onPosterIn?.(); onDimensions?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight); }} onError={() => { posterIn(); onPosterIn?.(); }} />}
       <video
         ref={ref}
-        src={src}
-        poster={poster ?? undefined}
+        src={near ? src : undefined}
+        poster={showPoster ? poster ?? undefined : undefined}
         muted={muted || mutedByPoster}
         playsInline
         preload="metadata"
         onLoadedMetadata={(e) => {
           onDimensions?.(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
           if (start > 0) e.currentTarget.currentTime = start;
+          // The address can arrive after the video is already on the screen.
+          if (visible.current) void e.currentTarget.play().catch(() => {});
         }}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
@@ -114,14 +130,29 @@ export function PostVideo({ src, poster, trimStart, trimEnd, muted: mutedByPoste
   );
 }
 
-/** Swipeable media with a "1/3" counter; the card action row renders its dots. */
+/** A carousel photo: on the screen first, otherwise when its card comes near. */
+function CarouselPhoto({ src, near, onScreen, onIn }: { src: string; near: boolean; onScreen: boolean; onIn?: () => void }) {
+  const arrived = useVisiblePhotoReport(near && onScreen);
+  if (!near) return <div className="h-full w-full bg-[#EDE9E4]" />;
+  return <img src={src} alt="" decoding="async" fetchPriority={onScreen ? "high" : "auto"} onLoad={() => { arrived(); onIn?.(); }} onError={() => { arrived(); onIn?.(); }} className="h-full w-full bg-[#EDE9E4] object-cover object-center" />;
+}
+
+/**
+ * Swipeable media with a "1/3" counter; the card action row renders its dots.
+ * Loads its first photo when the card comes near the screen, then the next
+ * one, and keeps one ahead of the photo being looked at.
+ */
 export function PostCarousel({ items, aspectRatio = "3 / 4", onIndexChange }: { items: SocialPostItem[]; aspectRatio?: "4 / 5" | "3 / 4"; onIndexChange?: (index: number) => void }) {
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const lazy = useNearScreen(box);
+  const [firstIn, setFirstIn] = useState(false);
   if (!items.length) return null;
+  const upTo = carouselLoadUpTo(index, firstIn);
   return (
-    <div className="relative w-full">
+    <div ref={box} className="relative w-full">
       <div
         ref={ref}
         onScroll={(e) => {
@@ -135,13 +166,15 @@ export function PostCarousel({ items, aspectRatio = "3 / 4", onIndexChange }: { 
         className="flex w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ aspectRatio }}
       >
-        {items.map((m) => {
+        {items.map((m, i) => {
+          const load = lazy.near && i <= upTo;
+          const first = i === 0 ? () => setFirstIn(true) : undefined;
           return (
             <div key={m.id} className="h-full w-full shrink-0 snap-center">
               {!m.url ? <div className="h-full w-full bg-neutral-200" /> : m.kind === "video" ? (
-                <PostVideo src={m.url} poster={m.posterUrl} trimStart={m.trimStart} trimEnd={m.trimEnd} muted={m.muted} />
+                <PostVideo src={m.url} poster={m.posterUrl} trimStart={m.trimStart} trimEnd={m.trimEnd} muted={m.muted} load={load} {...(first ? { onPosterIn: first } : {})} />
               ) : (
-                <img src={m.url} alt="" className="h-full w-full object-cover object-center" />
+                <CarouselPhoto src={m.url} near={load} onScreen={lazy.onScreen && i === 0} {...(first ? { onIn: first } : {})} />
               )}
             </div>
           );

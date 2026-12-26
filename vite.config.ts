@@ -5,6 +5,11 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { photoAddresses } from "./scripts/photo-addresses";
+
+// Meal and workout photos get a year-long address under /assets/ in the build (scripts/photo-addresses.ts).
+const photos = photoAddresses();
+const building = process.argv.includes("build");
 
 export default defineConfig({
   tanstackStart: {
@@ -12,7 +17,10 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  plugins: [photos.plugin],
   vite: {
+    // Only the build has the copies; the dev server keeps the plain /meal-photos and /plan-setup addresses.
+    define: building ? photos.define : {},
     environments: {
       client: {
         build: {

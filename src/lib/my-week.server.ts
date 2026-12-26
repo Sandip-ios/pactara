@@ -11,7 +11,7 @@ import { isSplitGoal, type SetupWant } from "./plan-setup";
 import { SLOT_LABEL, type SetupAnswers } from "./plan-setup-flow";
 import { localDateIn } from "./streak-rules";
 import { isSplitPart, splitWeek, type SavedSplit } from "./training-split";
-import { clampWeek, landingDates, nextWorkout, weekDates, weekDays, weekLimits, type WeekMeal, type WeekSource } from "./week-plan";
+import { clampWeek, firstShownDay, landingDates, mealRealStart, nextWorkout, weekDates, weekDays, weekLimits, type WeekMeal, type WeekSource, type WeekSpan } from "./week-plan";
 import type { WeekData, WeekItem, WeekNext } from "./week-view";
 import { advancePlan, type EquipmentKey, type PlanGoal, type PlanMove } from "./workout-plans";
 
@@ -53,16 +53,56 @@ function planItem(days: PlanDayRow[], planMinutes: string | null, week: number, 
   return { kind: "plan", title: row.title, week, day, minutes: row.minutes ?? planMinutes, doneMinutes: null, moves: (row.moves ?? []).map((m) => ({ exerciseId: m.exercise_id ?? null, name: m.name, dose: m.dose })) };
 }
 
-/** The Your week page: one week (Monday to Sunday) of the member's workouts and meals as they really went or will go. */
+/**
+ * The first day the week shows (firstShownDay): the day they really started,
+ * in the week they started. What "really started" is read from:
+ *  - a split: the day its row was first written (`created_at`; `starts_on` moves when days or the split change);
+ *  - a ready-made plan: `starts_on`, or the day the run was started; earlier runs count until the day they ended;
+ *  - meals: the day the meal plan row was written (`updated_at`), since `started_on` is always that week's Monday.
+ * Finished workouts and ticked meals are only looked up when the week could be cut short.
+ */
+async function firstDayOf(ctx: Ctx, weekStart: string, timezone: string, o: { split: { created_at?: string | null; starts_on: string } | null; meal: { started_on: string; updated_at?: string | null } | null }): Promise<string> {
+  const db = ctx.supabase;
+  const local = (at: string | null | undefined) => (at ? localDateIn(timezone, new Date(at)) : null);
+  const runs = await db.from("user_plans").select("id, status, starts_on, started_at, completed_at, updated_at").eq("user_id", ctx.userId).order("started_at", { ascending: false }).limit(200);
+  // Without the runs the start can't be known: keep the whole week rather than hide days.
+  if (runs.error) return weekStart;
+  const spans: WeekSpan[] = [];
+  for (const r of (runs.data ?? []) as { id: string; status: string; starts_on: string | null; started_at: string; completed_at: string | null; updated_at: string }[]) {
+    const from = r.starts_on ?? local(r.started_at);
+    if (from) spans.push({ from, to: r.status === "active" ? null : local(r.completed_at ?? r.updated_at) });
+  }
+  if (o.split) { const made = local(o.split.created_at); spans.push({ from: made && made < o.split.starts_on ? made : o.split.starts_on, to: null }); }
+  if (o.meal) spans.push({ from: mealRealStart(o.meal.started_on, local(o.meal.updated_at)), to: null });
+  if (firstShownDay(weekStart, { spans, finished: [] }) === weekStart) return weekStart;
+
+  const end = addDays(weekStart, 6);
+  const runIds = ((runs.data ?? []) as { id: string }[]).map((r) => r.id);
+  const [splitLogs, planLogs, ticks] = await Promise.all([
+    db.from("split_workout_logs").select("local_date").eq("user_id", ctx.userId).gte("local_date", weekStart).lte("local_date", end).order("local_date").limit(1),
+    // A day either side covers every timezone; the local date decides.
+    runIds.length ? db.from("plan_workout_logs").select("completed_at").in("user_plan_id", runIds).gte("completed_at", `${addDays(weekStart, -1)}T00:00:00Z`).lte("completed_at", `${addDays(end, 2)}T00:00:00Z`).order("completed_at").limit(50) : Promise.resolve({ data: [], error: null }),
+    db.from("meal_plan_eaten").select("eaten_on").eq("user_id", ctx.userId).gte("eaten_on", weekStart).lte("eaten_on", end).order("eaten_on").limit(1),
+  ]);
+  if (splitLogs.error || planLogs.error || ticks.error) return weekStart;
+  const finished = [
+    ...((splitLogs.data ?? []) as { local_date: string }[]).map((r) => r.local_date),
+    ...((planLogs.data ?? []) as { completed_at: string }[]).map((r) => localDateIn(timezone, new Date(r.completed_at))),
+    ...((ticks.data ?? []) as { eaten_on: string }[]).map((r) => r.eaten_on),
+  ];
+  return firstShownDay(weekStart, { spans, finished });
+}
+
+/** The Your week page: one week of the member's workouts and meals as they really went or will go (Monday to Sunday; from their first day in the week they started). */
 export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null): Promise<MyWeek> {
   const db = ctx.supabase;
   const [{ answers: saved, teen }, profile, planRes, splitRow, setupRes, mealRes, firstLog] = await Promise.all([
     loadPlanAnswers(ctx),
     db.from("profiles").select("name, timezone").eq("id", ctx.userId).maybeSingle(),
     db.from("user_plans").select("id, plan_id, training_days, starts_on, started_at, current_week, next_day, plans(slug, name, goal, weeks, days_per_week, minutes)").eq("user_id", ctx.userId).eq("status", "active").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-    db.from("training_splits").select("split, days, starts_on, position, last_done_on").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("training_splits").select("split, days, starts_on, position, last_done_on, created_at").eq("user_id", ctx.userId).maybeSingle(),
     db.from("match_setups").select("minutes").eq("user_id", ctx.userId).maybeSingle(),
-    db.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", ctx.userId).maybeSingle(),
+    db.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", ctx.userId).maybeSingle(),
     db.from("split_workout_logs").select("local_date").eq("user_id", ctx.userId).order("local_date").limit(1),
   ]);
   if (planRes.error || splitRow.error || mealRes.error) throw new Error("Could not load your week");
@@ -146,12 +186,16 @@ export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null):
     return { meals, ref };
   };
 
+  const firstDay = await firstDayOf(ctx, weekStart, timezone, {
+    split: splitRow.data ? (splitRow.data as { created_at?: string | null; starts_on: string }) : null,
+    meal: mealRes.data && content ? (mealRes.data as { started_on: string; updated_at?: string | null }) : null,
+  });
   const days = dates.map((date, i) => {
     const slot = slots?.[i]?.slot ?? { kind: "rest" as const };
     const m = mealsOn(date);
     const after = slot.kind === "rest" && date >= today ? landing.find(([d]) => d > date) : undefined;
     return { date, weekday: i, slot, meals: m.meals, mealRef: m.ref, nextAfter: after ? { date: after[0], item: after[1] } : null };
-  });
+  }).filter((d) => d.date >= firstDay);
 
   const savedGoal = (saved.workout_goal as PlanGoal | null) ?? null;
   const goal: PlanGoal | null = kind === "plan" ? plan?.goal ?? savedGoal : kind === "split" ? (savedGoal && isSplitGoal(savedGoal) ? savedGoal : "muscle") : savedGoal ?? (saved.meal_goal ? GOAL_FROM_MEAL[saved.meal_goal] ?? null : null);

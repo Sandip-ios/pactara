@@ -33,6 +33,7 @@ export type WeekData = {
   minutes: number | null;
   /** A ready-made plan's goal, for its photo. */
   planGoal: PlanGoal | null;
+  /** Monday to Sunday, or from their first day on in the week they started (firstShownDay). */
   days: WeekDayData[];
   /** The next workout still to do (today's on an open training day). */
   next: WeekNext | null;
@@ -111,10 +112,11 @@ export function weekHeader(data: Pick<WeekData, "weekStart" | "days" | "workouts
   if (data.workouts) for (const d of data.days) if (d.slot.kind === "workout") segments.push(d.slot.status === "done" || d.slot.status === "checked");
   // Finished ones first, so the bar fills from the left.
   segments.sort((a, b) => Number(b) - Number(a));
-  return { range: weekRangeLabel(data.weekStart), count: data.workouts ? p.line : null, segments };
+  // The week they started in begins on their first day (the server leaves the earlier days out).
+  return { range: weekRangeLabel(data.weekStart, data.days[0]?.date), count: data.workouts ? p.line : null, segments };
 }
 
-/** Monday to Sunday as the page shows them. `build` gives a workout's exercises (null when it can't be built). */
+/** The week's days as the page shows them (Monday to Sunday; from their first day in the week they started). `build` gives a workout's exercises (null when it can't be built). */
 export function weekDayViews(data: WeekData, o: { running: boolean; build: (date: string, item: WeekItem) => BuiltWorkout | null }): WeekDayView[] {
   const photos = data.workouts === "plan"
     ? data.days.map(() => (data.planGoal ? GOAL_PHOTO[data.planGoal] : "strong"))

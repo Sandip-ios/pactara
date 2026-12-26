@@ -30,6 +30,8 @@ export function RedesignPostCard(props: Props) {
   const cheers = useCheers(item);
   const preview = useCheckInFirstComment(item.id, item.commentCount);
   const [lightbox, setLightbox] = useState<{ src: string; kind: "image" | "video" } | null>(null);
+  // The second photo of the row comes in once the first has, so a swipe never meets a blank.
+  const [firstIn, setFirstIn] = useState(false);
 
   useEffect(() => {
     if (props.autoOpenComments) comments.openSheet();
@@ -89,13 +91,13 @@ export function RedesignPostCard(props: Props) {
       {media.length > 0 && (
         <CheerMedia cheered={cheered} cheer={cheers.toggle}>
         <div className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {media.map((m) => (
+          {media.map((m, i) => (
             <div key={m.id} className="w-full shrink-0 snap-center">
               {isVideoUrl(m.url) ? (
                 <FeedVideo src={m.url} poster={m.poster} variant="redesign" onOpen={() => setLightbox({ src: m.url, kind: "video" })} />
               ) : (
                 <div className="aspect-[4/3] overflow-hidden [&>div]:h-full [&>div]:aspect-auto">
-                  <FeedImage src={m.url} onOpen={() => setLightbox({ src: m.url, kind: "image" })} />
+                  <FeedImage src={m.url} onOpen={() => setLightbox({ src: m.url, kind: "image" })} {...(i === 0 ? { onIn: () => setFirstIn(true) } : i === 1 ? { load: firstIn } : {})} />
                 </div>
               )}
             </div>
