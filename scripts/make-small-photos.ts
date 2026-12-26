@@ -12,10 +12,14 @@
  *   public/meal-photos-s/<slug>.webp   260px, small tiles
  *   public/meal-photos-m/<slug>.webp   520px, big tiles and the swiper
  *   src/lib/explore/recipe-colors.json the glow color behind each dish (server only)
+ *   public/plan-photos-s/<name>.webp   the plan photos Discover uses (public/plan-setup), 260px on the short side
+ *   public/plan-photos-m/<name>.webp   the same at 520px, big tiles and the swiper
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { PLAN_PHOTO_NAMES } from "../src/lib/explore/explore-plans";
 
 const root = process.cwd();
 const source = join(root, "public", "meal-photos");
@@ -116,6 +120,52 @@ writeFileSync(
   join(root, "src", "lib", "explore", "recipe-colors.json"),
   `${JSON.stringify(colors)}\n`,
 );
+
+/** Plan photos keep their shape (they are cropped on screen around their focus point): the short side gets the size. */
+export const SMALL_PLAN_SIZES = [
+  { folder: "plan-photos-s", px: 260, quality: 70 },
+  { folder: "plan-photos-m", px: 520, quality: 74 },
+] as const;
+function photoSize(file: string): [number, number] {
+  const ppm = execFileSync("dwebp", [file, "-ppm", "-quiet", "-o", "-"], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const header = ppm
+    .subarray(0, 32)
+    .toString("latin1")
+    .match(/^P6\s+(\d+)\s+(\d+)\s/);
+  if (!header) throw new Error(`Could not read ${file}`);
+  return [Number(header[1]), Number(header[2])];
+}
+let plans = 0;
+for (const size of SMALL_PLAN_SIZES) {
+  const dir = join(root, "public", size.folder);
+  mkdirSync(dir, { recursive: true });
+  const wanted = PLAN_PHOTO_NAMES.map((n) => `${n}.webp`);
+  for (const name of wanted) {
+    const from = join(root, "public", "plan-setup", name),
+      to = join(dir, name);
+    if (existsSync(to) && statSync(to).mtimeMs >= statSync(from).mtimeMs) continue;
+    const [w, h] = photoSize(from);
+    const px = Math.min(size.px, w, h);
+    execFileSync("cwebp", [
+      "-quiet",
+      "-resize",
+      w <= h ? String(px) : "0",
+      w <= h ? "0" : String(px),
+      "-q",
+      String(size.quality),
+      "-m",
+      "6",
+      from,
+      "-o",
+      to,
+    ]);
+    plans += 1;
+  }
+  for (const name of readdirSync(dir)) if (!wanted.includes(name)) rmSync(join(dir, name));
+}
+console.log(`${PLAN_PHOTO_NAMES.length} plan photos, ${plans} small files written.`);
 console.log(
   `${photos.length} photos, ${made} small files written, ${Object.keys(colors).length} colors.`,
 );

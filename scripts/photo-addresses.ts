@@ -24,6 +24,9 @@ export const PHOTO_FOLDERS = [
   // Small versions of the meal photos for the Discover wall (scripts/make-small-photos.ts).
   { folder: "meal-photos-s", constant: "__MEAL_PHOTOS_S_BASE__" },
   { folder: "meal-photos-m", constant: "__MEAL_PHOTOS_M_BASE__" },
+  // Small versions of the plan photos the Discover wall uses (same script).
+  { folder: "plan-photos-s", constant: "__PLAN_PHOTOS_S_BASE__" },
+  { folder: "plan-photos-m", constant: "__PLAN_PHOTOS_M_BASE__" },
 ] as const;
 
 function photosIn(root: string, folder: string): { name: string; path: string }[] {

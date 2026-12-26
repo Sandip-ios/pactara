@@ -10,8 +10,12 @@ import {
   exerciseMatches,
   mealMatches,
   muscleLabel,
+  noGymNeeded,
+  planMatches,
   type WallExercise,
+  type WallWorkout,
 } from "./explore-wall";
+import type { WallPlan } from "./explore-plans";
 
 export const MAX_SIMILAR = 30;
 
@@ -188,6 +192,99 @@ export function exerciseChoices(
     choices.push({ id: "beginner", label: "Beginner", items: list((e) => e.level === "beginner") });
   const kept = keep(choices);
   return { choices: kept, open: kept.some((c) => c.id === "wall") ? "wall" : "similar" };
+}
+
+/** Same goal first, then the same equipment or diet, then the same place, level and days a week. */
+export function planSimilarity(a: WallPlan, b: WallPlan): number {
+  let score = 0;
+  for (const g of a.goals) if (b.goals.some((x) => x.id === g.id)) score += 100;
+  if (a.kind === "meal") return score + (a.diet && a.diet === b.diet ? 50 : 0);
+  if (a.equipment === b.equipment) score += 30;
+  if (a.place && a.place === b.place) score += 15;
+  if (a.level === b.level) score += 10;
+  return score + Math.max(0, 9 - 3 * Math.abs((a.days ?? 0) - (b.days ?? 0)));
+}
+
+/** Plans swipe within their own kind: workout plans with workout plans, meal plans with meal plans. The member's current plan is never one of the others. */
+export function planChoices(
+  tapped: WallPlan,
+  all: readonly WallPlan[],
+  wallChips: readonly string[],
+): { choices: Choice<WallPlan>[]; open: string } {
+  const others = all.filter((p) => p.kind === tapped.kind && p.slug !== tapped.slug && !p.mine);
+  const list = (test: (p: WallPlan) => boolean) =>
+    ranked(
+      tapped,
+      others.filter(test),
+      (p) => planSimilarity(tapped, p),
+      (p) => p.name,
+    );
+  const choices: Choice<WallPlan>[] = [{ id: "similar", label: "Similar", items: list(() => true) }];
+  const chips = wallChips.filter((id) => CHIPS[id]?.kind === "plan" && planMatches(tapped, id));
+  // "Workout plans" alone says nothing here: every plan in this swiper is one.
+  if (chips.some((id) => CHIPS[id]?.group !== "ptype"))
+    choices.push({
+      id: "wall",
+      label: chipsLabel(chips),
+      items: list((p) => chips.every((id) => planMatches(p, id))),
+    });
+  for (const g of tapped.goals)
+    choices.push({
+      id: `goal:${g.id}`,
+      label: g.label,
+      items: list((p) => p.goals.some((x) => x.id === g.id)),
+    });
+  if (tapped.kind === "meal") {
+    if (tapped.diet)
+      choices.push({ id: "diet", label: tapped.diet, items: list((p) => p.diet === tapped.diet) });
+  } else {
+    if (tapped.equipment)
+      choices.push({
+        id: "equipment",
+        label: tapped.equipment,
+        items: list((p) => p.equipment === tapped.equipment),
+      });
+    if (tapped.days)
+      choices.push({
+        id: "days",
+        label: `${tapped.days} ${tapped.days === 1 ? "day" : "days"} a week`,
+        items: list((p) => p.days === tapped.days),
+      });
+  }
+  const kept = keep(choices);
+  return { choices: kept, open: kept.some((c) => c.id === "wall") ? "wall" : "similar" };
+}
+
+/** Members' workouts: the ones that train the same muscles first. */
+export function workoutSimilarity(a: WallWorkout, b: WallWorkout): number {
+  let score = 0;
+  for (const m of a.muscles) if (b.muscles.includes(m)) score += 40;
+  if (a.equipment === b.equipment) score += 10;
+  return score + Math.max(0, 6 - Math.abs(a.minutes - b.minutes) / 5);
+}
+export function workoutChoices(
+  tapped: WallWorkout,
+  all: readonly WallWorkout[],
+): { choices: Choice<WallWorkout>[]; open: string } {
+  const others = all.filter((w) => w.code !== tapped.code);
+  const list = (test: (w: WallWorkout) => boolean) =>
+    ranked(
+      tapped,
+      others.filter(test),
+      (w) => workoutSimilarity(tapped, w),
+      (w) => w.name,
+    );
+  const choices: Choice<WallWorkout>[] = [
+    {
+      id: "similar",
+      label: "Similar",
+      items: list((w) => tapped.muscles.some((m) => w.muscles.includes(m))),
+    },
+  ];
+  if (noGymNeeded(tapped)) choices.push({ id: "nogym", label: "No gym needed", items: list(noGymNeeded) });
+  if (tapped.minutes <= 30)
+    choices.push({ id: "t30", label: "30 min or less", items: list((w) => w.minutes <= 30) });
+  return { choices: keep(choices), open: "similar" };
 }
 
 /** Changing the choice keeps the item on screen when it is in the new list, otherwise goes back to the tapped one (always first). */

@@ -2,9 +2,11 @@
  * Discover wall: tabs, chips, what each chip keeps, the daily order, the mix of meals and
  * exercises, and the gap-free mosaic. Pure.
  */
+import type { DiscoverCard } from "../discover-workouts";
 import { HIGH_PROTEIN_G, type WallMeal } from "./explore-meals";
+import { planKey, plansInTurn, type WallPlan } from "./explore-plans";
 
-export type ExploreTab = "explore" | "meals" | "exercises";
+export type ExploreTab = "explore" | "meals" | "exercises" | "plans";
 
 /** One exercise on the wall, built on the device from the exercise library the app already keeps. */
 export type WallExercise = {
@@ -19,11 +21,38 @@ export type WallExercise = {
   img2: string | null;
 };
 
+/** A member's workout on the wall: the card Discover already lists, with at least a drawing or a cover. */
+export type WallWorkout = DiscoverCard & { drawings: string[] };
+/** null when it has neither a drawing nor its own cover: then it is left out. */
+export function toWallWorkout(card: DiscoverCard): WallWorkout | null {
+  const drawings = card.drawings?.length
+    ? card.drawings.slice(0, 4)
+    : card.drawing
+      ? [card.drawing.src]
+      : [];
+  return drawings.length || card.coverUrl ? { ...card, drawings } : null;
+}
+/** "by Maya": the first name only, so it fits a small tile. */
+export const workoutBy = (w: Pick<DiscoverCard, "author">) =>
+  `by ${w.author === "a member" ? w.author : (w.author.split(" ")[0] ?? w.author)}`;
+export function workoutLineParts(w: Pick<DiscoverCard, "author" | "exercises" | "minutes">) {
+  return [
+    workoutBy(w),
+    `${w.exercises} ${w.exercises === 1 ? "exercise" : "exercises"}`,
+    `${w.minutes} min`,
+  ];
+}
+
 export type WallItem =
   | { kind: "meal"; key: string; meal: WallMeal }
-  | { kind: "exercise"; key: string; ex: WallExercise };
+  | { kind: "exercise"; key: string; ex: WallExercise }
+  | { kind: "plan"; key: string; plan: WallPlan }
+  | { kind: "workout"; key: string; workout: WallWorkout };
 export const mealKey = (slug: string) => `m.${slug}`;
 export const exerciseKey = (id: string) => `e.${id}`;
+export const workoutKey = (code: string) => `w.${code}`;
+/** What More like this opens on, from its address: m meal, e exercise, p workout plan, n meal plan, w member's workout. */
+export const LIKE_KEY = /^[mepnw]\.[A-Za-z0-9_-]{1,140}$/;
 
 const MUSCLE_LABEL: Record<string, string> = {
   abs: "Core",
@@ -71,8 +100,24 @@ export function exerciseLineParts(e: WallExercise): string[] {
 
 /* ---------------------------------- chips --------------------------------- */
 
-export type ChipGroup = "type" | "time" | "diet" | "protein" | "muscle" | "equipment" | "level";
-export type Chip = { id: string; label: string; group: ChipGroup; kind: "meal" | "exercise" };
+export type ChipGroup =
+  | "type"
+  | "time"
+  | "diet"
+  | "protein"
+  | "muscle"
+  | "equipment"
+  | "level"
+  | "source"
+  | "ptype"
+  | "pgoal"
+  | "place";
+export type Chip = {
+  id: string;
+  label: string;
+  group: ChipGroup;
+  kind: "meal" | "exercise" | "plan";
+};
 
 const C = (id: string, label: string, group: ChipGroup, kind: Chip["kind"]): Chip => ({
   id,
@@ -103,6 +148,16 @@ export const CHIPS: Record<string, Chip> = Object.fromEntries(
     C("barbell", "Barbell", "equipment", "exercise"),
     C("none", "No equipment", "equipment", "exercise"),
     C("beginner", "Beginner", "level", "exercise"),
+    C("members", "Members' workouts", "source", "exercise"),
+    C("wplans", "Workout plans", "ptype", "plan"),
+    C("mplans", "Meal plans", "ptype", "plan"),
+    C("g-muscle", "Build muscle", "pgoal", "plan"),
+    C("g-fat", "Lose fat", "pgoal", "plan"),
+    C("g-glutes", "Build glutes", "pgoal", "plan"),
+    C("g-healthy", "Eat healthier", "pgoal", "plan"),
+    C("g-start", "Just starting", "pgoal", "plan"),
+    C("gym", "Gym", "place", "plan"),
+    C("athome", "At home", "place", "plan"),
   ].map((c) => [c.id, c]),
 );
 
@@ -121,6 +176,7 @@ const TAB_CHIPS: Record<ExploreTab, string[]> = {
     "lowcarb",
   ],
   exercises: [
+    "members",
     "glutes",
     "legs",
     "chest",
@@ -133,6 +189,17 @@ const TAB_CHIPS: Record<ExploreTab, string[]> = {
     "none",
     "beginner",
   ],
+  plans: [
+    "wplans",
+    "mplans",
+    "g-muscle",
+    "g-fat",
+    "g-glutes",
+    "g-healthy",
+    "g-start",
+    "gym",
+    "athome",
+  ],
 };
 
 export type WallViewer = {
@@ -140,16 +207,32 @@ export type WallViewer = {
   meals: boolean;
   /** Under 18: nothing built on numbers. */
   teen: boolean;
+  /** The plans on the wall: a plan chip with none behind it is left out. */
+  plans?: readonly WallPlan[];
+  /** Members' workouts that are loaded: without any, their chip is left out. */
+  workouts?: readonly WallWorkout[];
 };
 
 export function tabsFor(v: WallViewer): ExploreTab[] {
-  return v.meals ? ["explore", "meals", "exercises"] : ["explore", "exercises"];
+  return v.meals ? ["explore", "meals", "exercises", "plans"] : ["explore", "exercises", "plans"];
 }
 export const TAB_LABEL: Record<ExploreTab, string> = {
   explore: "Explore",
   meals: "Meals",
   exercises: "Exercises",
+  plans: "Plans",
 };
+/** Links from before the wall: ?tab=plans, meals or workouts open that tab; "foryou" or anything unknown opens Explore. No tab in the link: null (the wall keeps the tab it had). */
+export function tabFromLink(tab: string | undefined): ExploreTab | null {
+  if (tab === undefined) return null;
+  return tab === "plans"
+    ? "plans"
+    : tab === "meals"
+      ? "meals"
+      : tab === "workouts"
+        ? "exercises"
+        : "explore";
+}
 
 /**
  * The chips to show. On Explore a meal chip leaves only meals and an exercise chip only exercises,
@@ -157,14 +240,25 @@ export const TAB_LABEL: Record<ExploreTab, string> = {
  */
 export function chipsFor(tab: ExploreTab, active: readonly string[], v: WallViewer): Chip[] {
   const onKind = active.map((id) => CHIPS[id]?.kind)[0];
-  return TAB_CHIPS[tab]
+  const list = TAB_CHIPS[tab]
     .map((id) => CHIPS[id]!)
     .filter(
       (c) =>
-        (c.kind === "exercise" || v.meals) &&
+        (c.kind !== "meal" || v.meals) &&
         !(c.id === "protein" && v.teen) &&
         (!onKind || c.kind === onKind),
     );
+  // With the other groups' chips as they are, would this one still show something?
+  const leaves = <T>(c: Chip, all: readonly T[], test: (x: T, id: string) => boolean) => {
+    const others = active.filter((id) => CHIPS[id]?.group !== c.group);
+    return all.some((x) => [...others, c.id].every((id) => test(x, id)));
+  };
+  if (tab === "plans")
+    return list.filter((c) => active.includes(c.id) || leaves(c, v.plans ?? [], planMatches));
+  const workouts = v.workouts ?? [];
+  if (active.includes("members"))
+    return list.filter((c) => active.includes(c.id) || leaves(c, workouts, workoutMatches));
+  return list.filter((c) => c.id !== "members" || workouts.length > 0);
 }
 
 /** Tap a chip: off if it was on; otherwise on, replacing the chip of the same group. A chip of the other kind starts over. */
@@ -223,6 +317,40 @@ export function mealMatches(m: WallMeal, id: string): boolean {
       return false;
   }
 }
+export function planMatches(p: WallPlan, id: string): boolean {
+  switch (id) {
+    case "wplans":
+      return p.kind === "workout";
+    case "mplans":
+      return p.kind === "meal";
+    case "gym":
+      return p.place === "gym";
+    case "athome":
+      return p.place === "home";
+    default:
+      return id.startsWith("g-") && p.goals.some((g) => g.id === id.slice(2));
+  }
+}
+const HOME_GEAR = ["bodyweight", "dumbbell"];
+/** A member's workout against the Exercises chips: its muscles, and what all of its moves need. */
+export function workoutMatches(w: WallWorkout, id: string): boolean {
+  if (id === "members") return true;
+  if (MUSCLE_SETS[id]) return (w.muscles as string[]).includes(id);
+  const gear = w.equipmentNames ?? [];
+  switch (id) {
+    case "dumbbells":
+      return gear.includes("dumbbell") && gear.every((g) => HOME_GEAR.includes(g));
+    case "barbell":
+      return gear.includes("barbell");
+    case "none":
+      return gear.length > 0 && gear.every((g) => g === "bodyweight");
+    default:
+      return false;
+  }
+}
+/** Only bodyweight or dumbbell moves. */
+export const noGymNeeded = (w: WallWorkout) =>
+  !!w.equipmentNames?.length && w.equipmentNames.every((g) => HOME_GEAR.includes(g));
 export function exerciseMatches(e: WallExercise, id: string): boolean {
   const set = MUSCLE_SETS[id];
   if (set) return e.muscles.some((m) => set.includes(m));
@@ -357,43 +485,48 @@ const mealB = (m: WallMeal) => m.t;
 const exA = (e: WallExercise) => e.muscles[0] ?? "";
 const exB = (e: WallExercise) => e.equipment;
 
-/** Puts exercises that have both pictures on the 2x2 spots, which are the ones that move. */
-function moversOnBig(list: WallExercise[], bigAt: (index: number) => boolean): WallExercise[] {
-  const out = [...list];
-  for (let i = 0; i < out.length; i++) {
-    if (!bigAt(i) || out[i]!.img2) continue;
-    let j = -1;
-    for (let k = i + 1; k < out.length; k++)
-      if (out[k]!.img2 && !bigAt(k)) {
-        j = k;
-        break;
-      }
-    if (j < 0)
-      for (let k = 0; k < i; k++)
-        if (out[k]!.img2 && !bigAt(k)) {
-          j = k;
-          break;
-        }
-    if (j >= 0) [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 export type WallInput = {
   tab: ExploreTab;
   chips: readonly string[];
-  /** null: meals are off, or could not be loaded. Then the wall is exercises only. */
+  /** null: meals are off, or could not be loaded. Then the wall has no meals. */
   meals: readonly WallMeal[] | null;
   exercises: readonly WallExercise[];
+  /** Every plan this member can reach (current ones are left out here). Empty while loading or when they failed. */
+  plans?: readonly WallPlan[];
+  /** Members' workouts loaded so far. */
+  workouts?: readonly WallWorkout[];
   /** Changes once a day (member + local date), so the order is new each day and steady during a visit. */
   seed: string;
+  /**
+   * The tiles already on the screen, in order. They keep their places whatever arrives later
+   * (plans, more members' workouts); only what comes after them is decided again.
+   */
+  keep?: readonly string[];
 };
 
-export function buildWall({ tab, chips, meals, exercises, seed }: WallInput): WallItem[] {
+const asMeal = (meal: WallMeal): WallItem => ({ kind: "meal", key: mealKey(meal.s), meal });
+const asEx = (ex: WallExercise): WallItem => ({ kind: "exercise", key: exerciseKey(ex.id), ex });
+const asPlan = (plan: WallPlan): WallItem => ({ kind: "plan", key: planKey(plan), plan });
+const asWorkout = (workout: WallWorkout): WallItem => ({
+  kind: "workout",
+  key: workoutKey(workout.code),
+  workout,
+});
+
+/** Explore: a plan on these two spots of every block of 12 (about every 6 tiles), never a 2x2. */
+const PLAN_SLOTS = [4, 10];
+/** Explore: a member's workout about every 10 tiles. These never land on a 2x2 or a plan's spot. */
+const isWorkoutSpot = (tab: ExploreTab, index: number) =>
+  tab === "explore" ? index % 10 === 7 : tab === "exercises" && index % 6 === 4;
+
+export function buildWall(input: WallInput): WallItem[] {
+  const { tab, chips, meals, exercises, seed } = input;
   const mealChips = chips.filter((id) => CHIPS[id]?.kind === "meal");
   const exChips = chips.filter((id) => CHIPS[id]?.kind === "exercise");
-  const wantMeals = !!meals && tab !== "exercises" && !exChips.length;
-  const wantExercises = tab !== "meals" && !mealChips.length;
+  const membersOnly = tab === "exercises" && exChips.includes("members");
+  const wantMeals = !!meals && (tab === "explore" || tab === "meals") && !exChips.length;
+  const wantExercises =
+    (tab === "explore" || tab === "exercises") && !mealChips.length && !membersOnly;
   const m = wantMeals
     ? spreadOut(
         shuffled(
@@ -415,31 +548,70 @@ export function buildWall({ tab, chips, meals, exercises, seed }: WallInput): Wa
         2,
       )
     : [];
-  const asMeal = (meal: WallMeal): WallItem => ({ kind: "meal", key: mealKey(meal.s), meal });
-  const asEx = (ex: WallExercise): WallItem => ({ kind: "exercise", key: exerciseKey(ex.id), ex });
-  if (!m.length) return moversOnBig(e, (i) => isBigAt(i, e.length)).map(asEx);
-  if (!e.length) return m.map(asMeal);
+  // Plans: their own tab (with its chips), and sprinkled over Explore while no chip is on.
+  const p =
+    tab === "plans"
+      ? plansInTurn(input.plans ?? []).filter((x) => chips.every((id) => planMatches(x, id)))
+      : tab === "explore" && !chips.length
+        ? shuffled(plansInTurn(input.plans ?? []), `${seed}:p`)
+        : [];
+  // Members' workouts: Explore without chips, and Exercises (with the chips that can match one).
+  const w =
+    (tab === "explore" && !chips.length) || tab === "exercises"
+      ? (input.workouts ?? []).filter((x) => exChips.every((id) => workoutMatches(x, id)))
+      : [];
 
-  // Mixed: follow the block while both last, with exercises capped at the share the block gives them.
-  const share = Math.min(e.length, Math.ceil((m.length * 5) / 7));
-  const queue = [...e];
+  // What is already on the screen stays where it is.
+  const pools = new Map<string, WallItem>();
+  for (const x of m) pools.set(mealKey(x.s), asMeal(x));
+  for (const x of e) pools.set(exerciseKey(x.id), asEx(x));
+  for (const x of p) pools.set(planKey(x), asPlan(x));
+  for (const x of w) pools.set(workoutKey(x.code), asWorkout(x));
   const out: WallItem[] = [];
-  let mi = 0,
-    used = 0;
+  for (const key of input.keep ?? []) {
+    const item = pools.get(key);
+    if (item) out.push(item);
+  }
+  const kept = new Set(out.map((x) => x.key));
+  const mq = m.filter((x) => !kept.has(mealKey(x.s)));
+  const eq = e.filter((x) => !kept.has(exerciseKey(x.id)));
+  const pq = p.filter((x) => !kept.has(planKey(x)));
+  const wq = w.filter((x) => !kept.has(workoutKey(x.code)));
+
+  if (tab === "plans") return [...out, ...pq.map(asPlan)];
+
+  // Mixed with meals, exercises are capped at the share the block gives them (5 of 12).
+  let left = mq.length ? Math.min(eq.length, Math.ceil((mq.length * 5) / 7)) : eq.length;
   // A 2x2 exercise is one that moves: the next in line that has both pictures.
   const takeExercise = (big: boolean): WallExercise | undefined => {
-    used += 1;
-    const at = big ? queue.findIndex((x) => x.img2) : 0;
-    return queue.splice(Math.max(0, at), 1)[0];
+    if (left <= 0) return undefined;
+    left -= 1;
+    const at = big ? eq.findIndex((x) => x.img2) : 0;
+    return eq.splice(Math.max(0, at), 1)[0];
   };
-  while (mi < m.length || used < share) {
-    const slot = out.length % BLOCK;
-    const want = MIX[slot]!;
-    if ((want === "m" && mi < m.length) || used >= share) out.push(asMeal(m[mi++]!));
+  const last = () => out.at(-1)?.kind;
+  for (;;) {
+    const index = out.length;
+    const slot = index % BLOCK;
+    const big = slot === 0 || slot === 6;
+    if (tab === "explore" && PLAN_SLOTS.includes(slot) && pq.length) {
+      out.push(asPlan(pq.shift()!));
+      continue;
+    }
+    if (isWorkoutSpot(tab, index) && wq.length) {
+      out.push(asWorkout(wq.shift()!));
+      continue;
+    }
+    const wantsMeal = MIX[slot] === "m";
+    const ex = (!wantsMeal || !mq.length) && left > 0 ? takeExercise(big) : undefined;
+    if (ex) out.push(asEx(ex));
+    else if (mq.length) out.push(asMeal(mq.shift()!));
     else {
-      const ex = takeExercise(slot === 6);
-      if (ex) out.push(asEx(ex));
-      else if (mi < m.length) out.push(asMeal(m[mi++]!));
+      const late = takeExercise(big);
+      if (late) out.push(asEx(late));
+      // Meals and exercises ran out: the others continue, taking turns while both last.
+      else if (pq.length && (last() !== "plan" || !wq.length)) out.push(asPlan(pq.shift()!));
+      else if (wq.length) out.push(asWorkout(wq.shift()!));
       else break;
     }
   }

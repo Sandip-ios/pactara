@@ -143,6 +143,8 @@ export type DiscoverCard = {
   coverUrl: string | null;
   /** Single-exercise fallback only: the exercise drawing on its light blue. */
   drawing: { src: string; bg: string } | null;
+  /** The first four exercise drawings, for the new Discover's tile. */
+  drawings?: string[];
   exercises: number;
   minutes: number;
   equipment: EquipmentKey;
@@ -229,6 +231,7 @@ export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): Di
       row.exercises.length === 1 && items.length === 1 && first
         ? { src: first.imageStart!, bg: first.imageBg ?? "#D8F1FD" }
         : null,
+    drawings: facts.flatMap((f) => (f.imageStart ? [f.imageStart] : [])).slice(0, 4),
     exercises: items.length,
     minutes: estimateMinutes(sets),
     equipment,

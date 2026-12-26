@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { packMeals } from "./explore-meals";
-import { loadExploreMeals, loadExploreRecipe, setRecipeSaved } from "./explore.server";
+import {
+  loadExploreMeals,
+  loadExplorePlanPhotos,
+  loadExploreRecipe,
+  setRecipeSaved,
+} from "./explore.server";
 
 const slug = z
   .string()
@@ -19,6 +24,11 @@ export const getExploreMeals = createServerFn({ method: "GET" })
       ? { ok: true as const, teen: result.teen, packed: packMeals(result.meals) }
       : { ok: false as const };
   });
+
+/** Four cleared meal photos per meal plan, for the plan tiles. */
+export const getExplorePlanPhotos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadExplorePlanPhotos(context));
 
 export const getExploreRecipe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

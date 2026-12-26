@@ -106,7 +106,8 @@ export function ExploreScreen({ like }: { like: string | undefined }) {
   const mealsFailed = mealsOn && (mealsQuery.isError || mealsQuery.data?.ok === false);
   const mealsLoading = !flag.ready || (mealsOn && mealsQuery.isPending);
   const viewer = useMemo(() => ({ meals: mealsOn, teen }), [mealsOn, teen]);
-  const tabs = tabsFor(viewer);
+  // The Plans tab is not wired into this screen yet (part 2 in progress).
+  const tabs = tabsFor(viewer).filter((t) => t !== "plans");
   const shownTab: ExploreTab = tabs.includes(tab) ? tab : "explore";
 
   const exercises = useMemo(

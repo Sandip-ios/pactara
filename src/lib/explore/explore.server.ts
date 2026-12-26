@@ -17,6 +17,7 @@ import {
   recipeMinutes,
   type WallMeal,
 } from "./explore-meals";
+import { pickPlanPhotos } from "./explore-plans";
 import { recipeLabels, type RecipeLabels } from "./recipe-allergens";
 
 type Context = { supabase: SupabaseClient; userId: string };
@@ -155,6 +156,31 @@ export async function loadExploreMeals(context: Context): Promise<ExploreMeals> 
     });
   }
   return { ok: true, teen: viewer.teen, meals };
+}
+
+export type ExplorePlanPhotos = { ok: true; photos: Record<string, string[]> } | { ok: false };
+
+/**
+ * The four meal photos on each meal plan's tile, for this member: only meals that passed the
+ * same check as the wall (everything they avoid, foods they don't like). `ok: false` when their
+ * answers cannot be read, never a guess.
+ */
+export async function loadExplorePlanPhotos(context: Context): Promise<ExplorePlanPhotos> {
+  let viewer: Viewer;
+  try {
+    viewer = await viewerFor(context);
+  } catch {
+    return { ok: false };
+  }
+  const index = exploreIndex();
+  const plans = [...MEAL_PLAN_CATALOG].sort((a, b) => a.sort_order - b.sort_order);
+  return {
+    ok: true,
+    photos: pickPlanPhotos(plans, (slug) => {
+      const x = index.get(slug);
+      return !!x && allowed(x, viewer);
+    }),
+  };
 }
 
 export type ExploreRecipe = { recipe: MealRecipe; canSeeNutrition: boolean; saved: boolean };

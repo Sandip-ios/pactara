@@ -8,11 +8,16 @@ import type { QueryClient } from "@tanstack/react-query";
 
 const MEALS = "explore-meals";
 const RECIPE = "explore-recipe";
+const PLAN_PHOTOS = "explore-plan-photos";
 
 /** Every member's wall list starts with this. */
 export const EXPLORE_MEALS_KEY = [MEALS] as const;
 /** Every recipe page starts with this. */
 export const EXPLORE_RECIPE_KEY = [RECIPE] as const;
+
+/** The meal photos on meal plan tiles: picked on the server from the meals this member may see. */
+export const EXPLORE_PLAN_PHOTOS_KEY = [PLAN_PHOTOS] as const;
+export const explorePlanPhotosKey = (userId: string | null) => [PLAN_PHOTOS, userId ?? ""] as const;
 
 /** Kept per member, so one account can never be shown a list that was filtered for another. */
 export const exploreMealsKey = (userId: string | null) => [MEALS, userId ?? ""] as const;
@@ -26,7 +31,7 @@ export const exploreRecipeKey = (userId: string | null, slug: string) =>
  * (A test fails when a place that saves these answers does not call this.)
  */
 export function forgetExploreMeals(queryClient: QueryClient): void {
-  for (const queryKey of [EXPLORE_MEALS_KEY, EXPLORE_RECIPE_KEY]) {
+  for (const queryKey of [EXPLORE_MEALS_KEY, EXPLORE_RECIPE_KEY, EXPLORE_PLAN_PHOTOS_KEY]) {
     // A screen that is open right now goes back to loading and asks again.
     void queryClient.resetQueries({ queryKey, type: "active" });
     queryClient.removeQueries({ queryKey, type: "inactive" });

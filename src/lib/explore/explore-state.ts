@@ -14,6 +14,10 @@ type State = {
   wanted: number;
   seed: string | null;
   like: Record<string, LikePlace>;
+  /** The words in the search field, kept while search stays open (also behind More like this and other screens). */
+  query: string;
+  /** The tiles on the screen and what they were built for, so nothing moves when plans or more workouts arrive, or on the way back. */
+  frozen: { for: string; keys: string[] };
 };
 
 export const exploreMemory: State = {
@@ -23,6 +27,8 @@ export const exploreMemory: State = {
   wanted: 0,
   seed: null,
   like: {},
+  query: "",
+  frozen: { for: "", keys: [] },
 };
 
 let owner: string | null = null;
@@ -38,6 +44,8 @@ export function exploreMemoryFor(userId: string): boolean {
       wanted: 0,
       seed: null,
       like: {},
+      query: "",
+      frozen: { for: "", keys: [] },
     });
     setExplorePicks([]);
   }
