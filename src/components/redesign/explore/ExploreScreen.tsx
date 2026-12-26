@@ -639,6 +639,10 @@ export function ExploreScreen({
           mealsState={!mealsOn ? "off" : mealsLoading ? "loading" : mealsFailed ? "failed" : "ok"}
           exercises={exercises}
           exercisesLoading={library.isPending}
+          plans={plans.all}
+          plansLoading={plans.loading}
+          workouts={workouts}
+          workoutsLoading={community.isPending}
           wallChips={activeChips}
           picked={picked}
           onTogglePick={togglePicked}

@@ -4,7 +4,7 @@
  * More like this. Coming back from any screen puts the wall back exactly as it was.
  */
 import { useSyncExternalStore } from "react";
-import type { ExploreTab } from "./explore-wall";
+import type { ExploreTab, WallWorkout } from "./explore-wall";
 
 type LikePlace = { choice: string; current: string };
 type State = {
@@ -18,6 +18,8 @@ type State = {
   query: string;
   /** The tiles on the screen and what they were built for, so nothing moves when plans or more workouts arrive, or on the way back. */
   frozen: { for: string; keys: string[] };
+  /** Members' workouts opened from search, by their More like this address: the wall may not have loaded them. */
+  tapped: Record<string, WallWorkout>;
 };
 
 export const exploreMemory: State = {
@@ -29,6 +31,7 @@ export const exploreMemory: State = {
   like: {},
   query: "",
   frozen: { for: "", keys: [] },
+  tapped: {},
 };
 
 let owner: string | null = null;
@@ -46,6 +49,7 @@ export function exploreMemoryFor(userId: string): boolean {
       like: {},
       query: "",
       frozen: { for: "", keys: [] },
+      tapped: {},
     });
     setExplorePicks([]);
   }

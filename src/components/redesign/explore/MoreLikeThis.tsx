@@ -1,25 +1,56 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Check, Heart, Plus, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
+import { saveDiscoverWorkout } from "@/lib/discover-page.functions";
+import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { planKey, planLineParts, type WallPlan } from "@/lib/explore/explore-plans";
 import { mealLineParts, type WallMeal } from "@/lib/explore/explore-meals";
 import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import {
   exerciseChoices,
   indexAfterChoice,
   mealChoices,
+  planChoices,
+  workoutChoices,
   type Choice,
 } from "@/lib/explore/explore-similar";
 import { exploreMemory } from "@/lib/explore/explore-state";
-import { exerciseLineParts, lineRows, type WallExercise } from "@/lib/explore/explore-wall";
+import {
+  exerciseLineParts,
+  lineRows,
+  workoutKey,
+  workoutLineParts,
+  type WallExercise,
+  type WallWorkout,
+} from "@/lib/explore/explore-wall";
+import { DiscoverWorkoutSheet } from "../DiscoverWorkoutSheet";
+import { newToast } from "../new-toast";
+import { PlanArt, WorkoutArt } from "./ExploreTile";
 import { useBack } from "@/lib/use-back";
 import { useLightStatusBar } from "@/lib/use-light-status-bar";
 import { useSaveRecipe } from "./use-save-recipe";
 
 type Entry =
   | { kind: "meal"; key: string; meal: WallMeal }
-  | { kind: "exercise"; key: string; ex: WallExercise };
-const nameOf = (e: Entry) => (e.kind === "meal" ? e.meal.n : e.ex.name);
+  | { kind: "exercise"; key: string; ex: WallExercise }
+  | { kind: "plan"; key: string; plan: WallPlan }
+  | { kind: "workout"; key: string; workout: WallWorkout };
+const nameOf = (e: Entry) =>
+  e.kind === "meal"
+    ? e.meal.n
+    : e.kind === "exercise"
+      ? e.ex.name
+      : e.kind === "plan"
+        ? e.plan.name
+        : e.workout.name;
+/** What each kind of screen is, from the first letter of its address. */
+const KIND = { m: "meal", e: "exercise", p: "plan", n: "plan", w: "workout" } as const;
+type Kind = (typeof KIND)[keyof typeof KIND];
+/** How much smaller the neighbors are. Plans are tall cards that only peek in a little. */
+const SHRINK: Record<Kind, number> = { meal: 0.24, exercise: 0.24, plan: 0.14, workout: 0.2 };
 
 function Slide({
   entry,
@@ -55,7 +86,17 @@ function Slide({
         className="xl-turn"
         data-turn={entry.kind === "meal" && !entry.meal.f.includes("g") && !reduced ? "1" : "0"}
       >
-        {entry.kind === "meal" ? (
+        {entry.kind === "plan" ? (
+          <span className="xl-card" style={hero}>
+            <PlanArt plan={entry.plan} size="m" load={load} />
+            {entry.plan.mine && <span className="xl-tag">Your plan</span>}
+            {entry.plan.match && <span className="xl-tag">Your match</span>}
+          </span>
+        ) : entry.kind === "workout" ? (
+          <span className="xl-card xl-wcard" data-cover={!entry.workout.drawings.length} style={hero}>
+            <WorkoutArt workout={entry.workout} load={load} />
+          </span>
+        ) : entry.kind === "meal" ? (
           load && (
             <img
               src={explorePhotoUrl(entry.meal.s, "m")}
@@ -156,6 +197,10 @@ export function MoreLikeThis({
   mealsState,
   exercises,
   exercisesLoading,
+  plans,
+  plansLoading,
+  workouts,
+  workoutsLoading,
   wallChips,
   picked,
   onTogglePick,
@@ -166,27 +211,59 @@ export function MoreLikeThis({
   mealsState: "off" | "loading" | "failed" | "ok";
   exercises: readonly WallExercise[];
   exercisesLoading: boolean;
+  /** Every plan the member can reach, their current ones included. */
+  plans: readonly WallPlan[];
+  plansLoading: boolean;
+  /** Members' workouts loaded so far. */
+  workouts: readonly WallWorkout[];
+  workoutsLoading: boolean;
   wallChips: readonly string[];
   picked: readonly string[];
   onTogglePick: (id: string) => void;
   /** Closing: the tile the picture shrinks back to (only the one that was tapped), or null. */
   onLeave: (heroKey: string | null) => void;
 }) {
-  const kind = likeKey.startsWith("m.") ? "meal" : "exercise";
+  const kind: Kind = KIND[likeKey.charAt(0) as keyof typeof KIND] ?? "exercise";
   const id = likeKey.slice(2);
   useHideBottomTabs(true, false);
-  useLightStatusBar(kind === "meal");
+  // Light status bar text on the dark screens (meals, plans), dark text on the blue ones.
+  useLightStatusBar(kind === "meal" || kind === "plan");
   const router = useRouter();
   const goBack = useBack({ to: "/groups" });
   // The recipe page's small code is fetched while they swipe, so "See recipe" opens at once
   // and, without a connection, shows its own "Try again" instead of the browser's error page.
   useEffect(() => {
-    if (kind !== "meal") return;
-    void router
-      .preloadRoute({ to: "/discover/explore/recipe/$slug", params: { slug: id } })
-      .catch(() => {});
-  }, [router, kind, id]);
+    if (kind === "meal")
+      void router
+        .preloadRoute({ to: "/discover/explore/recipe/$slug", params: { slug: id } })
+        .catch(() => {});
+    else if (likeKey.startsWith("p."))
+      void router.preloadRoute({ to: "/plans/$slug", params: { slug: id } }).catch(() => {});
+    else if (likeKey.startsWith("n."))
+      void router.preloadRoute({ to: "/meal-plans/$slug", params: { slug: id } }).catch(() => {});
+  }, [router, kind, id, likeKey]);
   const save = useSaveRecipe();
+  // A member's workout is saved the way Discover always saved one: a copy in their own workouts.
+  const queryClient = useQueryClient();
+  const saveWorkoutFn = useServerFn(saveDiscoverWorkout);
+  const [savedCodes, setSavedCodes] = useState<string[]>([]);
+  const [sheet, setSheet] = useState<WallWorkout | null>(null);
+  const saveWorkout = useMutation({
+    networkMode: "always",
+    mutationFn: (code: string) => saveWorkoutFn({ data: { code } }),
+    onSuccess: (result, code) => {
+      if (result.status !== "saved") {
+        newToast("That workout isn't available anymore.");
+        return;
+      }
+      setSavedCodes((codes) => [...codes, code]);
+      newToast("Saved to your workouts");
+      void queryClient.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["discover-workouts"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-search"] });
+    },
+    onError: () => newToast("Couldn't save it. Try again."),
+  });
   const [reduced] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -211,6 +288,33 @@ export function MoreLikeThis({
         })),
       };
     }
+    if (kind === "plan") {
+      const tapped = plans.find((p) => planKey(p) === likeKey);
+      if (!tapped) return null;
+      const { choices, open } = planChoices(tapped, plans, chipsAtOpen);
+      return {
+        open,
+        choices: choices.map((c) => ({
+          ...c,
+          items: c.items.map((plan): Entry => ({ kind: "plan", key: planKey(plan), plan })),
+        })),
+      };
+    }
+    if (kind === "workout") {
+      // One found with search may not be among the wall's loaded ones: search handed it over.
+      const tapped = workouts.find((w) => w.code === id) ?? exploreMemory.tapped[likeKey];
+      if (!tapped) return null;
+      const { choices, open } = workoutChoices(tapped, workouts);
+      return {
+        open,
+        choices: choices.map((c) => ({
+          ...c,
+          items: c.items.map(
+            (workout): Entry => ({ kind: "workout", key: workoutKey(workout.code), workout }),
+          ),
+        })),
+      };
+    }
     const tapped = exercises.find((e) => e.id === id);
     if (!tapped) return null;
     const { choices, open } = exerciseChoices(tapped, exercises, chipsAtOpen);
@@ -221,7 +325,7 @@ export function MoreLikeThis({
         items: c.items.map((ex): Entry => ({ kind: "exercise", key: `e.${ex.id}`, ex })),
       })),
     };
-  }, [kind, id, meals, exercises, chipsAtOpen]);
+  }, [kind, id, likeKey, meals, exercises, plans, workouts, chipsAtOpen]);
 
   const remembered = exploreMemory.like[likeKey];
   const [choiceId, setChoiceId] = useState<string | null>(remembered?.choice ?? null);
@@ -252,9 +356,10 @@ export function MoreLikeThis({
       const turn = slide.firstElementChild as HTMLElement | null;
       if (!turn) return;
       // Neighbors are about 24% smaller and sit a little closer, so the next one peeks in; plates turn about 70 degrees as they pass.
-      const pull = (-Math.sign(p) * near * 14).toFixed(1);
-      turn.style.transform = `translateX(${pull}%) scale(${(1 - 0.24 * near).toFixed(3)})${turn.dataset["turn"] === "1" ? ` rotate(${(p * 70).toFixed(1)}deg)` : ""}`;
-      if (kind === "exercise") turn.style.opacity = (1 - 0.6 * near).toFixed(2);
+      const pull = (-Math.sign(p) * near * (kind === "plan" ? 3 : 14)).toFixed(1);
+      turn.style.transform = `translateX(${pull}%) scale(${(1 - SHRINK[kind] * near).toFixed(3)})${turn.dataset["turn"] === "1" ? ` rotate(${(p * 70).toFixed(1)}deg)` : ""}`;
+      if (kind === "exercise" || kind === "workout")
+        turn.style.opacity = (1 - 0.6 * near).toFixed(2);
     });
     return Math.max(0, Math.min(slides.length - 1, Math.round(at)));
   }, [kind]);
@@ -348,14 +453,25 @@ export function MoreLikeThis({
     </header>
   );
   if (!model || !choice || !current) {
-    const waiting = kind === "meal" ? mealsState === "loading" : exercisesLoading;
+    const waiting =
+      kind === "meal"
+        ? mealsState === "loading"
+        : kind === "plan"
+          ? plansLoading
+          : kind === "workout"
+            ? workoutsLoading
+            : exercisesLoading;
     const text = waiting
       ? "Loading"
       : kind === "meal" && mealsState === "failed"
         ? "Meals couldn't be loaded. Go back and try again."
         : kind === "meal"
           ? "This meal isn't available."
-          : "This exercise isn't available.";
+          : kind === "plan"
+            ? "This plan isn't available."
+            : kind === "workout"
+              ? "This workout isn't available."
+              : "This exercise isn't available.";
     return (
       <div
         className="xl-root"
@@ -377,7 +493,16 @@ export function MoreLikeThis({
     if (x) seen.current.add(x.key);
   }
   const parts =
-    current.kind === "meal" ? mealLineParts(current.meal) : exerciseLineParts(current.ex);
+    current.kind === "meal"
+      ? mealLineParts(current.meal)
+      : current.kind === "exercise"
+        ? exerciseLineParts(current.ex)
+        : current.kind === "plan"
+          ? planLineParts(current.plan)
+          : workoutLineParts(current.workout);
+  const workoutSaved =
+    current.kind === "workout" &&
+    (!!current.workout.myCopyId || savedCodes.includes(current.workout.code));
   const saved = current.kind === "meal" && !!current.meal.h;
   const isPicked = current.kind === "exercise" && picked.includes(current.ex.id);
 
@@ -469,6 +594,49 @@ export function MoreLikeThis({
               See recipe
             </Link>
           </>
+        ) : current.kind === "plan" ? (
+          // Plans have no saving anywhere in the app, so there is no round button: See plan takes the row.
+          current.plan.kind === "workout" ? (
+            <Link
+              to="/plans/$slug"
+              params={{ slug: current.plan.slug }}
+              className="xl-main xl-wide"
+            >
+              See plan
+            </Link>
+          ) : (
+            <Link
+              to="/meal-plans/$slug"
+              params={{ slug: current.plan.slug }}
+              className="xl-main xl-wide"
+            >
+              See plan
+            </Link>
+          )
+        ) : current.kind === "workout" ? (
+          <>
+            <button
+              type="button"
+              className="xl-round"
+              aria-pressed={workoutSaved}
+              aria-label={
+                workoutSaved
+                  ? `${current.workout.name} is in your workouts`
+                  : `Save ${current.workout.name} to my workouts`
+              }
+              disabled={saveWorkout.isPending}
+              onClick={() =>
+                workoutSaved
+                  ? newToast("It's already in your workouts")
+                  : saveWorkout.mutate(current.workout.code)
+              }
+            >
+              <Heart size={24} fill={workoutSaved ? "currentColor" : "none"} aria-hidden />
+            </button>
+            <button type="button" className="xl-main" onClick={() => setSheet(current.workout)}>
+              See workout
+            </button>
+          </>
         ) : (
           <>
             <button
@@ -499,6 +667,7 @@ export function MoreLikeThis({
           </>
         )}
       </div>
+      {sheet && <DiscoverWorkoutSheet card={sheet} onClose={() => setSheet(null)} />}
     </div>
   );
 }

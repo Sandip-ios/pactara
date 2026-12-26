@@ -830,3 +830,104 @@
 .xw-tile[data-kind="hold"][data-holds="workout"] {
   background: #daf0fc;
 }
+
+/* ---- More like this: plans (dark purple, tall cards) and members' workouts (blue, white card) ---- */
+.xl-root[data-kind="plan"] {
+  color: #fff;
+  background: radial-gradient(120% 80% at 50% 38%, #3b2564 0%, #1b1822 100%);
+}
+.xl-root[data-kind="workout"] {
+  color: #12304a;
+  background: #daf0fc;
+}
+.xl-root[data-kind="plan"] .xl-x {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.xl-root[data-kind="workout"] .xl-x {
+  background: #fff;
+  color: #12304a;
+}
+.xl-root[data-kind="plan"] .xl-choice {
+  border-color: rgb(255 255 255 / 0.3);
+  color: #fff;
+}
+.xl-root[data-kind="plan"] .xl-choice[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #1c1917;
+}
+.xl-root[data-kind="workout"] .xl-choice {
+  border-color: rgb(18 48 74 / 0.3);
+  color: #12304a;
+}
+.xl-root[data-kind="workout"] .xl-choice[aria-pressed="true"] {
+  background: #12304a;
+  border-color: #12304a;
+  color: #fff;
+}
+/* A plan is a tall 4:5 card; its neighbors peek in on each side. */
+.xl-root[data-kind="plan"] .xl-slide {
+  flex-basis: min(68cqw, 76cqh);
+  aspect-ratio: 4 / 5;
+}
+.xl-root[data-kind="plan"] .xl-pad {
+  flex-basis: calc((100cqw - min(68cqw, 76cqh)) / 2);
+}
+.xl-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #1b1822;
+}
+.xl-card .xw-photo {
+  transition: opacity 0.2s;
+}
+.xl-wcard {
+  inset: 4%;
+  background: #fff;
+  box-shadow: 0 10px 30px rgb(18 48 74 / 0.12);
+}
+.xl-wcard .xw-dgrid,
+.xl-wcard .xw-dgrid[data-n="2"] {
+  inset: 9%;
+}
+.xl-wcard .xw-dgrid img {
+  mix-blend-mode: normal;
+}
+.xl-tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: #fff;
+  color: #6d28d9;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 26px;
+}
+.xl-main.xl-wide {
+  max-width: 360px;
+}
+.xl-root[data-kind="plan"] .xl-main {
+  background: #fff;
+  color: #1c1917;
+}
+.xl-root[data-kind="workout"] .xl-round {
+  background: #fff;
+  color: #12304a;
+}
+.xl-root[data-kind="workout"] .xl-round[aria-pressed="true"] {
+  color: #e11d48;
+}
+.xl-root[data-kind="workout"] .xl-main {
+  background: #7c3aed;
+  color: #fff;
+}
+.xl-wcard .xw-dgrid img {
+  mask-image: none;
+  border-radius: 14px;
+}
