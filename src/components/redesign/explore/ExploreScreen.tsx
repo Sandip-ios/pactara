@@ -599,7 +599,7 @@ export function ExploreScreen({
               <Search size={18} aria-hidden />
               <input
                 autoFocus
-                placeholder="Exercises, workouts, plans, meals, people"
+                placeholder="Search everything"
                 aria-label="Search exercises, workouts, plans, meals and people"
                 enterKeyHint="search"
                 value={query}
