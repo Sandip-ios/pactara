@@ -265,7 +265,8 @@ describe("recipe labels: the whole catalog", () => {
     expect(cleared).toEqual({
       Shellfish: 504,
       Fish: 460,
-      Gluten: 469,
+      // 486 since main names the oat milk in 36 recipes "gluten-free oat milk": 17 of them had no other gluten and are cleared now. Plain "oat milk" still counts as gluten.
+      Gluten: 486,
       Dairy: 298,
       // 43 recipes have coconut in some form, which counts as a tree nut.
       "Tree nuts": 469,
