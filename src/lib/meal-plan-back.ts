@@ -1,14 +1,19 @@
 /** Where Back goes on a meal plan screen. Pure so the rules stay testable. */
-export type MealBackSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; from?: "plan" };
-export type MealBackTarget = { kind: "history" } | { kind: "replace"; search: MealBackSearch };
+export type MealBackView = "overview" | "day" | "recipe" | "groceries";
+export type MealBackSearch = { view?: MealBackView; week?: number; day?: number };
+export type MealBackTarget = { kind: "history" } | { kind: "replace"; search: MealBackSearch } | { kind: "home" };
 
 /**
- * Screens reached inside the plan carry from=plan and go back through history.
- * A screen opened directly (Discover, Home, a notification) goes up one level:
- * day → that week's overview, recipe → its day, groceries → its day.
+ * With a previous screen in the app (canGoBack), Back always returns to it,
+ * whoever opened this screen: Your week, Home, Discover or the plan itself.
+ * Only a cold start straight on the link (a notification, a pasted URL) has
+ * nothing to return to, so it goes up one level, replacing the entry so Back
+ * can never loop: recipe → its day, groceries → its day, day → that week's
+ * overview, overview → Home.
  */
-export function mealBackTarget(s: MealBackSearch, week: number, day: number): MealBackTarget {
-  if (s.from === "plan") return { kind: "history" };
-  if (s.view === "day") return { kind: "replace", search: { week } };
-  return { kind: "replace", search: { view: "day", week, day } };
+export function mealBackTarget(view: MealBackView | undefined, week: number, day: number, canGoBack: boolean): MealBackTarget {
+  if (canGoBack) return { kind: "history" };
+  if (view === "recipe" || view === "groceries") return { kind: "replace", search: { view: "day", week, day } };
+  if (view === "day") return { kind: "replace", search: { week } };
+  return { kind: "home" };
 }

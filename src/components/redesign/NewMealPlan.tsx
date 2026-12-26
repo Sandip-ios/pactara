@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { mealBackTarget } from "@/lib/meal-plan-back";
+import { mealBackTarget, type MealBackTarget } from "@/lib/meal-plan-back";
 import { notFound, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,7 +28,7 @@ import {
   mealStartAction,
 } from "@/lib/meal-plans/plan-view";
 
-export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot; from?: "plan" };
+export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot };
 
 const INK = "#1C1917";
 const G700 = "#44403C";
@@ -55,19 +55,20 @@ export function NewMealPlan({ slug, search }: { slug: string; search: MealPlanSe
   if (q.isSuccess && !q.data) throw notFound();
   if (q.isError) return <Shell><p className="px-6 text-center text-[15px]" style={{ paddingTop: "40vh", color: MUTED }}>Couldn't load this plan. Pull down to try again.</p></Shell>;
   if (!q.data) return <Shell><div aria-busy className="h-[280px]" style={{ background: "linear-gradient(160deg, #DCFCE7 0%, #FEF3C7 100%)" }} /></Shell>;
+  const goBack = (t: MealBackTarget) => {
+    if (t.kind === "history") router.history.back();
+    else if (t.kind === "home") void navigate({ to: "/home", replace: true });
+    else void navigate({ search: t.search, replace: true });
+  };
   const ctx: Ctx = {
     ...q.data, slug, today,
     // Not started yet: browse as if the plan began this Monday.
     anchor: q.data.startedOn ?? mondayOf(today),
-    // In-plan navigation marks from=plan so Back knows history stays inside the plan.
-    go: (s) => void navigate({ search: { ...s, from: "plan" } }),
-    back: (w, d) => {
-      const t = mealBackTarget(search, w, d);
-      if (t.kind === "history" && canGoBack) router.history.back();
-      else void navigate({ search: t.kind === "replace" ? t.search : { view: "day", week: w, day: d }, replace: true });
-    },
+    go: (s) => void navigate({ search: s }),
+    // Back returns to the previous screen; only a cold start goes up a level (mealBackTarget).
+    back: (w, d) => goBack(mealBackTarget(search.view, w, d, canGoBack)),
     focusWeek: (search.view ?? "overview") === "overview" ? search.week : undefined,
-    exit: () => (canGoBack ? router.history.back() : void navigate({ to: "/home", replace: true })),
+    exit: () => goBack(mealBackTarget("overview", 1, 1, canGoBack)),
   };
   const view = search.view ?? "overview";
   const now = planToday(ctx.anchor, today, q.data.plan.weeks);
