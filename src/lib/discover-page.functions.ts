@@ -5,13 +5,6 @@ import { goalLabel, type PlanGoal } from "./workout-plans";
 import { searchWorkoutCards } from "./discover-workouts";
 import { signAvatarThumbs } from "./media-urls";
 import { SEARCH_VOCABULARY } from "./exercise-search";
-export const getDiscoverPlanStarts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("discover_plan_starts");
-    if (error) throw new Error(error.message);
-    return (data ?? {}) as Record<string, number>;
-  });
 export const searchDiscover = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { q: string }) => ({

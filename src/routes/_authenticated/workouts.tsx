@@ -159,6 +159,7 @@ function WorkoutsTab() {
             <FindPlanCard />
             <Link
               to="/groups"
+              search={{ tab: "plans" }}
               className="flex min-h-10 items-center justify-center text-[14px] font-bold"
               style={{ color: "#6D28D9" }}
             >

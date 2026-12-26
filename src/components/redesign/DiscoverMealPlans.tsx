@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useNavigate } from '@tanstack/react-router';
@@ -8,8 +8,8 @@ import { usePlanAnswers } from '@/hooks/use-meal-plans';
 import { getMealDiscover } from '@/lib/meal-discover.functions';
 import {
   activeMealToday, mealCalories, mealCaloriesLine, mealDietLabel, mealDiscoverMatches, mealDiscoverRow,
-  mealGoalLine, mealMatchButton, mealMatchReasons, mealSearchSeeAll, mealTopState,
-  searchMealPlans, type DiscoverMealPlan, type MealDiscoverData,
+  mealGoalLine, mealMatchButton, mealMatchReasons, mealTopState,
+  type DiscoverMealPlan, type MealDiscoverData,
 } from '@/lib/meal-discover';
 import { localToday } from '@/lib/meal-plans/plan-view';
 import { mealPlanArt } from '@/lib/meal-plan-art';
@@ -82,16 +82,4 @@ export function DiscoverMealPlansSection() {
     <div className="px-4 mb-3">{query.isError ? <div className="p5-error" role="alert"><strong>Couldn't load meal plans</strong><Button variant="ghost" className="p5-link ml-3" onClick={() => void query.refetch()}>Try again</Button></div> : query.data ? <MealPlanTopCard data={query.data} /> : <DiscoverListSkeleton n={1} />}</div>
     <div className="p5-rail">{row?.plans.map(p => <MealPlanCard key={p.slug} plan={p} forYou={row.best === p.slug} nutrition={!query.data?.teen} />)}</div>
   </section>;
-}
-export function DiscoverMealPlanSearch({ q }: { q: string }) {
-  const query = useMealDiscover();
-  const [expanded, setExpanded] = useState(false);
-  const [previous, setPrevious] = useState(q);
-  if (previous !== q) { setPrevious(q); setExpanded(false); }
-  const navigate = useNavigate();
-  const results = searchMealPlans(query.data?.plans ?? [], q, query.data?.teen ?? true);
-  if (!results.length) return null;
-  return <div className="p5-white" aria-label="Meal plan search results"><div className="p5-group-heading"><h2>MEAL PLANS</h2>{mealSearchSeeAll(results.length, expanded) && <Button variant="ghost" className="p5-link text-[13px]" onClick={() => setExpanded(true)}>See all {results.length}</Button>}</div>
-    {results.slice(0, expanded ? undefined : 3).map(p => <div className="p5-result" key={p.slug}><Button variant="ghost" className="p5-result-main" onClick={() => void navigate({ to: '/meal-plans/$slug', params: { slug: p.slug } })}><MealPlanEmoji plan={p} /><span className="min-w-0 flex-1"><strong className="block">{p.name}</strong><small>{mealDietLabel(p)} · {mealGoalLine(p.goals)}</small>{!query.data?.teen && <small>{mealCaloriesLine(p)}</small>}</span><ChevronRight /></Button></div>)}
-  </div>;
 }

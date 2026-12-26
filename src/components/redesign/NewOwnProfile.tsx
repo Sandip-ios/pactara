@@ -89,7 +89,7 @@ function CompleteProfile({ bio, following, posts, hasPhoto }: { bio: string | nu
       <span className="ic">{s.done ? <Check size={22} strokeWidth={3} /> : <Icon size={22} />}</span><strong>{s.title}</strong><p>{s.body}</p>
       {s.done ? <span className="act">Done</span>
         : s.key === 'bio' ? <Link to="/profile/edit" className="act">{s.action}</Link>
-        : s.key === 'friends' ? <Link to="/groups" className="act">{s.action}</Link>
+        : s.key === 'friends' ? <Link to="/groups" search={{ search: 1 }} className="act">{s.action}</Link>
         : s.key === 'post' ? <Link to="/post/new" className="act">{s.action}</Link>
         : <button type="button" className="act" disabled={avatar.uploading} onClick={avatar.pick}>{s.action}</button>}
     </div>; })}</div>

@@ -111,7 +111,7 @@ export function NewHome() {
       <header className="flex items-center justify-between bg-[var(--new-white)] px-5 pb-3 pt-new-top">
         <h1 className="text-[24px] font-extrabold tracking-[-0.5px]"><span className="text-[var(--new-purple-text)]">P</span>actara</h1>
         <div className="flex gap-2">
-          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Search" asChild><Link to="/groups"><Search className="!size-5" /></Link></Button>
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Search" asChild><Link to="/groups" search={{ search: 1 }}><Search className="!size-5" /></Link></Button>
           <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-full bg-[var(--new-control)]" aria-label="Activity" asChild><Link to="/activity"><Bell className="!size-5" />{(notifications?.total ?? 0) > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-[var(--new-red)]" />}</Link></Button>
         </div>
       </header>
