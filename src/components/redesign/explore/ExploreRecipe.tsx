@@ -1,5 +1,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { EXPLORE_RECHECK, exploreRecipeKey } from "@/lib/explore/explore-cache";
+import { useExploreUserId } from "./use-explore-user";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronLeft, Plus } from "lucide-react";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -17,13 +19,14 @@ export function ExploreRecipe({ slug }: { slug: string }) {
   const flag = useMealPlansFlag();
   const back = useBack({ to: "/discover/explore" });
   const load = useServerFn(getExploreRecipe);
+  const userId = useExploreUserId();
   const on = flag.ready && flag.enabled && version === "new";
   // The server decides whether this member may see it (allergies, restrictions, foods they don't like, under 18).
   const q = useQuery({
-    queryKey: ["explore-recipe", slug],
+    queryKey: exploreRecipeKey(userId, slug),
     queryFn: () => load({ data: { slug } }),
-    enabled: on,
-    staleTime: 60_000,
+    enabled: on && !!userId,
+    ...EXPLORE_RECHECK,
     retry: 1,
     // No connection: say so with Try again, rather than a page that loads forever.
     networkMode: "always",

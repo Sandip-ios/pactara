@@ -356,6 +356,8 @@ const FILLER = new Set(
 );
 
 const FREE_WORDS: Record<string, Tag[]> = {
+  // Known wording that clears nothing: coconut-free is simply not coconut.
+  coconut: [],
   gluten: [g],
   wheat: [],
   dairy: [d],
@@ -626,6 +628,16 @@ function tagsToValues(tags: Set<Tag>): string[] {
   return AVOID_VALUES.filter((v) => out.has(v));
 }
 
+/**
+ * Coconut in any form (milk, yogurt, cream, flakes, oil, aminos, sugar...) counts as a tree nut,
+ * to be cautious for members who avoid Tree nuts. "Coconut-free" and "(no coconut)" are not coconut.
+ */
+function hasCoconut(text: string): boolean {
+  return /coconut/i.test(
+    text.replace(/coconut[- ]free/gi, "").replace(/\((?:no|without) [^)]*\)/gi, ""),
+  );
+}
+
 /** Labels for one recipe. Pass every plan's version of it: any version that contains something counts. */
 export function recipeLabels(versions: readonly RecipeText[]): RecipeLabels {
   const tags = new Set<Tag>();
@@ -638,8 +650,12 @@ export function recipeLabels(versions: readonly RecipeText[]): RecipeLabels {
       for (const t of found.tags) own.add(t);
       for (const u of found.unknown) unknown.add(u);
       listed.push(...found.phrases);
+      if (hasCoconut(line)) own.add(tn);
     }
-    for (const step of r.steps) for (const t of readFreeText(step, listed)) own.add(t);
+    for (const step of r.steps) {
+      for (const t of readFreeText(step, listed)) own.add(t);
+      if (hasCoconut(step)) own.add(tn);
+    }
     for (const note of r.notes) {
       const label = (note.label ?? "").toLowerCase();
       if (label.startsWith("label check")) continue;
@@ -659,6 +675,7 @@ export function recipeLabels(versions: readonly RecipeText[]): RecipeLabels {
         if (named.length && named.every((t) => own.has(t))) continue;
       }
       for (const t of readFreeText(note.text, listed)) own.add(t);
+      if (hasCoconut(note.text)) own.add(tn);
     }
     for (const t of own) tags.add(t);
   }

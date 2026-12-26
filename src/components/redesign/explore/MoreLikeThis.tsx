@@ -11,7 +11,7 @@ import {
   type Choice,
 } from "@/lib/explore/explore-similar";
 import { exploreMemory } from "@/lib/explore/explore-state";
-import { exerciseLineParts, type WallExercise } from "@/lib/explore/explore-wall";
+import { exerciseLineParts, lineRows, type WallExercise } from "@/lib/explore/explore-wall";
 import { useBack } from "@/lib/use-back";
 import { useLightStatusBar } from "@/lib/use-light-status-bar";
 import { useSaveRecipe } from "./use-save-recipe";
@@ -95,6 +95,58 @@ function Slide({
         )}
       </span>
     </button>
+  );
+}
+
+/**
+ * The line under the name: "25 min · 500 cal · 46 g protein". The values are measured and put
+ * on rows here, so a dot only ever sits between two values of the same row (a wrapped row never
+ * starts or ends with one) and the rows stay centered.
+ */
+function PartsLine({ parts }: { parts: string[] }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  const [rows, setRows] = useState<number[][]>(() => [parts.map((_, i) => i)]);
+  const text = parts.join("\n");
+  useLayoutEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const measure = () => {
+      const sizes = [...el.querySelectorAll<HTMLElement>(".xl-measure > span")].map(
+        (s) => s.getBoundingClientRect().width,
+      );
+      const dot = sizes.pop() ?? 0;
+      const next = lineRows(sizes, dot, el.clientWidth);
+      setRows((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    void document.fonts?.ready.then(measure);
+    return () => watch.disconnect();
+  }, [text]);
+  return (
+    <p className="xl-line" ref={line}>
+      <span className="xl-measure" aria-hidden>
+        {parts.map((p) => (
+          <span key={p}>{p}</span>
+        ))}
+        <span className="xl-dot">·</span>
+      </span>
+      {rows.map((row) => (
+        <span className="xl-row" key={row.join(",")}>
+          {row.map((at, i) => (
+            <span key={at}>
+              {i > 0 && (
+                <span className="xl-dot" aria-hidden>
+                  ·
+                </span>
+              )}
+              {parts[at]}
+            </span>
+          ))}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -390,14 +442,7 @@ export function MoreLikeThis({
       </div>
       <div className="xl-text" aria-live="polite">
         <h2 className="xl-name">{nameOf(current)}</h2>
-        <p className="xl-line">
-          {parts.map((p, i) => (
-            <span key={p}>
-              {i > 0 && <span aria-hidden>· </span>}
-              {p}
-            </span>
-          ))}
-        </p>
+        <PartsLine parts={parts} />
       </div>
       <div className="xl-actions">
         {current.kind === "meal" ? (

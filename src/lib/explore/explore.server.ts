@@ -8,6 +8,7 @@ import { loadPlanAnswers } from "../plan-answers.server";
 import type { MealSnapshot, MealType } from "../meals";
 import colors from "./recipe-colors.json";
 import {
+  brandCheckNote,
   dislikedFoodsIn,
   ingredientItem,
   mainIngredient,
@@ -167,8 +168,11 @@ export async function loadExploreRecipe(
   const viewer = await viewerFor(context);
   if (!x || !allowed(x, viewer)) return null;
   const saved = await savedSlugs(context, [slug]);
+  const recipe = recipeForViewer(x.recipe, !viewer.teen);
+  // Decided here with their answers: only members who avoid something get the line.
+  const check = brandCheckNote(x.recipe, viewer.avoid.length);
   return {
-    recipe: recipeForViewer(x.recipe, !viewer.teen),
+    recipe: check ? { ...recipe, notes: [...recipe.notes, check] } : recipe,
     canSeeNutrition: !viewer.teen,
     saved: saved.has(slug),
   };

@@ -37,6 +37,8 @@ export function useMealPlansEnabled(): boolean {
   return useMealPlansFlag().enabled;
 }
 
+import { forgetExploreMeals } from "@/lib/explore/explore-cache";
+
 export const PLAN_ANSWERS_KEY = ["plan-answers"] as const;
 
 export function usePlanAnswers(enabled = true) {
@@ -50,6 +52,8 @@ export function useSavePlanAnswers() {
   return useMutation({
     mutationFn: (patch: Partial<PlanAnswersRow>) => fn({ data: patch as never }),
     onSuccess: (res) => qc.setQueryData(PLAN_ANSWERS_KEY, res),
+    // New Discover filtered its meals for the old answers.
+    onSettled: () => forgetExploreMeals(qc),
   });
 }
 

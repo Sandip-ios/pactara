@@ -2,6 +2,8 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import colors from "../explore/recipe-colors.json";
+import { brandCheckFoods, brandCheckNote } from "../explore/explore-meals";
+import { lineRows } from "../explore/explore-wall";
 import {
   ingredientItem,
   mainIngredient,
@@ -521,5 +523,62 @@ describe("the catalog on the wall", () => {
     expect(
       await recipeMealId("00000000-0000-4000-8000-000000000000", "berry-protein-oats"),
     ).not.toBe(a);
+  });
+});
+
+describe("the line under the name in More like this", () => {
+  it("puts as many values on a row as fit, dots only between two values of a row", () => {
+    // "Glutes and quads · Dumbbells · Intermediate" on a 320px phone: the third value moves down whole.
+    expect(lineRows([118, 80, 92], 17, 256)).toEqual([[0, 1], [2]]);
+    expect(lineRows([118, 80, 92], 17, 330)).toEqual([[0, 1, 2]]);
+    expect(lineRows([118, 80, 92], 17, 100)).toEqual([[0], [1], [2]]);
+    // Exactly fits, and one value wider than the row gets its own row.
+    expect(lineRows([100, 83], 17, 200)).toEqual([[0, 1]]);
+    expect(lineRows([300, 40, 40], 17, 200)).toEqual([[0], [1, 2]]);
+    expect(lineRows([], 17, 200)).toEqual([]);
+  });
+});
+
+describe("which foods get a Check the label line", () => {
+  const r = (ingredients: string[], notes: { label: string | null; text: string }[] = []) => ({
+    ingredients,
+    notes,
+  });
+  it("names only what the recipe really has", () => {
+    expect(brandCheckNote(r(["1 tbsp olive oil, chili powder, cumin"]), 1)?.text).toBe(
+      "chili powder can vary by brand, so make sure it fits what you avoid.",
+    );
+    expect(
+      brandCheckNote(r(["1 tsp chili powder", "120 g (1/2 cup) salsa and 1/2 avocado"]), 2)?.text,
+    ).toBe("chili powder and salsa can vary by brand, so make sure it fits what you avoid.");
+    expect(brandCheckFoods(r(["chili powder", "salsa", "2 tbsp guacamole"]))).toEqual([
+      "chili powder",
+      "salsa",
+      "guacamole",
+    ]);
+    expect(brandCheckNote(r(["chili powder", "salsa", "2 tbsp guacamole"]), 1)?.text).toMatch(
+      /^chili powder, salsa and guacamole can vary/,
+    );
+    expect(brandCheckNote(r(["150 g chicken breast", "1 tsp chili flakes"]), 3)).toBeNull();
+  });
+  it("only for members who avoid something", () => {
+    expect(brandCheckNote(r(["1 tsp chili powder"]), 0)).toBeNull();
+    expect(brandCheckNote(r(["1 tsp chili powder"]), 1)?.label).toBe("Check the label");
+  });
+  it("not for a salsa or guacamole the recipe has you make", () => {
+    expect(brandCheckFoods(r(["For the salsa: 2 tomatoes, 1/4 onion, lime"]))).toEqual([]);
+    expect(brandCheckFoods(r(["salsa (tomato, onion, cilantro, lime)"]))).toEqual([]);
+    expect(brandCheckFoods(r(["homemade guacamole"]))).toEqual([]);
+    expect(brandCheckFoods(r(["To serve: salsa and lettuce"]))).toEqual(["salsa"]);
+    expect(brandCheckFoods(r(["taco seasoning: 1 tsp chili powder, 1 tsp cumin"]))).toEqual([
+      "chili powder",
+    ]);
+  });
+  it("not when the recipe's own label note already covers it", () => {
+    const own = [{ label: "Label check", text: "chili seasoning without wheat or mustard." }];
+    expect(brandCheckFoods(r(["chili powder, cumin"], own))).toEqual([]);
+    expect(brandCheckFoods(r(["chili powder, cumin", "60 g (1/4 cup) salsa"], own))).toEqual([
+      "salsa",
+    ]);
   });
 });

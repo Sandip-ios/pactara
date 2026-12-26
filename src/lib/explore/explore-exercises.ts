@@ -1,8 +1,6 @@
 import type { LibraryExercise } from "../exercise-library";
 import type { WallExercise } from "./explore-wall";
 
-export const EXPLORE_MEALS_KEY = ["explore-meals"] as const;
-
 /** Exercises with a drawing that are worth browsing: strength moves, not stretches, cardio or a member's own. */
 const WALL_CATEGORIES = ["strength", "olympic", "plyometrics"];
 

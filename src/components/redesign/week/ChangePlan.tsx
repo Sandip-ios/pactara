@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
@@ -8,6 +9,7 @@ import { rescheduleMyPlan, stopMyWorkouts } from "@/lib/my-week.functions";
 import type { MyWeek } from "@/lib/my-week.server";
 import { setupQuestions, type SetupOptions } from "@/lib/plan-setup-flow";
 import { savePlanSetup } from "@/lib/plan-setup.functions";
+import { forgetExploreMeals } from "@/lib/explore/explore-cache";
 import { writeSetupSaved } from "@/lib/plan-setup-state";
 import { afterStop, CHANGE_SHEET } from "@/lib/week-plan";
 import { newToast } from "../new-toast";
@@ -23,6 +25,7 @@ export function ChangePlan({ open, onOpenChange, week, today, onChanged, onGone 
 }) {
   const navigate = useNavigate();
   const save = useServerFn(savePlanSetup);
+  const queryClient = useQueryClient();
   const stopWorkouts = useServerFn(stopMyWorkouts);
   const reschedule = useServerFn(rescheduleMyPlan);
   const endMeals = useServerFn(endMyMealPlan);
@@ -41,7 +44,8 @@ export function ChangePlan({ open, onOpenChange, week, today, onChanged, onGone 
       workouts={week.workouts}
       hasMeals={week.hasMeals}
       today={today}
-      save={(input) => save({ data: input })}
+      // New Discover filtered its meals for the old answers.
+      save={(input) => save({ data: input }).finally(() => forgetExploreMeals(queryClient))}
       reschedule={(days) => reschedule({ data: { days } })}
       stop={(kind) => (kind === "workouts" ? stopWorkouts() : week.mealPlan ? endMeals({ data: { slug: week.mealPlan.slug } }) : Promise.resolve())}
       onStartOver={() => {

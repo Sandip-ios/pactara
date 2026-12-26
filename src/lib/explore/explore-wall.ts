@@ -451,3 +451,24 @@ export const FIRST_TILES = BLOCK * 3;
 export const MORE_TILES = BLOCK * 3;
 export const shownCount = (wanted: number, total: number) =>
   Math.min(total, Math.ceil(wanted / BLOCK) * BLOCK);
+
+/**
+ * Which values of the line under a name go on which row, from their measured widths: as many
+ * as fit, a dot only between two values on the same row. A row never starts or ends with a dot,
+ * and a value is never broken (one wider than the row gets a row of its own).
+ */
+export function lineRows(widths: readonly number[], dot: number, max: number): number[][] {
+  const rows: number[][] = [];
+  let used = 0;
+  widths.forEach((w, i) => {
+    const row = rows.at(-1);
+    if (row && used + dot + w <= max) {
+      row.push(i);
+      used += dot + w;
+    } else {
+      rows.push([i]);
+      used = w;
+    }
+  });
+  return rows;
+}

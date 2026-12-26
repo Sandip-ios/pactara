@@ -227,3 +227,55 @@ export function unpackMeals(packed: string): WallMeal[] {
     ...(r.length > 9 ? { k: Number(r[8]), p: Number(r[9]) } : {}),
   }));
 }
+
+/** Bought foods whose contents differ from brand to brand: [name in the note, in an ingredient line, in an existing label note]. */
+const VARIES_BY_BRAND: readonly (readonly [string, RegExp, RegExp])[] = [
+  ["chili powder", /\bchill?i powder\b/, /chill?i/],
+  ["salsa", /\bsalsa\b/, /salsa/],
+  ["guacamole", /\bguacamole\b/, /guac/],
+];
+
+/**
+ * The foods of this recipe a member should check the label of. Only what is bought: a salsa or
+ * guacamole the recipe has you make ("For the salsa: tomatoes, onion", "salsa (tomato, onion,
+ * lime)", "homemade") is not, and neither is one the recipe's own label note already covers.
+ */
+export function brandCheckFoods(r: Pick<MealRecipe, "ingredients" | "notes">): string[] {
+  const covered = r.notes
+    .filter((n) => /label/i.test(n.label ?? "") || /\blabel\b/i.test(n.text))
+    .map((n) => n.text.toLowerCase());
+  return VARIES_BY_BRAND.filter(([name, inLine, inNote]) => {
+    if (covered.some((text) => inNote.test(text))) return false;
+    return r.ingredients.some((raw) => {
+      // What comes before a colon names what the line makes; the foods are after it.
+      const line = raw.toLowerCase().slice(raw.lastIndexOf(":") + 1);
+      const at = line.search(inLine);
+      if (at < 0) return false;
+      if (name === "chili powder") return true;
+      if (/\b(?:homemade|home-made|fresh)\s+(?:\w+\s+)?$/.test(line.slice(0, at))) return false;
+      // "salsa (tomato, onion, lime)" lists what goes into it: made, not bought.
+      return !/^\w+\s*\([^)]*,/.test(line.slice(at));
+    });
+  }).map(([name]) => name);
+}
+
+/** "chili powder", "chili powder and salsa", "chili powder, salsa and guacamole". */
+const listed = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/**
+ * The extra line in a recipe's Notes, for members who avoid something. null when the recipe has
+ * none of these foods or the member has no allergy or restriction saved.
+ */
+export function brandCheckNote(
+  r: Pick<MealRecipe, "ingredients" | "notes">,
+  avoids: number,
+): { label: string; text: string } | null {
+  if (avoids < 1) return null;
+  const foods = brandCheckFoods(r);
+  if (!foods.length) return null;
+  return {
+    label: "Check the label",
+    text: `${listed(foods)} can vary by brand, so make sure it fits what you avoid.`,
+  };
+}

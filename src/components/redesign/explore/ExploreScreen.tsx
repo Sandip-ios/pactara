@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { useMealPlansFlag } from "@/hooks/use-meal-plans";
@@ -15,9 +14,11 @@ import {
 import { getExploreMeals } from "@/lib/explore/explore.functions";
 import type { ExploreMeals } from "@/lib/explore/explore.server";
 import { unpackMeals } from "@/lib/explore/explore-meals";
-import { EXPLORE_MEALS_KEY, toWallExercise } from "@/lib/explore/explore-exercises";
+import { EXPLORE_RECHECK, exploreMealsKey } from "@/lib/explore/explore-cache";
+import { toWallExercise } from "@/lib/explore/explore-exercises";
 import {
   exploreMemory,
+  exploreMemoryFor,
   setExplorePicks,
   useExplorePicks,
   wallSeed,
@@ -42,16 +43,9 @@ import { togglePick } from "@/lib/search-selection";
 import { AddPicksSheet, PickTray } from "../DiscoverExercises";
 import { ExploreTile } from "./ExploreTile";
 import { MoreLikeThis } from "./MoreLikeThis";
+import { useExploreUserId } from "./use-explore-user";
 import "../discover-page.css";
 import "./explore.css";
-
-function useUserId(): string | null {
-  const [id, setId] = useState<string | null>(null);
-  useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setId(data.session?.user.id ?? null));
-  }, []);
-  return id;
-}
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -65,18 +59,18 @@ export function ExploreScreen({ like }: { like: string | undefined }) {
   const mealsOn = flag.ready && flag.enabled;
   const navigate = useNavigate({ from: "/discover/explore" });
   const queryClient = useQueryClient();
-  const userId = useUserId();
+  const userId = useExploreUserId();
   const loadMeals = useServerFn(getExploreMeals);
   const mealsQuery = useQuery({
-    queryKey: EXPLORE_MEALS_KEY,
+    queryKey: exploreMealsKey(userId),
     queryFn: async (): Promise<ExploreMeals> => {
       const result = await loadMeals();
       return result.ok
         ? { ok: true, teen: result.teen, meals: unpackMeals(result.packed) }
         : { ok: false };
     },
-    enabled: mealsOn && version === "new",
-    staleTime: 5 * 60_000,
+    enabled: mealsOn && version === "new" && !!userId,
+    ...EXPLORE_RECHECK,
     retry: 1,
     networkMode: "always",
   });
@@ -87,6 +81,13 @@ export function ExploreScreen({ like }: { like: string | undefined }) {
   const [wanted, setWanted] = useState(exploreMemory.wanted || FIRST_TILES);
   const [hero, setHero] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Another account in the same session starts with a clean wall, not the last member's tab, chips and picks.
+  useEffect(() => {
+    if (!userId || !exploreMemoryFor(userId)) return;
+    setTabState("explore");
+    setChipsState([]);
+    setWanted(FIRST_TILES);
+  }, [userId]);
   const picked = useExplorePicks();
   const scroll = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -299,7 +300,7 @@ export function ExploreScreen({ like }: { like: string | undefined }) {
         <PullToRefresh
           scrollRef={scroll}
           onRefresh={() =>
-            refetchKeys(queryClient, [[...EXPLORE_MEALS_KEY], [...EXERCISE_LIBRARY_KEY]])
+            refetchKeys(queryClient, [[...exploreMealsKey(userId)], [...EXERCISE_LIBRARY_KEY]])
           }
         >
           <div id="xw-panel" role="tabpanel" aria-labelledby={`xw-tab-${shownTab}`}>

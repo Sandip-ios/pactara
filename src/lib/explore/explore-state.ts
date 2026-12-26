@@ -25,6 +25,26 @@ export const exploreMemory: State = {
   like: {},
 };
 
+let owner: string | null = null;
+/** What is remembered belongs to one member: another account starts with a clean wall. True when it was wiped. */
+export function exploreMemoryFor(userId: string): boolean {
+  if (owner === userId) return false;
+  const changed = owner !== null;
+  if (changed) {
+    Object.assign(exploreMemory, {
+      tab: "explore",
+      chips: [],
+      scrollTop: 0,
+      wanted: 0,
+      seed: null,
+      like: {},
+    });
+    setExplorePicks([]);
+  }
+  owner = userId;
+  return changed;
+}
+
 /** The order changes once a day for each member, and stays put during a visit (also past midnight). */
 export function wallSeed(userId: string, localDate: string): string {
   if (!exploreMemory.seed || !exploreMemory.seed.startsWith(`${userId}:`))

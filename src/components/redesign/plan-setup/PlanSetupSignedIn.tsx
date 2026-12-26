@@ -6,6 +6,7 @@ import { previewOverrideAllowed } from '@/lib/app-version';
 import { MEAL_FLAG_KEY, MEAL_OVERRIDE_KEY, parseMealPlansParam } from '@/lib/meal-flag';
 import type { SetupEntry } from '@/lib/plan-setup-flow';
 import { getPlanSetupStart, savePlanSetup } from '@/lib/plan-setup.functions';
+import { forgetExploreMeals } from '@/lib/explore/explore-cache';
 import { PlanSetupFlow } from './PlanSetupFlow';
 import { PlanSetupWeek } from './PlanSetupWeek';
 import './plan-setup.css';
@@ -58,7 +59,8 @@ export function PlanSetupSignedIn({ entry, toFeed, fromRect = null, preview = nu
     toFeed={toFeed}
     fromRect={fromRect}
     save={async input => {
-      const reply = await save({ data: input });
+      // New Discover filtered its meals for the old answers.
+      const reply = await save({ data: input }).finally(() => forgetExploreMeals(queryClient));
       // Whatever was loaded before the save is about the old plan: the last screen must build from the new one.
       if (!reply.conflict) { queryClient.removeQueries({ queryKey: ['my-week'] }); queryClient.removeQueries({ queryKey: ['daily-workout'] }); }
       return reply;

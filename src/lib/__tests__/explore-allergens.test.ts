@@ -27,11 +27,11 @@ describe("recipe labels: the saved values", () => {
 });
 
 describe("recipe labels: compound foods", () => {
-  it("soy sauce is soy and gluten; gluten-free tamari is only soy; coconut aminos is neither", () => {
+  it("soy sauce is soy and gluten; gluten-free tamari is only soy; coconut aminos is neither (but is coconut)", () => {
     expect(contains(["2 tbsp soy sauce"])).toEqual(["Gluten", "Soy"]);
     expect(contains(["2 tbsp gluten-free tamari, 1 tbsp lime juice"])).toEqual(["Soy"]);
     expect(contains(["2 tbsp tamari"])).toEqual(["Gluten", "Soy"]);
-    expect(contains(["1 tbsp coconut aminos"])).toEqual([]);
+    expect(contains(["1 tbsp coconut aminos"])).toEqual(["Tree nuts"]);
   });
   it("pesto has tree nuts and dairy unless the line says nut-free", () => {
     expect(contains(["60 g pesto"])).toEqual(
@@ -90,12 +90,9 @@ describe("recipe labels: compound foods", () => {
       "1 head butter lettuce",
       "2 tbsp sunflower seed butter",
       "1 eggplant",
-      "400 ml coconut milk",
-      "2 tbsp coconut cream",
       "1 tbsp red wine vinegar",
       "nutmeg",
       "2 tbsp nutritional yeast",
-      "150 g soy-free coconut yogurt",
     ]) {
       expect(contains([safe]), safe).toEqual([]);
     }
@@ -127,7 +124,7 @@ describe("recipe labels: choices and the unknown", () => {
   it("any plan's version that contains something counts", () => {
     expect(
       recipeLabels([recipe(["2 tbsp coconut aminos"]), recipe(["2 tbsp soy sauce"])]).contains,
-    ).toEqual(["Gluten", "Soy"]);
+    ).toEqual(["Gluten", "Tree nuts", "Soy"]);
   });
 });
 
@@ -184,7 +181,9 @@ describe("recipe labels: steps and notes", () => {
         ["Cook the pasta and serve with the sauce."],
       ),
     ).toEqual([]);
-    expect(contains(["150 g soy-free coconut yogurt"], ["Stir the yogurt."])).toEqual([]);
+    expect(contains(["150 g soy-free coconut yogurt"], ["Stir the yogurt."])).toEqual([
+      "Tree nuts",
+    ]);
     expect(
       contains(
         ["2 corn tortillas"],
@@ -205,7 +204,7 @@ describe("recipe labels: steps and notes", () => {
   it("a swap note counts unless the recipe already contains what it is for", () => {
     const dairySwap = [{ label: "Swap for dairy allergy", text: "use soy yogurt." }];
     expect(contains(["150 g greek yogurt"], [], dairySwap)).toEqual(["Dairy"]);
-    expect(contains(["150 g coconut yogurt"], [], dairySwap)).toEqual(["Soy"]);
+    expect(contains(["150 g coconut yogurt"], [], dairySwap)).toEqual(["Tree nuts", "Soy"]);
     expect(
       contains(
         ["150 g coconut yogurt"],
@@ -224,14 +223,14 @@ describe("recipe labels: steps and notes", () => {
         [],
         [{ label: "Swap for coconut", text: "have the turkey sausage skillet instead." }],
       ),
-    ).toEqual([]);
+    ).toEqual(["Tree nuts"]);
     expect(
       contains(
         ["150 g coconut yogurt"],
         [],
         [{ label: "Swap for coconut", text: "have olives or beef jerky instead." }],
       ),
-    ).toEqual(["Gluten", "Soy"]);
+    ).toEqual(["Gluten", "Tree nuts", "Soy"]);
   });
   it("a label check never clears anything", () => {
     const note = [
@@ -268,7 +267,8 @@ describe("recipe labels: the whole catalog", () => {
       Fish: 460,
       Gluten: 469,
       Dairy: 298,
-      "Tree nuts": 512,
+      // 43 recipes have coconut in some form, which counts as a tree nut.
+      "Tree nuts": 469,
       Peanuts: 512,
       Soy: 354,
       Eggs: 436,
@@ -312,5 +312,31 @@ describe("who may see a meal", () => {
     expect(clearedFor({ contains: [] }, ["Lupin"])).toBe(false);
     expect(mealAllowed({ contains: [], foods: [] }, ["Lupin"], [])).toBe(false);
     expect(mealAllowed({ contains: [], foods: [] }, [], ["Durian"])).toBe(false);
+  });
+});
+
+describe("coconut counts as a tree nut", () => {
+  const of = (ingredients: string[], notes: { label: string | null; text: string }[] = []) =>
+    contains(ingredients, [], notes);
+  it("in every form", () => {
+    for (const line of [
+      "200 ml light coconut milk",
+      "150 g soy-free coconut yogurt",
+      "2 tbsp coconut cream",
+      "1 tbsp coconut oil",
+      "20 g unsweetened coconut chips",
+      "1 tbsp coconut aminos",
+    ])
+      expect(of([line]), line).toContain("Tree nuts");
+  });
+  it("but coconut-free wording is not coconut, and nobody else is affected", () => {
+    expect(of(["150 g coconut-free oat yogurt"])).not.toContain("Tree nuts");
+    expect(of(["200 ml light coconut milk"])).toEqual(["Tree nuts"]);
+    expect(of(["100 g chicken breast", "1 tbsp olive oil"])).toEqual([]);
+  });
+  it("also when a note tells the member to use it", () => {
+    expect(
+      of(["100 g chicken breast"], [{ label: "Tip", text: "Stir in a spoon of coconut cream." }]),
+    ).toContain("Tree nuts");
   });
 });

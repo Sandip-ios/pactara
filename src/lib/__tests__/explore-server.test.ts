@@ -10,6 +10,7 @@ const admin = {
 };
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
 
+import { brandCheckFoods } from "../explore/explore-meals";
 import {
   exploreIndex,
   loadExploreMeals,
@@ -137,5 +138,25 @@ describe("one recipe by its address", () => {
     );
     const wall = index.get("grilled-chicken-with-baby-potatoes-and-broccoli")!.wall;
     expect([adult?.recipe.kcal, adult?.recipe.protein_g]).toEqual([wall.k, wall.p]);
+  });
+});
+
+describe("the Check the label line", () => {
+  const withNote = [...index.values()].filter((x) => brandCheckFoods(x.recipe).length);
+  const notesOf = async (slug: string, answers: Answers) =>
+    (await loadExploreRecipe(member({ answers }), slug))?.recipe.notes ?? [];
+  it("is added on the server only for members with an allergy or restriction saved", async () => {
+    const x = withNote.find((r) => !r.labels.contains.length)!;
+    const line = {
+      label: "Check the label",
+      text: expect.stringMatching(/ can vary by brand, so make sure it fits what you avoid\.$/),
+    };
+    expect(await notesOf(x.recipe.slug, { allergies: ["Peanuts"] })).toContainEqual(line);
+    expect(await notesOf(x.recipe.slug, { restrictions: ["Halal"] })).toContainEqual(line);
+    expect(await notesOf(x.recipe.slug, {})).toEqual(x.recipe.notes);
+    expect(await notesOf(x.recipe.slug, { dislikes: ["Olives"] })).toEqual(x.recipe.notes);
+  });
+  it("reaches this many recipes (a change here must be looked at)", () => {
+    expect(withNote).toHaveLength(53);
   });
 });

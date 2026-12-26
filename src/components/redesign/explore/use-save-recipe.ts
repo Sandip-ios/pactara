@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { saveExploreRecipe } from "@/lib/explore/explore.functions";
 import type { ExploreMeals } from "@/lib/explore/explore.server";
-import { EXPLORE_MEALS_KEY } from "@/lib/explore/explore-exercises";
+import { EXPLORE_MEALS_KEY, EXPLORE_RECIPE_KEY } from "@/lib/explore/explore-cache";
 import { newToast } from "../new-toast";
 
 /** The member's own meals list (MealViews reads the same key). */
@@ -13,7 +13,7 @@ export function useSaveRecipe() {
   const save = useServerFn(saveExploreRecipe);
   const qc = useQueryClient();
   const set = (slug: string, on: boolean) =>
-    qc.setQueryData<ExploreMeals>(EXPLORE_MEALS_KEY, (old) => {
+    qc.setQueriesData<ExploreMeals>({ queryKey: EXPLORE_MEALS_KEY }, (old) => {
       if (!old?.ok) return old;
       return {
         ...old,
@@ -28,11 +28,15 @@ export function useSaveRecipe() {
     // Without a connection it fails at once (heart back off, a message) instead of waiting silently.
     networkMode: "always",
     mutationFn: (v: { slug: string; save: boolean }) => save({ data: v }),
-    onMutate: (v) => set(v.slug, v.save),
+    onMutate: async (v) => {
+      // A background check that is on its way would bring the heart's old state back.
+      await qc.cancelQueries({ queryKey: EXPLORE_MEALS_KEY });
+      set(v.slug, v.save);
+    },
     onSuccess: (_r, v) => {
       newToast(v.save ? "Saved to your meals" : "Removed from your meals");
       void qc.invalidateQueries({ queryKey: MY_MEALS_KEY });
-      void qc.invalidateQueries({ queryKey: ["explore-recipe", v.slug] });
+      void qc.invalidateQueries({ queryKey: EXPLORE_RECIPE_KEY });
     },
     onError: (_e, v) => {
       set(v.slug, !v.save);
