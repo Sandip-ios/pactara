@@ -497,6 +497,13 @@
   background: rgb(255 255 255 / 0.16);
   color: #fff;
 }
+/* Without text-box trimming, Inter's capital sits about 1px above the bookmark. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .xr-save-button > span {
+    transform: translateY(0.95px);
+  }
+}
+
 .xl-root[data-kind="meal"] .xl-round[aria-pressed="true"] {
   background: #fff;
   color: #7c3aed;

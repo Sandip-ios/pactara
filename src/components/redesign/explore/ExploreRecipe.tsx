@@ -12,7 +12,6 @@ import { useBack } from "@/lib/use-back";
 import { Circle, RecipeView, Shell } from "../RecipeView";
 import { useSaveRecipe } from "./use-save-recipe";
 
-
 export function ExploreRecipeSaveButton({
   saved,
   disabled,
@@ -28,7 +27,7 @@ export function ExploreRecipeSaveButton({
       aria-pressed={saved}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
+      className="xr-save-button flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
       style={
         saved
           ? { background: "#F3EEFF", color: "#6D28D9", border: "1.5px solid #7C3AED" }
