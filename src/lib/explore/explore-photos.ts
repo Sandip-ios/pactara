@@ -15,3 +15,9 @@ const MEDIUM =
 export function explorePhotoUrl(slug: string, size: "s" | "m"): string {
   return `${size === "s" ? SMALL : MEDIUM}/${slug}.webp`;
 }
+
+/** The optional 720px meal upgrade never competes with a member's data saver or a 2G connection. */
+export type MealPhotoConnection = { saveData?: boolean; effectiveType?: string };
+export function canLoadSharpMealPhoto(connection: MealPhotoConnection | undefined): boolean {
+  return !connection?.saveData && !connection?.effectiveType?.includes("2g");
+}

@@ -12,7 +12,7 @@ import {
 } from "../daily-workout";
 import { allowedEquipment, focusTitle, type MatchExercise, type MatchSetup } from "../workout-match";
 import type { SavedSplit } from "../training-split";
-import { DAILY_NEEDS_TEXT, dailyFallbackSetups, discoverDailyCards, toWallDaily } from "../explore/explore-daily";
+import { DAILY_NEEDS_TEXT, dailyEnoughExercises, dailyFallbackSetups, discoverDailyCards, toWallDaily } from "../explore/explore-daily";
 import { dailyChoices } from "../explore/explore-similar";
 import { LIKE_KEY } from "../explore/like-key";
 import { dailyWorkoutQuery } from "../new-home-queries";
@@ -81,11 +81,14 @@ describe("Discover's 11 workouts for today", () => {
     ["dumbbells only", {}],
     ["full gym, beginner", {}],
     ["full gym", {}],
-  ])("%s: all 11 at 20, 30, 45 and 60 minutes, each with 4 or more exercises", (name, steps) => {
+  ])("%s: all 11 at 20, 30, 45 and 60 minutes, with 4 exercises or 3 for Biceps and Triceps", (name, steps) => {
     for (const minutes of [20, 30, 45, 60] as const) {
       const cards = cardsFor({ ...SETUPS[name]!, minutes });
       expect(cards.map((c) => c.key)).toEqual([...DISCOVER_DAILY]);
-      for (const c of cards) expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(4);
+      for (const c of cards)
+        expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(
+          dailyEnoughExercises(c.focus[0]!),
+        );
       expect(Object.fromEntries(cards.filter((c) => c.step > 0).map((c) => [c.key, c.step]))).toEqual(steps);
     }
   });
@@ -449,7 +452,7 @@ describe("Discover always shows all 11: the tries after the member's own setup",
       expect(t.setup.goal).toBe(s!.goal);
     }
   });
-  it("uses the first try that gives 4, and it is exactly what the shared builder gives that setup", () => {
+  it("uses the first try that gives enough, and it is exactly what the shared builder gives that setup", () => {
     for (const setup of [null, ...Object.values(SETUPS)]) {
       const s = setup ?? NO_SETUP;
       for (const card of run(setup)) {
@@ -457,28 +460,29 @@ describe("Discover always shows all 11: the tries after the member's own setup",
         const list = dailyFallbackSetups(s);
         const used = list.find((t) => t.step === card.step)!;
         const size = (d: ReturnType<typeof own>) => (d ? dailyCounts(d.workout).exercises : 0);
-        // Every earlier try, the member's own included, gave fewer than 4.
-        expect(size(own(setup, card.key as never)), card.key).toBeLessThan(4);
+        // Every earlier try, the member's own included, gave fewer than this muscle needs.
+        const enough = dailyEnoughExercises(card.focus[0]!);
+        expect(size(own(setup, card.key as never)), card.key).toBeLessThan(enough);
         for (const t of list) {
           if (t.step >= card.step) break;
-          expect(size(own(t.setup, card.key as never)), `${card.key} step ${t.step}`).toBeLessThan(4);
+          expect(size(own(t.setup, card.key as never)), `${card.key} step ${t.step}`).toBeLessThan(enough);
         }
         expect(card.daily.workout).toEqual(own(used.setup, card.key as never)!.workout);
       }
     }
   });
-  it("a workout with 4 or more on the member's own setup stays exactly as it is", () => {
+  it("a workout with enough exercises on the member's own setup stays exactly as it is", () => {
     for (const setup of [null, ...Object.values(SETUPS)]) {
       for (const card of run(setup)) {
         const mine = own(setup, card.key as never);
-        if (!mine || dailyCounts(mine.workout).exercises < 4) continue;
+        if (!mine || dailyCounts(mine.workout).exercises < dailyEnoughExercises(card.focus[0]!)) continue;
         expect(card.step).toBe(0);
         expect(card.needs).toBeNull();
         expect(card.daily).toEqual(mine);
       }
     }
   });
-  it("when nothing gives 4: the most exercises, 3 at least, the earliest try on a tie; under 3 it is left out", () => {
+  it("when nothing gives enough: the most exercises, 3 at least, the earliest try on a tie; under 3 it is left out", () => {
     // A library where triceps has only three moves a beginner without equipment may do, and nothing else at all.
     const tri = library.filter((e) => e.parts.some((p) => p.startsWith("triceps")));
     const pool = (n: number) => {
@@ -494,6 +498,26 @@ describe("Discover always shows all 11: the tries after the member's own setup",
     for (const n of [1, 2, 3]) for (const c of run(base, pool(n))) {
       if (!(HOME_STORY_GROUPS as string[]).includes(c.key)) expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(3);
     }
+  });
+  it("three exercises on a dumbbell setup are enough for Biceps and Triceps, with no Needs text", () => {
+    const setup = SETUPS["dumbbells, beginner"]!;
+    for (const key of ["biceps", "triceps"] as const) {
+      const full = own(setup, key)!;
+      const keep = new Set(full.workout.moves.slice(0, 3).map((m) => m.exerciseId));
+      const thin = library.filter(
+        (e) => !e.parts.some((p) => p.startsWith(key)) || keep.has(e.id),
+      );
+      const mine = own(setup, key, thin);
+      expect(mine, key).not.toBeNull();
+      expect(dailyCounts(mine!.workout).exercises, key).toBe(3);
+      const card = run(setup, thin).find((c) => c.key === key);
+      expect(card?.step, key).toBe(0);
+      expect(card?.needs, key).toBeNull();
+      expect(card?.daily.workout, key).toEqual(mine!.workout);
+    }
+    expect(dailyEnoughExercises("chest")).toBe(4);
+    expect(dailyEnoughExercises("biceps")).toBe(3);
+    expect(dailyEnoughExercises("triceps")).toBe(3);
   });
   it("the six shared with Home, and today's pick, stay the very same workout even with 3 exercises", () => {
     // Thin the library so that Home's own Pull has 3 exercises for a beginner without equipment.

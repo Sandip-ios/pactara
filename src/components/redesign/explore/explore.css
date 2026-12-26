@@ -379,6 +379,16 @@
   scroll-snap-stop: always;
   border-radius: 0;
 }
+/* Meals alone get the larger approved plate; every other kind keeps its own turn and size. */
+.xl-root[data-kind="meal"] .xl-slide {
+  flex-basis: min(78cqw, 108cqh);
+}
+.xl-root[data-kind="meal"] .xl-pad {
+  flex-basis: calc((100cqw - min(78cqw, 108cqh)) / 2);
+}
+.xl-root[data-kind="meal"] .xl-glow {
+  width: min(112cqw, 170cqh);
+}
 .xl-slide:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 2px;
@@ -402,6 +412,9 @@
 }
 .xl-plate[data-in="true"] {
   opacity: 1;
+}
+.xl-plate-sharp {
+  pointer-events: none;
 }
 .xl-slide .xw-draw {
   transform: none;

@@ -17,7 +17,11 @@ import { saveDiscoverWorkout } from "@/lib/discover-page.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
 import { planKey, planLineParts, type WallPlan } from "@/lib/explore/explore-plans";
 import { mealLineParts, type WallMeal } from "@/lib/explore/explore-meals";
-import { explorePhotoUrl } from "@/lib/explore/explore-photos";
+import {
+  canLoadSharpMealPhoto,
+  explorePhotoUrl,
+  type MealPhotoConnection,
+} from "@/lib/explore/explore-photos";
 import {
   dailyChoices,
   exerciseChoices,
@@ -45,6 +49,7 @@ import { newToast } from "../new-toast";
 import { PlanArt, WorkoutArt } from "./ExploreTile";
 import { useBack } from "@/lib/use-back";
 import { useLightStatusBar } from "@/lib/use-light-status-bar";
+import { recipePhotoUrl } from "@/lib/meal-plans/recipe-photos";
 import { useSaveRecipe } from "./use-save-recipe";
 
 // The viewer Home opens today's workouts in, with its own Start and Save. Loaded when "See workout" is tapped.
@@ -90,6 +95,8 @@ function Slide({
   current,
   load,
   reduced,
+  sharp,
+  onMealPhoto,
   onPick,
 }: {
   entry: Entry;
@@ -98,11 +105,22 @@ function Slide({
   current: boolean;
   load: boolean;
   reduced: boolean;
+  /** The already decoded 720px meal photo, only while this meal is in the middle. */
+  sharp?: string;
+  onMealPhoto: (key: string) => void;
   onPick: () => void;
 }) {
   const [in1, setIn1] = useState(false);
   const [in2, setIn2] = useState(false);
+  const mediumRef = useRef<HTMLImageElement>(null);
   const hero = current ? { viewTransitionName: "xw-hero" } : undefined;
+  useEffect(() => {
+    const image = mediumRef.current;
+    if (!image?.complete) return;
+    // A cached image can finish before hydration and never fire onLoad. Treat it as ready too.
+    if (image.naturalWidth > 0) setIn1(true);
+    onMealPhoto(entry.key);
+  }, [entry.key, load, onMealPhoto]);
   return (
     <button
       type="button"
@@ -132,18 +150,36 @@ function Slide({
             <WorkoutArt workout={entry.workout} load={load} />
           </span>
         ) : entry.kind === "meal" ? (
-          load && (
-            <img
-              src={explorePhotoUrl(entry.meal.s, "m")}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className="xl-plate"
-              style={hero}
-              data-in={in1}
-              onLoad={() => setIn1(true)}
-            />
-          )
+          <>
+            {load && (
+              <img
+                ref={mediumRef}
+                src={explorePhotoUrl(entry.meal.s, "m")}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="xl-plate"
+                style={sharp ? undefined : hero}
+                data-in={in1}
+                onLoad={() => {
+                  setIn1(true);
+                  onMealPhoto(entry.key);
+                }}
+                onError={() => onMealPhoto(entry.key)}
+              />
+            )}
+            {sharp && (
+              <img
+                src={sharp}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="xl-plate xl-plate-sharp"
+                style={hero}
+                data-in="true"
+              />
+            )}
+          </>
         ) : (
           <span className="xw-draw" style={hero}>
             {load && (
@@ -396,6 +432,29 @@ export function MoreLikeThis({
   const swiper = useRef<HTMLDivElement>(null);
   const placed = useRef<string | null>(null);
   const seen = useRef(new Set<string>());
+  const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [restedKey, setRestedKey] = useState<string | null>(null);
+  const [mediumReady, setMediumReady] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [sharpMeals, setSharpMeals] = useState<Record<string, string>>(() => ({
+    ...exploreMemory.sharpMeals,
+  }));
+  const sharpTried = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (restTimer.current) clearTimeout(restTimer.current);
+    };
+  }, []);
+  const onMealPhoto = useCallback((key: string) => {
+    setMediumReady((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, []);
 
   const paint = useCallback(() => {
     const el = swiper.current;
@@ -419,6 +478,20 @@ export function MoreLikeThis({
     return Math.max(0, Math.min(slides.length - 1, Math.round(at)));
   }, [look]);
 
+  /** A sharp upgrade starts only after the last scroll has rested on one meal for 300 ms. */
+  const armRest = useCallback(() => {
+    if (restTimer.current) clearTimeout(restTimer.current);
+    setRestedKey(null);
+    restTimer.current = setTimeout(() => {
+      restTimer.current = null;
+      const el = swiper.current;
+      const w = el?.querySelector<HTMLElement>(".xl-slide")?.offsetWidth ?? 0;
+      if (!el || !w) return;
+      const at = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollLeft / w)));
+      setRestedKey(items[at]?.key ?? null);
+    }, 300);
+  }, [items]);
+
   // Put the swiper on the right item when the list is new (first open, coming back, or another choice).
   // Runs after every render on purpose: `placed` makes it act only when the list is a new one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -435,12 +508,14 @@ export function MoreLikeThis({
     el.scrollLeft = at * w;
     setIndex(at);
     paint();
+    armRest();
   });
   useEffect(() => {
     const el = swiper.current;
     if (!el) return;
     let frame = 0;
     const onScroll = () => {
+      armRest();
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -455,7 +530,7 @@ export function MoreLikeThis({
       window.removeEventListener("resize", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [paint, hasList]);
+  }, [paint, hasList, armRest]);
   useEffect(() => {
     if (choice && current)
       exploreMemory.like[likeKey] = { choice: choice.id, current: current.key };
@@ -466,12 +541,13 @@ export function MoreLikeThis({
       const el = swiper.current;
       const w = el?.querySelector<HTMLElement>(".xl-slide")?.offsetWidth ?? 0;
       if (!el || !w) return;
+      armRest();
       el.scrollTo({
         left: Math.max(0, Math.min(items.length - 1, to)) * w,
         behavior: reduced ? "auto" : "smooth",
       });
     },
-    [items.length, reduced],
+    [items.length, reduced, armRest],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -488,6 +564,44 @@ export function MoreLikeThis({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  const visibleMediumReady =
+    kind !== "meal" ||
+    [index - 1, index, index + 1].every((i) => {
+      const item = items[i];
+      return !item || item.kind !== "meal" || mediumReady.has(item.key);
+    });
+  const sharpUrl = current?.kind === "meal" ? recipePhotoUrl(current.meal.s) : null;
+  const currentSharp = current?.kind === "meal" ? sharpMeals[current.meal.s] : undefined;
+  useEffect(() => {
+    if (
+      !current ||
+      current.kind !== "meal" ||
+      !sharpUrl ||
+      currentSharp ||
+      restedKey !== current.key ||
+      !visibleMediumReady
+    )
+      return;
+    const connection = (navigator as Navigator & { connection?: MealPhotoConnection }).connection;
+    if (!canLoadSharpMealPhoto(connection)) return;
+    const slug = current.meal.s;
+    if (sharpTried.current.has(slug)) return;
+    sharpTried.current.add(slug);
+    const image = new Image();
+    image.src = sharpUrl;
+    void image
+      .decode()
+      .then(() => {
+        // Keep the decoded address for the visit even if the member has already swiped on.
+        exploreMemory.sharpMeals[slug] = sharpUrl;
+        if (mounted.current)
+          setSharpMeals((prev) => (prev[slug] ? prev : { ...prev, [slug]: sharpUrl }));
+      })
+      .catch(() => {
+        // The 520px photo stays in place; do not retry during this visit.
+      });
+  }, [current, sharpUrl, currentSharp, restedKey, visibleMediumReady]);
 
   const close = () => {
     const shrink =
@@ -618,6 +732,8 @@ export function MoreLikeThis({
               current={i === index}
               load={Math.abs(i - index) <= 1 || seen.current.has(entry.key)}
               reduced={reduced}
+              sharp={entry.kind === "meal" && i === index ? sharpMeals[entry.meal.s] : undefined}
+              onMealPhoto={onMealPhoto}
               onPick={() => {
                 if (i !== index) go(i);
               }}

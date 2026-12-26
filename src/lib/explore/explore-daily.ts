@@ -37,9 +37,13 @@ export const DAILY_STEPS = [
   "Full gym",
   "Full gym, one level up",
 ] as const;
-/** A workout Discover shows as it is has at least this many exercises. */
+/** Most workouts Discover shows as they are have at least this many exercises. */
 export const DAILY_ENOUGH = 4;
 const DAILY_LEAST = 3;
+/** The single small muscles are complete with three; every other muscle or group still needs four. */
+export function dailyEnoughExercises(key: FocusKey): number {
+  return key === "biceps" || key === "triceps" ? DAILY_LEAST : DAILY_ENOUGH;
+}
 
 /** One level up: beginner to intermediate only. Never advanced unless that is the member's own level (then there is no step up). */
 function levelUp(level: MatchSetup["level"]): MatchSetup["level"] | null {
@@ -92,8 +96,9 @@ export const DAILY_NEEDS_TEXT: Record<DailyNeeds, string> = { dumbbells: "Needs 
 
 /**
  * The 11, in Discover's order, always. One the member's own setup cannot fill (nothing, or fewer
- * than 4 exercises) is built with the next setup in dailyFallbackSetups that gives 4; when none
- * does, the one with the most exercises (3 at least, the earliest try wins a tie). A workout Home
+ * than its minimum: 3 for Biceps and Triceps, 4 otherwise) is built with the next setup in
+ * dailyFallbackSetups that gives enough; when none does, the one with the most exercises (3 at
+ * least, the earliest try wins a tie). A workout Home
  * or Your week shows for today (HOME_STORY_GROUPS and today's pick) stays the very same workout
  * whenever it can be built at all. Only Discover's copy uses the other setups: nothing is saved.
  */
@@ -114,6 +119,7 @@ export function discoverDailyCards(input: {
   const cards: DiscoverDailyCard[] = [];
   for (const key of DISCOVER_DAILY) {
     const focus: FocusKey[] = [key];
+    const enough = dailyEnoughExercises(key);
     const isToday = key === todayKey;
     const build = (setup: MatchSetup | null) =>
       buildDailyWorkout({
@@ -128,12 +134,12 @@ export function discoverDailyCards(input: {
     const own = build(input.setup);
     const shared = isToday || (HOME_STORY_GROUPS as readonly string[]).includes(key);
     let best: { daily: DailyWorkout; step: number } | null = own ? { daily: own, step: 0 } : null;
-    if (!(own && (shared || size(own) >= DAILY_ENOUGH))) {
+    if (!(own && (shared || size(own) >= enough))) {
       for (const t of tries) {
         const d = build(t.setup);
         if (!d) continue;
         if (!best || size(d) > size(best.daily)) best = { daily: d, step: t.step };
-        if (size(d) >= DAILY_ENOUGH) break;
+        if (size(d) >= enough) break;
       }
     }
     if (!best) continue;

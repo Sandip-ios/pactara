@@ -20,6 +20,8 @@ type State = {
   frozen: { for: string; keys: string[] };
   /** Members' workouts opened from search, by their More like this address: the wall may not have loaded them. */
   tapped: Record<string, WallWorkout>;
+  /** Decoded 720px meal photos, so one already shown stays sharp when swiping back or reopening. */
+  sharpMeals: Record<string, string>;
 };
 
 export const exploreMemory: State = {
@@ -32,6 +34,7 @@ export const exploreMemory: State = {
   query: "",
   frozen: { for: "", keys: [] },
   tapped: {},
+  sharpMeals: {},
 };
 
 let owner: string | null = null;
@@ -50,6 +53,7 @@ export function exploreMemoryFor(userId: string): boolean {
       query: "",
       frozen: { for: "", keys: [] },
       tapped: {},
+      sharpMeals: {},
     });
     setExplorePicks([]);
   }
