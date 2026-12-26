@@ -6,6 +6,7 @@ import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { mealTileLabel } from "@/lib/explore/explore-meals";
 import { planPhotoUrl, planSpoken, planTileSub, type WallPlan } from "@/lib/explore/explore-plans";
 import {
+  dailyNeedsText,
   dailyTileSub,
   muscleLabel,
   workoutBy,
@@ -246,10 +247,11 @@ export const ExploreTile = memo(function ExploreTile({
         type="button"
         className="xw-tile"
         data-kind="daily"
+        data-needs={d.needs ?? undefined}
         data-big={cell.big}
         data-play={playing}
         style={style}
-        aria-label={`${d.name}, today's workout, ${d.minutes} min`}
+        aria-label={[`${d.name}, today's workout, ${d.minutes} min`, dailyNeedsText(d)?.toLowerCase()].filter(Boolean).join(", ")}
         onClick={() => onOpen(item.key)}
       >
         <span className="xw-draw" style={heroStyle}>
@@ -259,7 +261,16 @@ export const ExploreTile = memo(function ExploreTile({
         <Layers className="xw-stack" size={cell.big ? 20 : 16} aria-hidden />
         <span className="xw-base" aria-hidden>
           <span className="xw-name">{d.name}</span>
-          <span className="xw-sub">{dailyTileSub(d, cell.big)}</span>
+          <span className="xw-sub">
+            {dailyTileSub(d, cell.big)
+              .split(" · ")
+              .map((part, i) => (
+                <span className="xw-part" key={part}>
+                  {i > 0 && <span className="xw-dot"> · </span>}
+                  {part}
+                </span>
+              ))}
+          </span>
         </span>
       </button>
     );

@@ -1076,6 +1076,32 @@
   font-size: 14px;
   line-height: 18px;
 }
+/* "Dumbbells · 30 min" is longer than "Today · 30 min": on a narrow phone the small tile's line scales down to fit. */
+.xw-tile[data-needs="dumbbells"]:not([data-big="true"]) .xw-base .xw-sub {
+  font-size: clamp(10.5px, calc((100vw / 3 - 16px) / 9.2), 12px);
+}
+@media (max-width: 345px) {
+  .xw-tile[data-needs="dumbbells"]:not([data-big="true"]) .xw-base {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .xw-tile[data-needs="dumbbells"]:not([data-big="true"]) .xw-base .xw-sub {
+    letter-spacing: -0.2px;
+  }
+}
+/* A big tile on a narrow phone: "Today's workout" and what it needs on two lines, whole values, no stray dot. */
+@media (max-width: 389px) {
+  .xw-tile[data-needs][data-big="true"] .xw-base .xw-sub {
+    white-space: normal;
+  }
+  .xw-tile[data-needs][data-big="true"] .xw-base .xw-part {
+    display: block;
+    white-space: nowrap;
+  }
+  .xw-tile[data-needs][data-big="true"] .xw-base .xw-dot {
+    display: none;
+  }
+}
 /* Search: the same drawing on blue with the purple base, at 52px. */
 .xs-pic.xs-daily {
   background: #daf0fc;

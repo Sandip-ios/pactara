@@ -76,15 +76,31 @@ export type WallDaily = {
   drawings: string[];
   /** What its exercises need, as the library names it ("dumbbell", "bodyweight"). */
   gear: string[];
+  /** Equipment it asks for that the member has not said they have; null when it needs nothing more. */
+  needs?: "dumbbells" | "gym" | null;
 };
+const DAILY_NEEDS: Record<"dumbbells" | "gym", { line: string; tile: string }> = {
+  dumbbells: { line: "Needs dumbbells", tile: "Dumbbells" },
+  gym: { line: "Needs a gym", tile: "Gym" },
+};
+/** "Needs dumbbells", or null when the member has all it asks for. */
+export const dailyNeedsText = (d: Pick<WallDaily, "needs">) => (d.needs ? DAILY_NEEDS[d.needs].line : null);
 /** The day is part of the address: yesterday's link does not open today's workout as if it were the same. */
 export const dailyKey = (d: Pick<WallDaily, "focus" | "date">) => `d.${d.focus}_${d.date}`;
 export function dailyLineParts(d: WallDaily): string[] {
-  return ["Today", `${d.exercises} ${d.exercises === 1 ? "exercise" : "exercises"}`, `${d.minutes} min`];
+  const needs = dailyNeedsText(d);
+  return ["Today", `${d.exercises} ${d.exercises === 1 ? "exercise" : "exercises"}`, `${d.minutes} min`, ...(needs ? [needs] : [])];
 }
-/** "Today · 45 min" on a small tile, "Today's workout · 45 min" on a big one. */
-export const dailyTileSub = (d: Pick<WallDaily, "minutes">, big: boolean) =>
-  `${big ? "Today's workout" : "Today"} · ${d.minutes} min`;
+/**
+ * "Today · 45 min" on a small tile, "Today's workout · 45 min" on a big one. When it asks for
+ * equipment the member has not said they have: "Dumbbells · 45 min" and "Today's workout · Needs dumbbells".
+ */
+export const dailyTileSub = (d: Pick<WallDaily, "minutes" | "needs">, big: boolean) =>
+  d.needs
+    ? big
+      ? `Today's workout · ${DAILY_NEEDS[d.needs].line}`
+      : `${DAILY_NEEDS[d.needs].tile} · ${d.minutes} min`
+    : `${big ? "Today's workout" : "Today"} · ${d.minutes} min`;
 
 export type WallItem =
   | { kind: "meal"; key: string; meal: WallMeal }

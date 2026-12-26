@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 import raw from "./fixtures/match-library.json";
 import {
   HOME_STORY_GROUPS,
+  NO_SETUP,
+  buildDailyWorkout,
   dailyCounts,
   dailyStoryCards,
+  dailyViewerMeta,
   dailyWorkoutSeed,
   pickDailyFocus,
 } from "../daily-workout";
-import { focusTitle, type MatchExercise, type MatchSetup } from "../workout-match";
+import { allowedEquipment, focusTitle, type MatchExercise, type MatchSetup } from "../workout-match";
 import type { SavedSplit } from "../training-split";
-import { discoverDailyCards, toWallDaily } from "../explore/explore-daily";
+import { DAILY_NEEDS_TEXT, dailyFallbackSetups, discoverDailyCards, toWallDaily } from "../explore/explore-daily";
 import { dailyChoices } from "../explore/explore-similar";
 import { LIKE_KEY } from "../explore/like-key";
 import { dailyWorkoutQuery } from "../new-home-queries";
@@ -21,6 +24,7 @@ import {
   dailyKey,
   dailyLineParts,
   dailyMatches,
+  dailyNeedsText,
   dailySearchFocus,
   dailyTileSub,
   isBigAt,
@@ -48,7 +52,10 @@ const USER = "0b6f8d5e-1111-4222-8333-444455556666";
 const seed = dailyWorkoutSeed(USER, DATE);
 const SETUPS: Record<string, MatchSetup | null> = {
   "no equipment, beginner": { equipment: ["bodyweight"], level: "beginner", goal: "muscle", minutes: 30 },
+  "no equipment, intermediate": { equipment: ["bodyweight"], level: "intermediate", goal: "muscle", minutes: 30 },
+  "dumbbells, beginner": { equipment: ["dumbbells"], level: "beginner", goal: "muscle", minutes: 30 },
   "dumbbells only": { equipment: ["dumbbells"], level: "intermediate", goal: "muscle", minutes: 45 },
+  "full gym, beginner": { equipment: ["gym"], level: "beginner", goal: "muscle", minutes: 45 },
   "full gym": { equipment: ["gym"], level: "intermediate", goal: "muscle", minutes: 45 },
 };
 const cardsFor = (setup: MatchSetup | null, over: { split?: SavedSplit | null } = {}) =>
@@ -65,22 +72,30 @@ describe("Discover's 11 workouts for today", () => {
     ]);
   });
 
-  // What the library gives each setup (the report's table). No equipment has no biceps or triceps
-  // workout, and its shoulders one has 3 exercises; every other one has 4 or more.
+  // Always 11, whatever the setup and the time. The fixture library needs a try beyond the member's own
+  // setup for these (the step numbers are DAILY_STEPS); every other one is the member's own workout.
   it.each([
-    ["no equipment, beginner", ["biceps", "triceps"], ["shoulders"]],
-    ["dumbbells only", [], []],
-    ["full gym", [], []],
-  ])("%s: which of the 11 are left out, and which have fewer than 4 exercises", (name, leftOut, short) => {
+    ["no equipment, beginner", { shoulders: 1, biceps: 2, triceps: 1 }],
+    ["no equipment, intermediate", { biceps: 2 }],
+    ["dumbbells, beginner", {}],
+    ["dumbbells only", {}],
+    ["full gym, beginner", {}],
+    ["full gym", {}],
+  ])("%s: all 11 at 20, 30, 45 and 60 minutes, each with 4 or more exercises", (name, steps) => {
     for (const minutes of [20, 30, 45, 60] as const) {
       const cards = cardsFor({ ...SETUPS[name]!, minutes });
-      expect(cards.map((c) => c.key)).toEqual(DISCOVER_DAILY.filter((k) => !(leftOut as string[]).includes(k)));
-      expect(cards.filter((c) => dailyCounts(c.daily.workout).exercises < 4).map((c) => c.key)).toEqual(short);
-      for (const c of cards) expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(3);
+      expect(cards.map((c) => c.key)).toEqual([...DISCOVER_DAILY]);
+      for (const c of cards) expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(4);
+      expect(Object.fromEntries(cards.filter((c) => c.step > 0).map((c) => [c.key, c.step]))).toEqual(steps);
     }
   });
+  it("no saved setup: all 11 too, and it counts as no equipment", () => {
+    const cards = cardsFor(null);
+    expect(cards.map((c) => c.key)).toEqual([...DISCOVER_DAILY]);
+    expect(cards.find((c) => c.key === "biceps")?.needs).toBe("dumbbells");
+  });
 
-  it("a group the library cannot fill is left out, the others stay in order", () => {
+  it("a group nothing can build is left out, the others stay in order", () => {
     const noChest = library.filter((e) => !e.parts.some((p) => p.startsWith("chest")));
     const cards = discoverDailyCards({ setup: SETUPS["dumbbells only"]!, recent: [], localDate: DATE, seed, override: null, library: noChest });
     expect(cards.map((c) => c.key)).not.toContain("chest");
@@ -149,8 +164,10 @@ describe("Discover's 11 workouts for today", () => {
       });
     }
     const none = wallFor(SETUPS["no equipment, beginner"]!);
-    expect(none.every((d) => dailyMatches(d, "none"))).toBe(true);
-    expect(none.some((d) => dailyMatches(d, "dumbbells") || dailyMatches(d, "barbell") || dailyMatches(d, "beginner"))).toBe(false);
+    // Biceps is the one that needs dumbbells there, so "No equipment" leaves it out.
+    expect(none.filter((d) => !dailyMatches(d, "none")).map((d) => d.focus)).toEqual(["biceps"]);
+    expect(none.filter((d) => dailyMatches(d, "dumbbells")).map((d) => d.focus)).toEqual(["biceps"]);
+    expect(none.some((d) => dailyMatches(d, "barbell") || dailyMatches(d, "beginner"))).toBe(false);
   });
 
   it("wording", () => {
@@ -385,5 +402,203 @@ describe("More like this and search for today's workouts", () => {
     expect(dailySearchFocus("salmon")).toEqual([]);
     expect(searchDaily(ALL, "chest and back").map((d) => d.focus)).toEqual(["chest", "back"]);
     expect(searchDaily(ALL.slice(1), "chest")).toEqual([]);
+  });
+});
+
+describe("Discover always shows all 11: the tries after the member's own setup", () => {
+  const base: MatchSetup = { equipment: ["bodyweight"], level: "beginner", goal: "muscle", minutes: 30 };
+  const tries = (s: MatchSetup) => dailyFallbackSetups(s).map((t) => [t.step, t.setup.equipment.join("+"), t.setup.level]);
+  const own = (setup: MatchSetup | null, key: (typeof DISCOVER_DAILY)[number], lib = library) =>
+    buildDailyWorkout({ setup, focus: [key], library: lib, localDate: DATE, seed });
+  const run = (setup: MatchSetup | null, lib = library) =>
+    discoverDailyCards({ setup, recent: [], localDate: DATE, seed, override: null, library: lib });
+
+  it("the order: one level up, plus dumbbells (own level, then up), a full gym (own level, then up)", () => {
+    expect(tries(base)).toEqual([
+      [1, "bodyweight", "intermediate"],
+      [2, "bodyweight+dumbbells", "beginner"],
+      [3, "bodyweight+dumbbells", "intermediate"],
+      [4, "gym", "beginner"],
+      [5, "gym", "intermediate"],
+    ]);
+    expect(tries({ ...base, equipment: ["bands"] }).slice(0, 3)).toEqual([
+      [1, "bands", "intermediate"],
+      [2, "bands+dumbbells", "beginner"],
+      [3, "bands+dumbbells", "intermediate"],
+    ]);
+  });
+  it("never advanced unless that is the member's own level, and a try that changes nothing is skipped", () => {
+    expect(tries({ ...base, level: "intermediate" })).toEqual([
+      [2, "bodyweight+dumbbells", "intermediate"],
+      [4, "gym", "intermediate"],
+    ]);
+    expect(tries({ ...base, level: "advanced" })).toEqual([
+      [2, "bodyweight+dumbbells", "advanced"],
+      [4, "gym", "advanced"],
+    ]);
+    expect(tries({ ...base, equipment: ["dumbbells"] })).toEqual([
+      [1, "dumbbells", "intermediate"],
+      [4, "gym", "beginner"],
+      [5, "gym", "intermediate"],
+    ]);
+    expect(tries({ ...base, equipment: ["gym"] })).toEqual([[1, "gym", "intermediate"]]);
+    expect(tries({ ...base, equipment: ["gym"], level: "intermediate" })).toEqual([]);
+    for (const s of Object.values(SETUPS)) for (const t of dailyFallbackSetups(s!)) {
+      if (s!.level !== "advanced") expect(t.setup.level).not.toBe("advanced");
+      expect(t.setup.minutes).toBe(s!.minutes);
+      expect(t.setup.goal).toBe(s!.goal);
+    }
+  });
+  it("uses the first try that gives 4, and it is exactly what the shared builder gives that setup", () => {
+    for (const setup of [null, ...Object.values(SETUPS)]) {
+      const s = setup ?? NO_SETUP;
+      for (const card of run(setup)) {
+        if (card.step === 0) continue;
+        const list = dailyFallbackSetups(s);
+        const used = list.find((t) => t.step === card.step)!;
+        const size = (d: ReturnType<typeof own>) => (d ? dailyCounts(d.workout).exercises : 0);
+        // Every earlier try, the member's own included, gave fewer than 4.
+        expect(size(own(setup, card.key as never)), card.key).toBeLessThan(4);
+        for (const t of list) {
+          if (t.step >= card.step) break;
+          expect(size(own(t.setup, card.key as never)), `${card.key} step ${t.step}`).toBeLessThan(4);
+        }
+        expect(card.daily.workout).toEqual(own(used.setup, card.key as never)!.workout);
+      }
+    }
+  });
+  it("a workout with 4 or more on the member's own setup stays exactly as it is", () => {
+    for (const setup of [null, ...Object.values(SETUPS)]) {
+      for (const card of run(setup)) {
+        const mine = own(setup, card.key as never);
+        if (!mine || dailyCounts(mine.workout).exercises < 4) continue;
+        expect(card.step).toBe(0);
+        expect(card.needs).toBeNull();
+        expect(card.daily).toEqual(mine);
+      }
+    }
+  });
+  it("when nothing gives 4: the most exercises, 3 at least, the earliest try on a tie; under 3 it is left out", () => {
+    // A library where triceps has only three moves a beginner without equipment may do, and nothing else at all.
+    const tri = library.filter((e) => e.parts.some((p) => p.startsWith("triceps")));
+    const pool = (n: number) => {
+      const body = tri.filter((e) => e.equipment === "bodyweight").slice(0, n).map((e) => ({ ...e, difficulty: "beginner" }));
+      return [...library.filter((e) => !tri.includes(e)), ...body];
+    };
+    const three = run(base, pool(3)).find((c) => c.key === "triceps");
+    if (own(base, "triceps", pool(3))) {
+      expect(three?.step).toBe(0);
+      expect(dailyCounts(three!.daily.workout).exercises).toBe(dailyCounts(own(base, "triceps", pool(3))!.workout).exercises);
+    }
+    expect(run(base, pool(0)).some((c) => c.key === "triceps")).toBe(false);
+    for (const n of [1, 2, 3]) for (const c of run(base, pool(n))) {
+      if (!(HOME_STORY_GROUPS as string[]).includes(c.key)) expect(dailyCounts(c.daily.workout).exercises, c.key).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("the six shared with Home, and today's pick, stay the very same workout even with 3 exercises", () => {
+    // Thin the library so that Home's own Pull has 3 exercises for a beginner without equipment.
+    const pulls = library.filter((e) => e.equipment === "bodyweight" && (e.difficulty ?? "beginner") === "beginner" && own(base, "pull")!.workout.moves.some((m) => m.exerciseId === e.id));
+    let lib = library;
+    let home = own(base, "pull", lib);
+    for (const drop of pulls) {
+      if (!home || dailyCounts(home.workout).exercises <= 3) break;
+      const next = lib.filter((e) => e.id !== drop.id);
+      const built = own(base, "pull", next);
+      if (!built || dailyCounts(built.workout).exercises < 3) continue;
+      lib = next;
+      home = built;
+    }
+    for (const [setup, l] of [[base, lib], [null, lib], ...Object.values(SETUPS).map((s) => [s, library] as const)] as const) {
+      for (const override of [null, ["chest" as const], ["biceps" as const]]) {
+        const input = { setup, recent: [], localDate: DATE, seed, override, library: l };
+        const homeRow = dailyStoryCards(input);
+        const discover = discoverDailyCards(input);
+        for (const h of homeRow) {
+          const d = discover.find((c) => c.key === h.key);
+          if (!d) continue; // a combined pick ("glutes,core") is not one of Discover's 11
+          expect(d.step, h.key).toBe(0);
+          expect(d.daily, h.key).toEqual(h.daily);
+          expect(d.needs, h.key).toBeNull();
+        }
+      }
+    }
+  });
+  it("one of the six that cannot be built at all does get the tries", () => {
+    const noBodyCore = library.filter((e) => !(e.equipment === "bodyweight" && e.parts.some((p) => p.startsWith("core") || p.startsWith("abs"))));
+    const input = { setup: base, recent: [], localDate: DATE, seed, override: null, library: noBodyCore };
+    if (!dailyStoryCards(input).some((c) => c.key === "core")) {
+      const core = discoverDailyCards(input).find((c) => c.key === "core");
+      expect(core?.step).toBeGreaterThan(0);
+      expect(core?.needs).not.toBeNull();
+    }
+  });
+  it("the same member and day give the same 11, tries included", () => {
+    for (const setup of [null, ...Object.values(SETUPS)]) expect(run(setup)).toEqual(run(setup));
+  });
+  it("nothing is saved or changed: the setup, the shared no-setup default and Home's row are as they were", () => {
+    const frozen = JSON.stringify(NO_SETUP);
+    for (const setup of [null, ...Object.values(SETUPS)]) {
+      const before = JSON.stringify(setup);
+      const home = JSON.stringify(dailyStoryCards({ setup, recent: [], localDate: DATE, seed, override: null, library }));
+      run(setup);
+      expect(JSON.stringify(setup)).toBe(before);
+      expect(JSON.stringify(dailyStoryCards({ setup, recent: [], localDate: DATE, seed, override: null, library }))).toBe(home);
+    }
+    expect(JSON.stringify(NO_SETUP)).toBe(frozen);
+    expect(NO_SETUP).toEqual({ equipment: ["bodyweight"], level: "beginner", goal: "muscle", minutes: 30 });
+  });
+});
+
+describe("what a workout needs", () => {
+  const all = [null, ...Object.values(SETUPS)];
+  it("the words match the exercises: nothing needs equipment its line does not mention", () => {
+    for (const setup of all) for (const minutes of [20, 30, 45, 60] as const) {
+      const s = setup ? { ...setup, minutes } : null;
+      const cards = cardsFor(s);
+      const wall = toWallDaily(cards, (id) => byId.get(id), DATE);
+      const has = allowedEquipment(s?.equipment ?? []);
+      for (const card of cards) {
+        const missing = [...new Set(card.daily.workout.moves.map((m) => byId.get(m.exerciseId)!.equipment).filter((e) => !has.has(e)))];
+        const w = wall.find((x) => x.focus === card.key)!;
+        if (!missing.length) expect(w.needs, card.key).toBeNull();
+        else if (missing.every((e) => e === "dumbbell")) expect(w.needs, card.key).toBe("dumbbells");
+        else expect(w.needs, card.key).toBe("gym");
+        // The viewer's line says the same; a raised level alone adds nothing.
+        expect(dailyViewerMeta(card.daily).endsWith(w.needs ? DAILY_NEEDS_TEXT[w.needs] : card.daily.equipment)).toBe(true);
+        if (!w.needs) expect(card.daily.equipment).toBe(memberLine(s));
+      }
+    }
+  });
+  /** The equipment line Home's viewer shows this member. */
+  const memberLine = (s: MatchSetup | null) =>
+    buildDailyWorkout({ setup: s, focus: ["legs"], library, localDate: DATE, seed })!.equipment;
+  it("the line, the tile, the label and the search row", () => {
+    const d = (needs: WallDaily["needs"]): WallDaily => ({ focus: "chest", name: "Chest", date: DATE, minutes: 30, exercises: 6, img: null, img2: null, drawings: [], gear: ["dumbbell"], needs });
+    expect(dailyLineParts(d("dumbbells")).join(" · ")).toBe("Today · 6 exercises · 30 min · Needs dumbbells");
+    expect(dailyLineParts(d("gym")).join(" · ")).toBe("Today · 6 exercises · 30 min · Needs a gym");
+    expect(dailyLineParts(d(null)).join(" · ")).toBe("Today · 6 exercises · 30 min");
+    expect(dailyTileSub(d("dumbbells"), false)).toBe("Dumbbells · 30 min");
+    expect(dailyTileSub(d("gym"), false)).toBe("Gym · 30 min");
+    expect(dailyTileSub(d("dumbbells"), true)).toBe("Today's workout · Needs dumbbells");
+    expect(dailyTileSub(d("gym"), true)).toBe("Today's workout · Needs a gym");
+    expect(dailyTileSub(d(null), false)).toBe("Today · 30 min");
+    expect(dailyTileSub(d(null), true)).toBe("Today's workout · 30 min");
+    expect(dailyNeedsText(d("dumbbells"))).toBe("Needs dumbbells");
+    expect(dailyNeedsText(d(null))).toBeNull();
+  });
+  it("equipment chips judge by the real exercises: No equipment never shows a workout that needs dumbbells", () => {
+    for (const setup of all) {
+      const wall = wallFor(setup);
+      for (const w of wall) {
+        if (dailyMatches(w, "none")) {
+          expect(w.gear.every((g) => g === "bodyweight"), w.focus).toBe(true);
+          expect(w.needs ?? null, w.focus).toBeNull();
+        }
+        if (w.needs === "dumbbells") expect(w.gear).toContain("dumbbell");
+      }
+    }
+    const biceps = wallFor(SETUPS["no equipment, beginner"]!).find((w) => w.focus === "biceps")!;
+    expect(biceps.needs).toBe("dumbbells");
+    expect(dailyMatches(biceps, "none")).toBe(false);
   });
 });

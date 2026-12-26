@@ -23,7 +23,7 @@ import { minutesLabel, MEAL_CODE_LABEL, searchWallMeals, type WallMeal } from "@
 import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { planKey, type WallPlan } from "@/lib/explore/explore-plans";
 import { exploreMemory } from "@/lib/explore/explore-state";
-import { dailyKey, dailySearchFocus, mealKey, searchDaily, toWallWorkout, workoutKey, type WallDaily, type WallExercise } from "@/lib/explore/explore-wall";
+import { dailyKey, dailyNeedsText, dailySearchFocus, mealKey, searchDaily, toWallWorkout, workoutKey, type WallDaily, type WallExercise } from "@/lib/explore/explore-wall";
 import { PlanArt, WorkoutArt } from "./explore/ExploreTile";
 import type { DiscoverCard } from "@/lib/discover-workouts";
 import { DiscoverError, DiscoverImage, DiscoverListSkeleton } from "./DiscoverBits";
@@ -187,6 +187,12 @@ export function DiscoverSearch({
               {d.exercises} {d.exercises === 1 ? "exercise" : "exercises"}
             </span>{" "}
             · <span className="xs-part">{d.minutes} min</span>
+            {dailyNeedsText(d) && (
+              <>
+                {" "}
+                · <span className="xs-part">{dailyNeedsText(d)}</span>
+              </>
+            )}
           </small>
         </span>
         <ChevronRight />
