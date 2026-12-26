@@ -15,7 +15,7 @@ import { addedToast, appendPicks, chipSub, coverageLine, coveredTabs, defaultWor
 import { NewSheet, NewSheetButton, NewSheetChevron, NewSheetIcon, NewSheetRow } from "./NewSheet";
 import { newToast } from "./new-toast";
 import { ExerciseDemo } from "./ExerciseDemo";
-import { workoutPageKey } from "./NewWorkoutPage";
+import { workoutPageKey } from "./workout-page-key";
 
 type Tabs = Extract<SearchLayout<LibraryExercise>, { kind: "tabs" }>;
 const PAGE = 20;

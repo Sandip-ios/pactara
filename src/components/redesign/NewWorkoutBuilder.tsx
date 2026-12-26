@@ -7,7 +7,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { newToast as toast } from "./new-toast";
 import { NewConfirm } from "./NewConfirm";
 import { NewSheet, NewSheetButton, NewSheetChip } from "./NewSheet";
-import { workoutPageKey } from "./NewWorkoutPage";
+import { workoutPageKey } from "./workout-page-key";
 import { ExercisePicker } from "@/components/workout/ExercisePicker";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { uid } from "@/lib/active-workout";

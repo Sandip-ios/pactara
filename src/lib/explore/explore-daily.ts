@@ -14,6 +14,10 @@ import {
   type RecentPart,
 } from "../daily-workout";
 import type { SavedSplit } from "../training-split";
+export { dailyWorkoutSeed } from "../daily-workout";
+// Not used by Discover. It keeps the split rules in the file Home already downloads with its
+// weekly plan; without this line the build cuts that file in two and Home's first download grows.
+export { minutesLabel as keptWithWeekPlan } from "../week-plan";
 import type { FocusKey, MatchExercise, MatchSetup } from "../workout-match";
 import { DISCOVER_DAILY, type WallDaily } from "./explore-wall";
 

@@ -36,7 +36,7 @@ const FONT = "Inter, system-ui, sans-serif";
 /** Same as the plan menu: 56px rows, 22px icons, 16px/600 labels, one hairline above Delete. */
 const MENU_ROW = "!h-14 border-b-0 py-0";
 
-export const workoutPageKey = (id: string) => ["new-workout-page", id] as const;
+import { workoutPageKey } from "./workout-page-key";
 
 /** New-version workout page: one of my workouts (uuid) or someone else's (share code). */
 export function NewWorkoutPage({ id }: { id: string }) {

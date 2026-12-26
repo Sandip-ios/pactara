@@ -12,6 +12,8 @@ import type { SavedSplit } from "../training-split";
 import { discoverDailyCards, toWallDaily } from "../explore/explore-daily";
 import { dailyChoices } from "../explore/explore-similar";
 import { LIKE_KEY } from "../explore/like-key";
+import { dailyWorkoutQuery } from "../new-home-queries";
+import { exploreDailyInputsKey } from "../../components/redesign/explore/use-explore-daily";
 import {
   DISCOVER_DAILY,
   buildWall,
@@ -102,6 +104,11 @@ describe("Discover's 11 workouts for today", () => {
         expect(pickDailyFocus(input)).toEqual(pickDailyFocus({ ...input }));
       }
     }
+  });
+
+  it("reads the same loaded data as Home's row: one cache entry for both", () => {
+    expect(exploreDailyInputsKey(DATE)).toEqual(dailyWorkoutQuery(DATE).queryKey);
+    expect(dailyWorkoutQuery(DATE).staleTime).toBe(5 * 60_000);
   });
 
   it("a split day: today's part is the split's own workout on both, the other groups are the plain ones", () => {
