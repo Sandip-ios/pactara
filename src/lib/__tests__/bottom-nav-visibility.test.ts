@@ -8,9 +8,10 @@ describe("showsBottomNav (new version)", () => {
     }
   });
 
-  it("shows on the new Discover wall, but not on its recipe page", () => {
-    expect(showsBottomNav("/discover/explore")).toBe(true);
-    expect(showsBottomNav("/discover/explore?like=m.berry-protein-oats")).toBe(true);
+  it("shows on the Discover wall with More like this or search in the address, not on its recipe page", () => {
+    expect(showsBottomNav("/groups?like=m.berry-protein-oats")).toBe(true);
+    expect(showsBottomNav("/groups?search=1")).toBe(true);
+    expect(showsBottomNav("/discover/explore")).toBe(false);
     expect(showsBottomNav("/discover/explore/recipe/berry-protein-oats")).toBe(false);
   });
 

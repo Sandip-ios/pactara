@@ -7,7 +7,8 @@ import { usePlans } from "@/components/plans/PlanBits";
 import { suggestNextPlan } from "@/lib/workout-plans";
 import { PlansDiscover } from "@/components/plans/PlansDiscover";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
-import { NewDiscover } from "@/components/redesign/NewDiscover";
+import { ExploreScreen } from "@/components/redesign/explore/ExploreScreen";
+import { LIKE_KEY } from "@/lib/explore/explore-wall";
 import {
   FILTER_KEYS,
   cleanFilter,
@@ -20,7 +21,12 @@ import {
 type DiscoverSearch = {
   mealplans?: number;
   invite?: string;
-  tab?: "plans" | "crews" | "workouts";
+  /** Old links: plans, meals, workouts, foryou (new version, see tabFromLink) and crews (classic). */
+  tab?: string;
+  /** New version: More like this is open on this item, as its own step back. */
+  like?: string;
+  /** New version: search is open, as its own step back. */
+  search?: number;
   complete?: string;
   /** "1": open scrolled to All plans (from the quiz's "Browse all plans with my answers"). */
   list?: string | number;
@@ -31,7 +37,7 @@ type DiscoverSearch = {
 } & Partial<Record<FilterKey, string | number>>;
 
 /**
- * Discover = workout plans only. Crews live on Home ("Your crews"); old
+ * Classic Discover = workout plans only; the new version shows the wall (ExploreScreen). Crews live on Home ("Your crews"); old
  * /groups?tab=crews and /groups?invite=<id> links open Home with the crew
  * sheet (or that crew's invite) instead.
  */
@@ -40,7 +46,9 @@ export const Route = createFileRoute("/_authenticated/groups/")({
   validateSearch: (s: Record<string, unknown>): DiscoverSearch => ({
     ...(s['mealplans'] === 1 || s['mealplans'] === '1' ? { mealplans: 1 } : s['mealplans'] === 0 || s['mealplans'] === '0' ? { mealplans: 0 } : {}),
     invite: typeof s.invite === "string" && s.invite ? s.invite : undefined,
-    tab: s.tab === "crews" || s.tab === "plans" || s.tab === "workouts" ? s.tab : undefined,
+    tab: typeof s.tab === "string" && s.tab ? s.tab.slice(0, 20) : undefined,
+    ...(typeof s["like"] === "string" && LIKE_KEY.test(s["like"]) ? { like: s["like"] } : {}),
+    ...(s["search"] === 1 || s["search"] === "1" ? { search: 1 } : {}),
     complete: typeof s.complete === "string" && s.complete ? s.complete : undefined,
     list: readFilterParam(s.list),
     quiz: s.quiz === 1 || s.quiz === "1" ? 1 : undefined,
@@ -87,7 +95,7 @@ function NewDiscoverPage() {
   const nextSlug = completed ? suggestNextPlan(completed.slug) : null;
   const next = plans?.find(plan => plan.slug === nextSlug) ?? null;
   return <>
-    <NewDiscover urlTab={search.tab} />
+    <ExploreScreen like={search.like} searching={search.search === 1} urlTab={search.tab} />
     <PlanCompleteDialog completed={completed} next={next}
       onCloseComplete={() => void navigate({ from: "/groups/", to: "/groups", search: prev => ({ ...prev, complete: undefined }), replace: true })}
       openPlan={slug => void navigate({ to: "/plans/$slug", params: { slug } })} />

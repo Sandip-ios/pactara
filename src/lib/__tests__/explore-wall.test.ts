@@ -175,7 +175,8 @@ describe("chips", () => {
       "Core",
       "No equipment",
     ]);
-    expect(tabsFor({ meals: false, teen: false })).toEqual(["explore", "exercises"]);
+    expect(tabsFor({ meals: false, teen: false })).toEqual(["explore", "exercises", "plans"]);
+    expect(tabsFor({ meals: true, teen: false })).toEqual(["explore", "meals", "exercises", "plans"]);
   });
   it("one choice per group, groups add up, tapping an active chip clears it", () => {
     expect(toggleChip([], "dinner")).toEqual(["dinner"]);

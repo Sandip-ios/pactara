@@ -17,7 +17,7 @@ export function ExploreRecipe({ slug }: { slug: string }) {
   const version = useAppVersion();
   const prefs = useAppPrefs();
   const flag = useMealPlansFlag();
-  const back = useBack({ to: "/discover/explore" });
+  const back = useBack({ to: "/groups" });
   const load = useServerFn(getExploreRecipe);
   const userId = useExploreUserId();
   const on = flag.ready && flag.enabled && version === "new";
@@ -34,7 +34,7 @@ export function ExploreRecipe({ slug }: { slug: string }) {
   const save = useSaveRecipe();
   if (prefs.isLoading || !flag.ready) return null;
   if (version !== "new") return <Navigate to="/groups" replace />;
-  if (!flag.enabled) return <Navigate to="/discover/explore" replace />;
+  if (!flag.enabled) return <Navigate to="/groups" replace />;
   const message = (title: string, text: string, retry?: () => void) => (
     <Shell>
       <div

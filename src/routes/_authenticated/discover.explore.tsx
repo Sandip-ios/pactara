@@ -1,18 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ExploreScreen } from "@/components/redesign/explore/ExploreScreen";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { LIKE_KEY } from "@/lib/explore/explore-wall";
 
-/** New Discover, part 1 (not linked from anywhere yet): the photo wall. `like` opens More like this as its own history step. */
+/** The wall's first address. It is the Discover tab now: links that were already shared land there, More like this included. */
 export const Route = createFileRoute("/_authenticated/discover/explore")({
   validateSearch: (s: Record<string, unknown>): { like?: string } => {
     const like = s["like"];
-    return typeof like === "string" && /^[me]\.[A-Za-z0-9_-]{1,140}$/.test(like) ? { like } : {};
+    return typeof like === "string" && LIKE_KEY.test(like) ? { like } : {};
   },
-  // Signed-in only and not linked yet: a title is all it needs (anything here ships in the first download).
-  head: () => ({ meta: [{ title: "Explore · Discover · Pactara" }] }),
-  component: ExploreRoute,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/groups", search, replace: true });
+  },
 });
-
-function ExploreRoute() {
-  const { like } = Route.useSearch();
-  return <ExploreScreen like={like} />;
-}

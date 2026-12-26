@@ -177,7 +177,7 @@ export function MoreLikeThis({
   useHideBottomTabs(true, false);
   useLightStatusBar(kind === "meal");
   const router = useRouter();
-  const goBack = useBack({ to: "/discover/explore" });
+  const goBack = useBack({ to: "/groups" });
   // The recipe page's small code is fetched while they swipe, so "See recipe" opens at once
   // and, without a connection, shows its own "Try again" instead of the browser's error page.
   useEffect(() => {

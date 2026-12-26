@@ -30,8 +30,10 @@ export const PLAN_PHOTO: Record<string, readonly [photo: string, x: number]> = {
   // Not in the approved list: the best fitting photo we have.
   "twenty-minute-burn": ["hero", 50],
   "bodyweight-strength": ["pull", 40],
-  "five-to-ten-k": ["run", 88],
-  "core-strong": ["mat", 50],
+  // These two share a photo with another plan (our only running and floor photos): a different
+  // focus point, and plansApart keeps them away from each other on the wall.
+  "five-to-ten-k": ["run", 100],
+  "core-strong": ["mat", 30],
 };
 /** The quiz cards on the Plans tab. */
 export const WORKOUT_QUIZ_PHOTO: readonly [string, number] = ["fat", 86];
@@ -179,9 +181,23 @@ export function plansInTurn(plans: readonly WallPlan[]): WallPlan[] {
   return out;
 }
 
-/** "8-week plan" / "4-week meal plan": the small line under the name on a tile. */
-export const planTileSub = (p: WallPlan) =>
-  p.kind === "workout" ? `${p.weeks}-week plan` : `${p.weeks}-week meal plan`;
+/** Plans that share a photo are never within three tiles of each other, when the list allows it. Order otherwise stays. */
+export function plansApart(plans: readonly WallPlan[]): WallPlan[] {
+  const pool = [...plans];
+  const out: WallPlan[] = [];
+  while (pool.length) {
+    const recent = out.slice(-3).map((p) => p.photo?.[0]);
+    const at = pool.findIndex((p) => !p.photo || !recent.includes(p.photo[0]));
+    out.push(pool.splice(Math.max(0, at), 1)[0]!);
+  }
+  return out;
+}
+
+/** "8-week plan": the small line under the name on a tile (short enough for a small tile on a narrow phone). */
+export const planTileSub = (p: WallPlan) => `${p.weeks}-week plan`;
+/** What a screen reader hears after the name. */
+export const planSpoken = (p: WallPlan) =>
+  `${p.weeks}-week ${p.kind === "meal" ? "meal plan" : "workout plan"}${p.mine ? ", your plan" : p.match ? ", your match" : ""}`;
 /** The line under the name in More like this. Each entry is one value that must not break. */
 export function planLineParts(p: WallPlan): string[] {
   if (p.kind === "meal") return [`${p.weeks}-week meal plan`, p.diet ?? ""].filter(Boolean);

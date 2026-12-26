@@ -4,7 +4,7 @@
  */
 import type { DiscoverCard } from "../discover-workouts";
 import { HIGH_PROTEIN_G, type WallMeal } from "./explore-meals";
-import { planKey, plansInTurn, type WallPlan } from "./explore-plans";
+import { planKey, plansApart, plansInTurn, type WallPlan } from "./explore-plans";
 
 export type ExploreTab = "explore" | "meals" | "exercises" | "plans";
 
@@ -47,7 +47,9 @@ export type WallItem =
   | { kind: "meal"; key: string; meal: WallMeal }
   | { kind: "exercise"; key: string; ex: WallExercise }
   | { kind: "plan"; key: string; plan: WallPlan }
-  | { kind: "workout"; key: string; workout: WallWorkout };
+  | { kind: "workout"; key: string; workout: WallWorkout }
+  /** A place held for a plan or a member's workout that is still loading: an empty tile, filled in place when it arrives. */
+  | { kind: "hold"; key: string; holds: "plan" | "workout" };
 export const mealKey = (slug: string) => `m.${slug}`;
 export const exerciseKey = (id: string) => `e.${id}`;
 export const workoutKey = (code: string) => `w.${code}`;
@@ -497,6 +499,8 @@ export type WallInput = {
   workouts?: readonly WallWorkout[];
   /** Changes once a day (member + local date), so the order is new each day and steady during a visit. */
   seed: string;
+  /** Still loading: their places on the wall are held, so nothing moves when they arrive. */
+  pending?: { plans?: boolean; workouts?: boolean };
   /**
    * The tiles already on the screen, in order. They keep their places whatever arrives later
    * (plans, more members' workouts); only what comes after them is decided again.
@@ -551,9 +555,11 @@ export function buildWall(input: WallInput): WallItem[] {
   // Plans: their own tab (with its chips), and sprinkled over Explore while no chip is on.
   const p =
     tab === "plans"
-      ? plansInTurn(input.plans ?? []).filter((x) => chips.every((id) => planMatches(x, id)))
+      ? plansApart(
+          plansInTurn(input.plans ?? []).filter((x) => chips.every((id) => planMatches(x, id))),
+        )
       : tab === "explore" && !chips.length
-        ? shuffled(plansInTurn(input.plans ?? []), `${seed}:p`)
+        ? plansApart(shuffled(plansInTurn(input.plans ?? []), `${seed}:p`))
         : [];
   // Members' workouts: Explore without chips, and Exercises (with the chips that can match one).
   const w =
@@ -561,24 +567,30 @@ export function buildWall(input: WallInput): WallItem[] {
       ? (input.workouts ?? []).filter((x) => exChips.every((id) => workoutMatches(x, id)))
       : [];
 
-  // What is already on the screen stays where it is.
   const pools = new Map<string, WallItem>();
   for (const x of m) pools.set(mealKey(x.s), asMeal(x));
   for (const x of e) pools.set(exerciseKey(x.id), asEx(x));
   for (const x of p) pools.set(planKey(x), asPlan(x));
   for (const x of w) pools.set(workoutKey(x.code), asWorkout(x));
-  const out: WallItem[] = [];
-  for (const key of input.keep ?? []) {
-    const item = pools.get(key);
-    if (item) out.push(item);
-  }
-  const kept = new Set(out.map((x) => x.key));
+  // What is already on the screen stays where it is; the rest is what is still to place.
+  const keep = (input.keep ?? []).filter((key) => pools.has(key) || key.startsWith("h."));
+  const kept = new Set(keep);
   const mq = m.filter((x) => !kept.has(mealKey(x.s)));
   const eq = e.filter((x) => !kept.has(exerciseKey(x.id)));
   const pq = p.filter((x) => !kept.has(planKey(x)));
   const wq = w.filter((x) => !kept.has(workoutKey(x.code)));
+  const holdPlans = !!input.pending?.plans && tab === "explore" && !chips.length;
+  const holdWorkouts =
+    !!input.pending?.workouts && ((tab === "explore" && !chips.length) || tab === "exercises");
+  const out: WallItem[] = [];
 
-  if (tab === "plans") return [...out, ...pq.map(asPlan)];
+  if (tab === "plans") {
+    for (const key of keep) {
+      const item = pools.get(key);
+      if (item) out.push(item);
+    }
+    return [...out, ...pq.map(asPlan)];
+  }
 
   // Mixed with meals, exercises are capped at the share the block gives them (5 of 12).
   let left = mq.length ? Math.min(eq.length, Math.ceil((mq.length * 5) / 7)) : eq.length;
@@ -589,31 +601,61 @@ export function buildWall(input: WallInput): WallItem[] {
     const at = big ? eq.findIndex((x) => x.img2) : 0;
     return eq.splice(Math.max(0, at), 1)[0];
   };
+  /** The next meal or exercise for this spot, following the block's mix. */
+  const base = (slot: number): WallItem | undefined => {
+    const wantsMeal = MIX[slot] === "m";
+    const ex = (!wantsMeal || !mq.length) && left > 0 ? takeExercise(slot === 0 || slot === 6) : undefined;
+    if (ex) return asEx(ex);
+    return mq.length ? asMeal(mq.shift()!) : undefined;
+  };
+  const hold = (holds: "plan" | "workout"): WallItem => ({
+    kind: "hold",
+    key: `h.${holds[0]}.${out.length}`,
+    holds,
+  });
+  for (const key of keep) {
+    const item = pools.get(key);
+    if (item) {
+      out.push(item);
+      continue;
+    }
+    // A held place: what it waited for, once that is here; if there is none after all, the next meal or exercise.
+    const forPlan = key.startsWith("h.p.");
+    if (forPlan ? holdPlans : holdWorkouts) out.push(hold(forPlan ? "plan" : "workout"));
+    else {
+      const arrived = forPlan ? pq.shift() : wq.shift();
+      const filled = arrived
+        ? forPlan
+          ? asPlan(arrived as WallPlan)
+          : asWorkout(arrived as WallWorkout)
+        : base(out.length % BLOCK);
+      if (filled) out.push(filled);
+    }
+  }
+
   const last = () => out.at(-1)?.kind;
   for (;;) {
     const index = out.length;
     const slot = index % BLOCK;
-    const big = slot === 0 || slot === 6;
-    if (tab === "explore" && PLAN_SLOTS.includes(slot) && pq.length) {
-      out.push(asPlan(pq.shift()!));
-      continue;
-    }
-    if (isWorkoutSpot(tab, index) && wq.length) {
-      out.push(asWorkout(wq.shift()!));
-      continue;
-    }
-    const wantsMeal = MIX[slot] === "m";
-    const ex = (!wantsMeal || !mq.length) && left > 0 ? takeExercise(big) : undefined;
-    if (ex) out.push(asEx(ex));
-    else if (mq.length) out.push(asMeal(mq.shift()!));
-    else {
-      const late = takeExercise(big);
-      if (late) out.push(asEx(late));
-      // Meals and exercises ran out: the others continue, taking turns while both last.
-      else if (pq.length && (last() !== "plan" || !wq.length)) out.push(asPlan(pq.shift()!));
-      else if (wq.length) out.push(asWorkout(wq.shift()!));
+    if (tab === "explore" && PLAN_SLOTS.includes(slot) && (pq.length || holdPlans)) {
+      // Something has to follow a held place, or it would be the last tile of the wall.
+      if (pq.length) out.push(asPlan(pq.shift()!));
+      else if (mq.length || left > 0) out.push(hold("plan"));
       else break;
+      continue;
     }
+    if (isWorkoutSpot(tab, index) && (wq.length || holdWorkouts)) {
+      if (wq.length) out.push(asWorkout(wq.shift()!));
+      else if (mq.length || left > 0) out.push(hold("workout"));
+      else break;
+      continue;
+    }
+    const next = base(slot);
+    if (next) out.push(next);
+    // Meals and exercises ran out: the others continue, taking turns while both last.
+    else if (pq.length && (last() !== "plan" || !wq.length)) out.push(asPlan(pq.shift()!));
+    else if (wq.length) out.push(asWorkout(wq.shift()!));
+    else break;
   }
   return out;
 }

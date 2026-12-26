@@ -4,7 +4,7 @@ import { useNearScreen } from "@/lib/near-screen";
 import { coverThumb } from "@/lib/plan-filters";
 import { explorePhotoUrl } from "@/lib/explore/explore-photos";
 import { mealTileLabel } from "@/lib/explore/explore-meals";
-import { planPhotoUrl, planTileSub, type WallPlan } from "@/lib/explore/explore-plans";
+import { planPhotoUrl, planSpoken, planTileSub, type WallPlan } from "@/lib/explore/explore-plans";
 import {
   muscleLabel,
   workoutBy,
@@ -194,7 +194,7 @@ export const ExploreTile = memo(function ExploreTile({
   hero: boolean;
   onOpen: (key: string) => void;
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLButtonElement & HTMLSpanElement>(null);
   const { near: close, onScreen } = useNearScreen(ref, TILE_MARGIN);
   const near = useTurn(close, onScreen);
   const moves = item.kind === "exercise" && cell.big && !!item.ex.img2;
@@ -232,6 +232,8 @@ export const ExploreTile = memo(function ExploreTile({
       </button>
     );
   }
+  if (item.kind === "hold")
+    return <span ref={ref} className="xw-tile" data-kind="hold" data-holds={item.holds} style={style} aria-hidden />;
   if (item.kind === "plan") {
     const p = item.plan;
     const sub = planTileSub(p);
@@ -243,7 +245,7 @@ export const ExploreTile = memo(function ExploreTile({
         data-kind="plan"
         data-big={cell.big}
         style={style}
-        aria-label={`${p.name}, ${sub}${p.match ? ", your match" : ""}`}
+        aria-label={`${p.name}, ${planSpoken(p)}`}
         onClick={() => onOpen(item.key)}
       >
         <span className="absolute inset-0" style={heroStyle}>
