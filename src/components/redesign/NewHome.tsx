@@ -29,6 +29,7 @@ import { NewTodayCard } from "./NewTodayCard";
 import { PactCompleteCard } from "./home/PactCompleteCard";
 import { crewsPactOver, crewsStillCounting } from "@/lib/pact-cycle";
 import { WhatsOnYourMindRow } from "./home/WhatsOnYourMindRow";
+import { HOME_WARM_WAVES } from "@/lib/tab-pending";
 import { newToast } from "./new-toast";
 import { WidgetPromptSheet } from "@/components/widget/WidgetPromptSheet";
 import { FeatureIntrosOnHome } from "./intro/FeatureIntrosOnHome";
@@ -36,9 +37,10 @@ import { FeatureIntrosOnHome } from "./intro/FeatureIntrosOnHome";
 export function NewHome() {
   const navigate = useNavigate();
   const router = useRouter();
-  // Warm the header destinations' code and data once Home is idle, so taps open instantly.
+  // Warm the header and bottom-bar destinations' code and data once Home is idle, so taps open instantly.
+  // In waves, so the later ones never crowd out Home's own photos and feed on a slow connection.
   useEffect(() => {
-    const warm = () => { void router.preloadRoute({ to: "/groups" }).catch(() => {}); void router.preloadRoute({ to: "/activity" }).catch(() => {}); };
+    const warm = () => { void HOME_WARM_WAVES.reduce<Promise<unknown>>((done, wave) => done.then(() => Promise.all(wave.map((to) => router.preloadRoute({ to }).catch(() => {})))), Promise.resolve()); };
     if (typeof window.requestIdleCallback === "function") { const id = window.requestIdleCallback(warm, { timeout: 3000 }); return () => window.cancelIdleCallback(id); }
     const t = window.setTimeout(warm, 1500); return () => window.clearTimeout(t);
   }, [router]);

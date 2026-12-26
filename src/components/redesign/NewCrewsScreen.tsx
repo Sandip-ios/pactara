@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Globe, Lock, Plus, UserPlus } from 'lucide-react';
+import { ChevronRight, Globe, Lock, UserPlus } from 'lucide-react';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { Button } from '@/components/ui/button';
 import { refetchKeys } from '@/lib/pull-to-refresh';
@@ -13,9 +13,9 @@ import { useOpenAtTop } from '@/lib/use-open-at-top';
 import { crewsTab, crewRowSubtitle, type CrewsTab } from '@/lib/crews-page';
 import { CrewFaceTile } from './CrewFaceTile';
 import { NewCrewFindSection } from './NewCrewDiscovery';
+import { CREWS_TAB_KEY as TAB_KEY, CrewsHeader, CrewsLoading, CrewsTabs } from './CrewsShell';
 import './crews-page.css';
 
-const TAB_KEY = 'pactara:crews-tab';
 function CrewRow({ group, name }: { group: GroupToday; name: string }) {
   const { data: cover } = useQuery({ queryKey: ['crew-cover', group.id], queryFn: () => getCrewCover({ data: { groupId: group.id } }), staleTime: 30_000 });
   const access = cover?.access;
@@ -55,10 +55,10 @@ export function NewCrewsScreen({ requestedTab }: { requestedTab?: string }) {
     void navigate({ to: '/crews', search: { tab: value }, replace: true, resetScroll: false });
   };
   return <div ref={scrollRef} data-scroll-root className="new-crews-page redesign-step3 fixed inset-0 w-full overflow-y-auto overscroll-none">
-    <header className="new-crews-header pt-new-top flex items-center justify-between"><h1 className="flex h-11 items-center text-[26px] font-extrabold">Crews</h1><Button variant="ghost" className="new-crews-new" asChild><Link to="/new-pactara"><Plus size={17} aria-hidden />New crew</Link></Button></header>
-    <div className="new-crews-tabs" role="tablist" aria-label="Crews sections">{(['yours', 'find'] as const).map(value => <Button variant="ghost" className="new-crews-tab" key={value} role="tab" id={`crews-tab-${value}`} aria-selected={tab === value} aria-controls={`crews-panel-${value}`} onClick={() => choose(value)}>{value === 'yours' ? 'Your crews' : 'Find a crew'}</Button>)}</div>
+    <CrewsHeader />
+    <CrewsTabs tab={tab} onChoose={choose} />
     <PullToRefresh scrollRef={scrollRef} onRefresh={() => refetchKeys(queryClient, [['groups-today'], ['find-crews'], ['crew-cover'], ['partner-state']])}>
-      {!sessionReady || (isLoading && !data) ? <div className="new-crews-list"><div className="h-[80px] animate-pulse rounded-[20px] bg-[var(--new-white)]" aria-label="Loading crews" /></div> : <div role="tabpanel" id={`crews-panel-${tab}`} aria-labelledby={`crews-tab-${tab}`}>
+      {!sessionReady || (isLoading && !data) ? <CrewsLoading /> : <div role="tabpanel" id={`crews-panel-${tab}`} aria-labelledby={`crews-tab-${tab}`}>
         {tab === 'find' ? <NewCrewFindSection /> : isError ? <div className="new-crews-empty mt-4"><strong>Couldn't load crews.</strong><Button variant="ghost" className="new-crews-ask mt-3" onClick={() => void refetch()}>Try again</Button></div> : groups.length ? <div className="new-crews-list">{groups.map(group => <CrewRow key={group.id} group={group} name={relationForGroup(group.id, partnerState)?.name ?? group.name} />)}</div> : <div className="new-crews-empty mt-4"><strong>You're not in a crew yet</strong><p>Start one with friends or join with an invite link.</p><Button variant="ghost" className="new-crews-public-join" asChild><Link to="/new-pactara">Start a crew</Link></Button></div>}
       </div>}
     </PullToRefresh>

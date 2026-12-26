@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react
 import { supabase } from "@/integrations/supabase/client";
 import { BottomTabs } from "@/components/BottomTabs";
 import { NewBottomTabs } from "@/components/redesign/NewBottomTabs";
+import { PendingTabScreen } from "@/components/redesign/PendingTabScreen";
 import { ImportSheetOnRequest } from "@/components/redesign/import/ImportSheet";
 import { FirstOpenFlow } from "@/components/redesign/FirstOpenFlow";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -243,6 +244,8 @@ function AuthLayout() {
     <>
       <TimezoneSync />
       <Outlet />
+      {/* A tapped tab shows its loading state at once instead of the old screen. */}
+      {appVersion === "new" && <PendingTabScreen />}
       {/* No nav until the version is known: a reload must never flash the classic bar at a new-version member. */}
       {!hideTabs && appPrefs.isFetched && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
       {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
