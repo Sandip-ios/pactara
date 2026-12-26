@@ -8,6 +8,12 @@ describe("showsBottomNav (new version)", () => {
     }
   });
 
+  it("shows on the new Discover wall, but not on its recipe page", () => {
+    expect(showsBottomNav("/discover/explore")).toBe(true);
+    expect(showsBottomNav("/discover/explore?like=m.berry-protein-oats")).toBe(true);
+    expect(showsBottomNav("/discover/explore/recipe/berry-protein-oats")).toBe(false);
+  });
+
   it("tolerates a trailing slash", () => {
     for (const path of ["/home/", "/discover/", "/groups/", "/crews/", "/profile/"]) {
       expect(showsBottomNav(path), path).toBe(true);
@@ -22,7 +28,14 @@ describe("showsBottomNav (new version)", () => {
   });
 
   it("hides on Discover sub-pages", () => {
-    for (const path of ["/discover/plans", "/discover/meal-plans", "/discover/meals", "/discover/workouts", "/discover/anything", "/groups/abc"]) {
+    for (const path of [
+      "/discover/plans",
+      "/discover/meal-plans",
+      "/discover/meals",
+      "/discover/workouts",
+      "/discover/anything",
+      "/groups/abc",
+    ]) {
       expect(showsBottomNav(path), path).toBe(false);
     }
   });
@@ -34,13 +47,33 @@ describe("showsBottomNav (new version)", () => {
   });
 
   it("hides on profile sub-pages", () => {
-    for (const path of ["/profile/edit", "/profile/preferences", "/profile/privacy", "/profile/progress"]) {
+    for (const path of [
+      "/profile/edit",
+      "/profile/preferences",
+      "/profile/privacy",
+      "/profile/progress",
+    ]) {
       expect(showsBottomNav(path), path).toBe(false);
     }
   });
 
   it("hides on every other screen", () => {
-    for (const path of ["/activity", "/m/abc", "/m/abc/follows", "/follow-requests", "/workouts", "/workouts/abc", "/saved", "/plans/x", "/chat", "/check-in/camera", "/", "", "/homepage", "/profiles"]) {
+    for (const path of [
+      "/activity",
+      "/m/abc",
+      "/m/abc/follows",
+      "/follow-requests",
+      "/workouts",
+      "/workouts/abc",
+      "/saved",
+      "/plans/x",
+      "/chat",
+      "/check-in/camera",
+      "/",
+      "",
+      "/homepage",
+      "/profiles",
+    ]) {
       expect(showsBottomNav(path), path).toBe(false);
     }
   });

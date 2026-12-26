@@ -21,6 +21,9 @@ import type { Plugin } from "vite";
 export const PHOTO_FOLDERS = [
   { folder: "meal-photos", constant: "__MEAL_PHOTOS_BASE__" },
   { folder: "plan-setup", constant: "__PLAN_SETUP_PHOTOS_BASE__" },
+  // Small versions of the meal photos for the Discover wall (scripts/make-small-photos.ts).
+  { folder: "meal-photos-s", constant: "__MEAL_PHOTOS_S_BASE__" },
+  { folder: "meal-photos-m", constant: "__MEAL_PHOTOS_M_BASE__" },
 ] as const;
 
 function photosIn(root: string, folder: string): { name: string; path: string }[] {

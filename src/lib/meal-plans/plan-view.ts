@@ -357,5 +357,12 @@ const PLAN_NUMBER_KEYS = ["kcal", "protein_g", "carbs_g", "fat_g", "net_carbs_g"
 /** The plan as sent to a viewer: under-18 (canSeeNutrition false) gets recipes without any calorie or macro field. */
 export function planForViewer(plan: MealPlanContent, canSeeNutrition: boolean): MealPlanContent {
   if (canSeeNutrition) return plan;
-  return { ...plan, recipes: plan.recipes.map((r) => { const out = { ...r }; for (const k of PLAN_NUMBER_KEYS) delete out[k]; return out; }) };
+  return { ...plan, recipes: plan.recipes.map((r) => recipeForViewer(r, false)) };
+}
+/** One recipe as sent to a viewer: without any calorie or macro field for under 18. */
+export function recipeForViewer(recipe: MealRecipe, canSeeNutrition: boolean): MealRecipe {
+  if (canSeeNutrition) return recipe;
+  const out = { ...recipe };
+  for (const k of PLAN_NUMBER_KEYS) delete out[k];
+  return out;
 }

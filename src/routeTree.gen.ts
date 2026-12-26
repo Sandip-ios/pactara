@@ -81,6 +81,7 @@ import { Route as AuthenticatedCrewsGroupIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedCrewsPrivateRouteImport } from './routes/_authenticated/crews.private'
 import { Route as AuthenticatedCrewsPublicRouteImport } from './routes/_authenticated/crews.public'
 import { Route as AuthenticatedDiscoverIndexRouteImport } from './routes/_authenticated/discover.index'
+import { Route as AuthenticatedDiscoverExploreRouteImport } from './routes/_authenticated/discover.explore'
 import { Route as AuthenticatedDiscoverMealPlansRouteImport } from './routes/_authenticated/discover.meal-plans'
 import { Route as AuthenticatedDiscoverMealsRouteImport } from './routes/_authenticated/discover.meals'
 import { Route as AuthenticatedDiscoverPlansRouteImport } from './routes/_authenticated/discover.plans'
@@ -139,6 +140,7 @@ import { Route as ApiPublicWidgetMealEatenRouteImport } from './routes/api/publi
 import { Route as ApiPublicWidgetNudgeRouteImport } from './routes/api/public/widget/nudge'
 import { Route as ApiPublicWidgetRevokeRouteImport } from './routes/api/public/widget/revoke'
 import { Route as ApiPublicWidgetTodayRouteImport } from './routes/api/public/widget/today'
+import { Route as AuthenticatedDiscoverExploreRecipeSlugRouteImport } from './routes/_authenticated/discover.explore_.recipe.$slug'
 import { Route as ApiPublicOgInviteGroupIdRouteImport } from './routes/api/public/og/invite/$groupId'
 import { Route as ApiPublicOgMealPlanSlugRouteImport } from './routes/api/public/og/meal-plan/$slug'
 import { Route as ApiPublicOgProfileHandleRouteImport } from './routes/api/public/og/profile/$handle'
@@ -526,6 +528,12 @@ const AuthenticatedDiscoverIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedDiscoverRoute,
   } as any)
+const AuthenticatedDiscoverExploreRoute =
+  AuthenticatedDiscoverExploreRouteImport.update({
+    id: '/explore',
+    path: '/explore',
+    getParentRoute: () => AuthenticatedDiscoverRoute,
+  } as any)
 const AuthenticatedDiscoverMealPlansRoute =
   AuthenticatedDiscoverMealPlansRouteImport.update({
     id: '/meal-plans',
@@ -857,6 +865,12 @@ const ApiPublicWidgetTodayRoute = ApiPublicWidgetTodayRouteImport.update({
   path: '/api/public/widget/today',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedDiscoverExploreRecipeSlugRoute =
+  AuthenticatedDiscoverExploreRecipeSlugRouteImport.update({
+    id: '/explore_/recipe/$slug',
+    path: '/explore/recipe/$slug',
+    getParentRoute: () => AuthenticatedDiscoverRoute,
+  } as any)
 const ApiPublicOgInviteGroupIdRoute =
   ApiPublicOgInviteGroupIdRouteImport.update({
     id: '/api/public/og/invite/$groupId',
@@ -947,6 +961,7 @@ export interface FileRoutesByFullPath {
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/crews/private': typeof AuthenticatedCrewsPrivateRoute
   '/crews/public': typeof AuthenticatedCrewsPublicRoute
+  '/discover/explore': typeof AuthenticatedDiscoverExploreRoute
   '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -1010,6 +1025,7 @@ export interface FileRoutesByFullPath {
   '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
+  '/discover/explore/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -1080,6 +1096,7 @@ export interface FileRoutesByTo {
   '/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/crews/private': typeof AuthenticatedCrewsPrivateRoute
   '/crews/public': typeof AuthenticatedCrewsPublicRoute
+  '/discover/explore': typeof AuthenticatedDiscoverExploreRoute
   '/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -1143,6 +1160,7 @@ export interface FileRoutesByTo {
   '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
+  '/discover/explore/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -1217,6 +1235,7 @@ export interface FileRoutesById {
   '/_authenticated/crews/$groupId': typeof AuthenticatedCrewsGroupIdRoute
   '/_authenticated/crews/private': typeof AuthenticatedCrewsPrivateRoute
   '/_authenticated/crews/public': typeof AuthenticatedCrewsPublicRoute
+  '/_authenticated/discover/explore': typeof AuthenticatedDiscoverExploreRoute
   '/_authenticated/discover/meal-plans': typeof AuthenticatedDiscoverMealPlansRoute
   '/_authenticated/discover/meals': typeof AuthenticatedDiscoverMealsRoute
   '/_authenticated/discover/plans': typeof AuthenticatedDiscoverPlansRoute
@@ -1280,6 +1299,7 @@ export interface FileRoutesById {
   '/api/public/widget/nudge': typeof ApiPublicWidgetNudgeRoute
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
+  '/_authenticated/discover/explore_/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
@@ -1354,6 +1374,7 @@ export interface FileRouteTypes {
     | '/crews/$groupId'
     | '/crews/private'
     | '/crews/public'
+    | '/discover/explore'
     | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
@@ -1417,6 +1438,7 @@ export interface FileRouteTypes {
     | '/api/public/widget/nudge'
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
+    | '/discover/explore/recipe/$slug'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -1487,6 +1509,7 @@ export interface FileRouteTypes {
     | '/crews/$groupId'
     | '/crews/private'
     | '/crews/public'
+    | '/discover/explore'
     | '/discover/meal-plans'
     | '/discover/meals'
     | '/discover/plans'
@@ -1550,6 +1573,7 @@ export interface FileRouteTypes {
     | '/api/public/widget/nudge'
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
+    | '/discover/explore/recipe/$slug'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -1623,6 +1647,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crews/$groupId'
     | '/_authenticated/crews/private'
     | '/_authenticated/crews/public'
+    | '/_authenticated/discover/explore'
     | '/_authenticated/discover/meal-plans'
     | '/_authenticated/discover/meals'
     | '/_authenticated/discover/plans'
@@ -1686,6 +1711,7 @@ export interface FileRouteTypes {
     | '/api/public/widget/nudge'
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
+    | '/_authenticated/discover/explore_/recipe/$slug'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
     | '/api/public/og/profile/$handle'
@@ -2250,6 +2276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiscoverIndexRouteImport
       parentRoute: typeof AuthenticatedDiscoverRoute
     }
+    '/_authenticated/discover/explore': {
+      id: '/_authenticated/discover/explore'
+      path: '/explore'
+      fullPath: '/discover/explore'
+      preLoaderRoute: typeof AuthenticatedDiscoverExploreRouteImport
+      parentRoute: typeof AuthenticatedDiscoverRoute
+    }
     '/_authenticated/discover/meal-plans': {
       id: '/_authenticated/discover/meal-plans'
       path: '/meal-plans'
@@ -2656,6 +2689,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWidgetTodayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/discover/explore_/recipe/$slug': {
+      id: '/_authenticated/discover/explore_/recipe/$slug'
+      path: '/explore/recipe/$slug'
+      fullPath: '/discover/explore/recipe/$slug'
+      preLoaderRoute: typeof AuthenticatedDiscoverExploreRecipeSlugRouteImport
+      parentRoute: typeof AuthenticatedDiscoverRoute
+    }
     '/api/public/og/invite/$groupId': {
       id: '/api/public/og/invite/$groupId'
       path: '/api/public/og/invite/$groupId'
@@ -2701,19 +2741,24 @@ const AuthenticatedActivityRouteWithChildren =
   )
 
 interface AuthenticatedDiscoverRouteChildren {
+  AuthenticatedDiscoverExploreRoute: typeof AuthenticatedDiscoverExploreRoute
   AuthenticatedDiscoverMealPlansRoute: typeof AuthenticatedDiscoverMealPlansRoute
   AuthenticatedDiscoverMealsRoute: typeof AuthenticatedDiscoverMealsRoute
   AuthenticatedDiscoverPlansRoute: typeof AuthenticatedDiscoverPlansRoute
   AuthenticatedDiscoverWorkoutsRoute: typeof AuthenticatedDiscoverWorkoutsRoute
   AuthenticatedDiscoverIndexRoute: typeof AuthenticatedDiscoverIndexRoute
+  AuthenticatedDiscoverExploreRecipeSlugRoute: typeof AuthenticatedDiscoverExploreRecipeSlugRoute
 }
 
 const AuthenticatedDiscoverRouteChildren: AuthenticatedDiscoverRouteChildren = {
+  AuthenticatedDiscoverExploreRoute: AuthenticatedDiscoverExploreRoute,
   AuthenticatedDiscoverMealPlansRoute: AuthenticatedDiscoverMealPlansRoute,
   AuthenticatedDiscoverMealsRoute: AuthenticatedDiscoverMealsRoute,
   AuthenticatedDiscoverPlansRoute: AuthenticatedDiscoverPlansRoute,
   AuthenticatedDiscoverWorkoutsRoute: AuthenticatedDiscoverWorkoutsRoute,
   AuthenticatedDiscoverIndexRoute: AuthenticatedDiscoverIndexRoute,
+  AuthenticatedDiscoverExploreRecipeSlugRoute:
+    AuthenticatedDiscoverExploreRecipeSlugRoute,
 }
 
 const AuthenticatedDiscoverRouteWithChildren =

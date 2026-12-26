@@ -15,6 +15,8 @@ import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { MEAL_DIETS, MEAL_GOALS } from "@/lib/meal-quiz";
 import { mealPlanArt } from "@/lib/meal-plan-art";
 import { NewConfirm } from "./NewConfirm";
+import { BottomBar, Chip, Circle, Label, MacroGrid, RecipeView, Shell, Tag, Tile } from "./RecipeView";
+export { Chip, Tile } from "./RecipeView";
 import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
 import { EndMealPlanConfirm, EndMealPlanRow } from "./EndMealPlanConfirm";
 import { getMealPlanEaten, getMealPlanPage, setMealEaten, startMyMealPlan } from "@/lib/meal-plans/meal-plan-page.functions";
@@ -109,46 +111,12 @@ function useEaten(ctx: Ctx, date: string) {
 
 /* -------------------------------- building -------------------------------- */
 
-function Shell({ children }: { children: React.ReactNode }) {
-  const ref = useOpenAtTop();
-  return <div ref={ref} className="fixed inset-0 overflow-y-auto overscroll-none" data-scroll-root style={{ background: PAGE, fontFamily: FONT, color: INK }}>{children}</div>;
-}
-
-function Circle({ label, children, onClick, stone }: { label: string; children: React.ReactNode; onClick?: () => void; stone?: boolean }) {
-  const style = stone ? { background: "#F0EDE9", color: INK } : { background: "rgba(255,255,255,.82)", color: INK, backdropFilter: "blur(8px)" };
-  return <button type="button" aria-label={label} onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full" style={style}>{children}</button>;
-}
-
-export function Chip({ children, tone }: { children: React.ReactNode; tone?: "purple" }) {
-  return <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={tone ? { background: "#EDE9FE", color: PURPLE_TEXT } : { background: "#F0EDE8", color: G700 }}>{children}</span>;
-}
-
-function Label({ children }: { children: React.ReactNode }) {
-  return <span className="mx-1 mt-3 text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: MUTED }}>{children}</span>;
-}
-
-export function Tile({ name, size = 44 }: { name: string; size?: number }) {
-  const t = mealEmoji(name);
-  return <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: size, height: size, background: t.tint, fontSize: size * 0.5 }} aria-hidden>{t.emoji}</span>;
-}
-
 /** The recipe's photo when we have one, else the emoji tile the screen always had. */
 export function MealThumb({ slug, name, size = 44, radius = 12 }: { slug?: string | null; name: string; size?: number; radius?: number }) {
   const url = recipePhotoUrl(slug);
   const [failed, setFailed] = useState(false);
   if (!url || failed) return <Tile name={name} size={size} />;
   return <img src={url} alt="" loading="lazy" decoding="async" width={size} height={size} onError={() => setFailed(true)} className="shrink-0 object-cover" style={{ width: size, height: size, borderRadius: radius, background: "#1C1917" }} />;
-}
-
-function RecipePhoto({ slug, name }: { slug: string; name: string }) {
-  const url = recipePhotoUrl(slug);
-  const [failed, setFailed] = useState(false);
-  if (!url || failed) return <Tile name={name} size={88} />;
-  return <img src={url} alt="" loading="lazy" decoding="async" width={720} height={720} onError={() => setFailed(true)} className="aspect-square w-full max-w-[300px] rounded-[24px] object-cover" style={{ background: "#1C1917" }} />;
-}
-
-function Tag({ children, swapped }: { children: React.ReactNode; swapped?: boolean }) {
-  return <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={swapped ? { background: "#EDE9FE", color: PURPLE_TEXT } : { background: "#F0EDE8", color: G700 }}>{swapped && <Sparkles size={11} aria-hidden />}{children}</span>;
 }
 
 function EatenCheck({ name, eaten, onToggle }: { name: string; eaten: boolean; onToggle: () => void }) {
@@ -159,10 +127,6 @@ function EatenCheck({ name, eaten, onToggle }: { name: string; eaten: boolean; o
       <Check size={14} strokeWidth={3} />
     </button>
   );
-}
-
-function MacroGrid({ items }: { items: { value: string; label: string }[] }) {
-  return <div className="grid grid-cols-4 gap-2">{items.map((m) => <NewStatBox key={m.label} value={m.value} label={m.label} />)}</div>;
 }
 
 type Row = { entry: MealPlanEntry; recipe?: MealRecipe; swapped: boolean };
@@ -205,10 +169,6 @@ function MealRow({ row, first, onOpen, eaten, onToggle, nutrition }: { row: Row;
       <EatenCheck name={entry.label} eaten={!!eaten} onToggle={onToggle} />
     </div>
   );
-}
-
-function BottomBar({ children }: { children: React.ReactNode }) {
-  return <div className="fixed inset-x-0 bottom-0 z-20 bg-white px-4 pt-3" style={{ borderTop: "1px solid #ECE8E1", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>{children}</div>;
 }
 
 /* -------------------------------- overview -------------------------------- */
@@ -462,99 +422,29 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
 
 /* --------------------------------- recipe --------------------------------- */
 
-function servingsText(r: MealRecipe) {
-  const base = `${r.servings} serving${r.servings === 1 ? "" : "s"}`;
-  return r.servings_note ? `${base} · ${r.servings_note}` : base;
-}
-
 function RecipeScreen({ ctx, recipe: r, week, day, slot }: { ctx: Ctx; recipe: MealRecipe; week: number; day: number; slot?: MealSlot }) {
   const sw = recipeSwaps(r, ctx.plan.swaps, ctx.allergies, ctx.dislikes);
   const swapped = hasSwap(sw);
-  const net = r.net_carbs_g != null;
   const date = planDate(ctx.anchor, ctx.today, week, day, ctx.plan.weeks);
   const { eaten, toggle } = useEaten(ctx, date);
-  const notes = r.notes.filter((_, i) => !sw.usedNotes.has(i));
   const isEaten = !!slot && eaten.has(slot);
   const showEatenBar = !!slot && mealEatingEnabled(ctx.startedOn);
   return (
-    <Shell>
-      <div className="bg-white px-4 pb-5" style={{ paddingTop: TOP }}>
-        <Circle label="Back" stone onClick={() => ctx.back(week, day)}><ChevronLeft size={24} /></Circle>
-        {swapped && (
-          <div className="mt-3 flex items-start gap-2 rounded-[12px] px-3 py-2 text-[13px] leading-snug" style={{ background: "#F3EEFF", color: "#3B0764" }}>
-            <Sparkles size={15} className="mt-[2px] shrink-0" style={{ color: PURPLE }} aria-hidden />
-            <span className="flex flex-col gap-1">
-              {sw.allergy.map((a) => <span key={a.word}>{allergyBanner(a)}</span>)}
-              {sw.dislike.map((d) => <span key={d.food}>{dislikeBanner(d)}</span>)}
-            </span>
-          </div>
-        )}
-        <div className="mt-4 flex flex-col items-center gap-3 text-center">
-          <RecipePhoto slug={r.slug} name={r.name} />
-          <h1 className="text-[24px] font-extrabold leading-tight tracking-[-0.4px]">{r.name}</h1>
-          <div className="flex flex-wrap justify-center gap-1.5"><Chip>{cap(r.meal)}</Chip><Chip>{r.time}</Chip><Chip>{servingsText(r)}</Chip></div>
-        </div>
-        {ctx.canSeeNutrition && <div className="mt-4">
-          <MacroGrid items={[{ value: fmtNum(r.kcal ?? 0), label: "cal" }, { value: `${r.protein_g} g`, label: "protein" }, { value: `${net ? r.net_carbs_g : r.carbs_g} g`, label: net ? "net carbs" : "carbs" }, { value: `${r.fat_g} g`, label: "fat" }]} />
-          {swapped && <p className="mt-2 text-center text-[12px]" style={{ color: MUTED }}>Numbers are for the original recipe. Swaps change them a little.</p>}
-        </div>}
-      </div>
-
-      <div className="flex flex-col gap-2.5 px-4 pt-2" style={{ paddingBottom: showEatenBar ? "calc(max(16px, env(safe-area-inset-bottom)) + 100px)" : "max(32px, env(safe-area-inset-bottom))" }}>
-        <Label>Ingredients</Label>
-        <div className="overflow-hidden rounded-[18px] bg-white">
-          {r.ingredients.map((ing, i) => (
-            <div key={i} className="flex items-start gap-3 px-3.5 py-3" style={{ borderTop: i ? "1px solid #F0EDE9" : undefined }}>
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#A8A29E" }} aria-hidden />
-              {(() => {
-                const swap = swapped ? ingredientSwap(ing, sw) : null;
-                if (!swap) return <span className="min-w-0 flex-1 text-[15px] leading-snug">{ing}</span>;
-                return (
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug">
-                      <span className="line-through" style={{ color: "#A8A29E" }}>{ing}</span><Tag swapped>Swapped</Tag>
-                    </span>
-                    <span className="mt-0.5 block text-[12px] leading-snug" style={{ color: PURPLE_TEXT }}>{`Swap: ${swap}`}</span>
-                  </span>
-                );
-              })()}
-            </div>
-          ))}
-        </div>
-
-        <Label>Steps</Label>
-        <div className="flex flex-col gap-4 rounded-[18px] bg-white p-3.5">
-          {r.steps.map((s, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold" style={{ background: "#F0EDE8", color: G700 }}>{i + 1}</span>
-              <span className="min-w-0 flex-1 pt-[3px] text-[15px] leading-[1.45]">{s}</span>
-            </div>
-          ))}
-        </div>
-
-        {notes.length > 0 && (
-          <>
-            <Label>Notes</Label>
-            <div className="overflow-hidden rounded-[18px] bg-white">
-              {notes.map((n, i) => (
-                <p key={i} className="px-3.5 py-3 text-[15px] leading-[1.45]" style={{ borderTop: i ? "1px solid #F0EDE9" : undefined }}>
-                  {n.label && <strong className="font-bold">{`${n.label}: `}</strong>}{n.label ? n.text : cap(n.text)}
-                </p>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-      {slot && showEatenBar && (
-        <BottomBar>
-          <button type="button" aria-pressed={isEaten} onClick={() => toggle(slot)}
-            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
-            style={isEaten ? { background: "#F3EEFF", color: PURPLE_TEXT, border: `1.5px solid ${PURPLE}` } : { background: PURPLE, color: "#FFF" }}>
-            {isEaten ? <><Check size={18} strokeWidth={3} aria-hidden /> Eaten</> : "Mark as eaten"}
-          </button>
-        </BottomBar>
-      )}
-    </Shell>
+    <RecipeView
+      recipe={r}
+      canSeeNutrition={ctx.canSeeNutrition}
+      onBack={() => ctx.back(week, day)}
+      banners={swapped ? [...sw.allergy.map((a) => allergyBanner(a)), ...sw.dislike.map((d) => dislikeBanner(d))] : []}
+      swapFor={swapped ? (ing) => ingredientSwap(ing, sw) : undefined}
+      hiddenNotes={sw.usedNotes}
+      bottom={slot && showEatenBar ? (
+        <button type="button" aria-pressed={isEaten} onClick={() => toggle(slot)}
+          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold"
+          style={isEaten ? { background: "#F3EEFF", color: PURPLE_TEXT, border: `1.5px solid ${PURPLE}` } : { background: PURPLE, color: "#FFF" }}>
+          {isEaten ? <><Check size={18} strokeWidth={3} aria-hidden /> Eaten</> : "Mark as eaten"}
+        </button>
+      ) : undefined}
+    />
   );
 }
 

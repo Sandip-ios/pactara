@@ -5,6 +5,8 @@
  * through `useHideBottomTabs`.
  */
 export const BOTTOM_NAV_ROOTS = ["/home", "/discover", "/groups", "/crews", "/profile"] as const;
+/** The new Discover wall (part 1, not linked from anywhere yet) scrolls under the same bar. */
+const EXTRA_NAV_SCREENS = ["/discover/explore"];
 
 export type BottomNavRoot = (typeof BOTTOM_NAV_ROOTS)[number];
 
@@ -17,5 +19,6 @@ function normalizePath(pathname: string): string {
 
 /** True only on a tab root: /home, /discover, /groups, /crews or /profile. */
 export function showsBottomNav(pathname: string): boolean {
-  return (BOTTOM_NAV_ROOTS as readonly string[]).includes(normalizePath(pathname));
+  const path = normalizePath(pathname);
+  return (BOTTOM_NAV_ROOTS as readonly string[]).includes(path) || EXTRA_NAV_SCREENS.includes(path);
 }

@@ -121,7 +121,7 @@ export function PlainExerciseResults({ results, picked, onToggle, onOpen }: { re
 }
 
 /** Bottom tray once something is picked. Hides the tab bar while it's up. */
-export function PickTray({ picks, layout, onToggle, onClear, onAdd }: { picks: LibraryExercise[]; layout: Tabs | null; onToggle: (id: string) => void; onClear: () => void; onAdd: () => void }) {
+export function PickTray({ picks, layout, onToggle, onClear, onAdd, compact = false }: { picks: LibraryExercise[]; layout: Tabs | null; onToggle: (id: string) => void; onClear: () => void; onAdd: () => void; /** Short screens: the count and the button only, without the row of picks. */ compact?: boolean }) {
   useHideBottomTabs(picks.length > 0, false);
   if (!picks.length) return null;
   const ids = picks.map((p) => p.id);
@@ -140,7 +140,7 @@ export function PickTray({ picks, layout, onToggle, onClear, onAdd }: { picks: L
           {cov.text}
         </p>
       )}
-      <div className="p7-chips">
+      {!compact && <div className="p7-chips">
         {picks.map((e, i) => (
           <span key={e.id} className="p7-chip">
             <b aria-hidden>{i + 1}</b>
@@ -151,7 +151,7 @@ export function PickTray({ picks, layout, onToggle, onClear, onAdd }: { picks: L
             <Button variant="ghost" className="p7-chip-x" aria-label={`Remove ${e.name}`} onClick={() => onToggle(e.id)}><X size={16} /></Button>
           </span>
         ))}
-      </div>
+      </div>}
       <NewSheetButton className="mt-3" onClick={onAdd}>Add {n} to a workout</NewSheetButton>
     </div>
   );

@@ -1,0 +1,536 @@
+/* New Discover, part 1: the wall (xw-) and More like this (xl-). */
+.xw-root {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  background: var(--new-white);
+  color: var(--new-ink);
+  font-family: Inter, system-ui, sans-serif;
+  container-type: inline-size;
+  padding-bottom: calc(
+    104px + env(safe-area-inset-bottom) + var(--xw-tray, 0px) + var(--workout-bar-pad, 0px)
+  );
+}
+.xw-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--new-white);
+}
+.xw-tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 0 104px 0 16px;
+}
+.xw-tab {
+  height: 44px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--new-disabled-text);
+}
+.xw-tab[aria-selected="true"] {
+  color: var(--new-ink);
+}
+.xw-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px 10px;
+  scrollbar-width: none;
+}
+.xw-chips::-webkit-scrollbar {
+  display: none;
+}
+/* The chip keeps the dx-chip look (36px); its touch area is 44px tall. */
+.xw-chip {
+  position: relative;
+}
+.xw-chip::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.xw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  grid-auto-rows: calc((100cqw - 4px) / 3);
+}
+.xw-tile {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 0;
+  text-align: left;
+  contain: layout paint style;
+  content-visibility: auto;
+}
+.xw-tile[data-kind="meal"] {
+  background: #2a2c30;
+}
+.xw-tile[data-kind="exercise"] {
+  background: #daf0fc;
+}
+.xw-tile[data-kind="skeleton"] {
+  background: var(--new-control);
+}
+.xw-tile:focus-visible {
+  outline: 3px solid var(--new-purple);
+  outline-offset: -3px;
+}
+.xw-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.xw-photo[data-in="true"] {
+  opacity: 1;
+}
+.xw-fade {
+  position: absolute;
+  inset: 45% 0 0 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0), rgb(0 0 0 / 0.72));
+  pointer-events: none;
+}
+.xw-label {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.xw-tile[data-kind="meal"] .xw-label {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.xw-tile[data-kind="exercise"] .xw-label {
+  color: #12304a;
+}
+.xw-tile[data-big="true"] .xw-label {
+  left: 12px;
+  right: 12px;
+  bottom: 11px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 21px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* The drawing: 86% and lifted, so the label under it never touches it. Its own pale box is blended into the tile's flat blue. */
+.xw-draw {
+  position: absolute;
+  inset: 0;
+  background: #daf0fc;
+  transform: translateY(-7%) scale(0.86);
+}
+.xw-draw img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: darken;
+  opacity: 0;
+  transition: opacity 0.2s;
+  mask-image:
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+.xw-draw img[data-in="true"] {
+  opacity: 1;
+}
+.xw-draw img.xw-b[data-in="true"] {
+  opacity: 0;
+}
+.xw-tile[data-play="true"] .xw-b[data-in="true"],
+.xl-slide[data-current="true"] .xw-b[data-in="true"] {
+  animation: xw-cross 2.4s ease-in-out infinite;
+}
+@keyframes xw-cross {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  50%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xw-tile .xw-b,
+  .xl-slide .xw-b {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .xw-photo,
+  .xw-draw img {
+    transition: none;
+  }
+}
+.xw-note {
+  margin: 0 16px 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--new-control);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.xw-note strong {
+  font-weight: 700;
+}
+.xw-link {
+  height: 44px;
+  padding: 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--new-purple-text);
+}
+.xw-empty {
+  padding: 64px 24px;
+  text-align: center;
+}
+.xw-empty h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+.xw-empty p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--new-muted);
+}
+.xw-empty button {
+  margin-top: 18px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
+  background: var(--new-purple);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* ---- More like this ---- */
+.xl-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  font-family: Inter, system-ui, sans-serif;
+  overflow: hidden;
+  padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--xw-tray, 0px));
+}
+.xl-root[data-kind="meal"] {
+  color: #fff;
+  background: radial-gradient(120% 80% at 50% 40%, #54575d 0%, #2a2c30 100%);
+}
+.xl-root[data-kind="exercise"] {
+  color: #12304a;
+  background: #daf0fc;
+}
+.xl-root[data-fade="true"] {
+  animation: xl-in 0.16s ease-out;
+}
+@keyframes xl-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.xl-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.xl-head h1 {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+}
+.xl-x {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.xl-root[data-kind="meal"] .xl-x {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.xl-root[data-kind="exercise"] .xl-x {
+  background: #fff;
+  color: #12304a;
+}
+.xl-choices {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 16px 4px;
+  scrollbar-width: none;
+}
+.xl-choices::-webkit-scrollbar {
+  display: none;
+}
+.xl-choice {
+  position: relative;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.xl-choice::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.xl-root[data-kind="meal"] .xl-choice {
+  border-color: rgb(255 255 255 / 0.3);
+  color: #fff;
+}
+.xl-root[data-kind="meal"] .xl-choice[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #1c1917;
+}
+.xl-root[data-kind="exercise"] .xl-choice {
+  border-color: rgb(18 48 74 / 0.3);
+  color: #12304a;
+}
+.xl-root[data-kind="exercise"] .xl-choice[aria-pressed="true"] {
+  background: #12304a;
+  border-color: #12304a;
+  color: #fff;
+}
+.xl-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 72px;
+  container-type: size;
+}
+.xl-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(92cqw, 150cqh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: 0.5;
+  filter: blur(8px);
+  transition: background 0.4s;
+  pointer-events: none;
+}
+.xl-swiper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.xl-swiper::-webkit-scrollbar {
+  display: none;
+}
+.xl-pad {
+  flex: 0 0 calc((100cqw - min(60cqw, 96cqh)) / 2);
+  height: 1px;
+}
+.xl-slide {
+  position: relative;
+  flex: 0 0 min(60cqw, 96cqh);
+  aspect-ratio: 1;
+  padding: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  border-radius: 0;
+}
+.xl-slide:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 24px;
+}
+.xl-turn {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.xl-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  mask-image: radial-gradient(circle at center, #000 62%, transparent 71%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.xl-plate[data-in="true"] {
+  opacity: 1;
+}
+.xl-slide .xw-draw {
+  transform: none;
+}
+.xl-text {
+  flex-shrink: 0;
+  padding: 6px 24px 0;
+  text-align: center;
+}
+.xl-name {
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.xl-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 6px;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  opacity: 0.86;
+}
+.xl-line span {
+  white-space: nowrap;
+}
+.xl-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+.xl-round {
+  display: flex;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.xl-main {
+  display: flex;
+  flex: 1 1 auto;
+  max-width: 280px;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 27px;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.xl-root[data-kind="meal"] .xl-round {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.xl-root[data-kind="meal"] .xl-round[aria-pressed="true"] {
+  background: #fff;
+  color: #e11d48;
+}
+.xl-root[data-kind="meal"] .xl-main {
+  background: #fff;
+  color: #1c1917;
+}
+.xl-root[data-kind="exercise"] .xl-round {
+  background: #fff;
+  color: #12304a;
+}
+.xl-root[data-kind="exercise"] .xl-round[aria-pressed="true"] {
+  background: #7c3aed;
+  color: #fff;
+}
+.xl-root[data-kind="exercise"] .xl-main {
+  background: #7c3aed;
+  color: #fff;
+}
+.xl-missing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 32px;
+  text-align: center;
+  font-size: 16px;
+}
+@media (max-height: 640px) {
+  .xl-name {
+    font-size: 21px;
+  }
+  .xl-line {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .xl-actions {
+    padding-top: 10px;
+  }
+  .xl-round {
+    flex-basis: 54px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xl-root[data-fade="true"] {
+    animation: none;
+  }
+  .xl-glow,
+  .xl-plate {
+    transition: none;
+  }
+}
+/* The tapped picture grows into place and shrinks back (browsers with View Transitions). */
+::view-transition-group(xw-hero) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(xw-hero),
+::view-transition-new(xw-hero) {
+  height: 100%;
+  object-fit: cover;
+}

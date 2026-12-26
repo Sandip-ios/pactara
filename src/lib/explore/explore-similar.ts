@@ -1,0 +1,202 @@
+/**
+ * More like this: what counts as similar, and the row of choices above the swiper. Pure, and
+ * built only from what the wall already holds, so an under-18 list (no numbers) cannot leak any.
+ */
+import { HIGH_PROTEIN_G, MEAL_CODE_LABEL, type WallMeal } from "./explore-meals";
+import {
+  CHIPS,
+  chipsLabel,
+  equipmentLabel,
+  exerciseMatches,
+  mealMatches,
+  muscleLabel,
+  type WallExercise,
+} from "./explore-wall";
+
+export const MAX_SIMILAR = 30;
+
+const FLAGS = ["v", "V", "c"];
+const words = (name: string) =>
+  new Set(
+    name
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, " ")
+      .split(/[^a-z]+/)
+      .filter((w) => w.length > 2 && !["with", "and", "the"].includes(w))
+      .map((w) => w.replace(/(es|s)$/, "")),
+  );
+/** Two names that are nearly the same dish ("Chicken burrito bowl" / "Chicken burrito bowls with rice"). */
+export function nearCopies(a: string, b: string): boolean {
+  const x = words(a),
+    y = words(b);
+  if (!x.size || !y.size) return false;
+  let same = 0;
+  for (const w of x) if (y.has(w)) same += 1;
+  return same / Math.min(x.size, y.size) >= 0.75;
+}
+
+/** Same main ingredient first, then same meal type, then shared diet and close protein. */
+export function mealSimilarity(a: WallMeal, b: WallMeal): number {
+  let score = 0;
+  if (a.i && a.i === b.i) score += 100;
+  if (a.t === b.t) score += 40;
+  for (const f of FLAGS) if (a.f.includes(f) && b.f.includes(f)) score += 8;
+  if (a.p != null && b.p != null) score += Math.max(0, 10 - Math.abs(a.p - b.p) / 3);
+  return score;
+}
+
+const FAMILY: Record<string, string> = {
+  chest: "push",
+  shoulders: "push",
+  triceps: "push",
+  back: "pull",
+  biceps: "pull",
+  traps: "pull",
+  forearms: "pull",
+  glutes: "legs",
+  quads: "legs",
+  hamstrings: "legs",
+  calves: "legs",
+  abs: "core",
+};
+/** Shared main muscle first, then the same muscle family, then the same equipment. */
+export function exerciseSimilarity(a: WallExercise, b: WallExercise): number {
+  let score = 0;
+  if (a.muscles[0] && a.muscles[0] === b.muscles[0]) score += 100;
+  else if (a.muscles.some((m) => b.muscles.includes(m))) score += 70;
+  const fa = new Set(a.muscles.map((m) => FAMILY[m]));
+  if (b.muscles.some((m) => fa.has(FAMILY[m]))) score += 30;
+  if (a.equipment === b.equipment) score += 10;
+  return score;
+}
+
+/** The tapped one first, then the rest best first (ties keep the wall's order), near copies never back to back. */
+function ranked<T>(
+  tapped: T,
+  others: readonly T[],
+  score: (x: T) => number,
+  name: (x: T) => string,
+): T[] {
+  const sorted = others
+    .map((x, i) => ({ x, s: score(x), i }))
+    .sort((p, q) => q.s - p.s || p.i - q.i)
+    .map((p) => p.x);
+  const out = [tapped];
+  const pool = sorted.slice(0, MAX_SIMILAR * 3);
+  while (pool.length && out.length < MAX_SIMILAR + 1) {
+    const last = name(out[out.length - 1]!);
+    let pick = pool.findIndex((x) => !nearCopies(last, name(x)));
+    if (pick < 0) pick = 0;
+    out.push(pool.splice(pick, 1)[0]!);
+  }
+  return out;
+}
+
+export type Choice<T> = { id: string; label: string; items: T[] };
+
+/** Only choices with at least one other result are kept. "Similar" always is. */
+const keep = <T>(choices: Choice<T>[]) =>
+  choices.filter((c) => c.id === "similar" || c.items.length > 1);
+
+export function mealChoices(
+  tapped: WallMeal,
+  all: readonly WallMeal[],
+  wallChips: readonly string[],
+): { choices: Choice<WallMeal>[]; open: string } {
+  const others = all.filter((m) => m.s !== tapped.s);
+  const list = (test: (m: WallMeal) => boolean) =>
+    ranked(
+      tapped,
+      others.filter(test),
+      (m) => mealSimilarity(tapped, m),
+      (m) => m.n,
+    );
+  const choices: Choice<WallMeal>[] = [
+    { id: "similar", label: "Similar", items: list((m) => mealSimilarity(tapped, m) >= 40) },
+  ];
+  const chips = wallChips.filter((id) => CHIPS[id]?.kind === "meal" && mealMatches(tapped, id));
+  if (chips.length)
+    choices.push({
+      id: "wall",
+      label: chipsLabel(chips),
+      items: list((m) => chips.every((id) => mealMatches(m, id))),
+    });
+  const single = (id: string, label = CHIPS[id]!.label) => {
+    if (chips.length === 1 && chips[0] === id) return;
+    if (mealMatches(tapped, id))
+      choices.push({ id, label, items: list((m) => mealMatches(m, id)) });
+  };
+  if (tapped.i)
+    choices.push({
+      id: "with",
+      label: `With ${tapped.i.toLowerCase()}`,
+      items: list((m) => m.i === tapped.i),
+    });
+  if (tapped.p != null && tapped.p >= HIGH_PROTEIN_G) single("protein");
+  if (tapped.m <= 15) single("t15");
+  else if (tapped.m <= 30) single("t30");
+  single(
+    ({ b: "breakfast", l: "lunch", d: "dinner", s: "snacks" } as const)[tapped.t],
+    MEAL_CODE_LABEL[tapped.t],
+  );
+  if (tapped.f.includes("V")) single("vegan");
+  else if (tapped.f.includes("v")) single("vegetarian");
+  single("lowcarb");
+  const kept = keep(choices);
+  return { choices: kept, open: kept.some((c) => c.id === "wall") ? "wall" : "similar" };
+}
+
+export function exerciseChoices(
+  tapped: WallExercise,
+  all: readonly WallExercise[],
+  wallChips: readonly string[],
+): { choices: Choice<WallExercise>[]; open: string } {
+  const others = all.filter((e) => e.id !== tapped.id);
+  const list = (test: (e: WallExercise) => boolean) =>
+    ranked(
+      tapped,
+      others.filter(test),
+      (e) => exerciseSimilarity(tapped, e),
+      (e) => e.name,
+    );
+  const choices: Choice<WallExercise>[] = [
+    { id: "similar", label: "Similar", items: list((e) => exerciseSimilarity(tapped, e) >= 30) },
+  ];
+  const chips = wallChips.filter(
+    (id) => CHIPS[id]?.kind === "exercise" && exerciseMatches(tapped, id),
+  );
+  if (chips.length)
+    choices.push({
+      id: "wall",
+      label: chipsLabel(chips),
+      items: list((e) => chips.every((id) => exerciseMatches(e, id))),
+    });
+  for (const m of tapped.muscles.slice(0, 3))
+    choices.push({
+      id: `muscle:${m}`,
+      label: muscleLabel(m),
+      items: list((e) => e.muscles.includes(m)),
+    });
+  const equipment = equipmentLabel(tapped.equipment);
+  if (equipment)
+    choices.push({
+      id: "equipment",
+      label: equipment,
+      items: list((e) => e.equipment === tapped.equipment),
+    });
+  if (tapped.level === "beginner")
+    choices.push({ id: "beginner", label: "Beginner", items: list((e) => e.level === "beginner") });
+  const kept = keep(choices);
+  return { choices: kept, open: kept.some((c) => c.id === "wall") ? "wall" : "similar" };
+}
+
+/** Changing the choice keeps the item on screen when it is in the new list, otherwise goes back to the tapped one (always first). */
+export function indexAfterChoice<T>(
+  items: readonly T[],
+  current: T | undefined,
+  same: (a: T, b: T) => boolean,
+): number {
+  if (!current) return 0;
+  const at = items.findIndex((x) => same(x, current));
+  return at < 0 ? 0 : at;
+}
