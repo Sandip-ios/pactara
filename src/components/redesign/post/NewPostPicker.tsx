@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Camera, ChevronDown, Image, Images, Layers, LoaderCircle, Play, X, Zap } from "lucide-react";
@@ -34,6 +35,7 @@ const nativeImports = new Map<string, string>();
 export function NewPostPicker() {
   useHideBottomTabs(true);
   const navigate = useNavigate();
+  const close = useBack({ to: "/home" });
   const draft = usePostDraft();
   const [multi, setMulti] = useState(draft.selected.length > 1);
   const [current, setCurrent] = useState<string | null>(draft.selected[draft.selected.length - 1] ?? draft.library[0]?.id ?? null);
@@ -225,7 +227,7 @@ export function NewPostPicker() {
     <div className="redesign-step3 fixed inset-0 flex flex-col overflow-hidden bg-white" style={{ color: INK }}>
       <PostTopBar
         title="New post"
-        left={<button type="button" aria-label="Close" onClick={() => navigate({ to: "/home" })} className="flex h-11 w-11 items-center justify-center"><X size={24} /></button>}
+        left={<button type="button" aria-label="Close" onClick={close} className="flex h-11 w-11 items-center justify-center"><X size={24} /></button>}
         right={<TextAction tone="purple" disabled={!canNext} onClick={() => navigate({ to: "/post/edit" })}>Next</TextAction>}
       />
       <div className={`relative shrink-0 bg-[var(--new-library-video)] ${previewKind === "photo" ? "aspect-[3/4] w-full" : "h-[min(46vh,390px)]"}`}>

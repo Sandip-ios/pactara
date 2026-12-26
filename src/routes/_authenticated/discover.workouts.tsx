@@ -1,9 +1,10 @@
+import { useBack } from "@/lib/use-back";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { workoutEmptyLine } from "@/lib/discover-page";
-import { createFileRoute, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Search, X } from "lucide-react";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -77,7 +78,6 @@ function NewWorkoutsList() {
   const scrollRoot = useRef<HTMLDivElement>(null);
   useStatusBarScrollToTop();
   const navigate = useNavigate({ from: "/discover/workouts" });
-  const router = useRouter();
   const search = Route.useSearch();
   const q: DiscoverQuery = {
     muscle: parseMuscle(search.muscle),
@@ -111,10 +111,7 @@ function NewWorkoutsList() {
   const items = data?.pages.flatMap((p) => p.items) ?? [];
   const total = data?.pages[0]?.total ?? 0;
   const open = (c: DiscoverCard) => setOpened(c);
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else void navigate({ to: "/groups", search: { tab: "workouts" } });
-  };
+  const back = useBack({ to: "/groups", search: { tab: "workouts" } });
   return (
     <div
       ref={scrollRoot}

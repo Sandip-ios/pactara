@@ -1,6 +1,6 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
-import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Pause, Play, X } from "lucide-react";
 import { FONT } from "@/components/workout/WorkoutBits";
 import { usePlans } from "@/components/plans/PlanBits";
@@ -64,10 +64,7 @@ function HowToPage() {
   const workout = useActiveWorkout();
   const ex = (library ?? []).find((e) => e.id === exerciseId) ?? null;
 
-  const close = () => {
-    if (window.history.length > 1) window.history.back();
-    else navigate({ to: "/groups", search: { tab: "plans" } });
-  };
+  const close = useBack({ to: "/groups", search: { tab: "plans" } });
 
   // In a live workout: offer to swap this move in for the one you came from.
   const swapTarget = swap && workout ? workout.exercises.find((e) => e.key === swap) ?? null : null;

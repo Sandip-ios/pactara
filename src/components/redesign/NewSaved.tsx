@@ -1,6 +1,7 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { Bookmark, Check, ChevronLeft, Layers, Pin, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getSavedPosts } from '@/lib/saved.functions';
@@ -38,8 +39,6 @@ export function NewSaved() {
   useHideBottomTabs(true, false);
   useEffect(() => dismissToastNow(SAVED_TOAST_ID), []);
   const scroll = useOpenAtTop();
-  const router = useRouter();
-  const navigate = useNavigate();
   const q = useInfiniteQuery({
     queryKey: savedPostsKey,
     queryFn: ({ pageParam }) => getSavedPosts({ data: { before: pageParam } }),
@@ -47,7 +46,7 @@ export function NewSaved() {
     getNextPageParam: last => last.nextBefore,
   });
   const tiles = q.data?.pages.flatMap(p => p.items) ?? [];
-  const back = () => (router.history.canGoBack() ? router.history.back() : void navigate({ to: '/profile' }));
+  const back = useBack({ to: '/profile' });
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-privacy-page fixed inset-0 overflow-y-auto overscroll-none bg-white pb-10" style={{ paddingBottom: 'calc(40px + var(--workout-bar-pad, 0px))' }}>
     <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={back}><ChevronLeft size={22} /></Button><h1>Saved</h1><span className="new-profile-header-spacer" /></div></header>
     <p className="text-[13px] text-[#57534E]" style={{ padding: '12px 16px 8px' }}>Only you can see what you save.</p>

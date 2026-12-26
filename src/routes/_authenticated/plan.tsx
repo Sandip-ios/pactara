@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Check, Sparkles, X, Smartphone, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +36,7 @@ const PLAN_PREF_KEY = "pactara:plan-preference";
 type PlanChoice = "monthly" | "annual" | null;
 
 function PlanPage() {
-  const navigate = useNavigate();
+  const back = useBack({ to: "/profile" });
   const annualRef = useRef<HTMLDivElement>(null);
 
   const [createdAt, setCreatedAt] = useState<Date | null>(null);
@@ -248,7 +249,7 @@ function PlanPage() {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate({ to: "/profile" })}
+              onClick={back}
               aria-label="Back"
               className="p-1 -ml-1"
             >

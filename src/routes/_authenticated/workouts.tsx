@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal, Plus, Trophy } from "lucide-react";
@@ -62,13 +63,9 @@ function WorkoutsTab() {
 
   // "/workouts?edit=<id>" (a workout just saved from a shared link) opens it in Edit workout.
   const navigate = useNavigate();
-  const router = useRouter();
   // New version: this screen has no bottom nav, so it carries its own way back.
   const isNew = useAppVersion() === "new";
-  const goBack = () => {
-    if (router.history.canGoBack()) router.history.back();
-    else void navigate({ to: "/profile" });
-  };
+  const goBack = useBack({ to: "/profile" });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const editId = new URLSearchParams(searchStr).get("edit");
   useEffect(() => {

@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { queryOptions, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Bell, ChevronLeft, Flame, Lock, Users } from 'lucide-react';
@@ -14,6 +14,7 @@ import { NewConfirm } from './NewConfirm';
 export const privacySettingsOptions = queryOptions({ queryKey: ['privacy-settings'], queryFn: () => getPrivacySettings(), staleTime: 10_000 });
 
 export function NewProfilePrivacy() {
+  const back = useBack({ to: "/profile" });
   const { data } = useSuspenseQuery(privacySettingsOptions);
   const qc = useQueryClient(); const save = useServerFn(setProfilePrivacy);
   const [busy, setBusy] = useState(false); const [confirm, setConfirm] = useState(false); const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function NewProfilePrivacy() {
     finally { setBusy(false); }
   };
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-privacy-page fixed inset-0 overflow-y-auto overscroll-none pb-10">
-    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" asChild className="new-profile-menu-button"><Link to="/profile" aria-label="Back"><ChevronLeft size={22} /></Link></Button><h1>Account privacy</h1><span className="new-profile-header-spacer" /></div></header>
+    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={back}><ChevronLeft size={22} /></Button><h1>Account privacy</h1><span className="new-profile-header-spacer" /></div></header>
     <section className="new-privacy-card">
       <span className="new-privacy-copy"><strong>Private account</strong><small>Only people you approve can follow you</small></span>
       {data.isTeen

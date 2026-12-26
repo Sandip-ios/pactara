@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
@@ -20,14 +21,14 @@ export const Route = createFileRoute('/_authenticated/apple-health')({
   ] }), component: AppleHealthPage,
 });
 function AppleHealthPage() {
-  const health = useAppleHealth(); const navigate = useNavigate(); const ref = useOpenAtTop();
+  const health = useAppleHealth(); const navigate = useNavigate(); const back = useBack({ to: '/profile' }); const ref = useOpenAtTop();
   useHideBottomTabs(true, false);
   useEffect(() => { if (health.ready && !health.available) void navigate({ to: '/profile', replace: true }); }, [health.ready, health.available, navigate]);
   if (!health.available) return null;
   return <div ref={ref} data-scroll-root className="ph-no-capture ph-mask fixed inset-0 z-50 overflow-y-auto bg-health-surface pb-[max(24px,env(safe-area-inset-bottom))] text-health-ink">
     <header className="sticky top-0 bg-health-surface pt-[env(safe-area-inset-top)]">
       <div className="relative flex h-14 items-center justify-center">
-        <Button variant="ghost" size="icon" aria-label="Back to Profile" onClick={() => navigate({ to: '/profile' })} className="absolute left-4"><ChevronLeft /></Button>
+        <Button variant="ghost" size="icon" aria-label="Back" onClick={back} className="absolute left-4"><ChevronLeft /></Button>
         <h1 className="text-[17px] font-extrabold">Apple Health</h1>
       </div>
     </header>

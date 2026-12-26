@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
@@ -20,7 +21,7 @@ type FieldErrors = {
 type Visible = { current: boolean; next: boolean; confirm: boolean };
 
 function PasswordPage() {
-  const navigate = useNavigate();
+  const back = useBack({ to: "/account-settings" });
   const { msg, flash } = useFlash();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -111,7 +112,7 @@ function PasswordPage() {
     current.length > 0 && next.length >= 8 && confirm.length >= 8 && !save.isPending;
 
   return (
-    <SubPage title="Password" onBack={() => navigate({ to: "/account-settings" })}>
+    <SubPage title="Password" onBack={back}>
       <Flash msg={msg} />
 
       <Field

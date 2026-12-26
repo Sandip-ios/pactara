@@ -18,7 +18,6 @@ export const Route = createFileRoute("/_authenticated/crews/$groupId_/requests")
 
 function CrewJoinRequestsRoute() {
   const version = useAppVersion(), prefs = useAppPrefs(), { groupId } = Route.useParams();
-  const { fromActivity } = Route.useSearch();
   if (!prefs.isSuccess) return null;
-  return version === "new" ? <NewCrewJoinRequests groupId={groupId} fromActivity={fromActivity} /> : <Navigate to="/groups/$groupId" params={{ groupId }} replace />;
+  return version === "new" ? <NewCrewJoinRequests groupId={groupId} /> : <Navigate to="/groups/$groupId" params={{ groupId }} replace />;
 }

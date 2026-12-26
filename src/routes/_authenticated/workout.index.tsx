@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
@@ -46,10 +47,7 @@ function StartWorkout() {
   const today = history?.today ?? localDateIn(timezone);
   const saved = savedWorkoutsView(workouts ?? [], showAllWorkouts);
 
-  const close = () => {
-    if (window.history.length > 1) window.history.back();
-    else navigate({ to: "/home" });
-  };
+  const close = useBack({ to: "/home" });
 
   return (
     <div ref={scrollRef} className="fixed inset-0 overflow-y-auto pb-10" style={{ background: W.bg, color: W.ink, fontFamily: FONT }} data-scroll-root>

@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { NewExercisePage } from "@/components/redesign/NewExercisePage";
@@ -58,10 +59,7 @@ function ExerciseProgressPage() {
   const unit: WeightUnit = data?.unit ?? "lb";
   const sessions = data?.sessions ?? [];
   const timed = ex?.logType === "timed";
-  const back = () => {
-    if (window.history.length > 1) window.history.back();
-    else navigate({ to: "/profile" });
-  };
+  const back = useBack({ to: "/profile" });
 
   // Heaviest set each session, oldest first, in the member's unit.
   const points = [...sessions].reverse().map((s) => {

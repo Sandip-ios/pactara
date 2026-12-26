@@ -1,5 +1,6 @@
+import { useBack } from "@/lib/use-back";
 import { useMemo, useRef, useState } from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { newToastApi as toast } from "./new-toast";
@@ -60,13 +61,8 @@ export function NewPlanPage({ slug }: { slug: string }) {
   return active && active.planId === plan.id ? <PlanProgress plan={plan} active={active} /> : <PlanOverview plan={plan} otherActive={active} />;
 }
 
-function useBack() {
-  const router = useRouter();
-  const navigate = useNavigate();
-  return () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/groups", search: { tab: "plans" } });
-  };
+function usePlanBack() {
+  return useBack({ to: "/groups", search: { tab: "plans" } });
 }
 
 function CircleButton({ label, onClick, children, tone }: { label: string; onClick: () => void; children: React.ReactNode; tone?: string }) {
@@ -84,7 +80,7 @@ function usePlanInfo(planId: string) {
 /* ------------------------------ A) not on plan ----------------------------- */
 
 function PlanOverview({ plan, otherActive }: { plan: Plan; otherActive: MyActivePlan | null }) {
-  const back = useBack();
+  const back = usePlanBack();
   const actionRef = useRef<HTMLButtonElement>(null);
   useToastAbove(actionRef);
   const navigate = useNavigate();
@@ -315,7 +311,7 @@ function WhenPill({ on, onClick, children }: { on: boolean; onClick: () => void;
 /* ----------------------------- C) plan progress ---------------------------- */
 
 function PlanProgress({ plan, active }: { plan: Plan; active: MyActivePlan }) {
-  const back = useBack();
+  const back = usePlanBack();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const starter = useStartWorkout();

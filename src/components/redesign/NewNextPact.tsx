@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, ChevronLeft, Minus, Plus } from "lucide-react";
@@ -18,7 +18,8 @@ const Label = ({ children }: { children: string }) => <p className="mt-6 text-[1
 
 export function NewNextPact({ groupId }: { groupId: string }) {
   useHideBottomTabs(true, false);
-  const navigate = useNavigate();
+  // Also how the page is left after starting the pact: back over this form, never a new page on top of it.
+  const back = useBack({ to: "/crews/$groupId", params: { groupId } });
   const queryClient = useQueryClient();
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   const actionRef = useRef<HTMLButtonElement>(null);
@@ -37,7 +38,6 @@ export function NewNextPact({ groupId }: { groupId: string }) {
   }, [status?.duration, status?.daysPerWeek]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!status || !group) return <div className="fixed inset-0" style={{ background: "#F4F2EF" }} aria-label="Loading" />;
-  const back = () => navigate({ to: "/crews/$groupId", params: { groupId } });
   if (!status.isOwner || !status.done) {
     return (
       <div className="fixed inset-0 px-4 pt-new-top" style={{ background: "#F4F2EF", fontFamily: "Inter, system-ui, sans-serif" }}>
@@ -69,7 +69,7 @@ export function NewNextPact({ groupId }: { groupId: string }) {
   return (
     <div className="fixed inset-0 flex flex-col" style={{ background: "#F4F2EF", color: INK, fontFamily: "Inter, system-ui, sans-serif" }}>
       <header className="relative flex shrink-0 items-center bg-white px-4 pb-3 pt-new-top">
-        <button type="button" aria-label="Back" onClick={() => window.history.length > 1 ? window.history.back() : back()} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}><ChevronLeft size={22} /></button>
+        <button type="button" aria-label="Back" onClick={back} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "#F4F2EF" }}><ChevronLeft size={22} /></button>
         <h1 className="pointer-events-none absolute inset-x-0 bottom-3 flex h-11 items-center justify-center text-[17px] font-bold">Next pact</h1>
       </header>
       <main ref={scrollRef} data-scroll-root className="min-h-0 flex-1 overflow-y-auto overscroll-none px-4 pb-6">

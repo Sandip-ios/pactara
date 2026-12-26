@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/account-settings/name")({
 });
 
 function NamePage() {
-  const navigate = useNavigate();
+  const back = useBack({ to: "/account-settings" });
   const queryClient = useQueryClient();
   const { msg, flash } = useFlash();
   const [name, setName] = useState("");
@@ -41,7 +42,7 @@ function NamePage() {
   const changed = name.trim().length > 0 && name.trim() !== data?.name;
 
   return (
-    <SubPage title="Name" onBack={() => navigate({ to: "/account-settings" })}>
+    <SubPage title="Name" onBack={back}>
       <Flash msg={msg} />
       <Field label="Display name">
         <input

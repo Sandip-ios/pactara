@@ -1,7 +1,8 @@
+import { useBack } from "@/lib/use-back";
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { refetchKeys } from '@/lib/pull-to-refresh';
 import { useState } from 'react';
-import { Navigate, useNavigate, useRouter } from '@tanstack/react-router';
+import { Navigate } from '@tanstack/react-router';
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Ban, Bell, ChevronDown, Flag, Lock, UserMinus, UserX } from 'lucide-react';
@@ -50,9 +51,7 @@ function Shell({ title, state, onBack, onMore, moreLabel, children }: { title: s
 
 export function NewMemberProfile({ target, tab, onTab }: { target: string; tab: ProfileTab; onTab: (t: ProfileTab) => void }) {
   const query = useQuery(memberProfileOptions(target));
-  const router = useRouter();
-  const navigate = useNavigate();
-  const back = () => { if (router.history.canGoBack()) router.history.back(); else void navigate({ to: '/home' }); };
+  const back = useBack({ to: '/home' });
   if (query.isPending) return <Shell title="" state={profileState({ status: 'loading' })} onBack={back}><ProfileSkeleton /></Shell>;
   if (query.isError) return <Shell title="" state={profileState({ status: 'error' })} onBack={back}>
     <section className="p51-error" role="alert"><div><h2>Couldn't load this profile</h2><p>Check your connection and try again.</p></div><Button variant="ghost" className="p51-btn is-outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Try again</Button></section>

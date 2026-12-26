@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -144,12 +145,13 @@ export function NewCrewFindSection() {
   </section>;
 }
 export function NewCrewDiscoveryList({ kind }: { kind: 'public' | 'private' }) {
+  const back = useBack({ to: '/crews', search: { tab: 'find' } });
   const discovery = useCrewDiscovery();
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   useHideBottomTabs(true, false);
   const crews = kind === 'public' ? discovery.publicCrews : discovery.privateCrews;
   return <div ref={scrollRef} data-scroll-root className="new-crews-page redesign-step3 new-crews-all fixed inset-0 overflow-y-auto overscroll-none">
-    <header className="new-crews-all-header pt-new-top"><Link className="new-crews-back" to="/crews" search={{ tab: 'find' }} aria-label="Back to Find a crew"><ChevronLeft size={22} aria-hidden /></Link><h1>{kind === 'public' ? 'Public crews' : 'Private crews'}</h1><span>{crews.length} crews</span></header>
+    <header className="new-crews-all-header pt-new-top"><button type="button" className="new-crews-back" onClick={back} aria-label="Back"><ChevronLeft size={22} aria-hidden /></button><h1>{kind === 'public' ? 'Public crews' : 'Private crews'}</h1><span>{crews.length} crews</span></header>
     <PullToRefresh scrollRef={scrollRef} onRefresh={async () => { await discovery.refetch(); }}>
       <main className="pt-4">
         {kind === 'private' && <p className="new-crews-all-note">The person who runs each crew approves who joins.</p>}

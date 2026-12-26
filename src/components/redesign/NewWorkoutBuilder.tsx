@@ -1,4 +1,5 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -66,7 +67,6 @@ export function NewWorkoutBuilder({ workoutId }: { workoutId?: string }) {
 
 function Builder({ initial, map }: { initial: BuilderState; map: Map<string, LibraryExercise> }) {
   const navigate = useNavigate();
-  const router = useRouter();
   const qc = useQueryClient();
   const scrollRef = useOpenAtTop();
   const saveFn = useServerFn(saveBuiltWorkout);
@@ -93,10 +93,7 @@ function Builder({ initial, map }: { initial: BuilderState; map: Map<string, Lib
   const setItems = (fn: (items: BuilderItem[]) => BuilderItem[]) => setState((s) => ({ ...s, items: fn(s.items) }));
   const patch = (key: string, p: Partial<BuilderItem>) => setItems((items) => items.map((i) => (i.key === key ? { ...i, ...p } : i)));
 
-  const leave = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/workouts" });
-  };
+  const leave = useBack({ to: "/workouts" });
   const cancel = () => (dirty ? setDiscardOpen(true) : leave());
 
   const remove = (it: BuilderItem) => {

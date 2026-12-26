@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import "@/components/shared-link-page.css";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -109,10 +110,7 @@ function SharedWorkoutPage() {
     setPendingSharedWorkout(code);
     void navigate({ to: "/login" });
   };
-  const back = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
-    else void navigate({ to: "/home" });
-  };
+  const back = useBack({ to: "/home" });
 
   const isOwner = !!status?.isOwner;
   // Owner "Open" is the only one-button state with no helper line: tighter

@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Camera } from 'lucide-react';
@@ -22,7 +22,8 @@ export function NewEditProfile() {
   const scroll = useOpenAtTop();
   useHideBottomTabs(true, false);
   const avatar = useAvatarPicker(true);
-  const navigate = useNavigate();
+  // Cancel, Discard and a finished save all leave the same way: back over this form.
+  const leave = useBack({ to: '/profile' });
   const qc = useQueryClient();
   const check = useServerFn(checkProfileUsername);
   const save = useServerFn(saveRedesignProfile);
@@ -51,7 +52,6 @@ export function NewEditProfile() {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [normalized, formatValid, check]);
   const error = username && !formatValid ? USERNAME_ERROR : checking ? null : checkError ?? (formatValid && !available ? 'That username is taken' : null);
-  const leave = () => void navigate({ to: '/profile' });
   const submit = async () => {
     if (!changed || !valid || checking || !available || busy || avatar.uploading || anyBlocked) return;
     const pre = { name: hasBlocked(name), username: hasBlocked(username), bio: hasBlocked(bio) };

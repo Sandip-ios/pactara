@@ -1,5 +1,6 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { DailyStoryCard } from "@/lib/daily-workout";
@@ -21,7 +22,6 @@ let memory: { today: string; week: string; open: string | null; top: number } | 
 /** Your week: Monday to Sunday of the member's workouts and meals, one day open at a time. */
 export function WeekPage() {
   const navigate = useNavigate();
-  const router = useRouter();
   const qc = useQueryClient();
   const [today] = useState(() => localToday());
   const [back] = useState(() => { const m = memory && memory.today === today ? memory : null; memory = null; return m; });
@@ -69,7 +69,7 @@ export function WeekPage() {
   // Nothing set up: the setup is where a week comes from.
   useEffect(() => { if (empty) void navigate({ to: "/plan-setup", replace: true }); }, [empty, navigate]);
 
-  const goBack = () => { if (window.history.length > 1) router.history.back(); else void navigate({ to: "/home", replace: true }); };
+  const goBack = useBack({ to: "/home" });
   const remember = () => { memory = { today, week, open, top: scroller.current?.scrollTop ?? 0 }; };
   const changeWeek = (w: string) => { setWeek(w); setOpen(defaultOpenDay(w, today)); scroller.current?.scrollTo({ top: 0 }); };
   /** The split's next workout counts when it is started here, on a rest day too. */

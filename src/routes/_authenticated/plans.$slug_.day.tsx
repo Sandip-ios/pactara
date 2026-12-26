@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -72,7 +73,6 @@ function PlanDayPage() {
   const { slug } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const router = useRouter();
   const qc = useQueryClient();
   const startPlanFn = useServerFn(startPlan);
   const starter = useStartWorkout();
@@ -88,10 +88,7 @@ function PlanDayPage() {
   const active = mine?.active ?? null;
   const onThisPlan = !!plan && !!active && active.planId === plan.id;
 
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/plans/$slug", params: { slug } });
-  };
+  const back = useBack({ to: "/plans/$slug", params: { slug } });
 
   if (!plan) {
     return (

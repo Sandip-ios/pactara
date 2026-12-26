@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Fragment, useState } from "react";
@@ -57,7 +58,6 @@ function PlanDetailPage() {
   const toast = useVersionToast();
   const { slug } = Route.useParams();
   const navigate = useNavigate();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const start = useServerFn(startPlan);
   const { data: plans, isLoading } = usePlans();
@@ -83,10 +83,7 @@ function PlanDetailPage() {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/groups", search: { tab: "plans" } });
-  };
+  const back = useBack({ to: "/groups", search: { tab: "plans" } });
 
   if (!plan) {
     return (

@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { crewRuleLabel } from "@/lib/streak-rules";
 import { useEffect, useMemo, useState } from "react";
@@ -77,6 +78,8 @@ async function skipNotifyNative(): Promise<boolean> {
 function NewPactaraFlow() {
   const version = useAppVersion();
   const navigate = useNavigate();
+  // Leaving from the first step: back to where the member came from.
+  const leave = useBack({ to: "/home" });
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getProfileOverview);
   const { data: profile } = useQuery({
@@ -134,7 +137,8 @@ function NewPactaraFlow() {
   // The new crew is created by now: Home opens on it.
   const openNewCrewOnHome = () => {
     if (pendingGroupId && typeof localStorage !== "undefined") localStorage.setItem("active-group-id", pendingGroupId);
-    navigate({ to: "/home" });
+    // Replace: Back from Home must never reopen this finished form.
+    navigate({ to: "/home", replace: true });
   };
 
   const hasBlocked = useWordFilter();
@@ -153,7 +157,7 @@ function NewPactaraFlow() {
       openNewCrewOnHome();
       return;
     }
-    if (stepIdx === 0) navigate({ to: "/home" });
+    if (stepIdx === 0) leave();
     else setStepIdx((i) => i - 1);
   };
 

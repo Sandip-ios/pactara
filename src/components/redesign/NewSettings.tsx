@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +24,7 @@ const MUTED = "#57534E";
 
 export function NewSettings() {
   const navigate = useNavigate();
+  const back = useBack({ to: "/profile" });
   const queryClient = useQueryClient();
   const health = useAppleHealth();
   const push = usePushPermission();
@@ -68,7 +70,7 @@ export function NewSettings() {
   return (
     <div className="fixed inset-0 w-full overflow-y-auto overscroll-none pb-[max(24px,env(safe-area-inset-bottom))]" style={{ background: "#F5F2EE", fontFamily: "Inter, system-ui, sans-serif" }}>
       <header className="relative flex items-center justify-center bg-white px-4 pt-new-top pb-3">
-        <button onClick={() => navigate({ to: "/profile" })} aria-label="Back" className="absolute left-4 bottom-3 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, background: GRAY_SOFT }}>
+        <button onClick={back} aria-label="Back" className="absolute left-4 bottom-3 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, background: GRAY_SOFT }}>
           <ChevronLeft size={22} />
         </button>
         <div className="flex h-11 items-center text-[17px] font-bold">Settings</div>

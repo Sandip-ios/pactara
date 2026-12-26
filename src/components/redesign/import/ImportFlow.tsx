@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -222,10 +223,7 @@ export function ImportFlow({ url }: { url: string }) {
   const [stage, setStage] = useState<Stage>({ step: "importing" });
   // Raised by "Try again" on a reel that could not be watched: the video is read again.
   const [videoRetry, setVideoRetry] = useState(0);
-  const close = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
-    else void navigate({ to: "/home" });
-  };
+  const close = useBack({ to: "/home" });
   if (stage.step === "review") return <ReviewScreen shortcode={stage.shortcode} {...(stage.day === undefined ? {} : { day: stage.day })} onClose={close} />;
   // "Try a different reel": back to the page the member came from (Home when there is none), where the
   // paste-a-link sheet opens without the link that just failed.

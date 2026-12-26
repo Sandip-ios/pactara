@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -41,6 +42,7 @@ function GroupDetailPage() {
     select: (s) => (s.location.search as { workout?: string }).workout,
   });
   const navigate = useNavigate();
+  const back = useBack({ to: "/home" });
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"today" | "activity">("today");
   const [cheerSessionId, setCheerSessionId] = useState<string | null>(null);
@@ -98,10 +100,7 @@ function GroupDetailPage() {
       >
         <div className="flex items-center gap-2">
           <button
-            onClick={() => {
-              if (window.history.length > 1) window.history.back();
-              else navigate({ to: "/home" });
-            }}
+            onClick={back}
             aria-label="Back"
             className="h-9 w-9 -ml-2 rounded-full flex items-center justify-center text-white"
           >

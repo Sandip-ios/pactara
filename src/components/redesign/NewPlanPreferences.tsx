@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { preferenceGroups } from "@/lib/plan-preferences";
 /** Plan preferences (new version, meal_plans_enabled): each row opens one quiz step in edit mode. */
 export function NewPlanPreferences() {
   const navigate = useNavigate();
+  const back = useBack({ to: "/account-settings" });
   const scroll = useOpenAtTop();
   const { data } = usePlanAnswers();
   const groups = data ? preferenceGroups(data.answers) : [];
@@ -20,7 +22,7 @@ export function NewPlanPreferences() {
     <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page fixed inset-0 overflow-y-auto overscroll-none pb-[max(24px,env(safe-area-inset-bottom))] font-[Inter,system-ui,sans-serif]">
       <header className="new-profile-header pt-new-top">
         <div className="new-profile-header-row">
-          <Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={() => navigate({ to: "/account-settings" })}>
+          <Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={back}>
             <ChevronLeft size={22} />
           </Button>
           <h1 className="!overflow-visible !text-clip whitespace-nowrap leading-tight">Plan preferences</h1>

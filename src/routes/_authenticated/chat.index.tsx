@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listMyGroups } from "@/lib/groups.functions";
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/chat/")({
 function ChatPage() {
   const version = useAppVersion();
   const navigate = useNavigate();
+  const back = useBack({ to: "/home" });
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["my-groups"],
@@ -65,7 +67,7 @@ function ChatPage() {
       <section className="px-6 pt-safe-5 pb-4 border-b border-neutral-100">
         <button
           type="button"
-          onClick={() => (window.history.length > 1 ? window.history.back() : navigate({ to: "/home" }))}
+          onClick={back}
           aria-label="Back"
           className="-ml-2 mb-2 h-11 w-11 rounded-xl flex items-center justify-center"
         >

@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ export const crewManagementOptions = (groupId: string) => queryOptions({ queryKe
 export function NewCrewSettings({ groupId }: { groupId: string }) {
   useHideBottomTabs(true, false);
   const navigate = useNavigate();
+  const back = useBack({ to: "/crews/$groupId", params: { groupId } });
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   useStatusBarScrollToTop();
   const queryClient = useQueryClient();
@@ -70,7 +72,7 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
   return <div className="redesign-step3 fixed inset-0 bg-[var(--new-bg)] text-[var(--new-ink)]">
     <div ref={scrollRef} data-scroll-root className="h-full overflow-y-auto pb-[calc(100px+env(safe-area-inset-bottom))]">
       <header className="grid grid-cols-[44px_1fr_44px] items-center bg-[var(--new-white)] px-4 pb-4 pt-new-top">
-        <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={() => navigate({ to: "/crews/$groupId", params: { groupId } })}><ChevronLeft className="!size-[22px]" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={back}><ChevronLeft className="!size-[22px]" /></Button>
         <h1 className="text-center text-[17px] font-bold">Crew settings</h1>
       </header>
       {!isOwner ? <p role="alert" className="m-4 text-[16px]">Only the person who runs this crew can edit its settings.</p> : <>
@@ -128,7 +130,8 @@ export function NewCrewSettings({ groupId }: { groupId: string }) {
         setEnding(false);
         queryClient.setQueriesData<{ groups: GroupToday[]; firstName: string }>({ queryKey: ["groups-today"] }, old => old ? { ...old, groups: old.groups.filter(crew => crew.id !== groupId) } : old);
         void queryClient.invalidateQueries({ refetchType: "none" });
-        await navigate({ to: "/crews" });
+        // The crew is gone: replace this page so Back never reopens its settings.
+        await navigate({ to: "/crews", replace: true });
         toast.success(`${data.name} ended.`);
       } catch (e) { setError(e instanceof Error ? e.message : "Couldn't end this crew. Try again."); }
       finally { setBusy(false); }

@@ -124,6 +124,6 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
     <NewConfirm open={sheet === "leave"} onOpenChange={(o) => { if (!o) setSheet(null); }} title={`Leave ${name}?`}
       subtitle={`You'll lose access to the crew's check-ins, posts and chat. Your own streak stays.${group.isAdmin && next ? ` You run ${name}, so ${next.name} will take over.` : ""}`}
       action="Leave crew" busy={busy || (group.isAdmin && !management) || (group.isAdmin && !next)} error={group.isAdmin && management && !next ? "Invite someone before leaving this crew." : error}
-      onConfirm={async () => { setBusy(true); try { if (group.isAdmin) await leaveOwner({ data: { groupId: group.id } }); else await leave({ data: { groupId: group.id } }); await refresh(); go(() => navigate({ to: "/crews" })); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't leave. Try again."); } finally { setBusy(false); } }} />
+      onConfirm={async () => { setBusy(true); try { if (group.isAdmin) await leaveOwner({ data: { groupId: group.id } }); else await leave({ data: { groupId: group.id } }); await refresh(); go(() => navigate({ to: "/crews", replace: true })); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't leave. Try again."); } finally { setBusy(false); } }} />
   </>;
 }

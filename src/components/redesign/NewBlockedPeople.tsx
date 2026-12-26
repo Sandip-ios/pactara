@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ChevronLeft } from 'lucide-react';
@@ -15,6 +15,7 @@ import { SocialAvatar } from './NewSocialBits';
 type Person = Awaited<ReturnType<typeof getBlockedPeople>>[number];
 
 export function NewBlockedPeople({ queryKey }: { queryKey: QueryKey }) {
+  const back = useBack({ to: "/account-settings" });
   const { data: people } = useSuspenseQuery({ queryKey, queryFn: () => getBlockedPeople() });
   const qc = useQueryClient(); const unblock = useServerFn(setUserBlock);
   const [target, setTarget] = useState<Person | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function NewBlockedPeople({ queryKey }: { queryKey: QueryKey }) {
     finally { setBusy(false); }
   };
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-privacy-page fixed inset-0 overflow-y-auto overscroll-none pb-10">
-    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" asChild className="new-profile-menu-button"><Link to="/profile" aria-label="Back"><ChevronLeft size={22} /></Link></Button><h1>Blocked people</h1><span className="new-profile-header-spacer" /></div></header>
+    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={back}><ChevronLeft size={22} /></Button><h1>Blocked people</h1><span className="new-profile-header-spacer" /></div></header>
     <p className="new-social-private-strip">{BLOCKING_EXPLAINER}</p>
     {people.length ? people.map(p => <div key={p.id} className="new-blocked-row">
       <SocialAvatar url={p.avatarUrl} size={48} />

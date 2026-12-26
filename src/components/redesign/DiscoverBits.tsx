@@ -1,7 +1,7 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { FlatDumbbell } from "./NewProfileParts";
-import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { coverThumb } from "@/lib/plan-filters";
 import "./discover-page.css";
@@ -54,8 +54,7 @@ export function DiscoverListSkeleton({ n = 5, search = false }: { n?: number; se
   );
 }
 export function DiscoverHeader({ title }: { title: string }) {
-  const router = useRouter();
-  const navigate = useNavigate();
+  const back = useBack({ to: "/groups" });
   return (
     <div className="p5-white px-4 pb-3 pt-new-top">
       <div className="relative flex h-11 items-center justify-center">
@@ -63,10 +62,7 @@ export function DiscoverHeader({ title }: { title: string }) {
           variant="ghost"
           aria-label="Back"
           className="p5-icon absolute left-0 bg-[var(--new-control)]!"
-          onClick={() => {
-            if (window.history.length > 1) router.history.back();
-            else void navigate({ to: "/groups" });
-          }}
+          onClick={back}
         >
           <ChevronLeft className="size-6!" />
         </Button>

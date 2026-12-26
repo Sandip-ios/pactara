@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useEffect, useRef, useState } from "react";
@@ -57,10 +58,7 @@ function Logger({ w }: { w: ActiveWorkout }) {
   const curIdx = w.exercises.findIndex((e) => e.key === cur);
   const today = history?.today ?? new Date().toISOString().slice(0, 10);
 
-  const minimize = () => {
-    if (window.history.length > 1) window.history.back();
-    else navigate({ to: "/home" });
-  };
+  const minimize = useBack({ to: "/home" });
 
   const addExercises = (picked: LibraryExercise[]) => {
     actions.addExercises(picked, picker?.replace ?? null);

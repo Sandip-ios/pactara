@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,6 @@ const GRID = "26px minmax(0,1fr) 58px 58px 42px";
 /** New-version logger at /workout/log; saving goes through the same path as classic. */
 export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
   const scrollRef = useOpenAtTop();
-  const navigate = useNavigate();
   const now = useNow(1000);
   const { map: lib } = useExerciseMap();
   const actions = useLoggerActions(w);
@@ -40,10 +40,7 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
   const [removeKey, setRemoveKey] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | "finish" | "empty" | "discard">(null);
 
-  const minimize = () => {
-    if (window.history.length > 1) window.history.back();
-    else navigate({ to: "/home" });
-  };
+  const minimize = useBack({ to: "/home" });
   const finish = async (force = false) => {
     setConfirm(null);
     const r = await actions.finish(force);

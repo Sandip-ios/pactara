@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/account-settings/email")({
 });
 
 function EmailPage() {
-  const navigate = useNavigate();
+  const back = useBack({ to: "/account-settings" });
   const [email, setEmail] = useState("");
 
   const { data } = useQuery({
@@ -24,7 +25,7 @@ function EmailPage() {
   }, [data]);
 
   return (
-    <SubPage title="Email" onBack={() => navigate({ to: "/account-settings" })}>
+    <SubPage title="Email" onBack={back}>
       <p className="text-[13px] text-neutral-500 mb-3 px-1">
         Your sign-in email can't be changed. Contact support if you need help with your account.
       </p>

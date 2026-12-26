@@ -129,7 +129,8 @@ function PactPage() {
       navigate({ to: "/crews/$groupId", params: { groupId }, replace: true });
       return;
     }
-    navigate({ to: "/home" });
+    // Replace: Back from Home must never reopen the pact that was just made.
+    navigate({ to: "/home", replace: true });
   };
 
   const frequencyLabel = data

@@ -1,4 +1,5 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -40,7 +41,6 @@ export const workoutPageKey = (id: string) => ["new-workout-page", id] as const;
 /** New-version workout page: one of my workouts (uuid) or someone else's (share code). */
 export function NewWorkoutPage({ id }: { id: string }) {
   const navigate = useNavigate();
-  const router = useRouter();
   const qc = useQueryClient();
   const scrollRef = useOpenAtTop();
   const { map } = useExerciseMap();
@@ -80,10 +80,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
     return () => window.cancelAnimationFrame(frame);
   }, [swapped, page, scrollRef]);
 
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/workout" });
-  };
+  const back = useBack({ to: "/workout" });
 
   if (!page) {
     return (

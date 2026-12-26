@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,7 +46,7 @@ type Prefs = {
 };
 
 function NotificationsPage() {
-  const navigate = useNavigate();
+  const back = useBack({ to: "/account-settings" });
   const queryClient = useQueryClient();
   const { msg, flash } = useFlash();
   const version = useAppVersion();
@@ -140,14 +141,14 @@ function NotificationsPage() {
 
   if (!prefs) {
     return (
-      <SubPage title="Notifications" onBack={() => navigate({ to: "/account-settings" })}>
+      <SubPage title="Notifications" onBack={back}>
         <div className="text-[14px] text-neutral-500">Loading…</div>
       </SubPage>
     );
   }
 
   return (
-    <SubPage title="Notifications" onBack={() => navigate({ to: "/account-settings" })}>
+    <SubPage title="Notifications" onBack={back}>
       <Flash msg={msg} />
 
       <SectionLabel>CHANNELS</SectionLabel>

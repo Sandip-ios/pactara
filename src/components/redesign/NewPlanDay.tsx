@@ -1,4 +1,5 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -27,7 +28,6 @@ const FONT = "Inter, system-ui, sans-serif";
  */
 export function NewPlanDay({ slug, search }: { slug: string; search: { week?: number; day?: number } }) {
   const navigate = useNavigate();
-  const router = useRouter();
   const starter = useStartWorkout();
   const { data: plans, isLoading } = usePlans();
   const { data: mine } = useMyPlans();
@@ -41,10 +41,7 @@ export function NewPlanDay({ slug, search }: { slug: string; search: { week?: nu
   const active = mine?.active ?? null;
   useToastAbove(actionRef, !!plan);
   const onThisPlan = !!plan && !!active && active.planId === plan.id;
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/plans/$slug", params: { slug } });
-  };
+  const back = useBack({ to: "/plans/$slug", params: { slug } });
 
   if (!plan) {
     return <div className="fixed inset-0 flex items-center justify-center text-[16px] font-bold" style={{ background: "#F5F2EC", color: INK }}>{isLoading ? null : "This plan isn't available"}</div>;

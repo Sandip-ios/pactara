@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ function Ring({ size, value, max, color = '#7C3AED', track = '#EFEAE4', stroke =
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 export function NewProfileProgress() {
+  const back = useBack({ to: "/profile" });
   const { data } = useSuspenseQuery(profileProgressOptions());
   const current = data.today.slice(0, 7);
   const [month, setMonth] = useState(current);
@@ -34,7 +35,7 @@ export function NewProfileProgress() {
   const next = nextBadge(data.streak, new Set(data.badges.map(b => b.days)));
   const hint = freezeHint(data.freezes);
   return <div ref={scroll} data-scroll-root className="redesign-step3 new-profile-page new-progress-page fixed inset-0 overflow-y-auto pb-6">
-    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" asChild className="new-profile-menu-button"><Link to="/profile" aria-label="Back"><ChevronLeft size={22} /></Link></Button><h1>Your progress</h1><span className="new-profile-header-spacer" /></div></header>
+    <header className="new-profile-header pt-new-top"><div className="new-profile-header-row"><Button variant="ghost" className="new-profile-menu-button" aria-label="Back" onClick={back}><ChevronLeft size={22} /></Button><h1>Your progress</h1><span className="new-profile-header-spacer" /></div></header>
     <div className="new-progress-stats">
       <div><b style={{ color: '#C2410C' }}>{data.streak}</b><span>day streak</span></div>
       <div><b>{data.workouts}</b><span>workouts</span></div>

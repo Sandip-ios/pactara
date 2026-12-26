@@ -1,6 +1,6 @@
+import { useBack } from "@/lib/use-back";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getNewHomeCheckIn } from "@/lib/home-feed.functions";
@@ -10,8 +10,7 @@ import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { RedesignCheckInCard } from "./RedesignCheckInCard";
 export function NewCheckInPost({ id }: { id: string }) {
   const get = useServerFn(getNewHomeCheckIn);
-  const router = useRouter();
-  const navigate = useNavigate();
+  const back = useBack({ to: "/home" });
   const scroll = useOpenAtTop();
   useHideBottomTabs(true);
   const post = useQuery({
@@ -31,9 +30,7 @@ export function NewCheckInPost({ id }: { id: string }) {
           size="icon"
           className="new-profile-menu-button"
           aria-label="Back"
-          onClick={() =>
-            router.history.canGoBack() ? router.history.back() : void navigate({ to: "/home" })
-          }
+          onClick={back}
         >
           <ChevronLeft size={22} />
         </Button>

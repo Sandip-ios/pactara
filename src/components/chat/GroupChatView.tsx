@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useBack } from "@/lib/use-back";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Camera, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Image as ImageIcon, Send, MessageSquareMore, X, Loader2, Plus, Trash2 } from "lucide-react";
@@ -32,7 +33,7 @@ const QUICK_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 /** Existing crew chat, optionally embedded in the redesign's Chat tab. */
 export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpen = false }: { groupId: string; embedded?: boolean; crewName?: string; keyboardOpen?: boolean }) {
   const version = useAppVersion();
-  const navigate = useNavigate();
+  const back = useBack({ to: "/home" });
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -384,7 +385,7 @@ export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpe
       {!embedded && <div className="px-4 pt-safe-5 pb-3 border-b border-neutral-100 flex items-center gap-3 shrink-0">
         <button
           // Chat opens from the Home header (no Chat tab): go back where you came from.
-          onClick={() => (window.history.length > 1 ? window.history.back() : navigate({ to: "/home" }))}
+          onClick={back}
           aria-label="Back"
           className="h-10 w-10 rounded-xl bg-neutral-100 flex items-center justify-center"
         >

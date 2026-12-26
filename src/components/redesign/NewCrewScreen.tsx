@@ -1,7 +1,8 @@
+import { useBack } from "@/lib/use-back";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { refetchKeys } from "@/lib/pull-to-refresh";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Flame, Lock, Moon, Snowflake } from "lucide-react";
 import { getGroupsToday, type GroupToday, type MemberToday } from "@/lib/group-today.functions";
@@ -63,7 +64,7 @@ function avatarMember(member: MemberToday | HomeCrewMember) {
 export function NewCrewScreen({ groupId }: { groupId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const router = useRouter();
+  const back = useBack({ to: "/crews" });
   const searchStr = useRouterState({ select: state => state.location.searchStr });
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   useStatusBarScrollToTop();
@@ -73,7 +74,6 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
     const post = query.get("post");
     return post ? { post, comments: query.get("comments") === "1" || Boolean(query.get("comment")), comment: query.get("comment"), checkIn: query.get("checkin") } : null;
   });
-  const [fromActivity, setFromActivity] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("from") === "activity");
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("post")) return "posts";
     const value = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("crewTab") : null;
@@ -88,7 +88,6 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
     const post = query.get("post");
     if (!post) return;
     setDeepLink({ post, comments: query.get("comments") === "1" || Boolean(query.get("comment")), comment: query.get("comment"), checkIn: query.get("checkin") });
-    setFromActivity(query.get("from") === "activity");
     setTab("posts");
     void navigate({ to: "/crews/$groupId", params: { groupId }, search: { crewTab: "posts" }, replace: true });
   }, [searchStr, groupId, navigate]);
@@ -174,7 +173,7 @@ export function NewCrewScreen({ groupId }: { groupId: string }) {
   return (
     <FeedContext.Provider value={{ me: feedMe, weeklyTarget: homeCrew?.weeklyTarget ?? 5 }}>
       <div ref={scrollRef} data-scroll-root className={`redesign-step3 fixed w-full overscroll-none ${tab === "chat" ? "inset-x-0 top-0 flex flex-col overflow-hidden h-dvh" : "inset-0 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom)+var(--workout-bar-pad,0px))]"}`} style={{ background: BG, color: INK, fontFamily: "Inter, system-ui, sans-serif", ...(chatViewport ? { height: chatViewport.height, top: 0, transform: chatViewport.top ? `translateY(${chatViewport.top}px)` : undefined, transition: "height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)" } : {}) }}>
-          <NewCrewHeader group={group} groups={data.groups} tab={tab} name={displayName} pact={pact ?? null} viewerDone={viewerDone} scrollRef={scrollRef} onCheckIn={checkIn} onBack={() => { if (fromActivity && router.history.canGoBack()) router.history.back(); else void navigate({ to: "/crews" }); }}>
+          <NewCrewHeader group={group} groups={data.groups} tab={tab} name={displayName} pact={pact ?? null} viewerDone={viewerDone} scrollRef={scrollRef} onCheckIn={checkIn} onBack={back}>
           <div className="grid grid-cols-3 border-b" style={{ borderColor: "#E7E3DE" }} role="tablist" aria-label="Crew sections">
             {(["posts", "today", "chat"] as const).map((item) => (
               <button

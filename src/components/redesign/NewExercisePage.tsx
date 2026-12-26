@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -34,15 +35,11 @@ const FONT = "Inter, system-ui, sans-serif";
 /** New-version exercise page: start/finish drawings, How to and Your progress tabs. */
 export function NewExercisePage({ exerciseId, tab, workout }: { exerciseId: string; tab: ExerciseTab; workout: string | undefined }) {
   const navigate = useNavigate();
-  const router = useRouter();
   const scrollRef = useOpenAtTop();
   const { data: library, isLoading } = useExerciseLibrary();
   const ex = (library ?? []).find((e) => e.id === exerciseId) ?? null;
 
-  const back = () => {
-    if (window.history.length > 1) router.history.back();
-    else navigate({ to: "/groups", search: { tab: "workouts" } });
-  };
+  const back = useBack({ to: "/groups", search: { tab: "workouts" } });
   const setTab = (t: ExerciseTab) => navigate({ to: "/exercises/$exerciseId", params: { exerciseId }, search: { tab: t, ...(workout ? { workout } : {}) }, replace: true });
 
   if (!ex) {

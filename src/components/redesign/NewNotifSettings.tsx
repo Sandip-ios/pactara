@@ -1,5 +1,5 @@
+import { useBack } from "@/lib/use-back";
 import { useEffect, useRef } from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { openAppSettings } from "@/lib/contacts";
@@ -9,12 +9,10 @@ import { useToastAbove } from "@/lib/toast-offset";
 /** "Turn on notifications in Settings": closes itself once permission is back on. */
 export function NewNotifSettings() {
   useHideBottomTabs(true, false);
-  const navigate = useNavigate();
-  const router = useRouter();
   const { permission } = usePushPermission();
   const actionRef = useRef<HTMLButtonElement>(null);
   useToastAbove(actionRef);
-  const back = () => (window.history.length > 1 ? router.history.back() : navigate({ to: "/home" }));
+  const back = useBack({ to: "/home" });
   useEffect(() => { if (permission === "granted") back(); }, [permission]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

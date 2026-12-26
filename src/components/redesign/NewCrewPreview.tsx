@@ -1,3 +1,4 @@
+import { useBack } from "@/lib/use-back";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +23,7 @@ import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 export function NewCrewPreview({ groupId }: { groupId: string }) {
   useHideBottomTabs(true, false);
   const navigate = useNavigate();
+  const back = useBack({ to: "/crews" });
   const scrollRef = useOpenAtTop<HTMLDivElement>();
   useStatusBarScrollToTop();
   const queryClient = useQueryClient();
@@ -94,10 +96,10 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
     <div className="redesign-step3 fixed inset-0 bg-[var(--new-bg)] text-[var(--new-ink)]">
       <div ref={scrollRef} data-scroll-root className="h-full overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
         {crew?.isPublic ? (
-          <PublicCrewNotJoined crew={crew} busy={busy} onBack={() => navigate({ to: "/crews" })} onMenu={() => { setCopied(false); setMenu(true); }} onJoin={() => void joinPublic()} onShare={() => { void shareLink({ title: crew.name, text: `Join ${crew.name} on Pactara`, url: link }).then((result) => { if (result === "copied") toast.success("Crew link copied"); if (result === "failed") toast.error("Could not share the crew link"); }); }} />
+          <PublicCrewNotJoined crew={crew} busy={busy} onBack={back} onMenu={() => { setCopied(false); setMenu(true); }} onJoin={() => void joinPublic()} onShare={() => { void shareLink({ title: crew.name, text: `Join ${crew.name} on Pactara`, url: link }).then((result) => { if (result === "copied") toast.success("Crew link copied"); if (result === "failed") toast.error("Could not share the crew link"); }); }} />
         ) : <>
         <header className="flex items-center justify-between bg-[var(--new-white)] px-4 pb-3 pt-new-top">
-          <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={() => navigate({ to: "/crews" })}>
+          <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={back}>
             <ChevronLeft className="!size-[22px]" />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Crew options" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={() => { setCopied(false); setMenu(true); }}>

@@ -73,7 +73,7 @@ export function NewPactDone({ groupId }: { groupId: string }) {
         </section>
       </main>
       <div className="shrink-0 px-6" style={{ paddingBottom: "calc(max(env(safe-area-inset-bottom), 16px) + 24px)" }}>
-          <button ref={actionRef} type="button" onClick={() => status.isOwner ? navigate({ to: "/crews/$groupId/next-pact", params: { groupId } }) : navigate({ to: "/crews/$groupId", params: { groupId } })} className="h-[52px] w-full rounded-[26px] text-[17px] font-bold text-white" style={{ background: "#7C3AED" }}>
+          <button ref={actionRef} type="button" onClick={() => status.isOwner ? navigate({ to: "/crews/$groupId/next-pact", params: { groupId }, replace: true }) : navigate({ to: "/crews/$groupId", params: { groupId }, replace: true })} className="h-[52px] w-full rounded-[26px] text-[17px] font-bold text-white" style={{ background: "#7C3AED" }}>
             {status.isOwner ? "Start the next pact" : "Back to crew"}
           </button>
           <button type="button" onClick={() => void share()} className="mt-3 h-[52px] w-full rounded-[26px] text-[17px] font-bold" style={{ background: "#EDE4FF", color: "#6D28D9" }}>Share your result</button>
