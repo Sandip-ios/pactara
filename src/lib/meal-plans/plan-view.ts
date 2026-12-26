@@ -105,7 +105,11 @@ export function mentions(text: string, word: string): boolean {
   return new RegExp(`\\b${esc(w)}(e?s)?\\b`, "i").test(text);
 }
 /** Substring match on whole-word starts (so "salmon" hits "salmon fillet"; plant milk counts as milk). */
-const hasFood = (line: string, food: string) => new RegExp(`\\b${esc(food)}`, "i").test(line);
+const hasFood = (line: string, food: string) => {
+  // "Gluten-free" is a safety qualifier, not an ingredient containing gluten.
+  const text = food.toLowerCase() === "gluten" ? line.replace(/\bgluten[- ]free\b/gi, "") : line;
+  return new RegExp(`\\b${esc(food)}`, "i").test(text);
+};
 const foodsFor = (word: string) => ALLERGEN_FOODS[word] ?? [word === "nuts" ? "nut" : word];
 
 export type AllergySwap = { kind: "allergy"; word: string; text: string };
