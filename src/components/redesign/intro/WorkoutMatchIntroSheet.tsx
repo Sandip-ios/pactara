@@ -6,7 +6,7 @@ import { useExerciseMap, type LibraryExercise } from "@/lib/exercise-library";
 import type { MatchMove } from "@/lib/workout-match";
 import { MatchGrid } from "../match/MatchGrid";
 import { WORKOUT_MATCH_INTRO } from "@/lib/feature-intro";
-import { useFeatureIntroOnHome, useMarkFeatureIntroSeen } from "./FeatureIntro";
+import { useMarkFeatureIntroSeen } from "./FeatureIntro";
 import "./intro.css";
 
 const LEGS = ["goblet squat", "dumbbell romanian deadlift|romanian deadlift|rdl", "hip thrust|smith machine squat", "leg extension"];
@@ -116,10 +116,4 @@ export function WorkoutMatchIntroSheet({ open, onOpenChange }: { open: boolean; 
       </div>
     </NewSheet>
   );
-}
-
-/** New Home: shows the Workout Match intro once per account. */
-export function WorkoutMatchIntroOnHome() {
-  const { open, setOpen } = useFeatureIntroOnHome(WORKOUT_MATCH_INTRO);
-  return <WorkoutMatchIntroSheet open={open} onOpenChange={setOpen} />;
 }

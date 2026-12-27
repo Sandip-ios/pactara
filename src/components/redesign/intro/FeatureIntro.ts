@@ -4,7 +4,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { launchScreenUp } from "@/lib/launch-screen";
 import { anyOverlayOnScreen, getLayoutOverlayState } from "@/lib/app-overlays";
-import { featureIntroLocalKey, firstFeatureIntroToShow, needsMarkSeen } from "@/lib/feature-intro";
+import { featureIntroLocalKey, firstFeatureIntroToShow } from "@/lib/feature-intro";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { unfinishedStep } from "@/lib/first-open";
 
@@ -36,16 +36,6 @@ export function useMarkFeatureIntroSeen() {
     }
     qc.setQueryData(introsKey(userId), (prev: string[] | undefined) => (prev?.includes(introId) ? prev : [...(prev ?? []), introId]));
     void supabase.rpc("mark_feature_intro_seen", { intro_id: introId }).then(() => undefined, () => undefined);
-  };
-}
-
-/** Opening the feature itself: marks its intro seen, with no request when it already is. */
-export function useMarkFeatureIntroSeenOnce() {
-  const userId = useRouteContext({ from: "/_authenticated" }).user.id;
-  const qc = useQueryClient();
-  const mark = useMarkFeatureIntroSeen();
-  return (introId: string) => {
-    if (needsMarkSeen(introId, qc.getQueryData<string[]>(introsKey(userId)), readLocal(userId, introId))) mark(introId);
   };
 }
 

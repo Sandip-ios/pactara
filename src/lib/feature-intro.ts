@@ -3,42 +3,31 @@
  * "seen" lives in profiles.feature_intros_seen (via RPC) with a per-account
  * localStorage fallback.
  */
-export const DISCOVER_INTRO = "new-discover-2026-12";
+export const NEW_IN_PACTARA_INTRO = "new-in-pactara-2026-12";
+/** Opened from Settings > Help and marked seen by opening /match; no longer opens on Home by itself. */
 export const WORKOUT_MATCH_INTRO = "workout-match-2026-12";
-export const INSTAGRAM_IMPORT_INTRO = "instagram-import-2026-12";
 
-/** Home shows the first unseen one, one per visit. */
-export const HOME_INTROS = [DISCOVER_INTRO, WORKOUT_MATCH_INTRO, INSTAGRAM_IMPORT_INTRO] as const;
-
-/** Accounts created from this moment on never had the old Discover. */
-export const DISCOVER_INTRO_CUTOFF = "2026-12-26T17:20:00Z";
-
-/** Only accounts older than the new Discover; an unknown date never shows it. */
-export function accountPredatesNewDiscover(createdAt: string | null | undefined): boolean {
-  if (!createdAt) return false;
-  const at = Date.parse(createdAt);
-  return Number.isFinite(at) && at < Date.parse(DISCOVER_INTRO_CUTOFF);
-}
+/** The only intro Home opens by itself: one sheet covering the new Discover and reel import. */
+export const HOME_INTROS = [NEW_IN_PACTARA_INTRO] as const;
 
 /**
- * The intros this member's Home may queue, in order. The Discover intro is left out for newer
- * accounts and for members whose Discover has no meals; while the meal flag is still loading
- * for an account it could apply to, nothing is queued yet (so a later intro never jumps ahead).
+ * The intros this member's Home may open. Only members whose Discover shows meals get one:
+ * nothing while the meal flag is still loading, and nothing when it is off.
  */
-export function homeIntrosFor(
-  introIds: readonly string[],
-  who: { createdAt: string | null | undefined; meals: { enabled: boolean; ready: boolean } },
-): readonly string[] {
-  if (!introIds.includes(DISCOVER_INTRO)) return introIds;
-  const rest = introIds.filter((id) => id !== DISCOVER_INTRO);
-  if (!accountPredatesNewDiscover(who.createdAt)) return rest;
-  if (!who.meals.ready) return [];
-  return who.meals.enabled ? introIds : rest;
+export function homeIntrosFor(introIds: readonly string[], meals: { enabled: boolean; ready: boolean }): readonly string[] {
+  return meals.ready && meals.enabled ? introIds : [];
 }
 
-/** Opening a feature marks its intro seen only when it is not marked yet (no repeat request). */
-export function needsMarkSeen(introId: string, seenOnProfile: readonly string[] | null | undefined, seenLocally: boolean): boolean {
-  return !seenLocally && !(seenOnProfile ?? []).includes(introId);
+export type NewInPactaraButton = "main" | "second" | "close";
+
+/**
+ * What a press does on the two-page sheet. Only Next keeps it open; everything else closes it
+ * and marks it seen: Skip, X or a swipe down ("close"), Import a reel and Open Discover.
+ */
+export function newInPactaraPress(page: 0 | 1, button: NewInPactaraButton): { seen: boolean; then?: "import" | "discover" } {
+  if (button === "close") return { seen: true };
+  if (page === 0) return button === "main" ? { seen: false } : { seen: true };
+  return { seen: true, then: button === "main" ? "import" : "discover" };
 }
 
 /** The intro video plays only with motion allowed and a connection that is not data-saving or 2g. */
@@ -79,4 +68,4 @@ export function firstFeatureIntroToShow(
 }
 
 /** Opening the feature on your own counts as seeing its intro. */
-export const INTRO_FOR_PATH: Readonly<Record<string, string>> = { "/match": WORKOUT_MATCH_INTRO, "/groups": DISCOVER_INTRO };
+export const INTRO_FOR_PATH: Readonly<Record<string, string>> = { "/match": WORKOUT_MATCH_INTRO };
