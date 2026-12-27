@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { NewSheet } from "@/components/redesign/NewSheet";
 import { ImportSheet } from "@/components/redesign/import/ImportSheet";
-import { NEW_IN_PACTARA_INTRO, introVideoAllowed, newInPactaraPress, type NewInPactaraButton } from "@/lib/feature-intro";
+import { NEW_IN_PACTARA_INTRO, introVideoAllowed, newInPactaraButtonBlocked, newInPactaraPress, type NewInPactaraButton } from "@/lib/feature-intro";
 import { useMarkFeatureIntroSeen } from "./FeatureIntro";
 
 const PAGES = [
@@ -125,6 +125,7 @@ export function NewInPactaraSheet({ open, onOpenChange }: { open: boolean; onOpe
   const [announce, setAnnounce] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const swipe = useRef<{ id: number; x: number; y: number; axis: "x" | "y" | null } | null>(null);
+  const pageChangedAt = useRef<number | null>(null);
 
   // Opening always starts on page 1.
   useEffect(() => {
@@ -136,6 +137,7 @@ export function NewInPactaraSheet({ open, onOpenChange }: { open: boolean; onOpe
 
   const goTo = (next: PageIndex) => {
     if (next === page) return;
+    pageChangedAt.current = performance.now();
     setPage(next);
     if (next === 1) setReachedSecond(true);
     setAnnounce(PAGES[next].title);
@@ -145,6 +147,7 @@ export function NewInPactaraSheet({ open, onOpenChange }: { open: boolean; onOpe
     if (!next) markSeen(NEW_IN_PACTARA_INTRO);
   };
   const press = (button: NewInPactaraButton) => {
+    if (newInPactaraButtonBlocked(pageChangedAt.current, performance.now())) return;
     const result = newInPactaraPress(page, button);
     if (!result.seen) {
       goTo(1);

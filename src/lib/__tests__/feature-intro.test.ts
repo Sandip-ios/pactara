@@ -6,6 +6,7 @@ import {
   INTRO_FOR_PATH,
   introVideoAllowed,
   NEW_IN_PACTARA_INTRO,
+  newInPactaraButtonBlocked,
   newInPactaraPress,
   WORKOUT_MATCH_INTRO as ID,
   shouldShowFeatureIntro,
@@ -81,6 +82,12 @@ describe("New in Pactara intro", () => {
     expect(newInPactaraPress(1, "close")).toEqual({ seen: true });
     expect(newInPactaraPress(1, "main")).toEqual({ seen: true, then: "import" }); // Import a reel
     expect(newInPactaraPress(1, "second")).toEqual({ seen: true, then: "discover" }); // Open Discover
+  });
+  it("ignores both bottom buttons for 350 ms after a page change", () => {
+    expect(newInPactaraButtonBlocked(null, 1_000)).toBe(false);
+    expect(newInPactaraButtonBlocked(1_000, 1_000)).toBe(true);
+    expect(newInPactaraButtonBlocked(1_000, 1_349)).toBe(true);
+    expect(newInPactaraButtonBlocked(1_000, 1_350)).toBe(false);
   });
   it("video: still only with reduced motion, data saver or 2g", () => {
     expect(introVideoAllowed({ reducedMotion: false })).toBe(true);

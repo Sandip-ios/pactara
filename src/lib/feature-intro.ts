@@ -20,6 +20,11 @@ export function homeIntrosFor(introIds: readonly string[], meals: { enabled: boo
 
 export type NewInPactaraButton = "main" | "second" | "close";
 
+/** Bottom buttons wait 350 ms after a page change, so a double tap on Next cannot open the import. */
+export function newInPactaraButtonBlocked(pageChangedAt: number | null, now: number): boolean {
+  return pageChangedAt !== null && now >= pageChangedAt && now - pageChangedAt < 350;
+}
+
 /**
  * What a press does on the two-page sheet. Only Next keeps it open; everything else closes it
  * and marks it seen: Skip, X or a swipe down ("close"), Import a reel and Open Discover.
