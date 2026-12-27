@@ -9,6 +9,8 @@ import { PlansDiscover } from "@/components/plans/PlansDiscover";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { ExploreScreen } from "@/components/redesign/explore/ExploreScreen";
 import { LIKE_KEY } from "@/lib/explore/like-key";
+import { DISCOVER_INTRO } from "@/lib/feature-intro";
+import { useMarkFeatureIntroSeenOnce } from "@/components/redesign/intro/FeatureIntro";
 import {
   FILTER_KEYS,
   cleanFilter,
@@ -88,6 +90,12 @@ function DiscoverPage() {
 
 function NewDiscoverPage() {
   useStatusBarScrollToTop();
+  // Finding the new Discover on your own means its intro sheet never needs to show.
+  const markIntroSeen = useMarkFeatureIntroSeenOnce();
+  useEffect(() => {
+    markIntroSeen(DISCOVER_INTRO);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { data: plans } = usePlans();

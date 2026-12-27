@@ -164,6 +164,12 @@
 .xl-slide[data-current="true"] .xw-b[data-in="true"] {
   animation: xw-cross 2.4s ease-in-out infinite;
 }
+/* The first drawing fades out while the second fades in (the mirror of xw-cross), so one pose shows at a time.
+   Both rules switch on in the same style pass (the moment .xw-b has loaded and the tile plays), so they share a start. */
+.xw-tile[data-play="true"] .xw-draw:has(.xw-b[data-in="true"]) img:not(.xw-b),
+.xl-slide[data-current="true"] .xw-draw:has(.xw-b[data-in="true"]) img:not(.xw-b) {
+  animation: xw-cross-a 2.4s ease-in-out infinite;
+}
 @keyframes xw-cross {
   0%,
   38% {
@@ -177,11 +183,28 @@
     opacity: 0;
   }
 }
+@keyframes xw-cross-a {
+  0%,
+  38% {
+    opacity: 1;
+  }
+  50%,
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .xw-tile .xw-b,
   .xl-slide .xw-b {
     animation: none !important;
     opacity: 0 !important;
+  }
+  .xw-tile .xw-draw img:not(.xw-b),
+  .xl-slide .xw-draw img:not(.xw-b) {
+    animation: none !important;
   }
   .xw-photo,
   .xw-draw img {
