@@ -20,6 +20,7 @@ import { recommendedSplit, splitLabel, splitWeek, splitWeekday, trainingOrder } 
 import { WARMUP_LABEL, buildSplitWorkout, fitsEquipment, type MatchExercise, type MatchMove } from "@/lib/workout-match";
 import type { EquipmentKey, PlanGoal } from "@/lib/workout-plans";
 import { builtDose, plainDose, roundsIn } from "./quiz-dose";
+import { quizLabelLines } from "./quiz-labels";
 import type { QuizExercise, QuizInput, QuizMeal, QuizMeals, QuizWorkouts } from "./quiz-types";
 
 export type QuizMove = { name: string; dose: string; plain?: string | null | undefined; exercise_id?: string | null | undefined };
@@ -214,6 +215,8 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
   const days = Array.from({ length: content.days_per_week }, (_, i) => {
     const meals = dayEntries(content, 1, i + 1).map((e): QuizMeal => {
       const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
+      const ownLabelChecks = r && avoid.length ? r.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text) : [];
+      const addedLabelChecks = r && avoid.length ? quizLabelLines(r, avoid) : [];
       return {
         slot: SLOT_LABEL[e.slot], name: e.label, time: r?.time ?? null, leftovers: e.leftovers,
         photo: r && recipePhotoUrl(r.slug) ? r.slug : null,
@@ -221,7 +224,7 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
         coconut: nuts && (r ? r.ingredients.some(hasCoconut) : hasCoconut(e.label)),
         servings: r && r.servings > 1 ? `${r.servings} servings${r.servings_note ? `, ${r.servings_note}` : ""}` : null,
         ingredients: r ? [...r.ingredients] : [], steps: r ? [...r.steps] : [],
-        labelChecks: r && avoid.length ? r.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text) : [],
+        labelChecks: [...ownLabelChecks, ...addedLabelChecks],
       };
     });
     return { line: mealCounts(meals, ", "), meals };

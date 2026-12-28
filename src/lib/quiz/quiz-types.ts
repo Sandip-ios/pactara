@@ -52,7 +52,7 @@ export type QuizMeal = {
   servings: string | null;
   ingredients: string[];
   steps: string[];
-  /** The recipe's own "Label check" lines, sent only when they avoid something. */
+  /** Own and generated "Label check" lines, sent only when they avoid something. */
   labelChecks: string[];
 };
 export type QuizMealDay = { line: string; meals: QuizMeal[] };

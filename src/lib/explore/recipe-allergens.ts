@@ -400,7 +400,8 @@ function clean(text: string): string {
     .replace(/\b(\d+)%/g, " ");
 }
 
-type Found = { tags: Set<Tag>; unknown: string[]; phrases: string[] };
+export type IngredientFood = { name: string; tags: Tag[] };
+type Found = { tags: Set<Tag>; unknown: string[]; phrases: string[]; foods: IngredientFood[] };
 
 /** Longest known food at each position; words that are neither a food nor filler are reported. */
 function matchFoods(words: string[]): { foods: string[]; unknown: string[] } {
@@ -438,7 +439,7 @@ const wordsOf = (segment: string) =>
 
 /** One ingredient line -> the tags of every food on it. */
 export function readIngredientLine(line: string): Found {
-  const out: Found = { tags: new Set(), unknown: [], phrases: [] };
+  const out: Found = { tags: new Set(), unknown: [], phrases: [], foods: [] };
   let text = clean(line);
   // "(gluten-free)" and "(mustard-free)" belong to the food before them.
   text = text.replace(/\(([^)]*\b[a-z]+-free\b[^)]*)\)/g, " $1 ");
@@ -471,7 +472,9 @@ export function readIngredientLine(line: string): Found {
     for (const u of unknown) out.unknown.push(u);
     for (const food of foods) {
       out.phrases.push(food);
-      for (const t of FOODS.get(food) ?? []) if (!free.has(t)) out.tags.add(t);
+      const tags = (FOODS.get(food) ?? []).filter((t) => !free.has(t));
+      out.foods.push({ name: food, tags });
+      for (const t of tags) out.tags.add(t);
     }
   }
   return out;

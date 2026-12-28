@@ -3,6 +3,8 @@ import rawContent from "./fixtures/exercise-content.json";
 import rawLibrary from "./fixtures/match-library.json";
 import rawPlans from "./fixtures/workout-plans.json";
 import { MEAL_PLAN_CATALOG, getMealPlanContent } from "../meal-plans/content.server";
+import { hasCoconut, recipeLabels } from "../explore/recipe-allergens";
+import { analyzeQuizLabels } from "../quiz/quiz-labels";
 import type { MealPlan } from "../meal-quiz";
 import { AVOID_CHIPS, AVOID_TILES } from "../plan-setup-flow";
 import { builtDose, plainDose, roundsIn } from "../quiz/quiz-dose";
@@ -187,6 +189,45 @@ describe("the quiz's meals", () => {
     expect(marked.some((m) => m.coconut)).toBe(true);
     for (const m of marked) expect(m.coconut, m.name).toBe(m.ingredients.some((i) => /coconut/i.test(i) && !/coconut-free/i.test(i)));
     expect(of(["Peanuts"]).some((m) => m.coconut)).toBe(false);
+  });
+
+  it("gives every strict flag a label line, without duplicates, amounts or real-ingredient cover-ups", () => {
+    const bad = new Set<string>();
+    const conflicts = new Set<string>();
+    for (const plan of MEAL_PLAN_CATALOG) {
+      const content = getMealPlanContent(plan.slug)!;
+      const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
+      const entries = content.entries.filter((e) => e.week === 1 && e.recipe_slug);
+      for (const pick of plan.free_from) for (const entry of entries) {
+        const recipe = recipes.get(entry.recipe_slug!)!;
+        const analysis = analyzeQuizLabels(recipe, [pick]);
+        for (const conflict of analysis.conflicts) conflicts.add(`${plan.slug}|${pick}|${recipe.slug}|${conflict}`);
+        const own = recipe.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text);
+        const lines = [...own, ...analysis.lines];
+        const coconut = pick === "Tree nuts" && [...recipe.ingredients, ...recipe.steps, ...recipe.notes.map((n) => n.text)].some(hasCoconut);
+        if (recipeLabels([recipe]).contains.includes(pick) && !lines.length && !coconut) bad.add(`${plan.slug}|${pick}|${recipe.slug} has no line`);
+        if (new Set(lines).size !== lines.length) bad.add(`${plan.slug}|${pick}|${recipe.slug} repeats a line`);
+        for (const line of lines) {
+          if (!line.trim()) bad.add(`${plan.slug}|${pick}|${recipe.slug} has an empty line`);
+          if (/[\d½¼¾⅓⅔⅛⅜⅝⅞]/.test(line)) bad.add(`${plan.slug}|${pick}|${recipe.slug} has an amount: ${line}`);
+        }
+      }
+    }
+    expect([...conflicts]).toEqual([]);
+    expect([...bad]).toEqual([]);
+  });
+
+  it("uses the requested food wording and keeps an existing note from being repeated", () => {
+    const recipe = (planSlug: string, recipeSlug: string) => getMealPlanContent(planSlug)!.recipes.find((r) => r.slug === recipeSlug)!;
+    expect(analyzeQuizLabels(recipe("classic-everyday", "shakshuka-with-gluten-free-toast"), ["Dairy"]).lines).toEqual(["pick a bread that's dairy-free."]);
+    expect(analyzeQuizLabels(recipe("classic-lean", "turkey-sausage-and-sweet-potato-hash"), ["Gluten"]).lines).toEqual(["pick a turkey sausage that's gluten-free."]);
+    expect(analyzeQuizLabels(recipe("paleo-reset", "turkey-sausage-and-sweet-potato-hash"), ["No pork"]).lines).toEqual([]);
+    expect(analyzeQuizLabels(recipe("classic-lean", "coconut-yogurt-with-berries"), ["Tree nuts"]).lines).toEqual([]);
+  });
+
+  it("adds nothing when the visitor picked no allergy or restriction", () => {
+    const m = meals({ avoid: [] })!;
+    expect(m.days.flatMap((d) => d.meals).every((x) => x.labelChecks.length === 0)).toBe(true);
   });
 });
 
