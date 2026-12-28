@@ -22,7 +22,7 @@ export { dailyWorkoutSeed } from "../daily-workout";
 // Not used by Discover. It keeps the split rules in the file Home already downloads with its
 // weekly plan; without this line the build cuts that file in two and Home's first download grows.
 export { minutesLabel as keptWithWeekPlan } from "../week-plan";
-import { allowedEquipment, type FocusKey, type MatchExercise, type MatchSetup } from "../workout-match";
+import { allowedEquipment, fitsEquipment, type FocusKey, type MatchExercise, type MatchSetup } from "../workout-match";
 import { DISCOVER_DAILY, type WallDaily } from "./explore-wall";
 
 /** What a workout asks for beyond what the member said they have. The library has no bench field, so a bench is never named. */
@@ -75,19 +75,18 @@ const sig = (allowed: Set<string>, level: string) => `${[...allowed].sort().join
 
 /**
  * From the exercises actually in the workout: what the member has not said they have. No saved
- * setup counts as no equipment. The warm-up is not judged: the shared builder may give anyone a
- * band warm-up (on Home too), and it is ticked apart from the exercises.
+ * setup counts as no equipment. The warm-up is not judged: it is ticked apart from the exercises.
  */
 export function dailyNeeds(
   w: DailyStoryCard["daily"]["workout"],
   setup: MatchSetup | null,
   equipmentOf: (id: string) => string | undefined,
 ): DailyNeeds | null {
-  const has = allowedEquipment(setup?.equipment ?? []);
+  const own = setup?.equipment ?? [];
   const missing = new Set<string>();
   for (const m of w.moves) {
     const e = equipmentOf(m.exerciseId) ?? "other";
-    if (!has.has(e)) missing.add(e);
+    if (!fitsEquipment({ id: m.exerciseId, equipment: e }, own)) missing.add(e);
   }
   if (!missing.size) return null;
   return [...missing].every((e) => e === "dumbbell") ? "dumbbells" : "gym";

@@ -130,6 +130,23 @@ export function allowedEquipment(choices: readonly MatchEquipment[]): Set<string
   }
   return out;
 }
+/**
+ * Tagged bodyweight or band in the library, but they need a hyperextension bench,
+ * captain's chair, decline or flat bench to grip, or a pull-up bar: gym only.
+ */
+export const GYM_ONLY_EXERCISES: ReadonlySet<string> = new Set([
+  "hyperextension-hold-bench",
+  "back-extension",
+  "captains-chair-knee-raise",
+  "captains-chair-leg-raise",
+  "decline-crunch",
+  "dragon-flag",
+  "band-assisted-pull-ups",
+]);
+/** Whether the member can do this exercise with what they picked. The one equipment check every picker uses. */
+export function fitsEquipment(ex: Pick<MatchExercise, "id" | "equipment">, choices: readonly MatchEquipment[]): boolean {
+  return allowedEquipment(choices).has(ex.equipment) && (choices.includes("gym") || !GYM_ONLY_EXERCISES.has(ex.id));
+}
 export function equipmentLabel(choices: readonly MatchEquipment[]): string {
   const picked = EQUIPMENT_CHOICES.filter((c) => choices.includes(c.key));
   if (!picked.length) return "Bodyweight";
@@ -342,10 +359,9 @@ export function isMatchWarmup(ex: Pick<MatchExercise, "name" | "equipment" | "di
 
 /** Moves the builder may use for these parts with this setup. */
 export function candidatesFor(input: Pick<BuildInput, "equipment" | "level" | "library">, target: readonly string[]): MatchExercise[] {
-  const eq = allowedEquipment(input.equipment);
   const want = new Set(target);
   return input.library.filter(
-    (e) => !e.custom && e.parts.length > 0 && !NOT_TRAINING.test(e.category) && eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && e.parts.some((p) => want.has(p)),
+    (e) => !e.custom && e.parts.length > 0 && !NOT_TRAINING.test(e.category) && fitsEquipment(e, input.equipment) && levelAllows(input.level, e.difficulty) && e.parts.some((p) => want.has(p)),
   );
 }
 
@@ -509,6 +525,63 @@ function buildOne(target: readonly string[], pool: readonly MatchExercise[], cou
   return { moves: ordered, coverage: left.size ? "main" : "every" };
 }
 
+/* ------------------------------ hip thrust or glute bridge on glute days ------------------------------ */
+
+/** A hip thrust or glute bridge done for reps. A hold, or a chest press done from a bridge, is not one. */
+export function isGluteThrust(ex: Pick<MatchExercise, "name" | "logType">): boolean {
+  return /hip[ -]?thrust|glute[ -]?bridge/i.test(ex.name) && !/hold|press/i.test(ex.name) && ex.logType !== "timed";
+}
+/** Most loaded first. */
+const THRUST_TIERS: string[][] = [["barbell", "machine", "cable"], ["dumbbell"], ["kettlebell"], ["band"], ["bodyweight"]];
+const thrustTier = (e: MatchExercise) => { const i = THRUST_TIERS.findIndex((t) => t.includes(e.equipment)); return i < 0 ? THRUST_TIERS.length : i; };
+
+/**
+ * Glute work always has a hip thrust or glute bridge. A workout that has one is returned as it
+ * is; otherwise one takes the place of a main move, so the count stays the same. The move that
+ * goes is, in this order, one whose glute part is still covered without it, not an abs or calf
+ * move, one that takes the fewest other parts with it, an isolation move, then the last one.
+ * `keep` is the one the workout had before it was shortened; it comes back instead of a new pick.
+ */
+function withGluteThrust(
+  input: Pick<BuildInput, "equipment" | "level" | "library">, moves: MatchExercise[], target: readonly string[], rand: () => number, keep?: MatchExercise,
+): MatchExercise[] {
+  if (!moves.length || moves.some(isGluteThrust)) return moves;
+  const fits = keep ? [keep] : candidatesFor(input, ["glutes_max", "glutes_medius"]).filter(isGluteThrust);
+  const usual = fits.filter((e) => gymEquipmentScore(e, input.equipment) !== -40);
+  const tiers = [...new Set((usual.length ? usual : fits).map(thrustTier))].sort((a, b) => a - b);
+  // The most loaded kind they own usually wins; the next one down gets a turn now and then.
+  const options = (usual.length ? usual : fits).map((e) => ({ e, score: rand() * 40 - tiers.indexOf(thrustTier(e)) * 20 }));
+  let best: { cost: number[]; out: MatchExercise[] } | null = null;
+  for (const { e, score } of options) {
+    moves.forEach((gone, i) => {
+      const rest = moves.filter((_, k) => k !== i);
+      if (e.variationGroup && rest.some((m) => m.variationGroup === e.variationGroup)) return;
+      const covered = new Set([...rest, e].flatMap((m) => m.parts));
+      const lost = gone.parts.filter((p) => target.includes(p) && !covered.has(p));
+      const cost = [
+        lost.filter((p) => p.startsWith("glutes_")).length,
+        Number(allParts(gone.parts, "core_") || allParts(gone.parts, "calves_")),
+        lost.length,
+        Number(isCompound(gone)),
+        -score,
+        -i,
+      ];
+      const diff = best ? cost.map((c, k) => c - (best?.cost[k] ?? 0)).find((d) => d !== 0) ?? 0 : -1;
+      if (diff < 0) best = { cost, out: compoundFirst([...rest, e]) };
+    });
+  }
+  return (best as { out: MatchExercise[] } | null)?.out ?? moves;
+}
+
+/** Its own random stream, so nothing else about a workout moves. */
+const THRUST_SEED = 0x3d4d51cb;
+function withThrust(input: Pick<BuildInput, "equipment" | "level" | "library">, built: Built, target: readonly string[], rand: () => number): Built {
+  const moves = withGluteThrust(input, built.moves, target, rand);
+  if (moves === built.moves) return built;
+  const covered = new Set(moves.flatMap((m) => m.parts));
+  return { moves, coverage: target.every((p) => covered.has(p)) ? "every" : "main" };
+}
+
 const WORDS: Record<MatchGoal, string[]> = {
   muscle: ["Builder", "Pump", "Volume", "Sculpt", "Shape", "Growth"],
   strength: ["Strength", "Power", "Heavy Day", "Foundations", "Iron", "Base"],
@@ -548,6 +621,11 @@ function daysBetween(a: string, b: string): number {
 
 /** Up to 12 distinct, complete workouts for today's focus. */
 export function buildMatches(input: BuildInput): BuildResult {
+  return buildDeck(input, input.focus.includes("glutes"));
+}
+
+/** `thrust` gives every workout a hip thrust or glute bridge; a split day adds its own once its extras are in. */
+function buildDeck(input: BuildInput, thrust: boolean): BuildResult {
   const max = input.max ?? 12;
   const target = partsForFocus(input.focus);
   const pool = candidatesFor(input, target);
@@ -562,14 +640,15 @@ export function buildMatches(input: BuildInput): BuildResult {
   const lastStart = new Map<string, string>();
   for (const h of input.history) if (h.action === "start" && (!lastStart.has(h.signature) || h.day > lastStart.get(h.signature)!)) lastStart.set(h.signature, h.day);
 
-  const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && isMatchWarmup(e) && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
+  const warmPool = input.library.filter((e) => !e.custom && e.parts.length > 0 && isMatchWarmup(e) && fitsEquipment(e, input.equipment) && !/cardio/i.test(e.category) && e.parts.some((p) => target.includes(p)));
   const base = input.title ?? focusTitle(input.focus);
   const accepted: { ids: string[]; built: Built }[] = [];
   const seed0 = input.today.split("-").reduce((a, n) => a * 31 + Number(n), 7) + input.focus.join("").length * 97 + (input.variant ?? 0) * 104729;
   const excluded = new Set(input.exclude ?? []);
   for (let attempt = 0; attempt < max * 8 && accepted.length < max; attempt++) {
-    const built = buildOne(target, pool, count, rng(seed0 + attempt * 7919), usage, input.equipment);
+    let built = buildOne(target, pool, count, rng(seed0 + attempt * 7919), usage, input.equipment);
     if (built.moves.length < minMoves) continue;
+    if (thrust) built = withThrust(input, built, target, rng((seed0 + attempt * 7919) ^ THRUST_SEED));
     const ids = built.moves.map((m) => m.id);
     if (excluded.has(signatureOf(ids))) continue;
     if (accepted.some((a) => tooSimilar(a.ids, ids))) {
@@ -636,10 +715,9 @@ export function partsText(parts: readonly string[]): string {
  */
 export function matchSwapOptions<T extends MatchExercise>(ex: Pick<MatchExercise, "id" | "parts" | "variationGroup">, library: readonly T[], equipment: readonly MatchEquipment[] | null, exclude: readonly string[] = [], limit = 10): T[] {
   if (!ex.parts.length) return [];
-  const eq = equipment ? allowedEquipment(equipment) : null;
   const skip = new Set([ex.id, ...exclude]);
   const shared = (o: T) => o.parts.filter((p) => ex.parts.includes(p)).length;
-  const pool = library.filter((o) => !skip.has(o.id) && !o.custom && o.parts.length > 0 && !NOT_TRAINING.test(o.category) && (!eq || eq.has(o.equipment)) && shared(o) > 0);
+  const pool = library.filter((o) => !skip.has(o.id) && !o.custom && o.parts.length > 0 && !NOT_TRAINING.test(o.category) && (!equipment || fitsEquipment(o, equipment)) && shared(o) > 0);
   const all = pool.filter((o) => shared(o) === ex.parts.length);
   const list = all.length >= 3 ? all : pool;
   return [...list].sort((a, b) => shared(b) - shared(a) || (exercisePopularityScore(b.id) + gymEquipmentScore(b, equipment)) - (exercisePopularityScore(a.id) + gymEquipmentScore(a, equipment)) || Number(b.variationGroup === ex.variationGroup) - Number(a.variationGroup === ex.variationGroup) || a.name.localeCompare(b.name)).slice(0, limit);
@@ -716,17 +794,15 @@ function bestOf(pool: readonly MatchExercise[], score: (e: MatchExercise) => num
 }
 
 function pickCalfRaise(input: SplitBuildInput, taken: ReadonlySet<string>, rand: () => number): MatchExercise | null {
-  const eq = allowedEquipment(input.equipment);
   const all = input.library.filter((e) => !e.custom && isStandingCalfRaise(e) && !taken.has(e.id));
-  const fits = all.filter((e) => eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
+  const fits = all.filter((e) => fitsEquipment(e, input.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
   // The bodyweight or single-leg raise is always there, whatever the level says.
   const pool = fits.length ? fits : all.filter((e) => e.equipment === "bodyweight");
   return bestOf(pool, (e) => exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + (e.equipment === "bodyweight" ? 0 : 15) + rand() * 40);
 }
 
 function pickAbs(input: SplitBuildInput, taken: ReadonlySet<string>, rand: () => number): MatchExercise[] {
-  const eq = allowedEquipment(input.equipment);
-  const pool = input.library.filter((e) => !e.custom && isAbsMove(e) && !taken.has(e.id) && eq.has(e.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
+  const pool = input.library.filter((e) => !e.custom && isAbsMove(e) && !taken.has(e.id) && fitsEquipment(e, input.equipment) && levelAllows(input.level, e.difficulty) && gymEquipmentScore(e, input.equipment) !== -40);
   const usual = pool.filter((e) => exercisePopularity(e.id) !== "niche");
   const from = usual.some((e) => e.parts.includes("core_rectus")) && usual.some((e) => e.parts.some((p) => p !== "core_rectus")) ? usual : pool;
   const score = (e: MatchExercise) => exercisePopularityScore(e.id) + gymEquipmentScore(e, input.equipment) + rand() * 40;
@@ -749,10 +825,9 @@ const mobilityBase = (name: string) => name.toLowerCase().replace(/^banded /, ""
 
 /** A gentle stretch round: hips, back, hamstrings and chest/shoulders, two each, bodyweight (bands only if they have them). */
 function buildMobility(input: SplitBuildInput): SplitBuild | null {
-  const eq = allowedEquipment(input.equipment);
   const rand = rng(input.seed ^ 0x51ed270b);
   const pool = input.library
-    .filter((e) => !e.custom && /stretch/i.test(e.category) && (e.equipment === "bodyweight" || (e.equipment === "band" && eq.has("band"))) && (e.difficulty ?? "beginner") === "beginner")
+    .filter((e) => !e.custom && /stretch/i.test(e.category) && (e.equipment === "bodyweight" || e.equipment === "band") && fitsEquipment(e, input.equipment) && (e.difficulty ?? "beginner") === "beginner")
     .map((e) => ({ e, area: MOBILITY_AREAS.findIndex((re) => re.test(e.name)), r: rand() }))
     .filter((x) => x.area >= 0)
     .sort((a, b) => a.r - b.r);
@@ -829,9 +904,9 @@ function topUp(input: SplitBuildInput, main: MatchMove[], slots: number, rand: (
 
 /** The part's own workout; when the library has too few moves for a deck, whatever it has (possibly none), to be topped up. */
 function splitBase(input: SplitBuildInput, focus: FocusKey[]): MatchWorkout {
-  const { workouts } = buildMatches({
+  const { workouts } = buildDeck({
     focus, equipment: input.equipment, level: input.level, goal: input.goal, minutes: input.minutes, library: input.library, history: [], today: input.today, title: input.part,
-  });
+  }, false);
   const picked = workouts.length ? workouts[input.seed % workouts.length] : undefined;
   if (picked) return picked;
   const target = partsForFocus(focus);
@@ -880,16 +955,28 @@ export function buildSplitWorkout(input: SplitBuildInput): SplitBuild | null {
   const before = main.length;
   main = compoundFirst(topUp(input, main, count - extras.length, rng(input.seed ^ 0x7f4a7c15)).filter((m) => !extraIds.has(m.exerciseId)));
   if (!main.length) return null;
-  if (!extras.length && main.length === before) return { focus, title: input.part, workout: base };
+  const target = partsForFocus(focus);
+  let name = base.name;
+  if (focus.includes("glutes")) {
+    // Added last, so the rest of the day stays as it was. One lost while making room for the extras comes back.
+    const exercises = main.map((m) => byId.get(m.exerciseId)).filter((e): e is MatchExercise => !!e);
+    const keep = base.moves.map((m) => byId.get(m.exerciseId)).find((e): e is MatchExercise => !!e && isGluteThrust(e));
+    const kept = new Map(main.map((m) => [m.exerciseId, m]));
+    main = compoundFirst(withGluteThrust(input, exercises, target, rng(input.seed ^ THRUST_SEED), keep)
+      .map((e) => kept.get(e.id) ?? { exerciseId: e.id, name: e.name, parts: e.parts.filter((p) => target.includes(p)), dose: doseFor(input.goal, isCompound(e), e.logType === "timed") }));
+    // "Glutes & Lunge" is no name for a day whose lunge went.
+    if (base.moves[0] && !main.some((m) => m.exerciseId === base.moves[0]?.exerciseId)) name = workoutName(input.part, input.goal, undefined, 0, new Set());
+  }
+  if (!extras.length && main.length === before && main.every((m) => taken.has(m.exerciseId))) return { focus, title: input.part, workout: base };
 
   const moves = [...main, ...extras];
-  const target = partsForFocus(focus);
   const covered = new Set(main.flatMap((m) => byId.get(m.exerciseId)?.parts ?? m.parts));
   return {
     focus,
     title: input.part,
     workout: {
       ...base,
+      name,
       signature: signatureOf(moves.map((m) => m.exerciseId)),
       coverage: target.every((p) => covered.has(p)) ? "every" : "main",
       warmup: base.warmup.filter((w) => !moves.some((m) => m.exerciseId === w.exerciseId)),
