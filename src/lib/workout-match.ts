@@ -357,6 +357,19 @@ export function isMatchWarmup(ex: Pick<MatchExercise, "name" | "equipment" | "di
     && /cat[ -]?cow|pull[ -]?apart|superman|scapular[ -]?pull|scap[ -]?pull|(?:light|dead|passive|active)[ -]?hang|arm[ -]?circle|shoulder[ -]?circle|hip[ -]?circle|bird[ -]?dog|glute[ -]?activation/i.test(ex.name);
 }
 
+type WarmupArea = "upper" | "lower" | "full";
+/** The approved no-equipment warm-ups. `areas` keeps the pick tied to what the workout trains. */
+export const NO_EQUIPMENT_WARMUPS: readonly { id: string; areas: readonly WarmupArea[] }[] = [
+  { id: "inchworm", areas: ["upper", "full"] },
+  { id: "cat-cow", areas: ["upper"] },
+  { id: "leg-swing-front-to-back", areas: ["lower"] },
+  { id: "lateral-leg-swing", areas: ["lower"] },
+  { id: "worlds-greatest-stretch", areas: ["full"] },
+  { id: "jumping-jacks", areas: ["full"] },
+];
+const UPPER_WARMUP_FOCUS: ReadonlySet<FocusKey> = new Set(["upper", "push", "pull", "chest", "back", "shoulders", "arms", "biceps", "triceps", "back_bis", "chest_tris"]);
+const LOWER_WARMUP_FOCUS: ReadonlySet<FocusKey> = new Set(["lower", "legs", "legs_split", "glutes", "quads", "hamstrings"]);
+
 /** Moves the builder may use for these parts with this setup. */
 export function candidatesFor(input: Pick<BuildInput, "equipment" | "level" | "library">, target: readonly string[]): MatchExercise[] {
   const want = new Set(target);
@@ -375,6 +388,54 @@ function rng(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+const WARMUP_FALLBACK_SEED = 0x6f3a2c19;
+function warmupArea(focus: readonly FocusKey[]): WarmupArea {
+  const upper = focus.some((k) => UPPER_WARMUP_FOCUS.has(k));
+  const lower = focus.some((k) => LOWER_WARMUP_FOCUS.has(k));
+  if (focus.includes("full") || focus.includes("core") || (upper && lower)) return "full";
+  return upper ? "upper" : lower ? "lower" : "full";
+}
+
+/** Fill only an empty warm-up, using a separate random stream from the workout picks. */
+function noEquipmentWarmups(
+  input: Pick<BuildInput, "focus" | "equipment" | "level" | "library">,
+  seed: number,
+  exclude: readonly string[],
+): MatchMove[] {
+  const byId = new Map(input.library.map((e) => [e.id, e]));
+  const excluded = new Set(exclude);
+  const area = warmupArea(input.focus);
+  const preferred = NO_EQUIPMENT_WARMUPS.filter((w) => w.areas.includes(area));
+  // If a library is missing one preferred move, another approved move can fill its place.
+  const ordered = [...preferred, ...NO_EQUIPMENT_WARMUPS.filter((w) => !preferred.includes(w))];
+  const rand = rng(seed ^ WARMUP_FALLBACK_SEED);
+  const candidates: { e: MatchExercise; preferred: boolean; r: number }[] = [];
+  for (const w of ordered) {
+    const e = byId.get(w.id);
+    if (!e || e.custom || excluded.has(e.id) || !fitsEquipment(e, input.equipment) || !levelAllows(input.level, e.difficulty)) continue;
+    candidates.push({ e, preferred: preferred.includes(w), r: rand() });
+  }
+  return candidates
+    .sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.r - a.r || a.e.id.localeCompare(b.e.id))
+    .slice(0, 2)
+    .map(({ e }) => ({
+      exerciseId: e.id,
+      name: e.name,
+      parts: [],
+      dose: e.logType === "timed" ? { sets: 1, reps: "", restSeconds: 15, seconds: 30 } : { sets: 1, reps: "10", restSeconds: 15 },
+    }));
+}
+
+function withWarmupFallback(
+  workout: MatchWorkout,
+  input: Pick<BuildInput, "equipment" | "level" | "library">,
+  seed: number,
+): MatchWorkout {
+  if (workout.warmup.length || workout.focus.includes("mobility")) return workout;
+  const warmup = noEquipmentWarmups({ focus: workout.focus, ...input }, seed, workout.moves.map((m) => m.exerciseId));
+  return warmup.length ? { ...workout, warmup } : workout;
 }
 
 /** Fewest exercises a greedy pick needs to cover every target part (Infinity when it can't). */
@@ -667,7 +728,7 @@ function buildDeck(input: BuildInput, thrust: boolean): BuildResult {
     const name = workoutName(base, input.goal, a.built.moves[0]?.name, i, used);
     used.add(name);
     const signature = signatureOf(a.ids);
-    return {
+    const workout: MatchWorkout = {
       signature,
       name,
       focus: [...input.focus],
@@ -678,6 +739,7 @@ function buildDeck(input: BuildInput, thrust: boolean): BuildResult {
       totalSets: moves.reduce((s, m) => s + m.dose.sets, 0),
       lastDone: lastStart.get(signature) ?? null,
     };
+    return withWarmupFallback(workout, input, seed0 + i * 131);
   });
   // Seen in the last two weeks: move to the back, keeping order otherwise.
   workouts.sort((a, b) => Number(seen.has(a.signature)) - Number(seen.has(b.signature)));
@@ -967,21 +1029,18 @@ export function buildSplitWorkout(input: SplitBuildInput): SplitBuild | null {
     // "Glutes & Lunge" is no name for a day whose lunge went.
     if (base.moves[0] && !main.some((m) => m.exerciseId === base.moves[0]?.exerciseId)) name = workoutName(input.part, input.goal, undefined, 0, new Set());
   }
-  if (!extras.length && main.length === before && main.every((m) => taken.has(m.exerciseId))) return { focus, title: input.part, workout: base };
+  if (!extras.length && main.length === before && main.every((m) => taken.has(m.exerciseId))) return { focus, title: input.part, workout: withWarmupFallback(base, input, input.seed) };
 
   const moves = [...main, ...extras];
   const covered = new Set(main.flatMap((m) => byId.get(m.exerciseId)?.parts ?? m.parts));
-  return {
-    focus,
-    title: input.part,
-    workout: {
-      ...base,
-      name,
-      signature: signatureOf(moves.map((m) => m.exerciseId)),
-      coverage: target.every((p) => covered.has(p)) ? "every" : "main",
-      warmup: base.warmup.filter((w) => !moves.some((m) => m.exerciseId === w.exerciseId)),
-      moves,
-      totalSets: moves.reduce((n, m) => n + m.dose.sets, 0),
-    },
+  const workout: MatchWorkout = {
+    ...base,
+    name,
+    signature: signatureOf(moves.map((m) => m.exerciseId)),
+    coverage: target.every((p) => covered.has(p)) ? "every" : "main",
+    warmup: base.warmup.filter((w) => !moves.some((m) => m.exerciseId === w.exerciseId)),
+    moves,
+    totalSets: moves.reduce((n, m) => n + m.dose.sets, 0),
   };
+  return { focus, title: input.part, workout: withWarmupFallback(workout, input, input.seed) };
 }

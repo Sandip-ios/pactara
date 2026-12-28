@@ -24,7 +24,7 @@ const overrides: (FocusKey[] | null)[] = [null, ["chest", "back"], ["back_bis"]]
 
 describe("members without a training split", () => {
   // The hashes were recorded from the code before training splits existed, and again when gym-only
-  // gear and the hip thrust or glute bridge rule came in (gym workouts without glutes kept theirs).
+  // gear, the hip thrust or glute bridge rule and the no-equipment warm-up fallback came in.
   it("get exactly the daily workout they got before", () => {
     const out: Record<string, string> = {};
     for (const [si, setup] of setups.entries()) for (const u of users) for (const d of dates) for (const [ri, recent] of recents.entries()) for (const [oi, override] of overrides.entries()) {

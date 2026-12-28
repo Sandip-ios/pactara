@@ -155,13 +155,16 @@ describe("glute days have a hip thrust or glute bridge", () => {
 });
 
 describe("gym members without glutes in the workout", () => {
-  // Recorded from the code before these two rules existed.
-  it("get exactly the workouts they got before", () => {
+  // Warm-up fallback changes only the warm-up; the main moves and workout metadata stay as before.
+  it("get the same main moves and workout metadata they got before", () => {
     const h = createHash("sha256");
     for (const level of LEVELS) for (const minutes of MINUTES) {
-      for (const f of FOCUSES) if (f.key !== "glutes") h.update(JSON.stringify(buildMatches({ focus: [f.key], equipment: ["gym"], level, goal: "strength", minutes, library, history: [], today })));
-      for (const d of DAYS) if (d.part !== "Glutes") h.update(JSON.stringify(build(d, ["gym"], level, "muscle", minutes, SEEDS[1]!)));
+      for (const f of FOCUSES) if (f.key !== "glutes") for (const w of buildMatches({ focus: [f.key], equipment: ["gym"], level, goal: "strength", minutes, library, history: [], today }).workouts) h.update(JSON.stringify({ ...w, warmup: [] }));
+      for (const d of DAYS) if (d.part !== "Glutes") {
+        const built = build(d, ["gym"], level, "muscle", minutes, SEEDS[1]!);
+        h.update(JSON.stringify(built ? { ...built, workout: { ...built.workout, warmup: [] } } : built));
+      }
     }
-    expect(h.digest("hex").slice(0, 16)).toBe("3476b2f3b111ee9c");
+    expect(h.digest("hex").slice(0, 16)).toBe("e5a4932c41dd464d");
   }, 60_000);
 });
