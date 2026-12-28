@@ -1,5 +1,7 @@
 /** Light enough for the first screen: is there a quiz to go back to, and which screen does this history entry show? */
 export const QUIZ_KEY = "pactara-quiz";
+/** The "Your plan is saved" page. */
+export const SAVED_KEY = "pactara-quiz-saved";
 export function savedQuizStep(): string | null {
   try {
     const raw = localStorage.getItem(QUIZ_KEY);

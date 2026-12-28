@@ -1,18 +1,18 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { StepProgress } from "@/components/redesign/StepProgress";
 import { AvoidScreen, DaysScreen, DietScreen, EquipmentScreen, ExperienceScreen, GoalScreen, RhythmScreen, Title, WantScreen } from "@/components/redesign/plan-setup/PlanSetupScreens";
 import { EMPTY_SETUP_ANSWERS, localToday, photoUrl, preloadPhotos, type SetupAnswers } from "@/lib/plan-setup-flow";
 import { trackQuiz, type QuizEvent } from "@/lib/quiz/quiz-analytics";
 import {
-  NAME_MAX, QUIZ_OPTIONS, answersKey, canContinueQuiz, cleanName, cleanQuizAnswers, isQuizStep, nextQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms,
+  NAME_MAX, QUIZ_OPTIONS, answersKey, canContinueQuiz, dropOldWeek, weekDate, cleanName, cleanQuizAnswers, isQuizStep, nextQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms,
   quizSub, quizTitle, settleStep, stepsUpTo, type QuizQuestion, type QuizSaved, type QuizStep,
 } from "@/lib/quiz/quiz-flow";
 import { getQuizWeek } from "@/lib/quiz/quiz.functions";
 import { historyStep, writeHistory } from "@/lib/quiz/quiz-key";
 import { mealPhoto } from "@/lib/quiz/quiz-photos";
 import { clearQuiz, newSeed, readQuiz, writeQuiz } from "@/lib/quiz/quiz-state";
+import { writeSavedPage, type SavedPage } from "@/lib/quiz/quiz-saved-page";
 import type { QuizWeek } from "@/lib/quiz/quiz-types";
 import type { Device, Utm } from "@/lib/quiz/quiz-visitor";
 import type { QuizEntry } from "./QuizPage";
@@ -23,18 +23,20 @@ const loadBuilding = () => import("@/components/redesign/plan-setup/PlanSetupRes
 const loadResult = () => import("./QuizResult");
 const BuildingScreen = lazy(() => loadBuilding().then((m) => ({ default: m.BuildingScreen })));
 const QuizResult = lazy(() => loadResult().then((m) => ({ default: m.QuizResult })));
+const loadSave = () => import("./QuizSave");
+const QuizSave = lazy(() => loadSave().then((m) => ({ default: m.QuizSave })));
+const QuizTooYoung = lazy(() => import("./QuizTooYoung").then((m) => ({ default: m.QuizTooYoung })));
 const QuizAndroid = lazy(() => import("./QuizAndroid").then((m) => ({ default: m.QuizAndroid })));
 
-const isQuestion = (s: QuizStep): s is QuizQuestion => !["opening", "building", "result", "android", "android-done"].includes(s);
+const isQuestion = (s: QuizStep): s is QuizQuestion => !["opening", "building", "result", "android", "android-done", "save", "too-young"].includes(s);
 const warmPhoto = (src: string) => { const img = new Image(); img.src = src; };
 const fresh = (utm: Utm): QuizSaved => ({ step: "name", name: "", answers: EMPTY_SETUP_ANSWERS, seed: newSeed(), utm, result: null });
 const FIRST_VIEW: ResultView = { tab: "workouts", open: ["w0", "w0-0-0", "m0", "m0-0"] };
 
-export default function QuizFlow({ entry, device, utm, onOpening }: { entry: QuizEntry; device: Device; utm: Utm; onOpening: () => void }) {
-  const navigate = useNavigate();
+export default function QuizFlow({ entry, device, utm, onOpening, onSaved }: { entry: QuizEntry; device: Device; utm: Utm; onOpening: () => void; onSaved: (p: SavedPage) => void }) {
   const fetchWeek = useServerFn(getQuizWeek);
   const [state, setState] = useState<QuizSaved>(() => {
-    const kept = readQuiz() ?? fresh(utm);
+    const kept = dropOldWeek(readQuiz() ?? fresh(utm), localToday());
     const saved = Object.keys(utm).length ? { ...kept, utm } : kept;
     if (entry === "start") return { ...saved, step: "name" };
     const at = entry === "history" ? historyStep(window.history.state) : saved.step;
@@ -52,6 +54,8 @@ export default function QuizFlow({ entry, device, utm, onOpening }: { entry: Qui
   const [today] = useState(() => localToday());
   const track = useCallback((e: QuizEvent) => trackQuiz(e, device, now.current.utm), [device]);
 
+  /** Set once the plan is saved: ends the quiz and shows the saved page instead. */
+  const finish = useRef<(() => void) | null>(null);
   // One history entry per screen, so Back always means the question before.
   const placed = useRef(false);
   useEffect(() => {
@@ -63,6 +67,7 @@ export default function QuizFlow({ entry, device, utm, onOpening }: { entry: Qui
   }, [entry]);
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      if (finish.current) { finish.current(); return; }
       if (swap.current) clearTimeout(swap.current);
       setLeaving(false);
       const at = historyStep(e.state);
@@ -80,7 +85,8 @@ export default function QuizFlow({ entry, device, utm, onOpening }: { entry: Qui
 
   useEffect(() => { writeQuiz(state); }, [state]);
   useEffect(() => {
-    if (isQuestion(step)) track({ event: "quiz_question_viewed", props: { question: step } });
+    if (step === "save") track({ event: "quiz_save_page_seen" });
+    else if (isQuestion(step)) track({ event: "quiz_question_viewed", props: { question: step } });
     else if (step === "result") {
       const { answers: a, result: r } = now.current;
       if (a.want && r) track({ event: "quiz_result_viewed", props: { path: a.want, workouts: !r.week.workouts ? "none" : r.week.workouts.save.kind === "plan" ? "ready" : "built", meals_found: a.want === "work" ? null : !!r.week.meals } });
@@ -134,6 +140,7 @@ export default function QuizFlow({ entry, device, utm, onOpening }: { entry: Qui
     setState((x) => ({ ...x, result: { key, week } }));
     if (week.workouts) warmPhoto(photoUrl(week.workouts.photo));
     if (week.meals?.photo) warmPhoto(mealPhoto(week.meals.photo));
+    void loadSave().catch(() => undefined);
     // Nothing is "ready" when no meal plan was safe: straight to the page that says so.
     if (!week.workouts && !week.meals) { go("result", true); return null; }
     return week;
@@ -154,11 +161,30 @@ export default function QuizFlow({ entry, device, utm, onOpening }: { entry: Qui
     return <div ref={frame}><Suspense fallback={<div className="qz-light" aria-busy="true" />}>
       <QuizResult name={name} answers={answers} week={result.week} device={device} view={view} onView={setView}
         onTab={(tab) => track({ event: "quiz_tab_opened", props: { tab } })}
-        onSave={() => { track({ event: "quiz_save_tapped" }); void navigate({ to: "/signup" }); }}
+        onSave={() => { track({ event: "quiz_save_tapped" }); scroll.current = window.scrollY; go("save"); }}
         onAndroid={() => { track({ event: "quiz_android_tapped" }); scroll.current = window.scrollY; go("android"); }}
         // The foods question is always two screens back from a result with meals.
         onChange={() => window.history.go(-2)}
         onStartOver={startOver} />
+    </Suspense></div>;
+  }
+  if (step === "too-young") return <Suspense fallback={<div className="qz-light white" aria-busy="true" />}><QuizTooYoung onBack={back} /></Suspense>;
+  if (step === "save" && result) {
+    const input = quizInput(state, state.seed, weekDate(result.week) ?? localToday());
+    return <div ref={frame}><Suspense fallback={<div className="qz-light white" aria-busy="true" />}>
+      {input ? <QuizSave name={name} week={result.week} input={input} utm={state.utm} onBack={back} onTooYoung={() => go("too-young")}
+        onAccount={(how) => track({ event: how === "created" ? "quiz_account_created" : "quiz_logged_in" })}
+        onSaved={(r, address) => {
+          track({ event: "quiz_plan_saved" });
+          const page: SavedPage = { name: cleanName(name), email: address, ageNote: r.ageNote, cards: r.cards, utm: state.utm };
+          writeSavedPage(page);
+          clearQuiz();
+          // The saved page takes the first question's place in the browser's history, so Back from it is the opening.
+          let done = false;
+          finish.current = () => { if (done) return; done = true; writeHistory("saved", true); onSaved(page); };
+          window.history.go(-(stepsUpTo("save", answers).length - 2));
+          setTimeout(() => finish.current?.(), 600);
+        }} /> : null}
     </Suspense></div>;
   }
   if (step === "android" || step === "android-done") {

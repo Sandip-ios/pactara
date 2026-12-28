@@ -128,7 +128,7 @@ export function planWorkoutTile(p: PlanTileInput): WorkoutTile {
 /* -------------------------------- meal tile -------------------------------- */
 
 /** One of today's meals as the tile needs it. Numbers are absent for under-18 members (dropped on the server). */
-export type TileMeal = { slot: MealSlot; label: string; recipeSlug: string | null; time: string | null; kcal?: number | undefined; protein?: number | undefined };
+export type TileMeal = { slot: MealSlot; /** The meal it is eaten at, for 2 or 3 meals a day. */ sitting?: MealSlot | undefined; label: string; recipeSlug: string | null; time: string | null; kcal?: number | undefined; protein?: number | undefined };
 export type MealTileData = {
   slug: string;
   name: string;
@@ -161,7 +161,7 @@ export function tileMeals(plan: Pick<MealPlanContent, "entries" | "recipes">, we
   return dayEntries(plan, week, day).map((e) => {
     const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
     const numbers = !canSeeNutrition ? {} : r ? { kcal: r.kcal, protein: r.protein_g } : { kcal: FRUIT.kcal, protein: FRUIT.protein_g };
-    return { slot: e.slot, label: e.label, recipeSlug: r ? r.slug : null, time: r?.time ?? null, ...numbers };
+    return { slot: e.slot, ...(e.sitting ? { sitting: e.sitting } : {}), label: e.label, recipeSlug: r ? r.slug : null, time: r?.time ?? null, ...numbers };
   });
 }
 
@@ -198,7 +198,7 @@ export function mealTile(d: MealTileData): MealTile | null {
       photo: recipePhotoUrl(last.recipeSlug), rotate: !recipeIsDrink(last.label), meal: null, buttons: [{ label: "See meals", tone: "glass", action: "meals" }], done: true,
     };
   }
-  const label = SLOT_LABEL[meal.slot];
+  const label = SLOT_LABEL[meal.sitting ?? meal.slot];
   return {
     state: "next", eyebrow: eaten.size === 0 ? label : `Next: ${label}`, title: meal.label, line: mealTileLine(meal, d.canSeeNutrition),
     photo: recipePhotoUrl(meal.recipeSlug), rotate: !recipeIsDrink(meal.label), meal,

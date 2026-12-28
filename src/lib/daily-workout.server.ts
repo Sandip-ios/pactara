@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseFocus, type RecentPart } from "@/lib/daily-workout";
+import { loadFirstRound } from "@/lib/quiz/first-round.server";
 import { isSplitKey, isSplitPart, type SavedSplit } from "@/lib/training-split";
 import type { FocusKey, MatchEquipment, MatchExercise, MatchGoal, MatchLevel, MatchMinutes, MatchSetup } from "@/lib/workout-match";
 
@@ -28,7 +29,9 @@ export async function loadSavedSplit(db: SupabaseClient, userId: string): Promis
     db.from("split_workout_logs").select("local_date, part").eq("user_id", userId).order("local_date", { ascending: false }).limit(1),
   ]);
   if (row.error) return { saved: null, error: true };
-  return { saved: savedSplitFrom(row.data, (log.data?.[0] as { local_date: string; part: string } | undefined) ?? null), error: false };
+  const saved = savedSplitFrom(row.data, (log.data?.[0] as { local_date: string; part: string } | undefined) ?? null);
+  const first = saved ? await loadFirstRound(db, userId, saved) : null;
+  return { saved: saved && first ? { ...saved, first } : saved, error: false };
 }
 
 function minusDays(day: string, n: number): string {

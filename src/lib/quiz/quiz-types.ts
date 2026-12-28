@@ -85,3 +85,16 @@ export type QuizMeals = { title: string; meta: string; photo: string | null; day
 /** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. 3: disliked foods swapped out. */
 export const QUIZ_WEEK_VERSION = 3;
 export type QuizWeek = { v: typeof QUIZ_WEEK_VERSION; workouts: QuizWorkouts | null; meals: QuizMeals | null };
+
+/** What the "Your plan is saved" page shows. */
+export type SavedCards = {
+  workout: { name: string; photo: string } | null;
+  /** `when`: "breakfast", "lunch". */
+  meal: { when: string; name: string; photo: string | null } | null;
+};
+export type QuizSaveResult =
+  | { status: "saved"; ageNote: boolean; cards: SavedCards }
+  /** An existing member is on these plans; nothing was saved. */
+  | { status: "conflict"; names: string[] }
+  /** An account whose birthday never arrived; nothing was saved. */
+  | { status: "birthday" };

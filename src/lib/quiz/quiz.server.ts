@@ -1,12 +1,15 @@
 // Server-only: the public quiz reads the plan catalog, the exercise library and the recipes for people without an account.
 import { loadMatchLibrary } from "@/lib/daily-workout.server";
 import { getMealPlanContent } from "@/lib/meal-plans/content.server";
-import { wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
+import { dailyWorkoutSeed } from "@/lib/daily-workout";
+import { buildSplitWorkout } from "@/lib/workout-match";
+import { SETUP_DEFAULT_MINUTES, wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
 import { loadMealPlans } from "@/lib/plan-answers.server";
 import { getDishKinds } from "./dish-kinds.server";
 import { getMealPairings } from "./meal-pairings.server";
-import { pickQuizMeals, pickQuizWorkouts, type QuizLibraryExercise, type QuizMove, type QuizPlanRow } from "./quiz-week";
-import { QUIZ_WEEK_VERSION, type QuizInput, type QuizWeek, type QuizWorkouts } from "./quiz-types";
+import { canShow, pickQuizMeals, pickQuizWorkouts, quizMealEntries, type QuizLibraryExercise, type QuizMove, type QuizPlanRow } from "./quiz-week";
+import type { StoredMeals, StoredWorkouts } from "./saved-plan";
+import { QUIZ_WEEK_VERSION, type QuizInput, type QuizWeek, type QuizMeals, type QuizWorkouts } from "./quiz-types";
 
 /** Plans, days and exercises can only be read signed in, so this uses the service client and returns one week of public content. */
 async function admin() {
@@ -51,12 +54,56 @@ async function workouts(input: QuizInput): Promise<QuizWorkouts | null> {
 }
 
 /** The visitor's first week. Nothing about them is stored. */
-export async function buildQuizWeek(input: QuizInput): Promise<QuizWeek> {
+export async function buildQuizWeek(input: QuizInput, teen = false): Promise<QuizWeek> {
   const [w, m] = await Promise.all([
     workouts(input),
-    wantsMeals(input.want) ? admin().then((db) => loadMealPlans({ supabase: db, userId: "" })).then((plans) => pickQuizMeals(input, plans, getMealPlanContent, getMealPairings, getDishKinds)) : null,
+    wantsMeals(input.want) ? admin().then((db) => loadMealPlans({ supabase: db, userId: "" })).then((plans) => pickQuizMeals(input, plans, getMealPlanContent, getMealPairings, getDishKinds, teen)) : null,
   ]);
   return { v: QUIZ_WEEK_VERSION, workouts: w, meals: m };
+}
+
+/** The visitor's exact workouts in the form the app trains with: sets, reps and warm-ups included. */
+export function storedWorkouts(w: QuizWorkouts, library: readonly QuizLibraryExercise[]): StoredWorkouts {
+  const s = w.save;
+  if (s.kind === "plan") {
+    return { kind: "plan", planSlug: s.planSlug, title: w.title, trainingDays: s.trainingDays, days: w.days.map((d, i) => ({
+      dayNumber: s.days[i]!.dayNumber, title: d.title, exercises: d.groups.flatMap((g) => g.items.map(({ id, name, dose }) => ({ id, name, dose }))) })) };
+  }
+  const shown = library.filter(canShow);
+  const minutes = s.setup.minutes ?? SETUP_DEFAULT_MINUTES;
+  return { kind: "split", title: w.title, split: s.split, trainingDays: s.trainingDays, setup: { ...s.setup, minutes }, days: s.days.map(({ date, part, abs, calves, calfSets }) => {
+    const built = buildSplitWorkout({ part, abs, calves, calfSets, equipment: s.setup.equipment, level: s.setup.level, goal: s.setup.goal, minutes, library: shown, today: date, seed: dailyWorkoutSeed(s.seed, date) });
+    if (!built) throw new Error("Could not build the workouts");
+    return { part, abs, calves, calfSets, workout: built.workout };
+  }) };
+}
+
+/** All weeks of the meal plan as the quiz served week 1. */
+export function storedMeals(meals: QuizMeals, avoid: readonly string[]): StoredMeals {
+  const { mealPlanSlug: slug, rhythm, dislikes } = meals.save;
+  const content = getMealPlanContent(slug)!;
+  const o = { rhythm, dislikes, pairings: getMealPairings(slug), kinds: getDishKinds(slug) };
+  return {
+    slug, name: content.name, rhythm, dislikes, avoid: avoid.filter((x) => x !== "None"),
+    entries: Array.from({ length: content.weeks }, (_, i) => quizMealEntries(content, i + 1, o).map(({ role: _, ...e }) => e)).flat(),
+  };
+}
+
+/**
+ * The plan rebuilt from the answers, for keeping with an account. Under 18 the
+ * app has no Lose fat: Get moving and Eat healthier take its place, and the
+ * other meal goals follow the app's own under-18 rule.
+ */
+export async function buildSavedPlan(asked: QuizInput, teen: boolean): Promise<{ input: QuizInput; week: QuizWeek; workouts: StoredWorkouts | null; meals: StoredMeals | null; changedForAge: boolean }> {
+  const input: QuizInput = teen && asked.goal === "fat_loss" ? { ...asked, goal: "beginner" } : asked;
+  const week = await buildQuizWeek(input, teen);
+  const before = teen && input === asked && week.meals ? (await buildQuizWeek({ ...asked, want: "meals" })).meals : null;
+  return {
+    input, week,
+    workouts: week.workouts ? storedWorkouts(week.workouts, week.workouts.save.kind === "split" ? await loadLibrary() : []) : null,
+    meals: week.meals ? storedMeals(week.meals, input.avoid ?? []) : null,
+    changedForAge: input !== asked || (!!before && before.save.mealPlanSlug !== week.meals?.save.mealPlanSlug),
+  };
 }
 
 /* ------------------------------ Android waitlist ----------------------------- */

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useServerFn } from '@tanstack/react-start';
 import { supabase } from '@/integrations/supabase/client';
 import { useAvatarPicker } from '@/components/profile/use-avatar-picker';
 import { clearPendingInvite, getPendingInvite } from '@/lib/pending-invite';
-import { clearSignupResume, getSignupResume, saveSignupResume } from '@/lib/signup-resume';
+import { clearSignupResume, getSignupResume, saveSignupResume, type SignupResume } from '@/lib/signup-resume';
+import { createEmailAccount } from '@/lib/new-signup-account';
+import { quizSetupFinished } from '@/hooks/use-quiz-first-open';
+import { finishQuizSetup } from '@/lib/quiz/quiz.functions';
 import { birthdayISO, type BirthdayParts } from '@/lib/birthday';
 import { savePickedUsername } from '@/lib/first-open';
 import { chooseProfilePrivacy } from '@/lib/follows.functions';
@@ -14,7 +18,7 @@ import { saveMyTimezone } from '@/lib/daily-posts.functions';
 import { checkSignupUsername, finishNewSignupSetup, saveSignupCrewDetails, signNewSignupCrew } from '@/lib/new-signup.functions';
 import { inviteLinkFor } from '@/components/groups/GroupOverflowMenu';
 import { usePushPermission } from '@/lib/use-push-permission';
-import { ageBand, nextSignupStep, previousSignupStep, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, signupProgressPercent, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
+import { ageBand, nextSignupStep, previousSignupStep, quizSetupProgress, quizSetupSteps, resumeSignupStep, resumeStepKey, signupErrorKind, signupProgress, signupProgressPercent, type AgeBand, type NewSignupStep, type PactChoice, type SignupPath } from '@/lib/new-signup';
 import { PickUsernameScreen } from '../PickUsernameScreen';
 import { PickBirthdayScreen } from '../PickBirthdayScreen';
 import { PickPrivacyScreen } from '../PickPrivacyScreen';
@@ -73,7 +77,11 @@ export function NewSignupFlow() {
   const [invitedGroupId, setInvitedGroupId] = useState<string | null>(() => (typeof window === 'undefined' ? null : getPendingInvite()));
   const [crew, setCrewState] = useState<CrewDraft | null>(null);
   const setCrew = (next: CrewDraft) => { setCrewState(next); try { localStorage.setItem(CREW_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ } };
-  const path: SignupPath = invitedGroupId ? 'invited' : 'crew';
+  /** Set for an account made on the public quiz: only the steps it still needs. */
+  const [quiz, setQuiz] = useState<SignupResume['quiz'] | null>(null);
+  const queryClient = useQueryClient();
+  const finishQuiz = useServerFn(finishQuizSetup);
+  const path: SignupPath = invitedGroupId && !quiz ? 'invited' : 'crew';
   const [planSkipped, setPlanSkipped] = useState(false);
   /** Where the big photo sat on the photo step, so the handoff can shrink it into place. */
   const [photoRect, setPhotoRect] = useState<DOMRect | null>(null);
@@ -82,11 +90,13 @@ export function NewSignupFlow() {
     // Closing the app after the account exists resumes on the saved step.
     const resume = getSignupResume();
     const savedCrew = readCrew();
-    const step = resumeSignupStep(resume?.step, !!savedCrew?.created);
+    const quizStep = resume?.quiz ? quizSetupSteps(resume.quiz.adult).find(s => resume.step === resumeStepKey(s)) : undefined;
+    const step = resumeSignupStep(resume?.step, !!savedCrew?.created) ?? quizStep;
     if (resume && step) {
       void supabase.auth.getSession().then(({ data }) => {
         if (data.session) {
           setAccountExists(true);
+          if (resume.quiz) { const q = resume.quiz; setQuiz(q); setDraft(d => ({ ...d, username: q.username })); }
           if (resume.groupId) setInvitedGroupId(resume.groupId);
           if (savedCrew) setCrewState(savedCrew);
           if (resume.planSkipped) setPlanSkipped(true);
@@ -103,31 +113,25 @@ export function NewSignupFlow() {
   useEffect(() => {
     if (!ready) return;
     if (accountExists) {
-      if (resumeSignupStep(resumeStepKey(draft.step), true)) saveSignupResume({ step: resumeStepKey(draft.step), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}), ...(planSkipped ? { planSkipped: true } : {}) });
+      if (quiz || resumeSignupStep(resumeStepKey(draft.step), true)) saveSignupResume({ step: resumeStepKey(draft.step), firstName: draft.name, ...(quiz ? { quiz: { ...quiz, username: draft.username } } : {}), ...(invitedGroupId ? { groupId: invitedGroupId } : {}), ...(planSkipped ? { planSkipped: true } : {}) });
       return;
     }
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
-  }, [draft, ready, accountExists, invitedGroupId, planSkipped]);
+  }, [draft, ready, accountExists, invitedGroupId, planSkipped, quiz]);
 
   if (!ready) return <div className="redesign-step3 new-first-open-shell" />;
   const band: AgeBand | null = draft.birthday ? ageBand(draft.birthday, new Date()) : null;
   const go = (step: NewSignupStep) => setDraft(d => ({ ...d, step }));
   const back = () => go(previousSignupStep(draft.step, band, path));
-  const progress = (step: NewSignupStep) => ({ ...signupProgress(step, band, path), percent: signupProgressPercent(step, band, path), label: 'Signup progress' });
-  const check = async (candidate: string) => (await checkName({ data: { candidate } })).available;
+  const progress = (step: NewSignupStep) => (quiz ? { ...quizSetupProgress(step, quiz.adult), label: 'Signup progress' } : { ...signupProgress(step, band, path), percent: signupProgressPercent(step, band, path), label: 'Signup progress' });
+  const check = async (candidate: string) => (quiz && candidate === draft.username) || (await checkName({ data: { candidate } })).available;
 
   const createAccount = async (email: string, password: string) => {
     if (busy) return;
     setBusy(true);
     setAccount(a => ({ ...a, offline: false, error: null }));
     try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) throw Object.assign(new Error('offline'), { name: 'AuthRetryableFetchError' });
-      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name: draft.name } } });
-      if (error) throw error;
-      if (!data.session) {
-        const signIn = await supabase.auth.signInWithPassword({ email, password });
-        if (signIn.error) throw signIn.error;
-      }
+      await createEmailAccount(supabase.auth, { email, password, data: { name: draft.name } });
     } catch (e) {
       const kind = signupErrorKind(e, typeof navigator === 'undefined' ? true : navigator.onLine);
       setAccount(kind === 'email-used' ? { usedEmail: email.toLowerCase(), offline: false, error: null }
@@ -168,6 +172,11 @@ export function NewSignupFlow() {
   /** Leaves the signup for good: Home (optionally on a crew) or Find a crew. */
   const leave = async (to: '/home' | '/crews', groupId?: string) => {
     setBusy(true);
+    if (quiz) {
+      // Without this the first steps would come back on the next open.
+      try { await finishQuiz(); } catch { toast.error('Something went wrong. Please try again.'); setBusy(false); return; }
+      quizSetupFinished(queryClient);
+    }
     clearSignupResume();
     clearCrew();
     try {
@@ -180,6 +189,8 @@ export function NewSignupFlow() {
     setBusy(true);
     try { await avatar.savePending(); } catch { /* photo stays optional */ }
     setBusy(false);
+    // The quiz already gave them their plan.
+    if (quiz) { go('method'); return; }
     // Everyone plans their workouts and meals next; the round photo travels into that screen.
     setPhotoRect(document.querySelector('.new-signup-photo, .new-signup-avatar')?.getBoundingClientRect() ?? null);
     go('plan');
@@ -246,13 +257,17 @@ export function NewSignupFlow() {
         if (!auth.user) throw new Error('Please sign in again.');
         const result = await savePickedUsername(() => supabase.from('profiles').update({ username }).eq('id', auth.user.id));
         if (result === 'taken') return 'taken';
-        setUsernameTaken(false); setDraft(d => ({ ...d, username, step: 'photo' })); return 'ok';
+        setUsernameTaken(false); setDraft(d => ({ ...d, username, step: quiz?.adult ? 'privacy' : 'photo' })); return 'ok';
       },
     }} />);
     case 'birthday': return shell(<PickBirthdayScreen steps={[]} onBack={back} onComplete={noop} signup={{ initial: draft.birthday, progress: progress('birthday'), submit: birthday => setDraft(d => ({ ...d, birthday, step: nextSignupStep('birthday', ageBand(birthday, new Date())) })) }} />);
     case 'too-young': return shell(<TooYoungScreen onBack={() => go('birthday')} />);
     case 'teen': return shell(<TeenPrivateScreen progress={progress('teen')} onBack={back} onContinue={() => go('account')} />);
-    case 'privacy': return shell(<PickPrivacyScreen steps={[]} onBack={back} onComplete={noop} signup={{ initial: draft.isPrivate, progress: progress('privacy'), submit: isPrivate => setDraft(d => ({ ...d, isPrivate, step: 'account' })) }} />);
+    case 'privacy': if (quiz) return shell(<PickPrivacyScreen steps={[]} onBack={() => go('username')} onComplete={noop} signup={{ initial: draft.isPrivate, progress: progress('privacy'), submit: isPrivate => void run(async () => {
+      await choosePrivacy({ data: { private: isPrivate } });
+      setDraft(d => ({ ...d, isPrivate, step: 'photo' }));
+    }) }} />);
+      return shell(<PickPrivacyScreen steps={[]} onBack={back} onComplete={noop} signup={{ initial: draft.isPrivate, progress: progress('privacy'), submit: isPrivate => setDraft(d => ({ ...d, isPrivate, step: 'account' })) }} />);
     case 'account': return shell(<AccountScreen progress={progress('account')} onBack={back} busy={busy} state={account} onSubmit={(email, password) => void createAccount(email, password)} onLogInInstead={email => {
       try { localStorage.setItem('last-email', email); } catch { /* storage unavailable */ }
       void navigate({ to: '/login' });

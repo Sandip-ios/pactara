@@ -56,7 +56,7 @@ export function parseFocus(value: string | null | undefined): FocusKey[] | null 
 }
 
 /** Today's split part with its extras. */
-export type SplitPick = { part: SplitPart; abs: boolean; calves: boolean; calfSets: number };
+export type SplitPick = { part: SplitPart; abs: boolean; calves: boolean; calfSets: number; /** The exact workout, when it was saved from the public quiz. */ stored?: MatchWorkout | undefined };
 /**
  * "split" carries the split day's part; "split-rest" is a rest day of the
  * split: no focus, no "today" workout and no 7 AM push.
@@ -79,7 +79,7 @@ export function pickDailyFocus(input: {
   const day = input.split ? partForDate(input.split, input.localDate) : null;
   if (day) {
     if (day.rest) return { focus: [], source: "split-rest" };
-    return { focus: SPLIT_PART_FOCUS[day.part], source: "split", split: { part: day.part, abs: day.abs, calves: day.calves, calfSets: day.calfSets } };
+    return { focus: SPLIT_PART_FOCUS[day.part], source: "split", split: { part: day.part, abs: day.abs, calves: day.calves, calfSets: day.calfSets, ...(day.stored ? { stored: day.stored } : {}) } };
   }
   if (!input.setup) return { focus: WEEKDAY_ROTATION[weekdayIndex(input.localDate)] ?? ["full"], source: "rotation" };
   const scored = LEAST_RECENT_CANDIDATES.map((focus, i) => {
@@ -111,6 +111,7 @@ export function buildDailyWorkout(input: {
   split?: SplitPick | null;
 }): DailyWorkout | null {
   const s = input.setup ?? NO_SETUP;
+  if (input.split?.stored) return { focus: SPLIT_PART_FOCUS[input.split.part], title: input.split.part, equipment: equipmentText(input.setup), workout: input.split.stored };
   if (input.split) {
     const built = buildSplitWorkout({
       ...input.split,

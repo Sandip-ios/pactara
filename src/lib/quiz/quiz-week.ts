@@ -198,6 +198,30 @@ const SITTINGS: MealSitting[] = ["breakfast", "lunch", "dinner"];
 const isPaired = (rhythm: string): rhythm is "3-meals" | "2-meals" => rhythm === "3-meals" || rhythm === "2-meals";
 
 /**
+ * One week of a plan as the quiz serves it: the approved breakfast for two
+ * meals, then the dishes they don't like swapped, then each dish's meal and
+ * place in the day. The saved plan uses the same function for all its weeks.
+ */
+export function quizMealEntries(content: MealPlanContent, week: number, o: { rhythm: string; dislikes: readonly string[]; pairings: MealPairings | null; kinds: DishKinds | null }): (MealPlanEntry & { role?: string })[] {
+  const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
+  const { rhythm } = o;
+  const pairingOf = (day: number) => (isPaired(rhythm) ? o.pairings?.[`${week}-${day}`]?.[rhythm] : undefined);
+  const days = Array.from({ length: content.days_per_week }, (_, i) => i + 1);
+  const asPaired = days.flatMap((day) => {
+    const slug = pairingOf(day)?.breakfastRecipe;
+    const instead = slug ? recipes.get(slug) : undefined;
+    return dayEntries(content, week, day).map((e) => (instead && e.slot === "breakfast" ? { ...e, label: instead.name, recipe_slug: instead.slug, leftovers: false } : e));
+  });
+  return swapDisliked(content, asPaired, o.dislikes, o.kinds, rhythm === "2-meals").flatMap((e) => {
+    const pairing = pairingOf(e.day);
+    if (!pairing) return [e];
+    const rows = SITTINGS.flatMap((sitting) => (pairing[sitting] ?? []).map((x, i) => ({ ...x, sitting, main: i === 0 })));
+    const order = rows.findIndex((x) => x.slot === e.slot);
+    return order < 0 ? [] : [{ ...e, sitting: rows[order]!.sitting, order, main: rows[order]!.main, role: rows[order]!.role }];
+  });
+}
+
+/**
  * Week 1 of the best meal plan that is safe as written; null when none is.
  * Swaps don't count here: the page shows recipes the way they are, so a plan
  * must be free of everything they picked, both in the published list and in
@@ -205,16 +229,16 @@ const isPaired = (rhythm: string): rhythm is "3-meals" | "2-meals" => rhythm ===
  * Dishes with a food they don't like are swapped within the plan, or tagged when nothing fits.
  * "2 meals" and "3 meals" group the same dishes by sitting, as in the approved pairings.
  */
-export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null, pairingsOf: (slug: string) => MealPairings | null, kindsOf: (slug: string) => DishKinds | null): QuizMeals | null {
+export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null, pairingsOf: (slug: string) => MealPairings | null, kindsOf: (slug: string) => DishKinds | null, teen = false): QuizMeals | null {
   if (!wantsMeals(input.want) || !input.diet || !input.rhythm) return null;
   const rhythm = input.rhythm;
-  const answers = setupMealAnswers({ goal: input.goal, diet: input.diet, avoid: input.avoid ?? [], dislikes: input.dislikes ?? [], rhythm }, false);
+  const answers = setupMealAnswers({ goal: input.goal, diet: input.diet, avoid: input.avoid ?? [], dislikes: input.dislikes ?? [], rhythm }, teen);
   const avoid = [...answers.allergies, ...answers.restrictions];
   const safe = plans.filter((p) => {
     const c = contentOf(p.slug);
     return !!c && avoid.every((x) => p.freeFrom.includes(x) && c.free_from.includes(x));
   });
-  const slug = setupMealMatch([...safe], answers, false)?.best.plan.slug;
+  const slug = setupMealMatch([...safe], answers, teen)?.best.plan.slug;
   const content = slug ? contentOf(slug) : null;
   if (!content) return null;
 
@@ -238,30 +262,16 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
       ...(contains ? { contains } : {}),
     };
   };
-  const pairings = isPaired(rhythm) ? pairingsOf(content.slug) : null;
-  const pairingOf = (day: number) => (isPaired(rhythm) ? pairings?.[`1-${day}`]?.[rhythm] : undefined);
-  const dayNumbers = Array.from({ length: content.days_per_week }, (_, i) => i + 1);
-  // With two meals the approved breakfast goes in first, so it is swapped like any other dish.
-  const asPaired = dayNumbers.flatMap((day) => {
-    const slug = pairingOf(day)?.breakfastRecipe;
-    const instead = slug ? recipes.get(slug) : undefined;
-    return dayEntries(content, 1, day).map((e) => (instead && e.slot === "breakfast" ? { ...e, label: instead.name, recipe_slug: instead.slug, leftovers: false } : e));
-  });
-  const week = swapDisliked(content, asPaired, dislikes, kindsOf(content.slug), rhythm === "2-meals");
-  const days = dayNumbers.map((day): QuizMealDay & { perDay: string } => {
-    const entries = week.filter((e) => e.day === day);
-    const pairing = pairingOf(day);
-    if (!pairing) {
+  const week = quizMealEntries(content, 1, { rhythm, dislikes, pairings: pairingsOf(content.slug), kinds: kindsOf(content.slug) });
+  const days = Array.from({ length: content.days_per_week }, (_, i) => i + 1).map((day): QuizMealDay & { perDay: string } => {
+    const entries = week.filter((e) => e.day === day).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    if (!entries.some((e) => e.sitting)) {
       const meals = entries.map((e) => dish(SLOT_LABEL[e.slot], e));
       return { line: mealCounts(meals, ", "), perDay: mealCounts(meals, " and "), meals };
     }
-    const meals: QuizMeal[] = [];
+    const meals = entries.map((e) => dish(e.role ?? "", e));
     const sittings = SITTINGS.flatMap((s): QuizSitting[] => {
-      const items = (pairing[s] ?? []).flatMap(({ slot, role }) => {
-        const e = entries.find((x) => x.slot === slot);
-        if (!e) return [];
-        return [meals.push(dish(role, e)) - 1];
-      });
+      const items = entries.flatMap((e, i) => (e.sitting === s ? [i] : []));
       if (!items.length) return [];
       // Plain fruit has no recipe, so then they are "items".
       const word = items.some((k) => !meals[k]!.ingredients.length) ? "item" : "recipe";

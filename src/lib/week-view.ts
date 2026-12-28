@@ -5,15 +5,16 @@
 import { DAY_NAMES, GOAL_PHOTO, PART_PHOTO, photoUrl } from "@/lib/plan-setup-flow";
 import type { SplitPart } from "@/lib/training-split";
 import {
+  mealCount,
   closedLine, dayOfMonth, mealsTitle, heroButton, heroEyebrow, heroLine, nextLine, PHOTO_FACE, photoRatio, placePhoto, restPlates, weekPartPhotos, weekProgress, weekRangeLabel, TRAIN_TODAY,
   type PlacedPhoto,
   type HeroButton, type WeekDay, type WeekMeal,
 } from "@/lib/week-plan";
-import { warmupCardLine } from "@/lib/workout-match";
+import { warmupCardLine, type MatchWorkout } from "@/lib/workout-match";
 import type { PlanGoal } from "@/lib/workout-plans";
 
 export type WeekItem =
-  | { kind: "split"; part: SplitPart; abs: boolean; calves: boolean; calfSets: number; doneMinutes: number | null }
+  | { kind: "split"; part: SplitPart; abs: boolean; calves: boolean; calfSets: number; doneMinutes: number | null; /** The exact workout, when it was saved from the public quiz. */ stored?: MatchWorkout | undefined }
   | { kind: "plan"; title: string; week: number; day: number; minutes: string | null; moves: { exerciseId: string | null; name: string; dose: string }[]; doneMinutes: number | null };
 export type WeekNext = { date: string; item: WeekItem };
 export type WeekDayData = WeekDay<WeekItem> & {
@@ -124,7 +125,7 @@ export function weekDayViews(data: WeekData, o: { running: boolean; build: (date
 
   return data.days.map((d, i): WeekDayView => {
     const isToday = d.date === data.today;
-    const mains = d.meals.filter((m) => !m.snack).length;
+    const mains = mealCount(d.meals);
     const base = { date: d.date, dayLabel: isToday ? "Today" : SHORT[d.weekday] ?? "", dayNumber: dayOfMonth(d.date), isToday, meals: d.meals, mealRef: d.mealRef, plates: restPlates(d.meals) };
 
     if (d.slot.kind === "workout") {

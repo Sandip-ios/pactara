@@ -156,7 +156,7 @@ export type WidgetInputs = {
     name: string;
     eaten: number;
     total: number;
-    next: null | { slot: string; label: string; kcal: number | null; protein: number | null };
+    next: null | { slot: string; /** The meal it is eaten at, for 2 or 3 meals a day. */ sitting?: string | undefined; label: string; kcal: number | null; protein: number | null };
     proteinLeft: number | null;
   };
 };
@@ -296,7 +296,7 @@ function mealRowFor(i: WidgetInputs, top: number, metaOverride?: string): Medium
   if (!meal) return null;
   const pct = meal.total ? Math.round((meal.eaten / meal.total) * 100) : 0;
   const next = meal.next;
-  const title = next ? `${SLOT_NAME[next.slot] ?? "Meal"} · ${next.label}` : `${meal.name} · all eaten`;
+  const title = next ? `${SLOT_NAME[next.sitting ?? next.slot] ?? "Meal"} · ${next.label}` : `${meal.name} · all eaten`;
   const left = meal.proteinLeft !== null && meal.proteinLeft > 0 ? ` · ${meal.proteinLeft} g left` : "";
   return {
     type: "meal",
@@ -339,12 +339,12 @@ function nextLine(i: WidgetInputs): string {
 
 function rectToday(i: WidgetInputs): RectangularCard {
   if (i.plan && !i.plan.paused) {
-    const meal = i.meal?.next ? ` · ${(SLOT_NAME[i.meal.next.slot] ?? "meal").toLowerCase()} next` : "";
+    const meal = i.meal?.next ? ` · ${(SLOT_NAME[i.meal.next.sitting ?? i.meal.next.slot] ?? "meal").toLowerCase()} next` : "";
     return { line1: "TODAY", line2: i.plan.title, line3: `${i.plan.minutes} min${meal}`, urgent: false };
   }
   if (i.meal?.next) {
     const n = i.meal.next;
-    const nutrition = n.kcal !== null && n.protein !== null ? `${n.kcal} cal · ${n.protein} g protein` : `${SLOT_NAME[n.slot] ?? "Meal"} · ${i.meal.eaten} of ${i.meal.total} eaten`;
+    const nutrition = n.kcal !== null && n.protein !== null ? `${n.kcal} cal · ${n.protein} g protein` : `${SLOT_NAME[n.sitting ?? n.slot] ?? "Meal"} · ${i.meal.eaten} of ${i.meal.total} eaten`;
     return { line1: "NEXT MEAL", line2: n.label, line3: nutrition, urgent: false };
   }
   return { line1: "TODAY", line2: "Any workout counts", line3: "Check in to keep it going", urgent: false };
@@ -441,7 +441,7 @@ function smallToday(i: WidgetInputs, crewId: string | null): SmallCard {
       tag: "NEXT MEAL",
       tagColor: W.orange,
       big: streak,
-      sub: `${SLOT_NAME[n.slot] ?? "Meal"} · ${n.label}`,
+      sub: `${SLOT_NAME[n.sitting ?? n.slot] ?? "Meal"} · ${n.label}`,
       mid: `${i.plan ? "" : "Meal plan only · "}${i.meal.eaten} of ${i.meal.total}`,
       bottom: { type: "button", button: btn("Ate it", "soft", "check", { type: "ateIt", slug: i.meal.slug, slot: n.slot, eatenOn: i.today }) },
     };

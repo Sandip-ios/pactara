@@ -6,6 +6,8 @@ export type SignupResume = {
   groupId?: string;
   /** New signup: they skipped planning their workouts and meals (the crew step's heading changes). */
   planSkipped?: boolean;
+  /** An account made on the public quiz doing its first steps in the app: no name, birthday or plan questions. */
+  quiz?: { adult: boolean; username: string | null };
   // Older saves may still carry `method` / `onPartner` from the retired
   // partner signup; they are ignored.
 };

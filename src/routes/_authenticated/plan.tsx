@@ -16,6 +16,7 @@ import {
   type PactaraOfferings,
 } from "@/lib/revenuecat";
 import { isNative } from "@/lib/native";
+import { TRIAL_DAYS, trialDaysLeft, trialPercent, trialStart } from "@/lib/trial";
 
 export const Route = createFileRoute("/_authenticated/plan")({
   head: () => ({ meta: [{ title: 'Membership · Pactara' }, { name: 'description', content: 'Manage your Pactara membership.' }, { property: 'og:title', content: 'Membership · Pactara' }, { property: 'og:description', content: 'Manage your Pactara membership.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -30,7 +31,6 @@ const MUTED = "#5A5A66";
 const ORANGE = "#C2410C";
 const SERIF = "'Instrument Serif', 'Cormorant Garamond', Georgia, serif";
 
-const TRIAL_DAYS = 7;
 const PLAN_PREF_KEY = "pactara:plan-preference";
 
 type PlanChoice = "monthly" | "annual" | null;
@@ -39,7 +39,7 @@ function PlanPage() {
   const back = useBack({ to: "/profile" });
   const annualRef = useRef<HTMLDivElement>(null);
 
-  const [createdAt, setCreatedAt] = useState<Date | null>(null);
+  const [trialFrom, setTrialFrom] = useState<Date | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanChoice>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanChoice>(null);
   const [manageOpen, setManageOpen] = useState(false);
@@ -59,12 +59,11 @@ function PlanPage() {
       const { data } = await supabase.auth.getUser();
       const uid = data.user?.id;
       if (!uid) return;
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("created_at")
-        .eq("id", uid)
-        .maybeSingle();
-      if (profile?.created_at) setCreatedAt(new Date(profile.created_at));
+      const [{ data: profile }, { data: quiz }] = await Promise.all([
+        supabase.from("profiles").select("created_at").eq("id", uid).maybeSingle(),
+        supabase.from("quiz_signups").select("app_opened_at").eq("user_id", uid).maybeSingle(),
+      ]);
+      if (profile?.created_at) setTrialFrom(new Date(trialStart(new Date(profile.created_at).getTime(), quiz, Date.now())));
 
       if (isNative()) {
         try {
@@ -88,13 +87,11 @@ function PlanPage() {
   }, []);
 
   const { daysLeft, trialPct, isTrial } = useMemo(() => {
-    if (!createdAt) return { daysLeft: TRIAL_DAYS, trialPct: 0, isTrial: true };
-    const elapsedMs = Date.now() - createdAt.getTime();
-    const elapsedDays = Math.floor(elapsedMs / 86400000);
-    const left = Math.max(0, TRIAL_DAYS - elapsedDays);
-    const pct = Math.min(100, Math.max(0, (elapsedDays / TRIAL_DAYS) * 100));
-    return { daysLeft: left, trialPct: pct, isTrial: left > 0 };
-  }, [createdAt]);
+    if (!trialFrom) return { daysLeft: TRIAL_DAYS, trialPct: 0, isTrial: true };
+    const now = Date.now();
+    const left = trialDaysLeft(trialFrom.getTime(), now);
+    return { daysLeft: left, trialPct: trialPercent(trialFrom.getTime(), now), isTrial: left > 0 };
+  }, [trialFrom]);
 
   const features = [
     { label: "Free trial", monthly: "7 days", annual: "7 days" },

@@ -17,7 +17,7 @@ function entryMacros(e: MealPlanEntry, recipes: Map<string, MealRecipe>, net: bo
 }
 
 export function dayEntries(plan: Pick<MealPlanContent, "entries">, week: number, day: number): MealPlanEntry[] {
-  return plan.entries.filter((e) => e.week === week && e.day === day).sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+  return plan.entries.filter((e) => e.week === week && e.day === day).sort((a, b) => (a.order ?? SLOTS.indexOf(a.slot)) - (b.order ?? SLOTS.indexOf(b.slot)));
 }
 
 /** Sum of each slot's per-serving values; a fruit slot counts as about 80 cal, 1 g protein, 20 g carbs. */
@@ -75,7 +75,16 @@ export function mealStartAction(otherActive: { slug: string } | null, slug: stri
 export function planDate(startedOn: string, today: string, week: number, day: number, weeks = 4): string {
   const days = Math.max(0, daysBetween(startedOn, today));
   const cycleStart = addDays(startedOn, Math.floor(days / (7 * weeks)) * 7 * weeks);
-  return addDays(cycleStart, (week - 1) * 7 + (day - 1));
+  // Counted from the start's own weekday: a plan from the quiz can start on any day, all others on a Monday.
+  return addDays(cycleStart, (week - 1) * 7 + ((day - weekdayOf(startedOn) + 7) % 7));
+}
+
+/** The seven days (1 = Monday) in the order this plan's weeks run, from the weekday it started on. */
+export const planWeekdays = (startedOn: string): number[] => Array.from({ length: 7 }, (_, i) => ((weekdayOf(startedOn) - 1 + i) % 7) + 1);
+/** Meals a day when a plan groups its dishes by meal (2 or 3); null for 3 meals and 2 snacks. */
+export function mealsADay(plan: Pick<MealPlanContent, "entries">): number | null {
+  const sat = new Set(plan.entries.flatMap((e) => (e.sitting ? [e.sitting] : [])));
+  return sat.size || null;
 }
 
 /* --------------------------------- swaps --------------------------------- */

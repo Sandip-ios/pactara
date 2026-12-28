@@ -27,7 +27,7 @@ import { mealDaySubtext, mealEatingEnabled, mealStartLocalDate, mealPlanSubtitle
 import {
   allergyBanner, buildGroceryList, ingredientSwap, cap, dailyAverages, dayEntries, dayTotals, dislikeBanner, fmtNum,
   fruitLine, hasSwap, localToday, mealEmoji, mealLine, mondayOf, planDate, planToday, recipeSwaps, usesNetCarbs, type GroceryItem,
-  mealStartAction,
+  mealStartAction, mealsADay, planWeekdays,
 } from "@/lib/meal-plans/plan-view";
 
 export type MealPlanSearch = { view?: "overview" | "day" | "recipe" | "groceries"; week?: number; day?: number; recipe?: string; slot?: MealSlot };
@@ -231,7 +231,7 @@ function Overview({ ctx }: { ctx: Ctx }) {
         </div>
         <div className="relative">
           <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.5px]">{plan.name}</h1>
-          <div className="text-[15px] font-semibold" style={{ color: G700 }}>{mealPlanSubtitle(plan.weeks)}</div>
+          <div className="text-[15px] font-semibold" style={{ color: G700 }}>{mealPlanSubtitle(plan.weeks, mealsADay(plan))}</div>
         </div>
       </div>
 
@@ -305,15 +305,16 @@ function MealWeeks({ ctx }: { ctx: Ctx }) {
   const [openWeek, setOpenWeek] = useState<number | null>(focus ?? week);
   const load = useServerFn(getMealPlanEaten);
   // One date-range read for the visible weeks, never one request per day.
-  const from = planDate(ctx.anchor, ctx.today, allWeeks ? 1 : week, 1, ctx.plan.weeks);
-  const to = planDate(ctx.anchor, ctx.today, allWeeks ? ctx.plan.weeks : week, 7, ctx.plan.weeks);
+  const order = planWeekdays(ctx.anchor);
+  const from = planDate(ctx.anchor, ctx.today, allWeeks ? 1 : week, order[0]!, ctx.plan.weeks);
+  const to = planDate(ctx.anchor, ctx.today, allWeeks ? ctx.plan.weeks : week, order[6]!, ctx.plan.weeks);
   const q = useQuery({
     queryKey: ["meal-plan-eaten", ctx.slug, from, to],
     queryFn: () => load({ data: { slug: ctx.slug, from, to } }),
     enabled: started, staleTime: 30_000,
   });
-  const dayRows = (w: number) => DAYS.map(([, , name], i) => {
-    const d = i + 1;
+  const dayRows = (w: number) => order.map((d, i) => {
+    const name = DAYS[d - 1]![2];
     const dinner = dayEntries(ctx.plan, w, d).find((e) => e.slot === "dinner");
     const date = planDate(ctx.anchor, ctx.today, w, d, ctx.plan.weeks);
     return <button key={name} type="button" onClick={() => ctx.go({ view: "day", week: w, day: d })}
@@ -386,12 +387,12 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
       </div>
       <div className="flex flex-col gap-3 px-4 pt-3" style={{ paddingBottom: "max(32px, env(safe-area-inset-bottom))" }}>
         <div className="grid grid-cols-7 rounded-[18px] bg-white px-1.5 py-3" data-week-strip>
-          {DAYS.map(([letter, short], i) => (
-            <button key={short} type="button" aria-label={DAYS[i]![2]} onClick={() => ctx.go({ view: "day", week, day: i + 1 })} className="flex flex-col items-center gap-1.5">
+          {planWeekdays(ctx.anchor).map((d) => { const [letter, short, name] = DAYS[d - 1]!; return (
+            <button key={short} type="button" aria-label={name} onClick={() => ctx.go({ view: "day", week, day: d })} className="flex flex-col items-center gap-1.5">
               <span className="text-[12px]" style={{ color: MUTED }}>{short}</span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-bold" style={i + 1 === day ? { background: PURPLE, color: "#FFF" } : { background: "#F0EDE8", color: INK }} aria-current={i + 1 === day ? "date" : undefined}>{letter}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-bold" style={d === day ? { background: PURPLE, color: "#FFF" } : { background: "#F0EDE8", color: INK }} aria-current={d === day ? "date" : undefined}>{letter}</span>
             </button>
-          ))}
+          ); })}
         </div>
 
         {(ctx.canSeeNutrition || eatingEnabled) && <div className="flex flex-col gap-2.5 rounded-[18px] bg-white p-3.5">
@@ -401,7 +402,7 @@ function DayScreen({ ctx, week, day }: { ctx: Ctx; week: number; day: number }) 
         </div>}
 
         {SECTIONS.map((s) => {
-          const list = rows.filter((r) => s.slots.includes(r.entry.slot));
+          const list = rows.filter((r) => s.slots.includes(r.entry.sitting ?? r.entry.slot));
           if (!list.length) return null;
           return (
             <div key={s.title} className="flex flex-col gap-2.5">
@@ -485,14 +486,15 @@ function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
   const { ticked, toggle } = useTicks(ctx.slug, week);
   const [staplesOpen, setStaplesOpen] = useState(false);
   const entries = ctx.plan.entries.filter((e) => e.week === week);
-  const meals = entries.filter((e) => !e.slot.startsWith("snack")).length;
+  const grouped = mealsADay(ctx.plan);
+  const meals = grouped ? grouped * ctx.plan.days_per_week : entries.filter((e) => !e.slot.startsWith("snack")).length;
   const snacks = entries.length - meals;
   const staples = sections.find((s) => s.section === "You probably have these");
   return (
     <Shell>
       <div className="bg-white px-4 pb-3" style={{ paddingTop: TOP }}>
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center">
-          <Circle label="Back" onClick={() => ctx.back(week, 1)}><ChevronLeft size={24} /></Circle>
+          <Circle label="Back" onClick={() => ctx.back(week, planWeekdays(ctx.anchor)[0]!)}><ChevronLeft size={24} /></Circle>
           <div className="min-w-0 text-center">
             <div className="truncate text-[17px] font-extrabold">{`Week ${week} groceries`}</div>
             <div className="text-[12px] font-extrabold uppercase tracking-[0.5px]" style={{ color: PURPLE }}>{ctx.plan.name}</div>
@@ -502,7 +504,7 @@ function GroceriesScreen({ ctx, week }: { ctx: Ctx; week: number }) {
       </div>
 
       <div className="flex flex-col gap-3 px-4 pt-3" style={{ paddingBottom: "max(32px, env(safe-area-inset-bottom))" }}>
-        <p className="px-1 text-[14px] leading-[1.45]" style={{ color: MUTED }}>{`Everything for this week's ${meals} meals and ${snacks} snacks. Tap to tick off.`}</p>
+        <p className="px-1 text-[14px] leading-[1.45]" style={{ color: MUTED }}>{`Everything for this week's ${meals} meals${grouped ? "" : ` and ${snacks} snacks`}. Tap to tick off.`}</p>
         {swapInfo.length > 0 && (
           <section className="overflow-hidden rounded-[18px] pb-1" style={{ background: "#F3EEFF" }}>
             <h2 className="flex items-center gap-1.5 px-3.5 pb-2 pt-4 text-[17px] font-extrabold" style={{ color: PURPLE_TEXT }}>

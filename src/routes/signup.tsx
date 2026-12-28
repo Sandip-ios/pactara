@@ -25,6 +25,6 @@ export const Route = createFileRoute("/signup")({
 function SignupRoute() {
   const { enabled } = Route.useLoaderData();
   const [newResume, setNewResume] = useState(false);
-  useEffect(() => { if (isNewSignupResume(getSignupResume()?.step)) setNewResume(true); }, []);
+  useEffect(() => { const resume = getSignupResume(); if (resume?.quiz || isNewSignupResume(resume?.step)) setNewResume(true); }, []);
   return enabled || newResume ? <NewSignupFlow /> : <SignupFlow />;
 }

@@ -13,9 +13,12 @@ import { wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
 import { QUIZ_WEEK_VERSION, type QuizInput, type QuizWeek } from "./quiz-types";
 import { UTM_KEYS, type Utm } from "./quiz-visitor";
 
+/** How old a quiz may be when it is saved. */
+export const QUIZ_MAX_DAYS_BACK = 30;
+
 export type QuizQuestion = "name" | Exclude<SetupQuestion, "split">;
-export type QuizStep = "opening" | QuizQuestion | "building" | "result" | "android" | "android-done";
-const STEPS: QuizStep[] = ["opening", "name", "want", "goal", "experience", "equipment", "days", "diet", "avoid", "rhythm", "building", "result", "android", "android-done"];
+export type QuizStep = "opening" | QuizQuestion | "building" | "result" | "android" | "android-done" | "save" | "too-young";
+const STEPS: QuizStep[] = ["opening", "name", "want", "goal", "experience", "equipment", "days", "diet", "avoid", "rhythm", "building", "result", "android", "android-done", "save", "too-young"];
 export const isQuizStep = (v: unknown): v is QuizStep => typeof v === "string" && (STEPS as string[]).includes(v);
 
 /** "Lose fat" is shown to everyone. Keto and the eating window are left out by cleanQuizAnswers and the screens. */
@@ -61,7 +64,8 @@ export function nextQuizStep(step: QuizQuestion, a: SetupAnswers): QuizStep {
 }
 export function previousQuizStep(step: QuizStep, a: SetupAnswers): QuizStep | null {
   if (step === "opening") return null;
-  if (step === "android" || step === "android-done") return "result";
+  if (step === "android" || step === "android-done" || step === "save") return "result";
+  if (step === "too-young") return "save";
   const q = quizQuestions(a);
   if (step === "building" || step === "result") return q.at(-1)!;
   const i = q.indexOf(step);
@@ -89,6 +93,7 @@ export function quizButton(step: QuizQuestion, a: SetupAnswers): string {
   return (step === "name" ? null : setupButton(step, a, QUIZ_OPTIONS)) ?? "Continue";
 }
 export const resultTitle = (name: string) => (cleanName(name) ? `${cleanName(name)}, your plan is ready` : "Your plan is ready");
+export const saveTitle = (name: string) => (cleanName(name) ? `Save your plan, ${cleanName(name)}` : "Save your plan");
 export const NO_SAFE_MEALS = "We don't have a meal plan that's safe for everything you picked yet.";
 
 /* ---------------------------------- server --------------------------------- */
@@ -118,7 +123,7 @@ export const isSeed = (v: unknown): v is string => typeof v === "string" && /^[a
 export function settleStep(step: QuizStep, s: Pick<QuizSaved, "name" | "answers" | "result">): QuizStep {
   if (step === "opening" || step === "name") return step;
   const open = firstOpenQuiz(s);
-  if (step === "building" || step === "result" || step === "android" || step === "android-done") {
+  if (step === "building" || step === "result" || step === "android" || step === "android-done" || step === "save" || step === "too-young") {
     if (open) return open;
     if (step === "building") return step;
     return s.result && s.result.key === answersKey(s) ? step : "building";
@@ -143,8 +148,18 @@ export function parseQuizSaved(raw: unknown): QuizSaved | null {
   for (const k of UTM_KEYS) if (typeof u[k] === "string") utm[k] = (u[k] as string).slice(0, 100);
   const saved = { name, answers, result };
   // The Android screens reopen on the week they came from.
-  const step = r["step"] === "android" || r["step"] === "android-done" ? "result" : r["step"];
+  const step = r["step"] === "android" || r["step"] === "android-done" ? "result" : r["step"] === "too-young" ? "save" : r["step"];
   return { ...saved, step: settleStep(step, saved), seed: r["seed"], utm };
+}
+
+/** The local date the kept week was built on; null for meals only, which don't depend on it. */
+export const weekDate = (week: QuizWeek) => week.workouts?.save.startDate ?? null;
+/** A week too old to be saved is left out, so the same answers build a new one. */
+export function dropOldWeek(s: QuizSaved, today: string): QuizSaved {
+  const date = s.result ? weekDate(s.result.week) : null;
+  if (!date || (Date.parse(today) - Date.parse(date)) / 86_400_000 <= QUIZ_MAX_DAYS_BACK) return s;
+  const next = { ...s, result: null };
+  return { ...next, step: settleStep(s.step, next) };
 }
 
 /** Every screen Back should pass through to reach this one, first to last. */

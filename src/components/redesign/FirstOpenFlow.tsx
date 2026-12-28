@@ -3,12 +3,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { APP_PREFS_KEY, useAppPrefs } from '@/hooks/use-app-version';
 import { firstOpenHome, firstOpenSteps, nextFirstOpenScreen, refreshFirstOpenSteps, unfinishedStep, type FirstOpenScreen, type FirstOpenStep } from '@/lib/first-open';
+import type { QuizOpenState } from '@/hooks/use-quiz-first-open';
 import { WhatsNewScreen } from './WhatsNewScreen';
 import { PickUsernameScreen } from './PickUsernameScreen';
 import { PickBirthdayScreen } from './PickBirthdayScreen';
 import { PickPrivacyScreen } from './PickPrivacyScreen';
 import { AllSetScreen } from './AllSetScreen';
-export function FirstOpenFlow() {
+/** `quiz`: an account made on the public quiz does its first steps in the signup's screens instead (use-quiz-first-open). */
+export function FirstOpenFlow({ quiz }: { quiz: QuizOpenState }) {
   const prefs = useAppPrefs();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -25,6 +27,7 @@ export function FirstOpenFlow() {
   if (initialStep.current === undefined) initialStep.current = unfinishedStep(prefs.data.new_version_seen_at ?? null, username, birthday, privacyChosenAt);
   const step = cursor ?? initialStep.current;
   if (!step) return null;
+  if (quiz !== 'none') return <div className="redesign-step3 new-first-open-shell" aria-busy="true" />;
   if (step === 'all-set') return <AllSetScreen username={username} birthday={birthday} isPrivate={prefs.data.is_private} onHome={() => {
     initialStep.current = null;
     setCursor(null);

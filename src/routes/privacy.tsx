@@ -37,7 +37,8 @@ function PrivacyPage() {
         <li>Workouts: workouts you build or save, workout plans you start, and the sets, reps and weights you log.</li>
         <li>Meals: meals you build or save (foods, amounts and nutrition numbers), meal plans you start, and meals you mark as eaten.</li>
         <li>Quiz answers: your goals, experience, equipment and schedule, and for meals your diet, allergies, restrictions, foods you dislike and how you like to eat. We use these only to recommend plans. Only you can see them.</li>
-        <li>Quiz answers before you have an account: if you take the quiz on our website, your first name and answers stay on your device. We only use the answers to pick your plan, and we don&apos;t keep them.</li>
+        <li>Quiz answers before you have an account: if you take the quiz on our website, your first name and answers stay on your device. We only use the answers to pick your plan, and we don&apos;t keep them unless you save the plan.</li>
+        <li>A plan you save from the quiz: when you create an account or log in there, we store your quiz answers and the workouts and meals we picked with your account, so they are waiting when you open the app. Only you can see them, and they are deleted with your account.</li>
         <li>Your email, if you ask us to tell you when Pactara is on Android. We keep it, with the campaign link you came from, and use it only for that.</li>
         <li>Messages you send us for support.</li>
       </ul>

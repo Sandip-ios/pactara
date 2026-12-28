@@ -35,6 +35,11 @@ export interface MealPlanEntry {
   /** null = plain fruit, no recipe */
   recipe_slug: string | null;
   leftovers: boolean;
+  /** Only in a plan saved from the quiz with 2 or 3 meals a day: the meal it is eaten at, and its place in the day. */
+  sitting?: "breakfast" | "lunch" | "dinner" | undefined;
+  order?: number | undefined;
+  /** The main dish of its meal. */
+  main?: boolean | undefined;
 }
 
 export interface MealPlanDetails {

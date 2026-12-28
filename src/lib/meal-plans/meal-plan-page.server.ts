@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPlanAnswers } from "../plan-answers.server";
 import { getMealPlanContent } from "./content.server";
+import { memberMealContent } from "../quiz/member-meals.server";
 import { planForViewer } from "./plan-view";
 import type { MealPlanContent, MealSlot } from "./types";
 
@@ -21,13 +22,15 @@ export type MealPlanPage = {
 };
 
 export async function loadMealPlanPage(context: Context, slug: string): Promise<MealPlanPage | null> {
-  const plan = getMealPlanContent(slug);
-  if (!plan) return null;
+  const catalog = getMealPlanContent(slug);
+  if (!catalog) return null;
   const [{ answers, teen }, mine] = await Promise.all([
     loadPlanAnswers(context),
     context.supabase.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", context.userId).maybeSingle(),
   ]);
   if (mine.error) throw new Error("Could not load your meal plan");
+  // Their own plan can carry the dishes they saw on the public quiz.
+  const plan = (mine.data?.plan_slug === slug ? await memberMealContent(context.supabase, context.userId, mine.data) : null) ?? catalog;
   const otherSlug = mine.data && mine.data.plan_slug !== slug ? (mine.data.plan_slug as string) : null;
   const other = otherSlug ? getMealPlanContent(otherSlug) : null;
   return {

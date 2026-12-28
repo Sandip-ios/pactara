@@ -1373,6 +1373,13 @@
       "when": 1798475697545,
       "tag": "0195_android_waitlist",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798487311837,
+      "tag": "0196_quiz_waiting_plans",
+      "breakpoints": true
     }
   ]
 }

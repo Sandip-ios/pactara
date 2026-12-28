@@ -3,7 +3,8 @@ import { AVOID_CHIPS, AVOID_TILES } from "@/lib/plan-setup-flow";
 import { FOODS } from "@/lib/meal-quiz";
 
 /** A real yyyy-mm-dd. */
-const localDate = z.string().regex(/^20\d{2}-\d{2}-\d{2}$/).refine((s) => { const t = Date.parse(`${s}T12:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s; });
+const localDateOf = (shape: RegExp) => z.string().regex(shape).refine((s) => { const t = Date.parse(`${s}T12:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s; });
+const localDate = localDateOf(/^20\d{2}-\d{2}-\d{2}$/);
 const avoidValues = [...AVOID_TILES.map((t) => t.value), ...AVOID_CHIPS];
 
 /** Only the answers this quiz offers: no Keto and no eating window. */
@@ -29,4 +30,15 @@ export const waitlistSchema = z.object({
   source: z.string().trim().max(100).optional(),
   /** A field people never see. Only bots fill it in. */
   website: z.string().max(500).optional(),
+}).strict();
+
+const utmSchema = z.object({ utm_source: z.string().max(100), utm_medium: z.string().max(100), utm_campaign: z.string().max(100), utm_content: z.string().max(100) }).partial().strict();
+export const saveQuizSchema = z.object({
+  token: z.string().min(20).max(8000),
+  input: quizInputSchema,
+  birthday: localDateOf(/^(19|20)\d{2}-\d{2}-\d{2}$/).optional(),
+  timezone: z.string().max(80).optional(),
+  utm: utmSchema,
+  /** They chose to give up the plan they are on. */
+  replace: z.boolean(),
 }).strict();

@@ -200,10 +200,13 @@ export function weekProgress<T>(days: readonly WeekDay<T>[], notStarted = false)
   return { done, total, line: !total ? null : notStarted ? `${total} ${noun} planned` : `${done} of ${total} ${noun} done` };
 }
 
+/** How many meals these dishes are, snacks aside: the dishes, or the meals they are grouped in. */
+export const mealCount = (meals: readonly { snack: boolean; grouped?: boolean | undefined; label?: string }[]): number =>
+  meals.some((m) => m.grouped) ? new Set(meals.map((m) => m.label)).size : meals.filter((m) => !m.snack).length;
 /** A meals-only day's name on its row and its open card: "3 meals, 1 snack". Null when nothing is planned that day. */
-export function mealsTitle(meals: readonly { snack: boolean }[]): string | null {
+export function mealsTitle(meals: readonly { snack: boolean; grouped?: boolean | undefined; label?: string }[]): string | null {
   const snacks = meals.filter((m) => m.snack).length;
-  const mains = meals.length - snacks;
+  const mains = mealCount(meals);
   const parts = [mains ? `${mains} ${mains === 1 ? "meal" : "meals"}` : null, snacks ? `${snacks} ${snacks === 1 ? "snack" : "snacks"}` : null].filter(Boolean);
   return parts.length ? parts.join(", ") : null;
 }
@@ -295,7 +298,7 @@ export function doseText(d: { sets: number; reps?: string | null | undefined; se
 
 /* ----------------------------------- meals ----------------------------------- */
 
-export type WeekMeal = { key: string; slot: MealSlot | null; label: string; name: string; photo: string | null; recipeSlug: string | null; eaten: boolean; snack: boolean };
+export type WeekMeal = { /** 2 or 3 meals a day: this dish is one of several at the meal in `label`. */ grouped?: boolean | undefined; key: string; slot: MealSlot | null; label: string; name: string; photo: string | null; recipeSlug: string | null; eaten: boolean; snack: boolean };
 export type MealGrid = "none" | "wide" | "two" | "three" | "four" | "list";
 export type MealLayout = {
   grid: MealGrid;

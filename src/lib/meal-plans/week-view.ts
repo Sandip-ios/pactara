@@ -26,8 +26,9 @@ export function mealDaySubtext(
     const slots = new Set(eaten.filter((r) => r.eaten_on === date).map((r) => r.slot));
     return `${entries.filter((e) => slots.has(e.slot)).length} of ${entries.length} eaten`;
   }
-  const meals = entries.filter((e) => !e.slot.startsWith("snack")).length;
-  const snacks = entries.length - meals;
+  const sat = new Set(entries.flatMap((e) => (e.sitting ? [e.sitting] : []))).size;
+  const meals = sat || entries.filter((e) => !e.slot.startsWith("snack")).length;
+  const snacks = sat ? 0 : entries.length - meals;
   const counts = [
     ...(meals ? [`${meals} meal${meals === 1 ? "" : "s"}`] : []),
     ...(snacks ? [`${snacks} snack${snacks === 1 ? "" : "s"}`] : []),
@@ -35,4 +36,4 @@ export function mealDaySubtext(
   return nutrition ? `${counts || "0 meals"} · ${fmtNum(dayTotals(plan, week, day).kcal)} cal` : counts || "0 meals";
 }
 /** Shared overview/profile subtitle; the catalog has five daily slots. */
-export const mealPlanSubtitle = (weeks: number) => `${weeks} weeks · 3 meals and 2 snacks a day`;
+export const mealPlanSubtitle = (weeks: number, meals: number | null = null) => `${weeks} weeks · ${meals ? `${meals} meals` : "3 meals and 2 snacks"} a day`;

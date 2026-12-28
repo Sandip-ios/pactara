@@ -22,9 +22,9 @@ import { hasActiveMembership } from "@/lib/membership";
 import { didStartupChecksRun, useLaunchHold } from "@/lib/launch-screen";
 import { setLayoutOverlayState } from "@/lib/app-overlays";
 import { showsBottomNav } from "@/lib/bottom-nav-visibility";
+import { trialOver, trialStart } from "@/lib/trial";
+import { useQuizFirstOpen } from "@/hooks/use-quiz-first-open";
 import { useApplyPendingFollow } from "@/hooks/use-apply-pending-follow";
-
-const TRIAL_DAYS = 7;
 
 // The paywalls only show once the trial check has answered, so their code loads then, not at launch.
 const TrialEndedPaywall = lazy(() => import("@/components/TrialEndedPaywall").then((m) => ({ default: m.TrialEndedPaywall })));
@@ -130,6 +130,8 @@ function AuthLayout() {
     // Home's code for this version, ready before the Home tab is tapped.
     void (version === "new" ? loadNewHome() : loadClassicHome()).catch(() => undefined);
   }, [appPrefs.isSuccess, prefsData?.new_version_enabled, prefsData?.app_version]);
+  // A plan saved on the public quiz starts the first time they are here.
+  const quizOpen = useQuizFirstOpen();
   // A "Join free to follow" profile link, applied once after signup or login.
   useApplyPendingFollow(pactChecked && !onPactRoute);
   // New version: the nav shows only on the four tab roots (allow-list); every
@@ -199,11 +201,10 @@ function AuthLayout() {
         if (!cancelled) setTrialState({ expired: false, subscribed: false, firstName: null, daysActive: 0, loading: false });
         return;
       }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("created_at, name")
-        .eq("id", userId)
-        .maybeSingle();
+      const [{ data: profile }, { data: quiz }] = await Promise.all([
+        supabase.from("profiles").select("created_at, name").eq("id", userId).maybeSingle(),
+        supabase.from("quiz_signups").select("app_opened_at").eq("user_id", userId).maybeSingle(),
+      ]);
       if (cancelled) return;
 
       const dateCandidates = [auth.user?.created_at, profile?.created_at]
@@ -222,7 +223,7 @@ function AuthLayout() {
           new URLSearchParams(window.location.search).get("paywall") === "1") ||
         (typeof localStorage !== "undefined" &&
           localStorage.getItem("pactara-force-paywall") === "1");
-      const expired = forced || (!subscribed && now - created > TRIAL_DAYS * 86400000);
+      const expired = forced || (!subscribed && trialOver(trialStart(created, quiz, now), now));
 
       const firstName = (profile?.name || auth.user?.user_metadata?.name || "").split(" ")[0] || null;
       setTrialState({ expired, subscribed, firstName, daysActive, loading: false });
@@ -248,7 +249,7 @@ function AuthLayout() {
       {appVersion === "new" && <PendingTabScreen />}
       {/* No nav until the version is known: a reload must never flash the classic bar at a new-version member. */}
       {!hideTabs && appPrefs.isFetched && (appVersion === "new" ? <NewBottomTabs /> : <BottomTabs />)}
-      {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow />}
+      {appVersion === "new" && appPrefs.isSuccess && <FirstOpenFlow quiz={quizOpen} />}
       {appVersion === "new" && <ImportSheetOnRequest />}
       <WorkoutBar tabsVisible={!hideTabs} />
       <Suspense fallback={null}>

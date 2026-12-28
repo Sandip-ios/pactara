@@ -5,6 +5,8 @@
  * Weekdays are 0 = Monday … 6 = Sunday, like user_plans.training_days.
  */
 
+import type { MatchWorkout } from "./workout-match";
+
 export type SplitKey = "full" | "ul" | "ulf" | "ppl" | "mix" | "pair" | "one" | "gl";
 export type SplitPart =
   | "Full Body" | "Upper" | "Lower" | "Legs" | "Push" | "Pull" | "Glutes" | "Quads" | "Hamstrings"
@@ -210,10 +212,34 @@ export type SavedSplit = {
   split: SplitKey; days: number[]; startsOn: string; position?: number | undefined; lastDoneOn?: string | null | undefined;
   /** The part really trained on `lastDoneOn`, from the history. After a change of split or days the position no longer says it. */
   lastDonePart?: SplitPart | null | undefined;
+  /** Workouts saved from the public quiz: used once each, in order, before the app builds its own. */
+  first?: FirstRound | undefined;
 };
-export type SplitToday = { rest: false; part: SplitPart; abs: boolean; calves: boolean; calfSets: number } | { rest: true };
+export type StoredSplitDay = { part: SplitPart; abs: boolean; calves: boolean; calfSets: number; workout: MatchWorkout };
+/** `done`: how many of them are finished. */
+export type FirstRound = { days: StoredSplitDay[]; done: number };
+/** `stored` is the exact workout of that day when it was saved from the quiz. */
+export type SplitToday = { rest: false; part: SplitPart; abs: boolean; calves: boolean; calfSets: number; stored?: MatchWorkout | undefined } | { rest: true };
 const REST: SplitToday = { rest: true };
 const asToday = (d: SplitWorkoutDay): SplitToday => ({ rest: false, part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets });
+
+/** Position `i` of the first round (0 = first training day) as it was saved; the pattern's own day without one. */
+export function firstRoundDay(first: FirstRound | undefined, i: number, slot: SplitWorkoutDay): Extract<SplitToday, { rest: false }> {
+  const s = first?.days[i];
+  return s && s.part === slot.part
+    ? { rest: false, part: s.part, abs: s.abs, calves: s.calves, calfSets: s.calfSets, stored: s.workout }
+    : { rest: false, part: slot.part, abs: slot.abs, calves: slot.calves, calfSets: slot.calfSets };
+}
+/** The workout `ahead` places after the member's position. The saved ones run out after one round. */
+export function slotAhead(saved: SavedSplit, slots: readonly SplitWorkoutDay[], ahead: number): Extract<SplitToday, { rest: false }> {
+  const n = slots.length;
+  const p = (((saved.position ?? 0) % n) + n) % n + ahead;
+  const slot = slots[((p % n) + n) % n]!;
+  // -1 is the one finished last: also saved right after the round's last workout.
+  const at = ahead < 0 ? ((p % n) + n) % n : p;
+  const open = !!saved.first && (ahead < 0 ? saved.first.done <= n : saved.first.done < n);
+  return firstRoundDay(open ? saved.first : undefined, at, slot);
+}
 
 /** Mon..Sun for the weekly plan: each weekday's workout, or rest. Null for a split that doesn't fit its days. */
 export function splitWeekView(saved: Pick<SavedSplit, "split" | "days">): SplitToday[] | null {
@@ -234,7 +260,7 @@ function doneSplitDay(saved: SavedSplit, slots: readonly SplitWorkoutDay[]): Spl
   const n = slots.length;
   const before = slots[((((saved.position ?? 0) - 1) % n) + n) % n]!;
   const part = saved.lastDonePart;
-  if (!part || before.part === part) return asToday(before);
+  if (!part || before.part === part) return slotAhead(saved, slots, -1);
   const same = slots.find((d) => d.part === part);
   return same ? asToday(same) : { rest: false, part, abs: false, calves: false, calfSets: 0 };
 }
@@ -254,11 +280,10 @@ export function partForDate(saved: SavedSplit | null | undefined, localDate: str
   if (saved.position === undefined) return splitWeekView(saved)?.[splitWeekday(localDate)] ?? null;
   const slots = splitWeek(saved.split, saved.days);
   if (!slots?.length) return null;
-  const n = slots.length;
   // Done today (on a rest day too, when they chose to train): that workout stays today's.
   if (saved.lastDoneOn === localDate) return doneSplitDay(saved, slots);
   if (!saved.days.includes(splitWeekday(localDate))) return REST;
-  return asToday(slots[((saved.position % n) + n) % n]!);
+  return slotAhead(saved, slots, 0);
 }
 
 export type SplitAheadDay = { date: string; offset: number; weekday: number; day: SplitToday };
@@ -266,7 +291,6 @@ export type SplitAheadDay = { date: string; offset: number; weekday: number; day
 export function splitAhead(saved: SavedSplit, today: string, count = 7): SplitAheadDay[] | null {
   const slots = splitWeek(saved.split, saved.days);
   if (!slots?.length) return null;
-  const n = slots.length;
   if (saved.position === undefined) {
     const week = splitWeekView(saved)!;
     return Array.from({ length: count }, (_, offset) => {
@@ -275,13 +299,13 @@ export function splitAhead(saved: SavedSplit, today: string, count = 7): SplitAh
       return { date, offset, weekday, day: date < saved.startsOn ? REST : week[weekday]! };
     });
   }
-  let p = saved.position;
+  let p = 0;
   return Array.from({ length: count }, (_, offset): SplitAheadDay => {
     const date = addDay(today, offset);
     const weekday = splitWeekday(date);
     if (offset === 0 && saved.lastDoneOn === date) return { date, offset, weekday, day: doneSplitDay(saved, slots) };
     if (date < saved.startsOn || !saved.days.includes(weekday)) return { date, offset, weekday, day: REST };
-    const day = asToday(slots[((p % n) + n) % n]!);
+    const day = slotAhead(saved, slots, p);
     p += 1;
     return { date, offset, weekday, day };
   });

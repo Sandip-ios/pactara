@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { savedSplitFrom } from "./daily-workout.server";
-import { getMealPlanContent } from "./meal-plans/content.server";
+import { memberMealContent } from "./quiz/member-meals.server";
+import { loadFirstRound } from "./quiz/first-round.server";
 import { loadEaten } from "./meal-plans/meal-plan-page.server";
 import { addDays, dayEntries, planToday } from "./meal-plans/plan-view";
 import { recipePhotoUrl } from "./meal-plans/recipe-photos";
@@ -10,7 +11,7 @@ import type { Experience } from "./plan-quiz";
 import { isSplitGoal, type SetupWant } from "./plan-setup";
 import { SLOT_LABEL, type SetupAnswers } from "./plan-setup-flow";
 import { localDateIn } from "./streak-rules";
-import { isSplitPart, splitWeek, type SavedSplit } from "./training-split";
+import { firstRoundDay, isSplitPart, slotAhead, splitWeek, type SavedSplit } from "./training-split";
 import { clampWeek, firstShownDay, landingDates, mealRealStart, nextWorkout, weekDates, weekDays, weekLimits, type WeekMeal, type WeekSource, type WeekSpan } from "./week-plan";
 import type { WeekData, WeekItem, WeekNext } from "./week-view";
 import { advancePlan, type EquipmentKey, type PlanGoal, type PlanMove } from "./workout-plans";
@@ -33,15 +34,23 @@ const GOAL_FROM_MEAL: Record<string, PlanGoal> = { "build-muscle": "muscle", "lo
 function splitSource(saved: SavedSplit, today: string, logs: { local_date: string; part: string; minutes: number | null }[], active: Set<string>): WeekSource<WeekItem> | null {
   const slots = splitWeek(saved.split, saved.days);
   if (!slots?.length) return null;
-  const n = slots.length;
-  const at = (i: number) => slots[(((saved.position ?? 0) + i) % n + n) % n]!;
+  const at = (i: number) => slotAhead(saved, slots, i);
+  const itemOf = ({ rest: _, ...d }: ReturnType<typeof at>, doneMinutes: number | null): WeekItem => ({ kind: "split", ...d, doneMinutes });
   const done = new Map<string, WeekItem>();
-  for (const l of logs) if (isSplitPart(l.part)) done.set(l.local_date, { kind: "split", part: l.part, abs: false, calves: false, calfSets: 0, doneMinutes: l.minutes });
+  // Which of the first round's workouts the oldest loaded row is.
+  let k = Math.max(0, (saved.first?.done ?? 0) - logs.filter((l) => l.local_date >= saved.startsOn).length);
+  for (const l of logs) {
+    if (!isSplitPart(l.part)) continue;
+    const plain = { weekday: 0, part: l.part, abs: false, calves: false, calfSets: 0 };
+    // A finished workout of the saved first round shows as it was.
+    done.set(l.local_date, itemOf(firstRoundDay(l.local_date >= saved.startsOn && k < slots.length ? saved.first : undefined, k, plain), l.minutes));
+    if (l.local_date >= saved.startsOn) k += 1;
+  }
   // A workout counted before the history existed still shows on its day.
-  if (saved.lastDoneOn && !done.has(saved.lastDoneOn)) { const d = at(-1); done.set(saved.lastDoneOn, { kind: "split", part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets, doneMinutes: null }); }
+  if (saved.lastDoneOn && !done.has(saved.lastDoneOn)) done.set(saved.lastDoneOn, itemOf(at(-1), null));
   return {
     today, startsOn: saved.startsOn, trainingDays: saved.days, done, active,
-    upcoming: (i) => { const d = at(i); return { kind: "split", part: d.part, abs: d.abs, calves: d.calves, calfSets: d.calfSets, doneMinutes: null }; },
+    upcoming: (i) => itemOf(at(i), null),
   };
 }
 
@@ -109,8 +118,9 @@ export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null):
   const timezone = (profile.data?.timezone as string | null | undefined) || "UTC";
   const run = planRes.data;
   const plan = run ? (run.plans as unknown as { slug: string; name: string; goal: PlanGoal; weeks: number; days_per_week: number; minutes: string | null } | null) : null;
-  const split = run && plan ? null : savedSplitFrom(splitRow.data);
-  const content = mealRes.data ? getMealPlanContent(mealRes.data.plan_slug as string) : null;
+  const row = run && plan ? null : savedSplitFrom(splitRow.data);
+  const [first, content] = await Promise.all([row ? loadFirstRound(db, ctx.userId, row) : null, memberMealContent(db, ctx.userId, mealRes.data)]);
+  const split = row && first ? { ...row, first } : row;
   const mealStart = mealRes.data && content ? (mealRes.data.started_on as string) : null;
   const planStart = run && plan ? ((run.starts_on as string | null) ?? localDateIn(timezone, new Date(run.started_at as string))) : null;
 
@@ -181,7 +191,7 @@ export async function loadMyWeek(ctx: Ctx, today: string, week?: string | null):
     const meals = dayEntries(content, ref.week, ref.day).map((e): WeekMeal => {
       const slot = e.slot as MealSlot;
       const slug = e.recipe_slug && recipes.has(e.recipe_slug) ? e.recipe_slug : null;
-      return { key: `${date}-${slot}`, slot, label: SLOT_LABEL[slot], name: e.label, photo: recipePhotoUrl(slug), recipeSlug: slug, eaten: eaten.has(`${date}|${slot}`), snack: slot.startsWith("snack") };
+      return { key: `${date}-${slot}`, slot, label: SLOT_LABEL[e.sitting ?? slot], name: e.label, photo: recipePhotoUrl(slug), recipeSlug: slug, eaten: eaten.has(`${date}|${slot}`), snack: !e.sitting && slot.startsWith("snack"), ...(e.sitting ? { grouped: true } : {}) };
     });
     return { meals, ref };
   };

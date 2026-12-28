@@ -97,7 +97,7 @@ export const getProfilePlans = createServerFn({ method: 'GET' }).middleware([req
     }));
   });
 
-export type ProfileMealPlanRow = { slug: string; name: string; weeks: number; primaryDiet: string; sortOrder: number; startedOn: string };
+export type ProfileMealPlanRow = { slug: string; name: string; weeks: number; primaryDiet: string; sortOrder: number; startedOn: string; /** Own profile only: 2 or 3 meals a day. */ meals?: number | null };
 
 /** Return only public plan summary plus the visible member's current schedule. Never expose eating ticks. */
 export const getProfileMealPlans = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(input)
@@ -108,11 +108,14 @@ export const getProfileMealPlans = createServerFn({ method: 'GET' }).middleware(
     const { data: runs, error } = await admin.from('member_meal_plans').select('plan_slug, started_on, updated_at').eq('user_id', target).order('updated_at', { ascending: false });
     if (error) throw new Error('Could not load meal plans');
     const { getMealPlanContent } = await import('./meal-plans/content.server');
+    const { memberMealContent } = await import('./quiz/member-meals.server');
+    const { mealsADay } = await import('./meal-plans/plan-view');
+    const own = target === context.userId ? await memberMealContent(admin, target, runs?.[0] ?? null) : null;
     const seen = new Set<string>();
     return (runs ?? []).flatMap(run => {
       if (seen.has(run.plan_slug)) return [];
       seen.add(run.plan_slug);
       const plan = getMealPlanContent(run.plan_slug);
-      return plan ? [{ slug: plan.slug, name: plan.name, weeks: plan.weeks, primaryDiet: plan.primary_diet, sortOrder: plan.sort_order, startedOn: run.started_on }] : [];
+      return plan ? [{ slug: plan.slug, name: plan.name, weeks: plan.weeks, primaryDiet: plan.primary_diet, sortOrder: plan.sort_order, startedOn: run.started_on, ...(own?.slug === plan.slug ? { meals: mealsADay(own) } : {}) }] : [];
     });
   });

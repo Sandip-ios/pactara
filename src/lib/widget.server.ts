@@ -7,8 +7,9 @@ import { personalKeptDays, withCarriedOver } from "@/lib/personal-streak";
 import { trainingDaysOrDefault, weekdayIndex } from "@/lib/new-plan-view";
 import { signAvatarThumbs } from "@/lib/media-urls";
 import { canSeeNutrition } from "@/lib/meals";
-import { getMealPlanContent } from "@/lib/meal-plans/content.server";
-import { dayEntries, planToday, SLOTS } from "@/lib/meal-plans/plan-view";
+import { memberMealContent } from "@/lib/quiz/member-meals.server";
+import { trialOver, trialStart } from "@/lib/trial";
+import { dayEntries, planToday } from "@/lib/meal-plans/plan-view";
 import { bearerWidgetToken, hashWidgetToken, newWidgetToken, shouldTouchToken } from "@/lib/widget-token";
 import { WIDGET_DEFAULT_REMINDER, type WidgetCrew, type WidgetInputs } from "@/lib/widget-state";
 import { pactPhase } from "@/lib/pact-cycle";
@@ -16,7 +17,6 @@ import { crewParticipant } from "./public-crew";
 
 /** Same window as Home's crew status; a session older than this was abandoned. */
 const RUNNING_TTL_MS = 4 * 60 * 60 * 1000;
-const TRIAL_DAYS = 7;
 const LOOKBACK_DAYS = 120;
 const COMPLETED_PLAN_DAYS = 14;
 
@@ -57,7 +57,7 @@ const firstName = (name: string | null | undefined) => ((name ?? "").trim().spli
 
 /** Everything the pure widget rules need, read with the service client and scoped to this member. */
 export async function loadWidgetInputs(admin: SupabaseClient, userId: string, selectedCrewId: string | null, now = new Date()): Promise<WidgetInputs> {
-  const [profRes, prefsRes, subRes, membershipsRes, runningRes, plansRes, mealRes] = await Promise.all([
+  const [profRes, prefsRes, subRes, membershipsRes, runningRes, plansRes, mealRes, quizRes] = await Promise.all([
     admin.from("profiles").select("timezone, created_at, birthday").eq("id", userId).maybeSingle(),
     admin.from("notification_preferences").select("daily_reminder_enabled, daily_reminder_time").eq("user_id", userId).maybeSingle(),
     admin.from("subscriptions").select("is_active, expires_at").eq("user_id", userId).maybeSingle(),
@@ -66,7 +66,8 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       .gte("started_at", new Date(now.getTime() - RUNNING_TTL_MS).toISOString()).order("started_at", { ascending: false }).limit(1),
     admin.from("user_plans").select("id, plan_id, status, current_week, next_day, paused_at, completed_at, training_days, starts_on, plans(slug, name, weeks, days_per_week, minutes)")
       .eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
-    admin.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", userId).maybeSingle(),
+    admin.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", userId).maybeSingle(),
+    admin.from("quiz_signups").select("app_opened_at").eq("user_id", userId).maybeSingle(),
   ]);
   if (profRes.error || membershipsRes.error) throw new Error("Could not load the widget");
 
@@ -75,7 +76,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   const createdAt = profRes.data?.created_at ? new Date(profRes.data.created_at as string).getTime() : now.getTime();
   const sub = subRes.data;
   const subscribed = !!sub?.is_active && (!sub.expires_at || new Date(sub.expires_at as string).getTime() > now.getTime());
-  const membershipLapsed = !subscribed && now.getTime() - createdAt > TRIAL_DAYS * 86_400_000;
+  const membershipLapsed = !subscribed && trialOver(trialStart(createdAt, quizRes.data, now.getTime()), now.getTime());
   const prefs = prefsRes.data;
   const reminderTime = prefs?.daily_reminder_enabled && prefs.daily_reminder_time ? String(prefs.daily_reminder_time).slice(0, 5) : WIDGET_DEFAULT_REMINDER;
 
@@ -226,10 +227,10 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
   // Meal plan.
   let meal: WidgetInputs["meal"] = null;
   const mine = mealRes.data;
-  const content = mine ? getMealPlanContent(mine.plan_slug as string) : null;
+  const content = await memberMealContent(admin, userId, mine);
   if (mine && content) {
     const { week, day } = planToday(mine.started_on as string, today, content.weeks);
-    const entries = dayEntries(content, week, day).slice().sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+    const entries = dayEntries(content, week, day);
     const { data: eatenRows } = await admin.from("meal_plan_eaten").select("slot").eq("user_id", userId).eq("plan_slug", content.slug).eq("eaten_on", today);
     const eaten = new Set((eatenRows ?? []).map((r) => r.slot as string));
     const nutrition = canSeeNutrition(profRes.data?.birthday as string | null);
@@ -242,7 +243,7 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
       name: content.name,
       eaten: entries.filter((e) => eaten.has(e.slot)).length,
       total: entries.length,
-      next: next ? { slot: next.slot, label: next.label, kcal: nutrition ? nextRecipe?.kcal ?? 80 : null, protein: nutrition ? nextRecipe?.protein_g ?? 1 : null } : null,
+      next: next ? { slot: next.slot, ...(next.sitting ? { sitting: next.sitting } : {}), label: next.label, kcal: nutrition ? nextRecipe?.kcal ?? 80 : null, protein: nutrition ? nextRecipe?.protein_g ?? 1 : null } : null,
       proteinLeft,
     };
   }
@@ -274,13 +275,13 @@ export async function loadWidgetInputs(admin: SupabaseClient, userId: string, se
 export async function widgetMealEaten(admin: SupabaseClient, userId: string, input: { slug: string; slot: string; eatenOn: string }): Promise<{ ok: true }> {
   const [{ data: prof }, { data: mine }] = await Promise.all([
     admin.from("profiles").select("timezone").eq("id", userId).maybeSingle(),
-    admin.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", userId).maybeSingle(),
+    admin.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", userId).maybeSingle(),
   ]);
   const today = localDateFor((prof?.timezone as string | null) || "UTC");
   if (!mine || mine.plan_slug !== input.slug) throw new Error("That meal plan isn't yours");
   // A tap that lands just after midnight still counts for the day it was shown (yesterday at most).
   if (input.eatenOn !== today && input.eatenOn !== addDaysIso(today, -1)) throw new Error("That day has passed");
-  const content = getMealPlanContent(input.slug);
+  const content = await memberMealContent(admin, userId, mine);
   if (!content) throw new Error("Meal plan not found");
   const { week, day } = planToday(mine.started_on as string, input.eatenOn, content.weeks);
   if (!dayEntries(content, week, day).some((e) => e.slot === input.slot)) throw new Error("That meal isn't on today's plan");

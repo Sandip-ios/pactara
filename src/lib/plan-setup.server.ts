@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSavedSplit } from "./daily-workout.server";
 import { signAvatarThumbs } from "./media-urls";
 import { getMealPlanContent } from "./meal-plans/content.server";
+import { memberMealContent, sameMealAnswers } from "./quiz/member-meals.server";
 import { startMealPlan } from "./meal-plans/meal-plan-page.server";
 import { dayEntries, mondayOf, planToday } from "./meal-plans/plan-view";
 import type { MealSlot } from "./meal-plans/types";
@@ -123,13 +124,16 @@ async function startMeals(ctx: Ctx, input: PlanSetupInput & { diet: string; avoi
   // Nothing safe for their allergies and restrictions: start nothing.
   if (!match) return null;
   const slug = match.best.plan.slug;
-  const content = getMealPlanContent(slug);
-  if (!content) return null;
+  const catalog = getMealPlanContent(slug);
+  if (!catalog) return null;
 
-  const mine = await ctx.supabase.from("member_meal_plans").select("plan_slug, started_on").eq("user_id", ctx.userId).maybeSingle();
+  const mine = await ctx.supabase.from("member_meal_plans").select("plan_slug, started_on, updated_at").eq("user_id", ctx.userId).maybeSingle();
   if (mine.error) throw new Error("Could not start your meal plan");
   // Same start rule as the meal plan page: the Monday of this week. A retry keeps the plan already started.
-  const startedOn = mine.data?.plan_slug === slug ? (mine.data.started_on as string) : (await startMealPlan(ctx, slug, mondayOf(input.today))).startedOn;
+  // One saved from the quiz stays only while its answers do.
+  const kept = mine.data?.plan_slug === slug && (await sameMealAnswers(ctx.supabase, ctx.userId, mine.data, answers));
+  const content = (kept ? await memberMealContent(ctx.supabase, ctx.userId, mine.data) : null) ?? catalog;
+  const startedOn = kept && mine.data ? (mine.data.started_on as string) : (await startMealPlan(ctx, slug, mondayOf(input.today))).startedOn;
   const { week, day } = planToday(startedOn, input.today, content.weeks);
   return { slug, name: content.name, startedOn, avoidsAll: dislikeHits(match.best.plan, answers.dislikes) === 0, today: dayEntries(content, week, day).map((e) => ({ slot: e.slot, name: e.label })) };
 }

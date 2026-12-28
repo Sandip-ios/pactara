@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SETUP_ANSWERS, dietOptions, rhythmOptions, setupSub, type SetupAnswers } from "../plan-setup-flow";
 import {
   answersKey, cleanName, cleanQuizAnswers, firstOpenQuiz, nextQuizStep, parseQuizSaved, previousQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms, quizSub, quizTitle,
-  resultTitle, settleStep, stepsUpTo, type QuizSaved, type QuizState, type QuizStep,
+  dropOldWeek, resultTitle, saveTitle, settleStep, stepsUpTo, type QuizSaved, type QuizState, type QuizStep,
 } from "../quiz/quiz-flow";
+import { quizSetupProgress, quizSetupStep, quizSetupSteps } from "../new-signup";
+import { parseSavedPage } from "../quiz/quiz-saved-page";
+import { replaceTitle } from "../quiz/saved-plan-copy";
 import { clearQuiz, readQuiz, writeQuiz } from "../quiz/quiz-state";
 import { QUIZ_WEEK_VERSION, type QuizWeek } from "../quiz/quiz-types";
 import { detectDevice, readUtm } from "../quiz/quiz-visitor";
@@ -130,5 +133,40 @@ describe("the device and the campaign", () => {
   it("reads only the four campaign tags, never an email in one", () => {
     expect(readUtm("?utm_source=tiktok&utm_medium=bio&utm_campaign=jan&utm_content=a&name=Maya")).toEqual({ utm_source: "tiktok", utm_medium: "bio", utm_campaign: "jan", utm_content: "a" });
     expect(readUtm("?utm_source=maya@example.com")).toEqual({});
+  });
+});
+
+describe("saving the plan", () => {
+  it("is one step after the result, with Back, and reopens on the form", () => {
+    expect(previousQuizStep("save", full)).toBe("result");
+    expect(previousQuizStep("too-young", full)).toBe("save");
+    expect(parseQuizSaved(saved("save"))?.step).toBe("save");
+    expect(parseQuizSaved(saved("too-young"))?.step).toBe("save");
+    // Without its week there is nothing to save yet.
+    expect(settleStep("save", { ...saved("save"), result: null })).toBe("building");
+    expect(saveTitle("maya")).toBe("Save your plan, Maya");
+    expect(replaceTitle(["Muscle in 3 Days"])).toBe("Replace Muscle in 3 Days with this plan?");
+  });
+  it("builds the week again once it is too old to save", () => {
+    const made = (startDate: string) => saved("save", { result: { key: answersKey(state()), week: { ...week, workouts: { save: { startDate } } } as unknown as QuizWeek } });
+    expect(dropOldWeek(made("2026-12-01"), "2026-12-31").step).toBe("save");
+    expect(dropOldWeek(made("2026-12-01"), "2027-01-01")).toMatchObject({ step: "building", result: null });
+  });
+  it("keeps only what the saved page shows", () => {
+    const page = { name: "maya", email: "m@example.com", ageNote: true, cards: { workout: { name: "Bridge day", photo: "band" }, meal: null }, utm: { utm_source: "ig" }, answers: full, password: "x" };
+    expect(parseSavedPage(page)).toEqual({ name: "Maya", email: "m@example.com", ageNote: true, cards: { workout: { name: "Bridge day", photo: "band" }, meal: null }, utm: { utm_source: "ig" } });
+    expect(parseSavedPage({ email: "m@example.com", cards: {} })).toBeNull();
+  });
+  it("asks a new account only for what is left: username, privacy for adults, photo, crew", () => {
+    expect(quizSetupSteps(true).slice(0, 4)).toEqual(["username", "privacy", "photo", "method"]);
+    expect(quizSetupSteps(false).slice(0, 3)).toEqual(["username", "photo", "method"]);
+    const at = (x: object, step?: string) => quizSetupStep({ adult: true, username: "maya", privacyChosen: true, ...x }, step);
+    expect(at({ username: null }, "new-photo")).toBe("username");
+    expect(at({ privacyChosen: false }, "new-method")).toBe("privacy");
+    expect(at({ privacyChosen: false, adult: false })).toBe("photo");
+    expect(at({}, "new-method")).toBe("method");
+    expect(at({}, "new-plan")).toBe("photo");
+    const bar = quizSetupSteps(true).map((s) => quizSetupProgress(s, true).percent);
+    expect(bar).toEqual([...bar].sort((a, b) => a - b));
   });
 });

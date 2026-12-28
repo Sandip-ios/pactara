@@ -99,3 +99,23 @@ export function signupErrorKind(error: unknown, online = true): SignupErrorKind 
   if (e?.name === 'AuthRetryableFetchError' || message.includes('failed to fetch') || message.includes('network') || message.includes('load failed') || e?.status === 0) return 'offline';
   return 'other';
 }
+
+/* ---------------- an account made on the public quiz, first time in the app ---------------- */
+
+/** The screens it still needs, before the shared crew steps. Under 18 the account stays private, so there is nothing to pick. */
+export const quizSetupSteps = (adult: boolean): NewSignupStep[] => ['username', ...(adult ? ['privacy' as const] : []), 'photo', ...CREW_STEPS];
+export function quizSetupProgress(step: NewSignupStep, adult: boolean) {
+  const steps = quizSetupSteps(adult);
+  const index = steps.indexOf(step) + 1;
+  const before = steps.indexOf('method');
+  // The crew steps keep the place they have in the normal sign-up.
+  const percent = CREW_STEPS.includes(step) ? signupProgressPercent(step, null, 'crew') : (SIGNUP_PERCENT.method * index) / (before + 1);
+  return { index, total: steps.length, percent };
+}
+/** Where they are: what the account already has decides first, then the step this phone remembers. */
+export function quizSetupStep(done: { adult: boolean; username: string | null; privacyChosen: boolean }, saved: string | undefined): NewSignupStep {
+  if (!done.username) return 'username';
+  if (done.adult && !done.privacyChosen) return 'privacy';
+  const step = saved?.startsWith('new-') ? (saved.slice(4) as NewSignupStep) : null;
+  return step && step !== 'plan' && RESUMABLE_STEPS.includes(step) ? step : 'photo';
+}

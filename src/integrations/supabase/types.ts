@@ -2326,6 +2326,72 @@ export type Database = {
         }
         Relationships: []
       }
+      quiz_plans: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          meals: Json | null
+          plan_answers: Json
+          quiz_date: string
+          seed: string
+          started_at: string | null
+          started_on: string | null
+          user_id: string
+          utm: Json
+          workouts: Json | null
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          id?: string
+          meals?: Json | null
+          plan_answers: Json
+          quiz_date: string
+          seed: string
+          started_at?: string | null
+          started_on?: string | null
+          user_id: string
+          utm?: Json
+          workouts?: Json | null
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          meals?: Json | null
+          plan_answers?: Json
+          quiz_date?: string
+          seed?: string
+          started_at?: string | null
+          started_on?: string | null
+          user_id?: string
+          utm?: Json
+          workouts?: Json | null
+        }
+        Relationships: []
+      }
+      quiz_signups: {
+        Row: {
+          app_opened_at: string | null
+          created_at: string
+          setup_done_at: string | null
+          user_id: string
+        }
+        Insert: {
+          app_opened_at?: string | null
+          created_at?: string
+          setup_done_at?: string | null
+          user_id: string
+        }
+        Update: {
+          app_opened_at?: string | null
+          created_at?: string
+          setup_done_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       referral_events: {
         Row: {
           claimed_at: string | null
@@ -4078,6 +4144,10 @@ export type Database = {
           _start: string
         }
         Returns: string
+      }
+      start_quiz_plan: {
+        Args: { _today: string; _user_id: string }
+        Returns: boolean
       }
       stop_workout_match_announcement: { Args: never; Returns: undefined }
       submit_content_report: {
