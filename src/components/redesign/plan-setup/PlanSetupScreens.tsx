@@ -249,7 +249,7 @@ function arcSegment(t0: number, t1: number): string {
   const cy = (1 - t0) * (1 - t1) * ARC.y0 + (t0 + t1 - 2 * t0 * t1) * ARC.cy + t0 * t1 * ARC.y1;
   return `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
 }
-export function RhythmScreen({ title, value, diet, teen, button, onPick, onContinue }: { title: string[]; value: string | null; diet: string | null; teen: boolean; button: string; onPick: (v: string) => void; onContinue: () => void }) {
+export function RhythmScreen({ title, value, diet, teen, options = rhythmOptions(teen), button, onPick, onContinue }: { title: string[]; value: string | null; diet: string | null; teen: boolean; options?: ReturnType<typeof rhythmOptions>; button: string; onPick: (v: string) => void; onContinue: () => void }) {
   const arc = rhythmArc(value, diet);
   const path = `M ${ARC.x0} ${ARC.y0} Q ${ARC.cx} ${ARC.cy} ${ARC.x1} ${ARC.y1}`;
   return <Screen
@@ -268,7 +268,7 @@ export function RhythmScreen({ title, value, diet, teen, button, onPick, onConti
         <span className="ps-arc-label" style={{ right: 0 }}>Night</span>
       </div>
       <div className="ps-rhythms" role="radiogroup" aria-label="Meals a day">
-        {rhythmOptions(teen).map((o, i) => <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className="ps-option ps-rise" style={rise(i + 2)} onClick={() => onPick(o.value)}>
+        {options.map((o, i) => <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className="ps-option ps-rise" style={rise(i + 2)} onClick={() => onPick(o.value)}>
           <strong>{o.label}</strong><small>{o.hint}</small>
         </button>)}
       </div>

@@ -1366,6 +1366,13 @@
       "when": 1798200922694,
       "tag": "0194_split_workout_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1798475697545,
+      "tag": "0195_android_waitlist",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,11 @@ const resultCards = (result: SetupDone, answers: SetupAnswers, today: string): W
 const rise = (i: number): CSSProperties => ({ '--i': i } as CSSProperties);
 
 /* 10 Building: runs the save; stays on the second line until it has succeeded. */
-export function BuildingScreen({ answers, options, today, run, onDone }: { answers: SetupAnswers; options: SetupOptions; today: string; run: () => Promise<SetupDone | null>; onDone: (r: SetupDone) => void }) {
+export function BuildingScreen<T = SetupDone>({ answers, options, today, run, onDone, readyAt = 2000, hold = 1100 }: {
+  answers: SetupAnswers; options: SetupOptions; today: string; run: () => Promise<T | null>; onDone: (r: T) => void;
+  /** When the last line may show at the earliest, and how long it stays (ms). */
+  readyAt?: number; hold?: number;
+}) {
   const lines = buildingLines(answers, options);
   const photos = buildingPhotos(answers, options, today);
   // One picture for the whole week (the easy goals): the strips are slices of it.
@@ -39,10 +43,10 @@ export function BuildingScreen({ answers, options, today, run, onDone }: { answe
         const result = await runRef.current();
         // null: the member backed out of switching plans; the flow has already moved on.
         if (!live || !result) return;
-        await wait(Math.max(0, 2000 - (Date.now() - started)));
+        await wait(Math.max(0, readyAt - (Date.now() - started)));
         if (!live) return;
         setLine(2);
-        await wait(1100);
+        await wait(hold);
         if (live) doneRef.current(result);
       } catch (err) {
         console.error('Plan setup save failed', err);
@@ -50,7 +54,7 @@ export function BuildingScreen({ answers, options, today, run, onDone }: { answe
       }
     })();
     return () => { live = false; timers.forEach(clearTimeout); };
-  }, [attempt]);
+  }, [attempt, readyAt, hold]);
   return <div className="ps-body ps-building">
     <div className={`ps-strips${onePhoto ? ' slices' : ''}`} aria-hidden="true">{photos.map((p, i) => <div key={i} className="ps-strip" style={rise(i)}>
       <img src={photoUrl(p)} alt="" style={onePhoto ? { left: `calc(${i} * (-100% - 6px))`, objectPosition: `${photoX(p) - 6}% 30%` } : { objectPosition: `${photoX(p)}% 50%` }} />

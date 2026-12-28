@@ -632,7 +632,7 @@ function tagsToValues(tags: Set<Tag>): string[] {
  * Coconut in any form (milk, yogurt, cream, flakes, oil, aminos, sugar...) counts as a tree nut,
  * to be cautious for members who avoid Tree nuts. "Coconut-free" and "(no coconut)" are not coconut.
  */
-function hasCoconut(text: string): boolean {
+export function hasCoconut(text: string): boolean {
   return /coconut/i.test(
     text.replace(/coconut[- ]free/gi, "").replace(/\((?:no|without) [^)]*\)/gi, ""),
   );

@@ -642,3 +642,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Step 4: preview-only /week-demo with 16 states; checked at 320x640, 360x640, 393x852 and 430x932.
 - [ ] Not checked: exercise drawings on the week page (this draft's exercise library has no pictures), meals on the real page with a started meal plan, a real phone's status bar and safe areas.
 
+## Free plan quiz on the web (/quiz)
+- [x] Part 1: public quiz, week picked on the server, result page, Android email list, analytics, privacy lines, tests. noindex, not linked, unpublished.
+- [ ] Part 2 (owner's next message, same draft): create the account, App Store screen, the plan waiting in the app. "Save my plan" goes to /signup until then.
+- [ ] Not checked: a real phone, and the TikTok and Instagram in-app browsers.

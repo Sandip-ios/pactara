@@ -20,6 +20,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PaywallPreviewRouteImport } from './routes/paywall-preview'
 import { Route as PlanSetupDemoRouteImport } from './routes/plan-setup-demo'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SupportRouteImport } from './routes/support'
@@ -198,6 +199,11 @@ const PlanSetupDemoRoute = PlanSetupDemoRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizRoute = QuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -905,6 +911,7 @@ export interface FileRoutesByFullPath {
   '/paywall-preview': typeof PaywallPreviewRoute
   '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
+  '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
@@ -1041,6 +1048,7 @@ export interface FileRoutesByTo {
   '/paywall-preview': typeof PaywallPreviewRoute
   '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
+  '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
@@ -1179,6 +1187,7 @@ export interface FileRoutesById {
   '/paywall-preview': typeof PaywallPreviewRoute
   '/plan-setup-demo': typeof PlanSetupDemoRoute
   '/privacy': typeof PrivacyRoute
+  '/quiz': typeof QuizRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
@@ -1318,6 +1327,7 @@ export interface FileRouteTypes {
     | '/paywall-preview'
     | '/plan-setup-demo'
     | '/privacy'
+    | '/quiz'
     | '/reset-password'
     | '/signup'
     | '/support'
@@ -1454,6 +1464,7 @@ export interface FileRouteTypes {
     | '/paywall-preview'
     | '/plan-setup-demo'
     | '/privacy'
+    | '/quiz'
     | '/reset-password'
     | '/signup'
     | '/support'
@@ -1591,6 +1602,7 @@ export interface FileRouteTypes {
     | '/paywall-preview'
     | '/plan-setup-demo'
     | '/privacy'
+    | '/quiz'
     | '/reset-password'
     | '/signup'
     | '/support'
@@ -1730,6 +1742,7 @@ export interface RootRouteChildren {
   PaywallPreviewRoute: typeof PaywallPreviewRoute
   PlanSetupDemoRoute: typeof PlanSetupDemoRoute
   PrivacyRoute: typeof PrivacyRoute
+  QuizRoute: typeof QuizRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   SupportRoute: typeof SupportRoute
@@ -1847,6 +1860,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz': {
+      id: '/quiz'
+      path: '/quiz'
+      fullPath: '/quiz'
+      preLoaderRoute: typeof QuizRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -2966,6 +2986,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaywallPreviewRoute: PaywallPreviewRoute,
   PlanSetupDemoRoute: PlanSetupDemoRoute,
   PrivacyRoute: PrivacyRoute,
+  QuizRoute: QuizRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   SupportRoute: SupportRoute,

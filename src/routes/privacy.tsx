@@ -15,7 +15,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="November 29, 2026">
+    <LegalPage title="Privacy Policy" updated="December 28, 2026">
       <p>Pactara (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) runs the Pactara app and website (the &quot;Service&quot;). This policy explains what we collect, who can see it, and the choices you have.</p>
       <h2>1. Who we are</h2>
       <p>Pactara<br />
@@ -37,6 +37,8 @@ function PrivacyPage() {
         <li>Workouts: workouts you build or save, workout plans you start, and the sets, reps and weights you log.</li>
         <li>Meals: meals you build or save (foods, amounts and nutrition numbers), meal plans you start, and meals you mark as eaten.</li>
         <li>Quiz answers: your goals, experience, equipment and schedule, and for meals your diet, allergies, restrictions, foods you dislike and how you like to eat. We use these only to recommend plans. Only you can see them.</li>
+        <li>Quiz answers before you have an account: if you take the quiz on our website, your first name and answers stay on your device. We only use the answers to pick your plan, and we don&apos;t keep them.</li>
+        <li>Your email, if you ask us to tell you when Pactara is on Android. We keep it, with the campaign link you came from, and use it only for that.</li>
         <li>Messages you send us for support.</li>
       </ul>
       <h3>Apple Health (iPhone, optional)</h3>
