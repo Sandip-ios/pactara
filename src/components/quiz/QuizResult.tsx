@@ -4,7 +4,7 @@ import { NewSheet, NewSheetIcon, NewSheetRow } from "@/components/redesign/NewSh
 import { GOAL_PHOTO, photoUrl, photoX, type SetupAnswers } from "@/lib/plan-setup-flow";
 import { NO_SAFE_MEALS, resultTitle } from "@/lib/quiz/quiz-flow";
 import { mealPhoto, mealThumb } from "@/lib/quiz/quiz-photos";
-import type { QuizExercise, QuizMeal, QuizMeals, QuizWeek, QuizWorkouts } from "@/lib/quiz/quiz-types";
+import type { QuizExercise, QuizMeal, QuizMealDay, QuizMeals, QuizWeek, QuizWorkouts } from "@/lib/quiz/quiz-types";
 import type { Device } from "@/lib/quiz/quiz-visitor";
 import { QuizLogo } from "./QuizLogo";
 
@@ -155,19 +155,25 @@ function Item({ open, onToggle, big, thumb, label, title, sub, meal = false, chi
 
 /* ---------------------------------- meals ---------------------------------- */
 
+/** A closed day shows each sitting's main dish; "3 and snacks" its first three photos. */
+const dayPhotos = (d: QuizMealDay) => (d.sittings ? d.sittings.flatMap((s) => d.meals[s.items[0] ?? -1] ?? []) : d.meals).filter((m) => m.photo).slice(0, 3);
 function Meals({ meals, isOpen, toggle }: { meals: QuizMeals } & Opener) {
   return <>
     <Head title={meals.title} meta={meals.meta} />
     {meals.days.map((d, i) => {
       const key = `m${i}`;
       const open = isOpen(key);
+      const row = (m: QuizMeal | undefined, mi: number) => { const k = `${key}-${mi}`; return m ? <MealItem key={k} meal={m} open={isOpen(k)} onToggle={() => toggle(k)} /> : null; };
       return <section key={key} className="qz-card" aria-label={`Day ${i + 1} meals`}>
         <h3><button type="button" className="qz-day" aria-expanded={open} onClick={() => toggle(key)}>
           <span className="qz-day-name"><strong>Day {i + 1}</strong><u>{d.line}</u></span>
-          {open ? null : <span className="qz-thumbs" aria-hidden="true">{d.meals.filter((m) => m.photo).slice(0, 3).map((m, k) => <img key={k} src={mealThumb(m.photo!)} alt="" loading="lazy" decoding="async" width={40} height={40} />)}</span>}
+          {open ? null : <span className={`qz-thumbs${d.sittings ? " mains" : ""}`} aria-hidden="true">{dayPhotos(d).map((m, k) => <img key={k} src={mealThumb(m.photo!)} alt="" loading="lazy" decoding="async" width={40} height={40} />)}</span>}
           <Chevron open={open} />
         </button></h3>
-        {open ? d.meals.map((m, mi) => { const k = `${key}-${mi}`; return <MealItem key={k} meal={m} open={isOpen(k)} onToggle={() => toggle(k)} />; }) : null}
+        {!open ? null : d.sittings ? d.sittings.map((s) => <div key={s.name} className="qz-sitting">
+          <h4><span>{s.name}</span><small>{s.count}</small></h4>
+          {s.items.map((mi) => row(d.meals[mi], mi))}
+        </div>) : d.meals.map(row)}
       </section>;
     })}
     <p className="qz-note">Have a food allergy? Check the label on everything you buy. These meals are general ideas, not medical advice.</p>

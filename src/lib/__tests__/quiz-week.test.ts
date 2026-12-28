@@ -4,6 +4,7 @@ import rawLibrary from "./fixtures/match-library.json";
 import rawPlans from "./fixtures/workout-plans.json";
 import { MEAL_PLAN_CATALOG, getMealPlanContent } from "../meal-plans/content.server";
 import { hasCoconut, recipeLabels } from "../explore/recipe-allergens";
+import { MEAL_PAIRINGS, getMealPairings } from "../quiz/meal-pairings.server";
 import { analyzeQuizLabels } from "../quiz/quiz-labels";
 import type { MealPlan } from "../meal-quiz";
 import { AVOID_CHIPS, AVOID_TILES } from "../plan-setup-flow";
@@ -134,7 +135,7 @@ const DIETS = ["classic", "flexitarian", "low-carb", "paleo", "pescatarian", "ve
 const AVOID = [...AVOID_TILES.map((t) => t.value), ...AVOID_CHIPS];
 /** None, and every one, two and three of them. */
 const MIXES: string[][] = [[], ...AVOID.flatMap((a, i) => [[a], ...AVOID.slice(i + 1).flatMap((b, j) => [[a, b], ...AVOID.slice(i + j + 2).map((c) => [a, b, c])])])];
-const meals = (x: Partial<QuizInput>) => pickQuizMeals(ask({ want: "meals", diet: "classic", avoid: [], dislikes: [], rhythm: "3-meals", ...x }), catalog, getMealPlanContent);
+const meals = (x: Partial<QuizInput>) => pickQuizMeals(ask({ want: "meals", diet: "classic", avoid: [], dislikes: [], rhythm: "3-meals", ...x }), catalog, getMealPlanContent, getMealPairings);
 
 describe("the quiz's meals", () => {
   it("covers everything they avoid as written, or shows no plan: every diet with none to three picks", () => {
@@ -153,7 +154,7 @@ describe("the quiz's meals", () => {
 
   it("shows no plan at all when none is safe, even if swaps could make one work", () => {
     const only = catalog.filter((p) => p.slug === "classic-build");
-    const from = (avoid: string[]) => pickQuizMeals(ask({ want: "meals", goal: "muscle", diet: "classic", avoid, dislikes: [], rhythm: "3-meals" }), only, getMealPlanContent);
+    const from = (avoid: string[]) => pickQuizMeals(ask({ want: "meals", goal: "muscle", diet: "classic", avoid, dislikes: [], rhythm: "3-meals" }), only, getMealPlanContent, getMealPairings);
     expect(from(["Fish"])!.save.mealPlanSlug).toBe("classic-build");
     expect(from(["Dairy"])).toBeNull();
     expect(from(["Fish", "Eggs"])).toBeNull();
@@ -167,12 +168,14 @@ describe("the quiz's meals", () => {
     expect(meals({ diet: "paleo", avoid: ["Eggs", "Fish", "Soy"] })?.title).not.toBe("Paleo Reset");
   });
 
-  it("shows week 1 with the slots that are really there, and no nutrition numbers", () => {
+  it("'3 and snacks' shows week 1 with the slots that are really there, and no nutrition numbers", () => {
     for (const p of MEAL_PLAN_CATALOG.filter((q) => q.primary_diet !== "keto")) {
-      const m = pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid: [], dislikes: [], rhythm: "3-meals" }), catalog.filter((c) => c.slug === p.slug), getMealPlanContent)!;
+      const m = pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid: [], dislikes: [], rhythm: "3-meals-snacks" }), catalog.filter((c) => c.slug === p.slug), getMealPlanContent, getMealPairings)!;
       expect(m.days).toHaveLength(7);
       expect(m.days[0]!.meals.map((x) => x.name)).toEqual(p.entries.filter((e) => e.week === 1 && e.day === 1).sort((a, b) => ["breakfast", "lunch", "dinner", "snack1", "snack2"].indexOf(a.slot) - ["breakfast", "lunch", "dinner", "snack1", "snack2"].indexOf(b.slot)).map((e) => e.label));
+      expect(m.meta).toBe("4 weeks · 3 meals and 2 snacks a day");
       for (const d of m.days) {
+        expect(d.sittings).toBeUndefined();
         const snacks = d.meals.filter((x) => x.slot === "Snack").length;
         expect(d.line).toBe(`${d.meals.length - snacks} meals, ${snacks} snacks`);
         for (const x of d.meals) expect(x.photo ? x.ingredients.length > 0 && x.steps.length > 0 : !!x.emoji, x.name).toBe(true);
@@ -197,9 +200,11 @@ describe("the quiz's meals", () => {
     for (const plan of MEAL_PLAN_CATALOG) {
       const content = getMealPlanContent(plan.slug)!;
       const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
-      const entries = content.entries.filter((e) => e.week === 1 && e.recipe_slug);
-      for (const pick of plan.free_from) for (const entry of entries) {
-        const recipe = recipes.get(entry.recipe_slug!)!;
+      // Week 1 as written, plus every breakfast that is swapped in for two meals, in all four weeks.
+      const swapped = Object.values(MEAL_PAIRINGS[plan.slug]!).flatMap((d) => d["2-meals"].breakfastRecipe ?? []);
+      const slugs = new Set([...content.entries.filter((e) => e.week === 1).flatMap((e) => e.recipe_slug ?? []), ...swapped]);
+      for (const pick of plan.free_from) for (const slug of slugs) {
+        const recipe = recipes.get(slug)!;
         const analysis = analyzeQuizLabels(recipe, [pick]);
         for (const conflict of analysis.conflicts) conflicts.add(`${plan.slug}|${pick}|${recipe.slug}|${conflict}`);
         const own = recipe.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text);
@@ -225,9 +230,99 @@ describe("the quiz's meals", () => {
     expect(analyzeQuizLabels(recipe("classic-lean", "coconut-yogurt-with-berries"), ["Tree nuts"]).lines).toEqual([]);
   });
 
+  it("says oats, not flour, when the ingredient is oats blended into flour", () => {
+    let found = 0;
+    for (const plan of MEAL_PLAN_CATALOG.filter((p) => p.free_from.includes("Gluten"))) for (const r of plan.recipes) {
+      if (!r.ingredients.some((i) => /oats, blended into flour/.test(i))) continue;
+      found++;
+      const { lines } = analyzeQuizLabels(r, ["Gluten"]);
+      expect(lines, `${plan.slug} ${r.slug}`).toContain("pick oats that are gluten-free.");
+      expect(lines.join(" "), `${plan.slug} ${r.slug}`).not.toContain("flour");
+    }
+    expect(found).toBe(9);
+  });
+
   it("adds nothing when the visitor picked no allergy or restriction", () => {
     const m = meals({ avoid: [] })!;
     expect(m.days.flatMap((d) => d.meals).every((x) => x.labelChecks.length === 0)).toBe(true);
+  });
+});
+
+describe("meals a day", () => {
+  const SLOTS = ["breakfast", "dinner", "lunch", "snack1", "snack2"];
+  const of = (slug: string, rhythm: string, avoid: string[] = []) => {
+    const p = getMealPlanContent(slug)!;
+    return pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid, dislikes: [], rhythm }), catalog.filter((c) => c.slug === slug), getMealPlanContent, getMealPairings)!;
+  };
+
+  it("the approved pairings use every entry of all 28 days once, with one main first and at most three items", () => {
+    expect(Object.keys(MEAL_PAIRINGS).sort()).toEqual(MEAL_PLAN_CATALOG.map((p) => p.slug).sort());
+    const bad = new Set<string>();
+    for (const p of MEAL_PLAN_CATALOG) {
+      const days = MEAL_PAIRINGS[p.slug]!;
+      if (Object.keys(days).length !== 28) bad.add(`${p.slug} has ${Object.keys(days).length} days`);
+      for (let w = 1; w <= 4; w++) for (let d = 1; d <= 7; d++) for (const [rhythm, names] of [["3-meals", ["breakfast", "lunch", "dinner"]], ["2-meals", ["lunch", "dinner"]]] as const) {
+        const tag = `${p.slug} ${w}-${d} ${rhythm}`;
+        const { breakfastRecipe, ...sittings } = days[`${w}-${d}`]![rhythm];
+        if (Object.keys(sittings).join() !== names.join()) bad.add(`${tag} sittings`);
+        const lists = Object.values(sittings);
+        const used = lists.flatMap((l) => l.map((i) => i.slot)).sort();
+        const real = p.entries.filter((e) => e.week === w && e.day === d).map((e) => e.slot).sort();
+        if (used.join() !== SLOTS.join() || real.join() !== SLOTS.join()) bad.add(`${tag} entries`);
+        for (const l of lists) {
+          if (l.length > 3) bad.add(`${tag} too many`);
+          if (l[0]?.role !== "Main" || l.filter((i) => i.role === "Main").length !== 1) bad.add(`${tag} main`);
+          if (l.some((i) => !["Main", "On the side", "Drink", "After"].includes(i.role))) bad.add(`${tag} role`);
+        }
+        if (breakfastRecipe && (rhythm !== "2-meals" || !p.recipes.some((r) => r.slug === breakfastRecipe))) bad.add(`${tag} ${breakfastRecipe}`);
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+
+  it("shows each day of week 1 as the pairings say, and nothing else", () => {
+    for (const p of MEAL_PLAN_CATALOG.filter((q) => q.primary_diet !== "keto")) for (const rhythm of ["3-meals", "2-meals"] as const) {
+      const m = of(p.slug, rhythm);
+      const n = rhythm === "3-meals" ? "3 meals" : "2 meals";
+      expect(m.meta).toBe(`4 weeks · ${n} a day`);
+      expect(m.save).toEqual({ mealPlanSlug: p.slug, rhythm });
+      expect(m.days).toHaveLength(7);
+      const entry = (day: number, slot: string) => p.entries.find((e) => e.week === 1 && e.day === day && e.slot === slot)!;
+      // The big photo stays Day 1's lunch.
+      expect(m.photo).toBe(entry(1, "lunch").recipe_slug);
+      m.days.forEach((d, i) => {
+        const pairing = MEAL_PAIRINGS[p.slug]![`1-${i + 1}`]![rhythm];
+        expect(d.line).toBe(n);
+        expect(d.sittings!.map((s) => s.name)).toEqual(rhythm === "3-meals" ? ["Breakfast", "Lunch", "Dinner"] : ["Lunch", "Dinner"]);
+        for (const s of d.sittings!) {
+          const want = pairing[s.name.toLowerCase() as "lunch"]!;
+          const shown = s.items.map((k) => d.meals[k]!);
+          expect(shown.map((x) => x.slot)).toEqual(want.map((x) => x.role));
+          expect(shown.map((x) => x.name)).toEqual(want.map((x) => {
+            const swap = x.slot === "breakfast" ? p.recipes.find((r) => r.slug === pairing.breakfastRecipe) : undefined;
+            return swap?.name ?? entry(i + 1, x.slot).label;
+          }));
+          const fruit = want.some((x) => !entry(i + 1, x.slot).recipe_slug);
+          expect(s.count).toBe(want.length === 1 ? "1 recipe" : `${want.length} ${fruit ? "items" : "recipes"}`);
+          expect(shown[0]!.photo).toBeTruthy();
+        }
+      });
+    }
+  });
+
+  it("a breakfast swapped in for two meals is that recipe in full, and only there", () => {
+    const recipe = getMealPlanContent("classic-lean")!.recipes.find((r) => r.slug === "apple-cinnamon-protein-oats")!;
+    expect(MEAL_PAIRINGS["classic-lean"]!["1-2"]!["2-meals"].breakfastRecipe).toBe(recipe.slug);
+    const day = of("classic-lean", "2-meals", ["Gluten"]).days[1]!;
+    const shown = day.meals.find((m) => m.name === recipe.name)!;
+    expect(shown).toMatchObject({ slot: "After", photo: recipe.slug, time: recipe.time, ingredients: recipe.ingredients, steps: recipe.steps, leftovers: false });
+    expect(shown.labelChecks).toEqual([...recipe.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text), ...analyzeQuizLabels(recipe, ["Gluten"]).lines]);
+    expect(of("classic-lean", "3-meals").days[1]!.meals.some((m) => m.name === recipe.name)).toBe(false);
+  });
+
+  it("sends no nutrition numbers and no other week", () => {
+    const sent = JSON.stringify(of("classic-build", "2-meals"));
+    expect(sent).not.toMatch(/"(kcal|protein_g|carbs_g|fat_g|net_carbs_g)":|"[2-4]-[1-7]"/);
   });
 });
 

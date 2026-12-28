@@ -10,7 +10,7 @@ import { hasCoconut } from "@/lib/explore/recipe-allergens";
 import { cleanSteps } from "@/lib/how-to-view";
 import { addDays, dayEntries, mealEmoji } from "@/lib/meal-plans/plan-view";
 import { recipePhotoUrl } from "@/lib/meal-plans/recipe-photos";
-import type { MealPlanContent } from "@/lib/meal-plans/types";
+import type { MealPlanContent, MealPlanEntry } from "@/lib/meal-plans/types";
 import type { MealPlan } from "@/lib/meal-quiz";
 import { planMetaLine } from "@/lib/plan-share";
 import { usableEquipment, type Experience, type QuizPlan } from "@/lib/plan-quiz";
@@ -21,7 +21,7 @@ import { WARMUP_LABEL, buildSplitWorkout, fitsEquipment, type MatchExercise, typ
 import type { EquipmentKey, PlanGoal } from "@/lib/workout-plans";
 import { builtDose, plainDose, roundsIn } from "./quiz-dose";
 import { quizLabelLines } from "./quiz-labels";
-import type { QuizExercise, QuizInput, QuizMeal, QuizMeals, QuizWorkouts } from "./quiz-types";
+import type { MealPairings, MealSitting, QuizExercise, QuizInput, QuizMeal, QuizMealDay, QuizMeals, QuizSitting, QuizWorkouts } from "./quiz-types";
 
 export type QuizMove = { name: string; dose: string; plain?: string | null | undefined; exercise_id?: string | null | undefined };
 export type QuizPlanRow = QuizPlan & {
@@ -192,15 +192,20 @@ function mealCounts(meals: readonly { slot: string }[], join: string): string {
   return [...(mains ? [count(mains, "meal")] : []), ...(snacks ? [count(snacks, "snack")] : [])].join(join);
 }
 
+const SITTINGS: MealSitting[] = ["breakfast", "lunch", "dinner"];
+const isPaired = (rhythm: string): rhythm is "3-meals" | "2-meals" => rhythm === "3-meals" || rhythm === "2-meals";
+
 /**
  * Week 1 of the best meal plan that is safe as written; null when none is.
  * Swaps don't count here: the page shows recipes the way they are, so a plan
  * must be free of everything they picked, both in the published list and in
  * the file its recipes come from. No nutrition numbers leave this function.
+ * "2 meals" and "3 meals" group the same dishes by sitting, as in the approved pairings.
  */
-export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null): QuizMeals | null {
+export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null, pairingsOf: (slug: string) => MealPairings | null): QuizMeals | null {
   if (!wantsMeals(input.want) || !input.diet || !input.rhythm) return null;
-  const answers = setupMealAnswers({ goal: input.goal, diet: input.diet, avoid: input.avoid ?? [], dislikes: input.dislikes ?? [], rhythm: input.rhythm }, false);
+  const rhythm = input.rhythm;
+  const answers = setupMealAnswers({ goal: input.goal, diet: input.diet, avoid: input.avoid ?? [], dislikes: input.dislikes ?? [], rhythm }, false);
   const avoid = [...answers.allergies, ...answers.restrictions];
   const safe = plans.filter((p) => {
     const c = contentOf(p.slug);
@@ -212,31 +217,53 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
 
   const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
   const nuts = answers.allergies.includes("Tree nuts");
-  const days = Array.from({ length: content.days_per_week }, (_, i) => {
-    const meals = dayEntries(content, 1, i + 1).map((e): QuizMeal => {
-      const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
-      const ownLabelChecks = r && avoid.length ? r.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text) : [];
-      const addedLabelChecks = r && avoid.length ? quizLabelLines(r, avoid) : [];
-      return {
-        slot: SLOT_LABEL[e.slot], name: e.label, time: r?.time ?? null, leftovers: e.leftovers,
-        photo: r && recipePhotoUrl(r.slug) ? r.slug : null,
-        emoji: r && recipePhotoUrl(r.slug) ? null : mealEmoji(e.label).emoji,
-        coconut: nuts && (r ? r.ingredients.some(hasCoconut) : hasCoconut(e.label)),
-        servings: r && r.servings > 1 ? `${r.servings} servings${r.servings_note ? `, ${r.servings_note}` : ""}` : null,
-        ingredients: r ? [...r.ingredients] : [], steps: r ? [...r.steps] : [],
-        labelChecks: [...ownLabelChecks, ...addedLabelChecks],
-      };
+  const dish = (slot: string, e: Pick<MealPlanEntry, "label" | "recipe_slug" | "leftovers">): QuizMeal => {
+    const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
+    const ownLabelChecks = r && avoid.length ? r.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text) : [];
+    const addedLabelChecks = r && avoid.length ? quizLabelLines(r, avoid) : [];
+    return {
+      slot, name: e.label, time: r?.time ?? null, leftovers: e.leftovers,
+      photo: r && recipePhotoUrl(r.slug) ? r.slug : null,
+      emoji: r && recipePhotoUrl(r.slug) ? null : mealEmoji(e.label).emoji,
+      coconut: nuts && (r ? r.ingredients.some(hasCoconut) : hasCoconut(e.label)),
+      servings: r && r.servings > 1 ? `${r.servings} servings${r.servings_note ? `, ${r.servings_note}` : ""}` : null,
+      ingredients: r ? [...r.ingredients] : [], steps: r ? [...r.steps] : [],
+      labelChecks: [...ownLabelChecks, ...addedLabelChecks],
+    };
+  };
+  const pairings = isPaired(rhythm) ? pairingsOf(content.slug) : null;
+  const days = Array.from({ length: content.days_per_week }, (_, i): QuizMealDay & { perDay: string } => {
+    const entries = dayEntries(content, 1, i + 1);
+    const pairing = isPaired(rhythm) ? pairings?.[`1-${i + 1}`]?.[rhythm] : undefined;
+    if (!pairing) {
+      const meals = entries.map((e) => dish(SLOT_LABEL[e.slot], e));
+      return { line: mealCounts(meals, ", "), perDay: mealCounts(meals, " and "), meals };
+    }
+    const instead = pairing.breakfastRecipe ? recipes.get(pairing.breakfastRecipe) : undefined;
+    const meals: QuizMeal[] = [];
+    const sittings = SITTINGS.flatMap((s): QuizSitting[] => {
+      const items = (pairing[s] ?? []).flatMap(({ slot, role }) => {
+        const e = entries.find((x) => x.slot === slot);
+        if (!e) return [];
+        return [meals.push(dish(role, slot === "breakfast" && instead ? { label: instead.name, recipe_slug: instead.slug, leftovers: false } : e)) - 1];
+      });
+      if (!items.length) return [];
+      // Plain fruit has no recipe, so then they are "items".
+      const word = items.some((k) => !meals[k]!.ingredients.length) ? "item" : "recipe";
+      return [{ name: SLOT_LABEL[s], count: count(items.length, word), items }];
     });
-    return { line: mealCounts(meals, ", "), meals };
+    const line = count(sittings.length, "meal");
+    return { line, perDay: line, meals, sittings };
   }).filter((d) => d.meals.length > 0);
   if (!days.length) return null;
-  const same = days.every((d) => d.line === days[0]!.line);
-  const first = days[0]!.meals;
+  const { perDay, meals: first, sittings } = days[0]!;
+  const same = days.every((d) => d.perDay === perDay);
+  const lunch = sittings ? first[sittings.find((s) => s.name === SLOT_LABEL.lunch)?.items[0] ?? -1] : first.find((m) => m.slot === SLOT_LABEL.lunch);
   return {
     title: content.name,
-    meta: `${count(content.weeks, "week")}${same ? ` · ${mealCounts(first, " and ")} a day` : ""}`,
-    photo: (first.find((m) => m.slot === "Lunch" && m.photo) ?? first.find((m) => m.photo))?.photo ?? null,
-    days,
-    save: { mealPlanSlug: content.slug },
+    meta: `${count(content.weeks, "week")}${same ? ` · ${perDay} a day` : ""}`,
+    photo: lunch?.photo ?? first.find((m) => m.photo)?.photo ?? null,
+    days: days.map(({ perDay: _, ...d }) => d),
+    save: { mealPlanSlug: content.slug, rhythm },
   };
 }

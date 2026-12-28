@@ -1,3 +1,4 @@
+import type { MealSlot } from "@/lib/meal-plans/types";
 import type { SetupWant } from "@/lib/plan-setup";
 import type { Experience } from "@/lib/plan-quiz";
 import type { SplitKey, SplitPart } from "@/lib/training-split";
@@ -40,7 +41,16 @@ export type QuizWorkoutSave = {
 );
 export type QuizWorkouts = { title: string; meta: string; note: string | null; photo: string; days: QuizWorkoutDay[]; save: QuizWorkoutSave };
 
+/** The approved way a day's five entries sit together (meal-pairings.json), by "week-day". */
+export type MealSitting = "breakfast" | "lunch" | "dinner";
+export type MealPairing = Partial<Record<MealSitting, { slot: MealSlot; role: string }[]>> & {
+  /** Two meals only: this recipe of the same plan takes the place of the day's breakfast. */
+  breakfastRecipe?: string;
+};
+export type MealPairings = Record<string, Record<"3-meals" | "2-meals", MealPairing>>;
+
 export type QuizMeal = {
+  /** Small label: the slot, or the role in its sitting ("Main", "After"). */
   slot: string;
   name: string;
   time: string | null;
@@ -55,7 +65,12 @@ export type QuizMeal = {
   /** Own and generated "Label check" lines, sent only when they avoid something. */
   labelChecks: string[];
 };
-export type QuizMealDay = { line: string; meals: QuizMeal[] };
-export type QuizMeals = { title: string; meta: string; photo: string | null; days: QuizMealDay[]; save: { mealPlanSlug: string } };
+/** `items` are positions in the day's meals; the first is the main dish. */
+export type QuizSitting = { name: string; count: string; items: number[] };
+/** `sittings` is there for 2 and 3 meals a day, not for "3 and snacks". */
+export type QuizMealDay = { line: string; meals: QuizMeal[]; sittings?: QuizSitting[] };
+export type QuizMeals = { title: string; meta: string; photo: string | null; days: QuizMealDay[]; save: { mealPlanSlug: string; rhythm: string } };
 
-export type QuizWeek = { v: 1; workouts: QuizWorkouts | null; meals: QuizMeals | null };
+/** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. */
+export const QUIZ_WEEK_VERSION = 2;
+export type QuizWeek = { v: typeof QUIZ_WEEK_VERSION; workouts: QuizWorkouts | null; meals: QuizMeals | null };

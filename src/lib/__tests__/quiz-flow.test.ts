@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_SETUP_ANSWERS, dietOptions, type SetupAnswers } from "../plan-setup-flow";
+import { EMPTY_SETUP_ANSWERS, dietOptions, rhythmOptions, type SetupAnswers } from "../plan-setup-flow";
 import {
   answersKey, cleanName, cleanQuizAnswers, firstOpenQuiz, nextQuizStep, parseQuizSaved, previousQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms, quizTitle,
   resultTitle, settleStep, stepsUpTo, type QuizSaved, type QuizState, type QuizStep,
 } from "../quiz/quiz-flow";
 import { clearQuiz, readQuiz, writeQuiz } from "../quiz/quiz-state";
-import type { QuizWeek } from "../quiz/quiz-types";
+import { QUIZ_WEEK_VERSION, type QuizWeek } from "../quiz/quiz-types";
 import { detectDevice, readUtm } from "../quiz/quiz-visitor";
 
 const full: SetupAnswers = { ...EMPTY_SETUP_ANSWERS, want: "both", goal: "glutes", experience: "some", equipment: ["band"], days: [0, 2, 4], diet: "classic", avoid: ["Fish"], rhythm: "3-meals" };
 const state = (a: Partial<SetupAnswers> = {}, name = "Maya"): QuizState => ({ name, answers: { ...full, ...a } });
-const week: QuizWeek = { v: 1, workouts: null, meals: null };
+const week: QuizWeek = { v: QUIZ_WEEK_VERSION, workouts: null, meals: null };
 const saved = (step: QuizStep, x: Partial<QuizSaved> = {}): QuizSaved => ({ step, name: "Maya", answers: full, seed: "abcdef12", utm: {}, result: { key: answersKey(state()), week }, ...x });
 
 describe("the quiz's paths", () => {
@@ -51,6 +51,9 @@ describe("the quiz's paths", () => {
   });
   it("offers no Keto and no eating window, and keeps Lose fat", () => {
     expect(quizRhythms().map((r) => r.value)).toEqual(["3-meals-snacks", "3-meals", "2-meals"]);
+    expect(quizRhythms().at(-1)).toEqual({ value: "2-meals", label: "2 meals", hint: "Two big meals, no snacks" });
+    // The app keeps its own words.
+    expect(rhythmOptions(false).find((r) => r.value === "2-meals")!.hint).toBe("Two bigger meals");
     expect(dietOptions(true).map((d) => d.value)).not.toContain("keto");
     expect(cleanQuizAnswers({ ...full, goal: "fat_loss", diet: "keto", rhythm: "16-8" })).toMatchObject({ goal: "fat_loss", diet: null, rhythm: null });
   });
@@ -88,6 +91,11 @@ describe("coming back to the quiz", () => {
     expect(settleStep("result", saved("result", { answers: { ...full, days: [1] } }))).toBe("building");
     // The order they tapped things in is not a change.
     expect(answersKey(state({ avoid: ["Fish", "Soy"] }))).toBe(answersKey(state({ avoid: ["Soy", "Fish"] })));
+  });
+  it("builds a week kept from before meals were grouped again, with the same answers and seed", () => {
+    const old = parseQuizSaved({ ...saved("result"), result: { key: answersKey(state()), week: { v: 1, workouts: null, meals: null } } })!;
+    expect(old).toMatchObject({ step: "building", result: null, seed: "abcdef12", answers: full });
+    expect(answersKey(state({ rhythm: "2-meals" }))).not.toBe(answersKey(state({ rhythm: "3-meals" })));
   });
   it("starts fresh from a broken save", () => {
     for (const raw of [null, "x", {}, { step: "goal" }, { step: "nope", seed: "abcdef12" }]) expect(parseQuizSaved(raw)).toBeNull();

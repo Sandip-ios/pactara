@@ -10,7 +10,7 @@ import {
   type SetupAnswers, type SetupOptions, type SetupQuestion,
 } from "@/lib/plan-setup-flow";
 import { wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
-import type { QuizInput, QuizWeek } from "./quiz-types";
+import { QUIZ_WEEK_VERSION, type QuizInput, type QuizWeek } from "./quiz-types";
 import { UTM_KEYS, type Utm } from "./quiz-visitor";
 
 export type QuizQuestion = "name" | Exclude<SetupQuestion, "split">;
@@ -38,9 +38,9 @@ export function cleanQuizAnswers(a: SetupAnswers): SetupAnswers {
   const next = cleanSetupAnswers({ ...a, split: null }, QUIZ_OPTIONS);
   return { ...next, diet: next.diet === "keto" ? null : next.diet, rhythm: next.rhythm === "16-8" ? null : next.rhythm };
 }
-/** The approved order: "3 and snacks" on top, no eating window. */
+/** The approved order: "3 and snacks" on top, no eating window. The quiz words "2 meals" its own way. */
 export const quizRhythms = () => {
-  const list = rhythmOptions(false).filter((r) => r.value !== "16-8");
+  const list = rhythmOptions(false).filter((r) => r.value !== "16-8").map((r) => (r.value === "2-meals" ? { ...r, hint: "Two big meals, no snacks" } : r));
   return [...list.filter((r) => r.value === "3-meals-snacks"), ...list.filter((r) => r.value !== "3-meals-snacks")];
 };
 
@@ -137,7 +137,7 @@ export function parseQuizSaved(raw: unknown): QuizSaved | null {
   const answers = parsed ? cleanQuizAnswers(parsed.answers) : EMPTY_SETUP_ANSWERS;
   const name = typeof r["name"] === "string" ? cleanName(r["name"]) : "";
   const res = r["result"] as { key?: unknown; week?: { v?: unknown } } | null | undefined;
-  const result = res && typeof res.key === "string" && res.week && res.week.v === 1 ? { key: res.key, week: res.week as QuizWeek } : null;
+  const result = res && typeof res.key === "string" && res.week && res.week.v === QUIZ_WEEK_VERSION ? { key: res.key, week: res.week as QuizWeek } : null;
   const u = (r["utm"] ?? {}) as Record<string, unknown>;
   const utm: Utm = {};
   for (const k of UTM_KEYS) if (typeof u[k] === "string") utm[k] = (u[k] as string).slice(0, 100);

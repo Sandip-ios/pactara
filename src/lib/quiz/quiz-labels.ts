@@ -99,6 +99,8 @@ function displayFood(food: string, line: string): string {
   if (["beef broth", "bone broth", "broth", "chicken broth", "chicken stock", "beef stock", "stock", "vegetable broth", "vegetable stock"].includes(food)) return "broth";
   if (["beef jerky", "jerky"].includes(food)) return "jerky";
   if (["protein", "protein powder", "vanilla pea protein", "whey protein"].includes(food)) return "protein powder";
+  // "gluten-free oats, blended into flour": what they buy is oats.
+  if (food === "flour" && /\boats\b.*\bblended into flour\b/i.test(line)) return "oats";
   if (food === "baked bean") return "baked beans";
   if (food === "breadcrumb") return "breadcrumbs";
   if (food === "burger bun") return "burger buns";

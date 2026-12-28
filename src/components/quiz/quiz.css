@@ -39,6 +39,8 @@
 .qz .ps-h1 { overflow-wrap: anywhere; }
 .qz .ps-foot { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 .qz .ps-rhythms .ps-option:first-child { grid-column: 1 / -1; }
+/* The options fit above the button here, so the fade meant for scrolling lists would only dim their bottom edge. */
+@media (min-height: 560px) { .qz .ps-root[data-step="rhythm"] .ps-foot::before { display: none; } }
 .qz-name input { display: block; width: 100%; height: 60px; margin-top: 22px; padding: 0 18px; border: 0; border-radius: 18px; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 2px #FFFFFF; color: #FFFFFF; caret-color: #A78BFA; font: 600 20px/1.2 Inter, system-ui, sans-serif; outline: none; }
 .qz-name input:focus-visible { box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 0 3px rgba(167,139,250,.55); }
 .qz-name .ps-primary { margin-top: 14px !important; }
@@ -72,8 +74,13 @@
 .qz-thumbs { display: flex; gap: 4px; margin-right: 2px; flex-shrink: 0; }
 .qz-thumbs img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: #1C1917; }
 .qz-light .qz-group { padding: 10px 16px 8px; border-top: 1px solid #F0EDE8; font-size: 14px; font-weight: 700; line-height: 1.3; color: #57534E; }
+.qz-sitting { border-top: 1px solid #F0EDE8; }
+.qz-sitting + .qz-sitting { border-top: 8px solid #F5F2EC; }
+.qz-light .qz-sitting > h4 { display: flex; align-items: baseline; gap: 12px; padding: 14px 16px 10px; font-size: 17px; font-weight: 800; line-height: 22px; letter-spacing: -.01em; }
+.qz-sitting > h4 span { flex: 1; min-width: 0; }
+.qz-sitting > h4 small { flex-shrink: 0; font-size: 14px; font-weight: 400; letter-spacing: 0; color: #57534E; }
 .qz-item { border-top: 1px solid #F0EDE8; }
-.qz-card h3 + div > .qz-item.open:first-child, .qz-card h3 + .qz-item.open { border-top: 0; }
+.qz-card h3 + div > .qz-item.open:first-child, .qz-card h3 + .qz-item.open, .qz-sitting > h4 + .qz-item.open { border-top: 0; }
 .qz-light .qz-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 78px; padding: 9px 16px; text-align: left; }
 .qz-row > img, .qz-emoji { width: 60px; height: 60px; flex-shrink: 0; border-radius: 12px; object-fit: cover; background: #D8F1FD; }
 .qz-row.meal > img, .qz-emoji { width: 72px; height: 72px; background: #1C1917; }
@@ -130,7 +137,7 @@
 .qz-ok + h1 { margin-top: 20px; }
 
 @media (max-width: 350px) {
-  .qz-thumbs img:nth-child(3) { display: none; }
+  .qz-thumbs:not(.mains) img:nth-child(3) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .qz-primary, .qz-drawing img { transition: none; }
