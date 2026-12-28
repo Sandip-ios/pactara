@@ -11,7 +11,7 @@ import { cleanSteps } from "@/lib/how-to-view";
 import { addDays, dayEntries, mealEmoji } from "@/lib/meal-plans/plan-view";
 import { recipePhotoUrl } from "@/lib/meal-plans/recipe-photos";
 import type { MealPlanContent, MealPlanEntry } from "@/lib/meal-plans/types";
-import type { MealPlan } from "@/lib/meal-quiz";
+import { FOODS, type MealPlan } from "@/lib/meal-quiz";
 import { planMetaLine } from "@/lib/plan-share";
 import { usableEquipment, type Experience, type QuizPlan } from "@/lib/plan-quiz";
 import { isSplitGoal, setupEquipment, setupMatchSetup, setupMealAnswers, setupMealMatch, setupReadyPlan, wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
@@ -20,6 +20,8 @@ import { recommendedSplit, splitLabel, splitWeek, splitWeekday, trainingOrder } 
 import { WARMUP_LABEL, buildSplitWorkout, fitsEquipment, type MatchExercise, type MatchMove } from "@/lib/workout-match";
 import type { EquipmentKey, PlanGoal } from "@/lib/workout-plans";
 import { builtDose, plainDose, roundsIn } from "./quiz-dose";
+import { containsLine, dislikedIn } from "./food-match";
+import { swapDisliked, type DishKinds } from "./meal-swaps";
 import { quizLabelLines } from "./quiz-labels";
 import type { MealPairings, MealSitting, QuizExercise, QuizInput, QuizMeal, QuizMealDay, QuizMeals, QuizSitting, QuizWorkouts } from "./quiz-types";
 
@@ -200,9 +202,10 @@ const isPaired = (rhythm: string): rhythm is "3-meals" | "2-meals" => rhythm ===
  * Swaps don't count here: the page shows recipes the way they are, so a plan
  * must be free of everything they picked, both in the published list and in
  * the file its recipes come from. No nutrition numbers leave this function.
+ * Dishes with a food they don't like are swapped within the plan, or tagged when nothing fits.
  * "2 meals" and "3 meals" group the same dishes by sitting, as in the approved pairings.
  */
-export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null, pairingsOf: (slug: string) => MealPairings | null): QuizMeals | null {
+export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], contentOf: (slug: string) => MealPlanContent | null, pairingsOf: (slug: string) => MealPairings | null, kindsOf: (slug: string) => DishKinds | null): QuizMeals | null {
   if (!wantsMeals(input.want) || !input.diet || !input.rhythm) return null;
   const rhythm = input.rhythm;
   const answers = setupMealAnswers({ goal: input.goal, diet: input.diet, avoid: input.avoid ?? [], dislikes: input.dislikes ?? [], rhythm }, false);
@@ -216,36 +219,48 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
   if (!content) return null;
 
   const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
+  const dislikes = FOODS.filter((f) => answers.dislikes.includes(f));
   const nuts = answers.allergies.includes("Tree nuts");
   const dish = (slot: string, e: Pick<MealPlanEntry, "label" | "recipe_slug" | "leftovers">): QuizMeal => {
     const r = e.recipe_slug ? recipes.get(e.recipe_slug) : undefined;
     const ownLabelChecks = r && avoid.length ? r.notes.filter((n) => /^label check/i.test(n.label ?? "")).map((n) => n.text) : [];
     const addedLabelChecks = r && avoid.length ? quizLabelLines(r, avoid) : [];
+    const coconut = nuts && (r ? r.ingredients.some(hasCoconut) : hasCoconut(e.label));
+    const contains = r ? containsLine(dislikedIn(r, dislikes).filter((f) => !(coconut && f === "Coconut"))) : null;
     return {
       slot, name: e.label, time: r?.time ?? null, leftovers: e.leftovers,
       photo: r && recipePhotoUrl(r.slug) ? r.slug : null,
       emoji: r && recipePhotoUrl(r.slug) ? null : mealEmoji(e.label).emoji,
-      coconut: nuts && (r ? r.ingredients.some(hasCoconut) : hasCoconut(e.label)),
+      coconut,
       servings: r && r.servings > 1 ? `${r.servings} servings${r.servings_note ? `, ${r.servings_note}` : ""}` : null,
       ingredients: r ? [...r.ingredients] : [], steps: r ? [...r.steps] : [],
       labelChecks: [...ownLabelChecks, ...addedLabelChecks],
+      ...(contains ? { contains } : {}),
     };
   };
   const pairings = isPaired(rhythm) ? pairingsOf(content.slug) : null;
-  const days = Array.from({ length: content.days_per_week }, (_, i): QuizMealDay & { perDay: string } => {
-    const entries = dayEntries(content, 1, i + 1);
-    const pairing = isPaired(rhythm) ? pairings?.[`1-${i + 1}`]?.[rhythm] : undefined;
+  const pairingOf = (day: number) => (isPaired(rhythm) ? pairings?.[`1-${day}`]?.[rhythm] : undefined);
+  const dayNumbers = Array.from({ length: content.days_per_week }, (_, i) => i + 1);
+  // With two meals the approved breakfast goes in first, so it is swapped like any other dish.
+  const asPaired = dayNumbers.flatMap((day) => {
+    const slug = pairingOf(day)?.breakfastRecipe;
+    const instead = slug ? recipes.get(slug) : undefined;
+    return dayEntries(content, 1, day).map((e) => (instead && e.slot === "breakfast" ? { ...e, label: instead.name, recipe_slug: instead.slug, leftovers: false } : e));
+  });
+  const week = swapDisliked(content, asPaired, dislikes, kindsOf(content.slug), rhythm === "2-meals");
+  const days = dayNumbers.map((day): QuizMealDay & { perDay: string } => {
+    const entries = week.filter((e) => e.day === day);
+    const pairing = pairingOf(day);
     if (!pairing) {
       const meals = entries.map((e) => dish(SLOT_LABEL[e.slot], e));
       return { line: mealCounts(meals, ", "), perDay: mealCounts(meals, " and "), meals };
     }
-    const instead = pairing.breakfastRecipe ? recipes.get(pairing.breakfastRecipe) : undefined;
     const meals: QuizMeal[] = [];
     const sittings = SITTINGS.flatMap((s): QuizSitting[] => {
       const items = (pairing[s] ?? []).flatMap(({ slot, role }) => {
         const e = entries.find((x) => x.slot === slot);
         if (!e) return [];
-        return [meals.push(dish(role, slot === "breakfast" && instead ? { label: instead.name, recipe_slug: instead.slug, leftovers: false } : e)) - 1];
+        return [meals.push(dish(role, e)) - 1];
       });
       if (!items.length) return [];
       // Plain fruit has no recipe, so then they are "items".
@@ -264,6 +279,10 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
     meta: `${count(content.weeks, "week")}${same ? ` · ${perDay} a day` : ""}`,
     photo: lunch?.photo ?? first.find((m) => m.photo)?.photo ?? null,
     days: days.map(({ perDay: _, ...d }) => d),
-    save: { mealPlanSlug: content.slug, rhythm },
+    save: {
+      mealPlanSlug: content.slug, rhythm,
+      week: week.map((e) => ({ day: e.day, slot: e.slot, recipe: e.recipe_slug, leftovers: e.leftovers })),
+      dislikes,
+    },
   };
 }

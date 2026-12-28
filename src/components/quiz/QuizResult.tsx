@@ -179,13 +179,16 @@ function Meals({ meals, isOpen, toggle }: { meals: QuizMeals } & Opener) {
     <p className="qz-note">Have a food allergy? Check the label on everything you buy. These meals are general ideas, not medical advice.</p>
   </>;
 }
-const Coconut = () => <span className="qz-coconut">Contains coconut</span>;
+function Contains({ meal: m }: { meal: QuizMeal }) {
+  const lines = [...(m.coconut ? ["Contains coconut"] : []), ...(m.contains ? [m.contains] : [])];
+  return lines.length ? <span className="qz-contains">{lines.map((l) => <span key={l}>{l}</span>)}</span> : null;
+}
 function MealItem({ meal: m, open, onToggle }: { meal: QuizMeal; open: boolean; onToggle: () => void }) {
   const label = [m.slot, m.leftovers ? "Leftovers" : null, m.time].filter(Boolean).join(" · ");
   const emoji = <span className="qz-emoji" aria-hidden="true">{m.emoji}</span>;
   // Plain fruit has no recipe, so there is nothing to open.
-  if (!m.ingredients.length) return <div className="qz-item"><div className="qz-row meal">{emoji}<span className="qz-item-name"><small className="qz-slot">{label}</small><strong>{m.name}</strong>{m.coconut ? <Coconut /> : null}</span></div></div>;
-  return <Item meal open={open} onToggle={onToggle} title={m.name} label={label} sub={m.coconut ? <Coconut /> : null}
+  if (!m.ingredients.length) return <div className="qz-item"><div className="qz-row meal">{emoji}<span className="qz-item-name"><small className="qz-slot">{label}</small><strong>{m.name}</strong><Contains meal={m} /></span></div></div>;
+  return <Item meal open={open} onToggle={onToggle} title={m.name} label={label} sub={m.coconut || m.contains ? <Contains meal={m} /> : null}
     big={m.photo ? <img className="qz-meal-photo" src={mealPhoto(m.photo)} alt="" /> : emoji}
     thumb={m.photo ? <img src={mealThumb(m.photo)} alt="" loading="lazy" decoding="async" width={72} height={72} /> : emoji}>
     <h4>Ingredients{m.servings ? <span> · {m.servings}</span> : null}</h4>

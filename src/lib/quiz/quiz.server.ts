@@ -3,6 +3,7 @@ import { loadMatchLibrary } from "@/lib/daily-workout.server";
 import { getMealPlanContent } from "@/lib/meal-plans/content.server";
 import { wantsMeals, wantsWorkouts } from "@/lib/plan-setup";
 import { loadMealPlans } from "@/lib/plan-answers.server";
+import { getDishKinds } from "./dish-kinds.server";
 import { getMealPairings } from "./meal-pairings.server";
 import { pickQuizMeals, pickQuizWorkouts, type QuizLibraryExercise, type QuizMove, type QuizPlanRow } from "./quiz-week";
 import { QUIZ_WEEK_VERSION, type QuizInput, type QuizWeek, type QuizWorkouts } from "./quiz-types";
@@ -53,7 +54,7 @@ async function workouts(input: QuizInput): Promise<QuizWorkouts | null> {
 export async function buildQuizWeek(input: QuizInput): Promise<QuizWeek> {
   const [w, m] = await Promise.all([
     workouts(input),
-    wantsMeals(input.want) ? admin().then((db) => loadMealPlans({ supabase: db, userId: "" })).then((plans) => pickQuizMeals(input, plans, getMealPlanContent, getMealPairings)) : null,
+    wantsMeals(input.want) ? admin().then((db) => loadMealPlans({ supabase: db, userId: "" })).then((plans) => pickQuizMeals(input, plans, getMealPlanContent, getMealPairings, getDishKinds)) : null,
   ]);
   return { v: QUIZ_WEEK_VERSION, workouts: w, meals: m };
 }

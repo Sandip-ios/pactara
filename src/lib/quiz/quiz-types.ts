@@ -64,13 +64,24 @@ export type QuizMeal = {
   steps: string[];
   /** Own and generated "Label check" lines, sent only when they avoid something. */
   labelChecks: string[];
+  /** "Contains onion": a food they don't like, on a dish nothing in the plan could replace. */
+  contains?: string;
 };
 /** `items` are positions in the day's meals; the first is the main dish. */
 export type QuizSitting = { name: string; count: string; items: number[] };
 /** `sittings` is there for 2 and 3 meals a day, not for "3 and snacks". */
 export type QuizMealDay = { line: string; meals: QuizMeal[]; sittings?: QuizSitting[] };
-export type QuizMeals = { title: string; meta: string; photo: string | null; days: QuizMealDay[]; save: { mealPlanSlug: string; rhythm: string } };
+/** Everything needed to save exactly this week once there is an account. */
+export type QuizMealsSave = {
+  mealPlanSlug: string;
+  rhythm: string;
+  /** Week 1 as shown, by day and slot, with the swaps in it. `recipe` is null for the plan's plain fruit. */
+  week: { day: number; slot: MealSlot; recipe: string | null; leftovers: boolean }[];
+  /** The foods the swaps were made for. */
+  dislikes: string[];
+};
+export type QuizMeals = { title: string; meta: string; photo: string | null; days: QuizMealDay[]; save: QuizMealsSave };
 
-/** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. */
-export const QUIZ_WEEK_VERSION = 2;
+/** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. 3: disliked foods swapped out. */
+export const QUIZ_WEEK_VERSION = 3;
 export type QuizWeek = { v: typeof QUIZ_WEEK_VERSION; workouts: QuizWorkouts | null; meals: QuizMeals | null };

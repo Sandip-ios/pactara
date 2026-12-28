@@ -83,7 +83,7 @@ export function quizTitle(step: QuizQuestion, s: QuizState): string[] {
   if (step === "days" && s.answers.want === "work") return ["Last one.", "Which days can you train?"];
   return setupTitle(step, s.answers, QUIZ_OPTIONS);
 }
-export const quizSub = (step: QuizQuestion, a: SetupAnswers) => (step === "name" ? "So we can make this plan yours." : setupSub(step, a));
+export const quizSub = (step: QuizQuestion, a: SetupAnswers) => (step === "name" ? "So we can make this plan yours." : step === "avoid" ? "Tap it and we'll keep it off your plate when we can." : setupSub(step, a));
 export function quizButton(step: QuizQuestion, a: SetupAnswers): string {
   if (step === "days" && a.want === "work") return "Build my workouts";
   return (step === "name" ? null : setupButton(step, a, QUIZ_OPTIONS)) ?? "Continue";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_SETUP_ANSWERS, dietOptions, rhythmOptions, type SetupAnswers } from "../plan-setup-flow";
+import { EMPTY_SETUP_ANSWERS, dietOptions, rhythmOptions, setupSub, type SetupAnswers } from "../plan-setup-flow";
 import {
-  answersKey, cleanName, cleanQuizAnswers, firstOpenQuiz, nextQuizStep, parseQuizSaved, previousQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms, quizTitle,
+  answersKey, cleanName, cleanQuizAnswers, firstOpenQuiz, nextQuizStep, parseQuizSaved, previousQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms, quizSub, quizTitle,
   resultTitle, settleStep, stepsUpTo, type QuizSaved, type QuizState, type QuizStep,
 } from "../quiz/quiz-flow";
 import { clearQuiz, readQuiz, writeQuiz } from "../quiz/quiz-state";
@@ -54,6 +54,8 @@ describe("the quiz's paths", () => {
     expect(quizRhythms().at(-1)).toEqual({ value: "2-meals", label: "2 meals", hint: "Two big meals, no snacks" });
     // The app keeps its own words.
     expect(rhythmOptions(false).find((r) => r.value === "2-meals")!.hint).toBe("Two bigger meals");
+    expect(quizSub("avoid", full)).toBe("Tap it and we'll keep it off your plate when we can.");
+    expect(setupSub("avoid", full)).toBe("Tap it and we'll keep it off your plate.");
     expect(dietOptions(true).map((d) => d.value)).not.toContain("keto");
     expect(cleanQuizAnswers({ ...full, goal: "fat_loss", diet: "keto", rhythm: "16-8" })).toMatchObject({ goal: "fat_loss", diet: null, rhythm: null });
   });
@@ -92,8 +94,8 @@ describe("coming back to the quiz", () => {
     // The order they tapped things in is not a change.
     expect(answersKey(state({ avoid: ["Fish", "Soy"] }))).toBe(answersKey(state({ avoid: ["Soy", "Fish"] })));
   });
-  it("builds a week kept from before meals were grouped again, with the same answers and seed", () => {
-    const old = parseQuizSaved({ ...saved("result"), result: { key: answersKey(state()), week: { v: 1, workouts: null, meals: null } } })!;
+  it("builds a week kept from before the last change again, with the same answers and seed", () => {
+    const old = parseQuizSaved({ ...saved("result"), result: { key: answersKey(state()), week: { v: 2, workouts: null, meals: null } } })!;
     expect(old).toMatchObject({ step: "building", result: null, seed: "abcdef12", answers: full });
     expect(answersKey(state({ rhythm: "2-meals" }))).not.toBe(answersKey(state({ rhythm: "3-meals" })));
   });

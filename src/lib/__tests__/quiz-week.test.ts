@@ -5,6 +5,7 @@ import rawPlans from "./fixtures/workout-plans.json";
 import { MEAL_PLAN_CATALOG, getMealPlanContent } from "../meal-plans/content.server";
 import { hasCoconut, recipeLabels } from "../explore/recipe-allergens";
 import { MEAL_PAIRINGS, getMealPairings } from "../quiz/meal-pairings.server";
+import { getDishKinds } from "../quiz/dish-kinds.server";
 import { analyzeQuizLabels } from "../quiz/quiz-labels";
 import type { MealPlan } from "../meal-quiz";
 import { AVOID_CHIPS, AVOID_TILES } from "../plan-setup-flow";
@@ -135,7 +136,7 @@ const DIETS = ["classic", "flexitarian", "low-carb", "paleo", "pescatarian", "ve
 const AVOID = [...AVOID_TILES.map((t) => t.value), ...AVOID_CHIPS];
 /** None, and every one, two and three of them. */
 const MIXES: string[][] = [[], ...AVOID.flatMap((a, i) => [[a], ...AVOID.slice(i + 1).flatMap((b, j) => [[a, b], ...AVOID.slice(i + j + 2).map((c) => [a, b, c])])])];
-const meals = (x: Partial<QuizInput>) => pickQuizMeals(ask({ want: "meals", diet: "classic", avoid: [], dislikes: [], rhythm: "3-meals", ...x }), catalog, getMealPlanContent, getMealPairings);
+const meals = (x: Partial<QuizInput>) => pickQuizMeals(ask({ want: "meals", diet: "classic", avoid: [], dislikes: [], rhythm: "3-meals", ...x }), catalog, getMealPlanContent, getMealPairings, getDishKinds);
 
 describe("the quiz's meals", () => {
   it("covers everything they avoid as written, or shows no plan: every diet with none to three picks", () => {
@@ -154,7 +155,7 @@ describe("the quiz's meals", () => {
 
   it("shows no plan at all when none is safe, even if swaps could make one work", () => {
     const only = catalog.filter((p) => p.slug === "classic-build");
-    const from = (avoid: string[]) => pickQuizMeals(ask({ want: "meals", goal: "muscle", diet: "classic", avoid, dislikes: [], rhythm: "3-meals" }), only, getMealPlanContent, getMealPairings);
+    const from = (avoid: string[]) => pickQuizMeals(ask({ want: "meals", goal: "muscle", diet: "classic", avoid, dislikes: [], rhythm: "3-meals" }), only, getMealPlanContent, getMealPairings, getDishKinds);
     expect(from(["Fish"])!.save.mealPlanSlug).toBe("classic-build");
     expect(from(["Dairy"])).toBeNull();
     expect(from(["Fish", "Eggs"])).toBeNull();
@@ -170,7 +171,7 @@ describe("the quiz's meals", () => {
 
   it("'3 and snacks' shows week 1 with the slots that are really there, and no nutrition numbers", () => {
     for (const p of MEAL_PLAN_CATALOG.filter((q) => q.primary_diet !== "keto")) {
-      const m = pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid: [], dislikes: [], rhythm: "3-meals-snacks" }), catalog.filter((c) => c.slug === p.slug), getMealPlanContent, getMealPairings)!;
+      const m = pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid: [], dislikes: [], rhythm: "3-meals-snacks" }), catalog.filter((c) => c.slug === p.slug), getMealPlanContent, getMealPairings, getDishKinds)!;
       expect(m.days).toHaveLength(7);
       expect(m.days[0]!.meals.map((x) => x.name)).toEqual(p.entries.filter((e) => e.week === 1 && e.day === 1).sort((a, b) => ["breakfast", "lunch", "dinner", "snack1", "snack2"].indexOf(a.slot) - ["breakfast", "lunch", "dinner", "snack1", "snack2"].indexOf(b.slot)).map((e) => e.label));
       expect(m.meta).toBe("4 weeks · 3 meals and 2 snacks a day");
@@ -200,9 +201,8 @@ describe("the quiz's meals", () => {
     for (const plan of MEAL_PLAN_CATALOG) {
       const content = getMealPlanContent(plan.slug)!;
       const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
-      // Week 1 as written, plus every breakfast that is swapped in for two meals, in all four weeks.
-      const swapped = Object.values(MEAL_PAIRINGS[plan.slug]!).flatMap((d) => d["2-meals"].breakfastRecipe ?? []);
-      const slugs = new Set([...content.entries.filter((e) => e.week === 1).flatMap((e) => e.recipe_slug ?? []), ...swapped]);
+      // Every recipe of the plan: any of them can be swapped in, for two meals or for a food they don't like.
+      const slugs = new Set(content.recipes.map((r) => r.slug));
       for (const pick of plan.free_from) for (const slug of slugs) {
         const recipe = recipes.get(slug)!;
         const analysis = analyzeQuizLabels(recipe, [pick]);
@@ -252,7 +252,7 @@ describe("meals a day", () => {
   const SLOTS = ["breakfast", "dinner", "lunch", "snack1", "snack2"];
   const of = (slug: string, rhythm: string, avoid: string[] = []) => {
     const p = getMealPlanContent(slug)!;
-    return pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid, dislikes: [], rhythm }), catalog.filter((c) => c.slug === slug), getMealPlanContent, getMealPairings)!;
+    return pickQuizMeals(ask({ want: "meals", diet: p.primary_diet, avoid, dislikes: [], rhythm }), catalog.filter((c) => c.slug === slug), getMealPlanContent, getMealPairings, getDishKinds)!;
   };
 
   it("the approved pairings use every entry of all 28 days once, with one main first and at most three items", () => {
@@ -285,7 +285,7 @@ describe("meals a day", () => {
       const m = of(p.slug, rhythm);
       const n = rhythm === "3-meals" ? "3 meals" : "2 meals";
       expect(m.meta).toBe(`4 weeks · ${n} a day`);
-      expect(m.save).toEqual({ mealPlanSlug: p.slug, rhythm });
+      expect(m.save).toMatchObject({ mealPlanSlug: p.slug, rhythm, dislikes: [] });
       expect(m.days).toHaveLength(7);
       const entry = (day: number, slot: string) => p.entries.find((e) => e.week === 1 && e.day === day && e.slot === slot)!;
       // The big photo stays Day 1's lunch.
