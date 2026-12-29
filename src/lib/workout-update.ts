@@ -39,6 +39,8 @@ export function mergeTemplate(saved: SavedItem[], next: TemplateItem[], logTypeO
         return out;
       }
     }
+    // Classic runs a circuit as normal sets with the round's rest, so its rest says nothing about the circuit's.
+    if (n.circuit === undefined && prev.circuit) return out;
     if (n.restSeconds != null && n.restSeconds !== prev.restSeconds && !(prev.restSeconds == null && n.restSeconds === 90)) out.restSeconds = n.restSeconds;
     return out;
   }));

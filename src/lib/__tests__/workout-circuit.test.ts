@@ -3,6 +3,7 @@ import {
   addCircuit, addToCircuit, blocksOf, circuitNote, circuitRestLine, circuitTitle, cleanCircuits, dropEditedCircuits, memberLine, moveCircuit, moveExercise, removeCircuit, restoreRemoved,
   roundDose, sectionsOf, setCircuit, slotsOf, stepRest, ungroupCircuit, withSessionCircuits, workText, type Circuit,
 } from "../workout-circuit";
+import { withoutCircuits } from "../workout-circuit";
 import { workoutMinutes } from "../workout-dose";
 import { newItemDose, pillText, savePayload, stepTime, withDoseKind, type BuilderItem } from "../new-workout-builder";
 import { itemsFromLoggedWorkout, itemsFromSnapshot, ogLines, shareDescription, sharedMeta, snapshotKey, snapshotOf, withSourceCircuits, withSourceRest, type TemplateItem } from "../workout-share";
@@ -205,5 +206,12 @@ describe("updating the saved workout after finishing", () => {
   });
   it("a list that knows nothing about circuits does not lose them", () => {
     expect(mergeTemplate(saved, [{ exerciseId: "A", sets: 2 }, { exerciseId: "B", sets: 3 }], () => "reps")).toEqual(saved);
+  });
+  it("finishing in classic keeps the circuit's rest between exercises", () => {
+    for (const restSeconds of [undefined, 10]) {
+      const own = saved.map((s) => ({ ...s, ...(restSeconds ? { restSeconds } : {}) }));
+      const classic = withoutCircuits(own).map((s) => ({ exerciseId: s.exerciseId, sets: s.sets, restSeconds: 60 }));
+      expect(mergeTemplate(own, classic, () => "reps")).toEqual(own);
+    }
   });
 });
