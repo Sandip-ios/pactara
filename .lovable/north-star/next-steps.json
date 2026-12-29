@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "run_id": "01a2c268-af43-784d-8666-bcaaa91da57b",
+  "refreshed_at": "2026-12-29T15:29:12.068841987Z",
+  "nudged_at": "2026-12-29T15:23:50.143Z",
+  "title": "Next steps to daily follow-through on workouts",
+  "period": "December 22 to December 29, 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 138
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "let-just-me-check-ins-post",
+      "lane": "required",
+      "title": "Let members check in as Just me when their crew pact ends",
+      "status": "open",
+      "problem": "Members whose crew pact just ended may be refused their check-in",
+      "cause": "When a crew pact ends the app offers Just me, but posting can still refuse that check-in and the evening reminder can be skipped.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Members who post a check-in each day",
+        "window_days": 14
+      },
+      "cta": "Fix Just me check-ins",
+      "change": "Use one pact end date to show Just me, accept the check-in and send the reminder.",
+      "message": "Make Just me check-ins work when a crew pact ends: the app can offer Just me but still refuse the check-in or skip the reminder. Use the same pact end date for all three. This is step let-just-me-check-ins-post in .lovable/north-star/next-steps.json.",
+      "journey_step": "Reached the post screen",
+      "context": "Fragile code recorded by Lovable's code reviews. id 6VDSAXC7BAAYGPXK; files: drizzle/migrations/0171_solo_check_in_counting_pact_guard.sql, src/lib/personal-streak.ts, src/lib/streak-risk-inputs.server.ts, src/routes/api/public/hooks/streak-risk.ts; fix: share one member-local counting predicate across the app and reminder loaders, and test the database posting guard against the same dates and time zones. Check-ins are the north star's own count: 15 of 138 visits in the last 7 days opened the check-in flow and 13 reached the post screen. Respect the streak and rest-day rules in the project's memory."
+    },
+    {
+      "id": "open-the-app-faster-on-phones",
+      "lane": "speed",
+      "title": "Make the app open faster on phones",
+      "status": "open",
+      "why": "On phones the first screen took over 3 seconds to appear in 37 of 79 app openings this week.",
+      "problem": "Members wait seconds to see anything each time they open the app",
+      "cause": "On phones the first screen takes up to 4.5 seconds to appear, so the quick daily check-in starts with a wait.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Make the app open faster",
+      "change": "Show the last seen Home right away when the app opens, so members can tap Check in sooner.",
+      "message": "Make the app open faster on phones: in the last 7 days the first screen took over 3 seconds in 37 of 79 phone openings. Show the last seen Home right away. This is step open-the-app-faster-on-phones in .lovable/north-star/next-steps.json.",
+      "journey_step": "Opened the app",
+      "context": "Phone web vitals 2026-12-22 to 2026-12-29: first contentful paint p75 4510 ms, 37 poor of 79 readings; on the start page 30 poor of 65, p75 4666 ms. Largest contentful paint p75 2794 ms, 8 poor of 73. The app's phone version loads the published site, so every daily opening pays this. Measure before and after on a production build; check readings rated poor drop in the next 14 days."
+    },
+    {
+      "id": "open-the-tapped-notification",
+      "lane": "polish",
+      "title": "Open the notification members tap, not an old crew invite",
+      "status": "open",
+      "problem": "Members tapping a notification may land on an old crew invite",
+      "cause": "When the app is closed, tapping a notification can open a saved crew invitation instead of the message or post that was tapped.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Fix notification taps",
+      "change": "Open the screen each tapped notification points to, and open invites only from their own link.",
+      "message": "Make tapping a notification open what was tapped, even when the app was closed, instead of an old crew invitation. Invitation links should still open invitations. This is step open-the-tapped-notification in .lovable/north-star/next-steps.json.",
+      "journey_step": "Opened the app",
+      "context": "Fragile code recorded by Lovable's code reviews. id LP2YCTYT6TUFMFAQ; files: src/components/NativeBootstrap.tsx, src/lib/launch-route.ts, src/lib/launch-start.ts; fix: share one launch policy that distinguishes explicit invite links from saved and network-matched invites before picking a destination. Reminders and crew nudges bring members back to check in, so a tap that lands elsewhere loses that check-in. Needs a native build to test from a closed app."
+    },
+    {
+      "id": "save-workouts-with-their-sets",
+      "lane": "polish",
+      "title": "Keep a finished workout's sets when saving fails",
+      "status": "open",
+      "problem": "Members can lose a finished workout's sets after a failed save",
+      "cause": "A workout can show in Recent workouts after a failed save while its sets stay missing from Your lifts, even after tapping Finish again.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Save workouts with sets",
+      "change": "Save the workout and its sets together, so tapping Finish again fills in what was missing.",
+      "message": "Save a finished workout and its sets together, so a retry of Finish fills in missing sets without making a duplicate. This is step save-workouts-with-their-sets in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code recorded by Lovable's code reviews. id 2OZ2L554JABLROLK; files: src/lib/lifts.functions.ts, src/lib/workouts-tab.functions.ts; fix: save the finished session and its sets in one database action keyed by a stable finish attempt, whether or not a live session already exists. In the last 7 days 3 visits logged a workout and 2 reached the finished screen before checking in."
+    },
+    {
+      "id": "recognize-membership-on-web",
+      "lane": "polish",
+      "title": "Recognize a phone membership on the website too",
+      "status": "open",
+      "problem": "Phone subscribers may be asked to subscribe again on the website",
+      "cause": "A membership bought in the phone app can unlock the phone but not the website, which still shows the subscribe screen.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Match membership everywhere",
+      "change": "Make the app and the website read the same membership, so subscribers can check in on either.",
+      "message": "Make the phone app and the website recognize the same membership purchase, so nobody who subscribed is asked to subscribe again. This is step recognize-membership-on-web in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code recorded by Lovable's code reviews. id OXGZRLGRDTVZG36T; files: src/lib/membership.ts, src/lib/revenuecat.ts, src/routes/api/public/hooks/revenuecat.ts; fix: put the entitlement ID in one dependency-free module shared by the purchase code and the webhook. Keep the paywall content as the project's memory records it."
+    },
+    {
+      "id": "run-a-deep-security-scan",
+      "lane": "launch",
+      "title": "Run a deep security scan of members' data",
+      "status": "open",
+      "problem": "The app hasn't had a check of who can see members' data",
+      "cause": "Members keep photos, check-ins and crew chats in the app, and no deep scan has ever checked who can open them.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Run a security scan",
+      "change": "Run a deep security scan, so members' check-ins and chats stay with the people they chose.",
+      "message": "Run a deep security scan of the app and tell me what it finds. This is step run-a-deep-security-scan in .lovable/north-star/next-steps.json.",
+      "context": "Last deep security scan: never. The app signs members in and keeps their check-ins, photos, crews and chats. Report what the scan finds and let the user pick fixes."
+    }
+  ]
+}
