@@ -9,6 +9,7 @@ import { dailyMain, dailyWarmup, dailyWorkoutSeed } from "@/lib/daily-workout";
 import { hasCoconut } from "@/lib/explore/recipe-allergens";
 import { cleanSteps } from "@/lib/how-to-view";
 import { addDays, dayEntries, mealEmoji } from "@/lib/meal-plans/plan-view";
+import { quizDayWords, withDayWords } from "@/lib/meal-plans/recipe-weekdays";
 import { recipePhotoUrl } from "@/lib/meal-plans/recipe-photos";
 import type { MealPlanContent, MealPlanEntry } from "@/lib/meal-plans/types";
 import { FOODS, type MealPlan } from "@/lib/meal-quiz";
@@ -242,7 +243,7 @@ export function pickQuizMeals(input: QuizInput, plans: readonly MealPlan[], cont
   const content = slug ? contentOf(slug) : null;
   if (!content) return null;
 
-  const recipes = new Map(content.recipes.map((r) => [r.slug, r]));
+  const recipes = new Map(content.recipes.map((r) => [r.slug, withDayWords(r, quizDayWords)]));
   const dislikes = FOODS.filter((f) => answers.dislikes.includes(f));
   const nuts = answers.allergies.includes("Tree nuts");
   const dish = (slot: string, e: Pick<MealPlanEntry, "label" | "recipe_slug" | "leftovers">): QuizMeal => {

@@ -5,7 +5,7 @@ import { AvoidScreen, DaysScreen, DietScreen, EquipmentScreen, ExperienceScreen,
 import { EMPTY_SETUP_ANSWERS, localToday, photoUrl, preloadPhotos, type SetupAnswers } from "@/lib/plan-setup-flow";
 import { trackQuiz, type QuizEvent } from "@/lib/quiz/quiz-analytics";
 import {
-  NAME_MAX, QUIZ_OPTIONS, answersKey, canContinueQuiz, dropOldWeek, weekDate, cleanName, cleanQuizAnswers, isQuizStep, nextQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms,
+  NAME_MAX, QUIZ_FOOD_SUB, QUIZ_OPTIONS, answersKey, canContinueQuiz, dropOldWeek, weekDate, cleanName, cleanQuizAnswers, isQuizStep, nextQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms,
   quizSub, quizTitle, settleStep, stepsUpTo, type QuizQuestion, type QuizSaved, type QuizStep,
 } from "@/lib/quiz/quiz-flow";
 import { getQuizWeek } from "@/lib/quiz/quiz.functions";
@@ -208,7 +208,7 @@ export default function QuizFlow({ entry, device, utm, onOpening, onSaved }: { e
       case "days": screen = <DaysScreen title={title} sub={sub} goal={answers.goal ?? "muscle"} value={answers.days} button={button} onChange={(days) => set({ days })} onContinue={() => forward("days")} />; break;
       // `teen` is only the switch that leaves Keto out of the list.
       case "diet": screen = <DietScreen title={title} sub={sub} value={answers.diet} teen button={button} onPick={(diet) => set({ diet })} onContinue={() => forward("diet")} />; break;
-      case "avoid": screen = <AvoidScreen title={title} sub={sub} avoid={answers.avoid} dislikes={answers.dislikes} button={button} onChange={(avoid, dislikes) => set({ avoid, dislikes })} onContinue={() => forward("avoid")} />; break;
+      case "avoid": screen = <AvoidScreen title={title} sub={sub} foodSub={QUIZ_FOOD_SUB} avoid={answers.avoid} dislikes={answers.dislikes} button={button} onChange={(avoid, dislikes) => set({ avoid, dislikes })} onContinue={() => forward("avoid")} />; break;
       case "rhythm": screen = <RhythmScreen title={title} value={answers.rhythm} diet={answers.diet} teen options={quizRhythms()} button={button} onPick={(rhythm) => set({ rhythm })} onContinue={() => forward("rhythm")} />; break;
     }
   } else {

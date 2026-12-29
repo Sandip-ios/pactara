@@ -62,7 +62,7 @@ export function QuizResult({ name, answers, week, device, view, onView, onTab, o
       {nothing ? null : <footer className="qz-bar">
         {device === "android"
           ? <><button type="button" className="qz-primary" onClick={onAndroid}>Tell me when it's on Android</button><p>Pactara is only on iPhone right now</p></>
-          : <><button type="button" className="qz-primary" onClick={onSave}>Save my plan</button><p>Free for 7 days, then a paid subscription</p>
+          : <><button type="button" className="qz-primary" onClick={onSave}>Save my plan</button>
             {device === "unknown" ? <button type="button" className="qz-text" onClick={onAndroid}>On Android?</button> : null}</>}
       </footer>}
     </div>

@@ -4,6 +4,7 @@
  */
 import type { MealPlanContent, MealPlanEntry } from "@/lib/meal-plans/types";
 import { weekdayOf } from "@/lib/meal-plans/plan-view";
+import { planDayWords, withDayWords } from "@/lib/meal-plans/recipe-weekdays";
 import type { SplitKey, StoredSplitDay } from "@/lib/training-split";
 import type { MatchSetup } from "@/lib/workout-match";
 import { quizLabelLines } from "./quiz-labels";
@@ -29,14 +30,16 @@ export function firstRoundApplies(
 /**
  * The meal plan with the saved dishes in it. The app looks days up by weekday
  * (1 = Monday), so the saved day 1 is put on the weekday the plan started.
- * Recipes also carry the quiz's label checks for what they avoid.
+ * Days named in recipes move along with it. Recipes also carry the quiz's
+ * label checks for what they avoid.
  */
 export function savedMealPlan(content: MealPlanContent, meals: StoredMeals, startedOn: string): MealPlanContent {
   const first = weekdayOf(startedOn) - 1;
   const entries = meals.entries.map((e) => ({ ...e, day: ((first + e.day - 1) % 7) + 1 }));
   const used = new Set(entries.map((e) => e.recipe_slug));
-  const recipes = !meals.avoid.length ? content.recipes : content.recipes.map((r) => {
-    const lines = used.has(r.slug) ? quizLabelLines(r, meals.avoid) : [];
+  const recipes = content.recipes.map((r0) => {
+    const r = withDayWords(r0, (text) => planDayWords(text, first + 1));
+    const lines = meals.avoid.length && used.has(r.slug) ? quizLabelLines(r, meals.avoid) : [];
     return lines.length ? { ...r, notes: [...r.notes, ...lines.map((text) => ({ label: "Label check", text }))] } : r;
   });
   return { ...content, entries, recipes };

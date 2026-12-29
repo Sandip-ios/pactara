@@ -205,7 +205,7 @@ export function DietScreen({ title, sub, value, teen, button, onPick, onContinue
 }
 
 /* 8 Avoid */
-export function AvoidScreen({ title, sub, avoid, dislikes, button, onChange, onContinue }: { title: string[]; sub: string | null; avoid: string[]; dislikes: string[]; button: string; onChange: (avoid: string[], dislikes: string[]) => void; onContinue: () => void }) {
+export function AvoidScreen({ title, sub, foodSub = "Pick anything you'd rather skip.", avoid, dislikes, button, onChange, onContinue }: { title: string[]; sub: string | null; foodSub?: string; avoid: string[]; dislikes: string[]; button: string; onChange: (avoid: string[], dislikes: string[]) => void; onContinue: () => void }) {
   const [sheet, setSheet] = useState(false);
   const [query, setQuery] = useState('');
   const foods = visibleFoods(query, avoid);
@@ -223,7 +223,7 @@ export function AvoidScreen({ title, sub, avoid, dislikes, button, onChange, onC
         {dislikes.map(d => <button key={d} type="button" aria-pressed="true" aria-label={`${d}, tap to remove`} className="ps-chip" onClick={() => onChange(avoid, dislikes.filter(x => x !== d))}>{d}<X aria-hidden="true" /></button>)}
         <button type="button" className="ps-chip" onClick={() => { setQuery(''); setSheet(true); }}><Plus aria-hidden="true" />Add a food</button>
       </div>
-      <NewSheet open={sheet} onOpenChange={setSheet} title="Add a food" subtitle="Pick anything you'd rather skip." contentClassName="ps-food-sheet">
+      <NewSheet open={sheet} onOpenChange={setSheet} title="Add a food" subtitle={foodSub} contentClassName="ps-food-sheet">
         <div className="ps-food-search"><Search size={18} aria-hidden="true" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search foods" aria-label="Search foods" /></div>
         <div className="ps-food-list" role="group" aria-label="Foods you'd rather skip">
           {foods.map(f => <NewSheetChip key={f} selected={dislikes.includes(f)} aria-pressed={dislikes.includes(f)} onClick={() => onChange(avoid, toggleItem(dislikes, f))}>{f}</NewSheetChip>)}

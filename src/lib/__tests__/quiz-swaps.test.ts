@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recipeLabels } from "../explore/recipe-allergens";
 import { MEAL_PLAN_CATALOG } from "../meal-plans/content.server";
+import { quizDayWords } from "../meal-plans/recipe-weekdays";
 import type { MealPlanContent, MealRecipe } from "../meal-plans/types";
 import { FOODS, type MealPlan } from "../meal-quiz";
 import { DISH_KINDS, getDishKinds } from "../quiz/dish-kinds.server";
@@ -151,7 +152,7 @@ describe("every plan with every food they may not like", () => {
     const bad = new Set<string>();
     for (const p of MEAL_PLAN_CATALOG) {
       const flags = new Map(p.recipes.map((r) => [r.slug, recipeLabels([r]).contains]));
-      const bySteps = new Map(p.recipes.map((r) => [`${r.ingredients.join()}|${r.steps.join()}`, r.slug]));
+      const bySteps = new Map(p.recipes.map((r) => [`${r.ingredients.join()}|${r.steps.map(quizDayWords).join()}`, r.slug]));
       for (const pick of p.free_from) for (const food of FOODS) for (const rhythm of ["3-meals-snacks", "2-meals"]) {
         for (const x of weekOf(p, rhythm, [food], [pick]).days.flatMap((d) => d.meals)) {
           if (!x.ingredients.length) continue;
@@ -172,7 +173,7 @@ describe("every plan with every food they may not like", () => {
     const now = p.recipes.find((r) => r.slug === after.save.week.find((e) => e.day === 1 && e.slot === "lunch")!.recipe)!;
     expect(now.slug).not.toBe(lunch.recipe_slug);
     const shown = after.days[0]!.meals[0]!;
-    expect(shown).toMatchObject({ slot: "Main", name: now.name, time: now.time, photo: now.slug, ingredients: now.ingredients, steps: now.steps });
+    expect(shown).toMatchObject({ slot: "Main", name: now.name, time: now.time, photo: now.slug, ingredients: now.ingredients, steps: now.steps.map(quizDayWords) });
     expect(after.photo).toBe(now.slug);
     expect(after.days.map((d) => d.meals.map((m) => m.slot))).toEqual(before.days.map((d) => d.meals.map((m) => m.slot)));
     expect(after.save.dislikes).toEqual(["Onions"]);

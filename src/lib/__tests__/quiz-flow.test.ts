@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SETUP_ANSWERS, dietOptions, rhythmOptions, setupSub, type SetupAnswers } from "../plan-setup-flow";
 import {
+  QUIZ_FOOD_SUB,
   answersKey, cleanName, cleanQuizAnswers, firstOpenQuiz, nextQuizStep, parseQuizSaved, previousQuizStep, quizButton, quizInput, quizPercent, quizQuestions, quizRhythms, quizSub, quizTitle,
   dropOldWeek, resultTitle, saveTitle, settleStep, stepsUpTo, type QuizSaved, type QuizState, type QuizStep,
 } from "../quiz/quiz-flow";
@@ -57,8 +58,9 @@ describe("the quiz's paths", () => {
     expect(quizRhythms().at(-1)).toEqual({ value: "2-meals", label: "2 meals", hint: "Two big meals, no snacks" });
     // The app keeps its own words.
     expect(rhythmOptions(false).find((r) => r.value === "2-meals")!.hint).toBe("Two bigger meals");
-    expect(quizSub("avoid", full)).toBe("Tap it and we'll keep it off your plate when we can.");
+    expect(quizSub("avoid", full)).toBe("We'll leave these out of your plan.");
     expect(setupSub("avoid", full)).toBe("Tap it and we'll keep it off your plate.");
+    expect(QUIZ_FOOD_SUB).toBe("We'll skip these when we can.");
     expect(dietOptions(true).map((d) => d.value)).not.toContain("keto");
     expect(cleanQuizAnswers({ ...full, goal: "fat_loss", diet: "keto", rhythm: "16-8" })).toMatchObject({ goal: "fat_loss", diet: null, rhythm: null });
   });

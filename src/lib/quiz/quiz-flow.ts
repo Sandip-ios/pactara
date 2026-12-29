@@ -87,7 +87,9 @@ export function quizTitle(step: QuizQuestion, s: QuizState): string[] {
   if (step === "days" && s.answers.want === "work") return ["Last one.", "Which days can you train?"];
   return setupTitle(step, s.answers, QUIZ_OPTIONS);
 }
-export const quizSub = (step: QuizQuestion, a: SetupAnswers) => (step === "name" ? "So we can make this plan yours." : step === "avoid" ? "Tap it and we'll keep it off your plate when we can." : setupSub(step, a));
+export const quizSub = (step: QuizQuestion, a: SetupAnswers) => (step === "name" ? "So we can make this plan yours." : step === "avoid" ? "We'll leave these out of your plan." : setupSub(step, a));
+/** Under "Add a food": a disliked food can stay in a dish when nothing in the plan can replace it. */
+export const QUIZ_FOOD_SUB = "We'll skip these when we can.";
 export function quizButton(step: QuizQuestion, a: SetupAnswers): string {
   if (step === "days" && a.want === "work") return "Build my workouts";
   return (step === "name" ? null : setupButton(step, a, QUIZ_OPTIONS)) ?? "Continue";

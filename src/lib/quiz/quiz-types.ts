@@ -82,8 +82,8 @@ export type QuizMealsSave = {
 };
 export type QuizMeals = { title: string; meta: string; photo: string | null; days: QuizMealDay[]; save: QuizMealsSave };
 
-/** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. 3: disliked foods swapped out. */
-export const QUIZ_WEEK_VERSION = 3;
+/** Raised when the shape changes, so a week kept on the device from before is built again. 2: meals grouped by sitting. 3: disliked foods swapped out. 4: recipes say Day 1 to Day 7. */
+export const QUIZ_WEEK_VERSION = 4;
 export type QuizWeek = { v: typeof QUIZ_WEEK_VERSION; workouts: QuizWorkouts | null; meals: QuizMeals | null };
 
 /** What the "Your plan is saved" page shows. */
