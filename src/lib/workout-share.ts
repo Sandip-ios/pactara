@@ -3,8 +3,9 @@
  * logged workout, the share-link snapshot, names and the words on screen.
  * Weights are never part of a copy or a snapshot.
  */
-import { DEFAULT_REPS_HI, DEFAULT_REPS_LO, fmtDurationShort, plural, type LogType } from "@/lib/lift-rules";
-import { clampSets, draftMeta, estimateMinutes } from "@/lib/workout-builder";
+import { DEFAULT_REPS_HI, DEFAULT_REPS_LO, fmtDurationShort, plural, setsLogType, type LogType } from "@/lib/lift-rules";
+import { clampSets } from "@/lib/workout-builder";
+import { itemSeconds, timeDoseSeconds, workoutMinutes } from "@/lib/workout-dose";
 import { missedDayLabel } from "@/lib/streak-rules";
 import { feedDayKey } from "@/lib/feed-view";
 import { isUnder18 } from "@/lib/redesign-profile";
@@ -28,6 +29,8 @@ export type SnapshotItem = {
   /** The author's own reps ("8", "10 each") and tip, when they set them (new version). */
   reps?: string;
   tip?: string;
+  /** Rest after each set, when the author set one. */
+  restSeconds?: number;
 };
 
 /** A share link as anyone may see it: no weights, history or crew info. */
@@ -95,13 +98,13 @@ export function uniqueWorkoutName(base: string | null | undefined, existing: rea
  * rule, timed moves keep their logged time as the target. No weights.
  */
 export function itemsFromLoggedWorkout(
-  exercises: readonly { exerciseId: string; logType: LogType; sets: readonly { seconds: number | null }[] }[],
+  exercises: readonly { exerciseId: string; logType: LogType; sets: readonly { seconds: number | null; reps?: number | null }[] }[],
 ): TemplateItem[] {
   return exercises
     .filter((e) => e.sets.length > 0)
     .map((e) => {
       const item: TemplateItem = { exerciseId: e.exerciseId, sets: clampSets(e.sets.length) };
-      if (e.logType === "timed") {
+      if (setsLogType(e.sets, e.logType) === "timed") {
         const longest = Math.max(0, ...e.sets.map((s) => s.seconds ?? 0));
         if (longest > 0) item.seconds = longest;
       }
@@ -112,30 +115,63 @@ export function itemsFromLoggedWorkout(
 /** The share-link snapshot of a saved workout. */
 export function snapshotOf(items: readonly TemplateItem[], logTypeOf: (exerciseId: string) => LogType): SnapshotItem[] {
   return items.map((it) => {
-    const timed = logTypeOf(it.exerciseId) === "timed";
+    const seconds = itemSeconds(it);
+    const timed = seconds != null || logTypeOf(it.exerciseId) === "timed";
     return {
       exerciseId: it.exerciseId,
       sets: clampSets(it.sets),
       repsTarget: timed ? null : `${DEFAULT_REPS_LO}-${DEFAULT_REPS_HI}`,
-      secondsTarget: timed && it.seconds ? it.seconds : null,
+      secondsTarget: seconds ?? (timed && it.seconds ? it.seconds : null),
       ...(it.reps ? { reps: it.reps } : {}),
       ...(it.tip ? { tip: it.tip } : {}),
+      ...(it.restSeconds ? { restSeconds: it.restSeconds } : {}),
     };
   });
 }
 
 /** Same name and same exercises → the same link is reused. */
 export function snapshotKey(name: string, items: readonly SnapshotItem[]): string {
-  return JSON.stringify([name.trim(), items.map((i) => (i.reps || i.tip ? [i.exerciseId, i.sets, i.repsTarget, i.secondsTarget, i.reps ?? null, i.tip ?? null] : [i.exerciseId, i.sets, i.repsTarget, i.secondsTarget]))]);
+  return JSON.stringify([name.trim(), items.map((i) => {
+    const base = [i.exerciseId, i.sets, i.repsTarget, i.secondsTarget];
+    if (i.restSeconds) return [...base, i.reps ?? null, i.tip ?? null, i.restSeconds];
+    return i.reps || i.tip ? [...base, i.reps ?? null, i.tip ?? null] : base;
+  })]);
 }
+
+/** A snapshot written before time doses were understood said "8-12" beside a "20 sec" dose; the written dose wins. */
+export function withDoseTargets<T extends SnapshotItem>(i: T): T {
+  const seconds = timeDoseSeconds(i.reps);
+  return seconds ? { ...i, repsTarget: null, secondsTarget: seconds } : i;
+}
+
+/**
+ * The rest saved in the author's own workout, for lists that do not carry it
+ * (Discover's snapshot, a logged session). Matched by exercise, in order.
+ */
+export function withSourceRest<T extends { exerciseId: string; restSeconds?: number }>(items: readonly T[], source: readonly TemplateItem[]): T[] {
+  let from = 0;
+  return items.map((i) => {
+    const at = source.findIndex((s, n) => n >= from && s.exerciseId === i.exerciseId);
+    if (at < 0) return i;
+    from = at + 1;
+    const rest = source[at]?.restSeconds;
+    return rest && !i.restSeconds ? { ...i, restSeconds: rest } : i;
+  });
+}
+
+/** Snapshot items as the minutes rule reads them. */
+const snapshotMinutes = (items: readonly MetaItem[]) => workoutMinutes(items.map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds })));
+type MetaItem = Pick<SnapshotItem, "sets" | "reps" | "restSeconds"> & { secondsTarget?: number | null };
 
 /** A snapshot saved into someone's My workouts. */
 export function itemsFromSnapshot(items: readonly SnapshotItem[]): TemplateItem[] {
   return items.map((i) => {
     const out: TemplateItem = { exerciseId: i.exerciseId, sets: clampSets(i.sets) };
-    if (i.secondsTarget) out.seconds = i.secondsTarget;
+    const seconds = timeDoseSeconds(i.reps) ?? i.secondsTarget;
+    if (seconds) out.seconds = seconds;
     if (i.reps) out.reps = i.reps;
     if (i.tip) out.tip = i.tip;
+    if (i.restSeconds) out.restSeconds = i.restSeconds;
     return out;
   });
 }
@@ -149,12 +185,14 @@ export function targetLine(i: Pick<SnapshotItem, "sets" | "repsTarget" | "second
 }
 
 /** "4 exercises · 10 sets · about 40 min" */
-export const sharedMeta = (items: readonly Pick<SnapshotItem, "sets">[]) => draftMeta([...items]);
+export function sharedMeta(items: readonly MetaItem[]): string {
+  if (!items.length) return "0 exercises";
+  return `${plural(items.length, "exercise")} · ${plural(items.reduce((n, i) => n + i.sets, 0), "set")} · about ${snapshotMinutes(items)} min`;
+}
 
 /** Link preview text. Private, under-18 and birthday-less owners stay unidentified. */
-export function shareDescription(firstName: string | null, items: readonly Pick<SnapshotItem, "sets">[]): string {
-  const sets = items.reduce((a, i) => a + i.sets, 0);
-  const details = `${plural(items.length, "exercise")} · about ${estimateMinutes(sets)} min`;
+export function shareDescription(firstName: string | null, items: readonly MetaItem[]): string {
+  const details = `${plural(items.length, "exercise")} · about ${snapshotMinutes(items)} min`;
   return firstName ? `${firstName} shared a workout: ${details}` : `A workout shared on Pactara: ${details}`;
 }
 

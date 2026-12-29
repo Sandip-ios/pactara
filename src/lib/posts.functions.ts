@@ -8,6 +8,8 @@ import { isUnder18 } from "./redesign-profile";
 import { signAvatarThumbs } from "./media-urls";
 import { stabilizeSignedUrls } from "./stable-urls";
 import { crewParticipant } from "./public-crew";
+import { setsLogType } from "./lift-rules";
+import { itemSeconds } from "./workout-dose";
 import type { PostComment } from "./daily-posts.functions";
 import type { PostItemInput, PostWorkout, PostWorkoutChoice, PostWorkoutMove, SocialPostView } from "./social-post-types";
 
@@ -72,6 +74,7 @@ async function snapshotWorkout(supabase: SupabaseClient, userId: string, choice:
       }
       m.sets.push({ reps: (l["reps"] as number) ?? null, seconds: (l["seconds"] as number) ?? null, isPr: !!l["is_pr"] });
     }
+    for (const m of moves) m.logType = setsLogType(m.sets, m.logType);
     const summary = (s["summary"] ?? null) as { minutes?: number; prs?: unknown[] } | null;
     let creditUserId: string | null = null;
     if (s["workout_id"]) {
@@ -85,13 +88,15 @@ async function snapshotWorkout(supabase: SupabaseClient, userId: string, choice:
   }
   const { data: w } = await supabase.from("workouts").select("id, name, exercises, source_user_id").eq("id", choice.id).eq("user_id", userId).maybeSingle();
   if (!w) throw new Error("Workout not found");
-  const list = ((w["exercises"] ?? []) as { exerciseId: string; sets?: number; reps?: number | null; seconds?: number | null }[]);
+  const list = ((w["exercises"] ?? []) as { exerciseId: string; sets?: number; reps?: number | null; seconds?: number | null; restSeconds?: number }[]);
   const ex = await exerciseMap(supabase, list.map((x) => x.exerciseId));
   const moves: PostWorkoutMove[] = list.map((x) => {
     const e = ex.get(x.exerciseId);
-    const timed = e?.log_type === "timed" || (!x.reps && !!x.seconds);
+    const seconds = itemSeconds(x) ?? x.seconds ?? null;
+    const timed = e?.log_type === "timed" || itemSeconds(x) != null;
     return { exerciseId: x.exerciseId, name: e?.name ?? "Exercise", imageStart: e?.image_start ?? null, logType: timed ? "timed" : "reps",
-      sets: Array.from({ length: Math.max(1, x.sets ?? 1) }, () => ({ reps: timed ? null : (x.reps ?? null), seconds: timed ? (x.seconds ?? null) : null, isPr: false })) };
+      ...(x.restSeconds ? { restSeconds: x.restSeconds } : {}),
+      sets: Array.from({ length: Math.max(1, x.sets ?? 1) }, () => ({ reps: timed ? null : (x.reps ?? null), seconds: timed ? seconds : null, isPr: false })) };
   });
   const { data: last } = await supabase.from("workout_sessions").select("summary").eq("user_id", userId).eq("workout_id", choice.id).not("logged_at", "is", null).order("logged_at", { ascending: false }).limit(1).maybeSingle();
   const summary = (last?.["summary"] ?? null) as { minutes?: number; prs?: unknown[] } | null;

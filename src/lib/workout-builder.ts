@@ -3,14 +3,15 @@
  * A saved workout is an ordered list of exercises with a set count each.
  */
 import { plural } from "@/lib/lift-rules";
+import { workoutMinutes } from "@/lib/workout-dose";
 
 export const MIN_SETS = 1;
 export const MAX_SETS = 10;
 /** Rough time per working set, rest included. */
 export const MINUTES_PER_SET = 2.6;
 
-/** `seconds`: a timed move's target time (kept from a copied workout). */
-export type DraftItem = { key: string; exerciseId: string; sets: number; restSeconds?: number; seconds?: number };
+/** `seconds`: a timed move's target time (kept from a copied workout). `reps` and `tip` are not edited here, only kept. */
+export type DraftItem = { key: string; exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string };
 
 /** New exercises start at 3 sets; bodyweight moves at 2. */
 export function defaultSets(equipment: string): number {
@@ -28,10 +29,10 @@ export function estimateMinutes(totalSets: number): number {
 }
 
 /** "4 exercises · 11 sets · about 30 min" */
-export function draftMeta(items: Pick<DraftItem, "sets">[]): string {
+export function draftMeta(items: Pick<DraftItem, "sets" | "reps" | "seconds" | "restSeconds">[]): string {
   if (!items.length) return "0 exercises";
   const sets = items.reduce((a, i) => a + i.sets, 0);
-  return `${plural(items.length, "exercise")} · ${plural(sets, "set")} · about ${estimateMinutes(sets)} min`;
+  return `${plural(items.length, "exercise")} · ${plural(sets, "set")} · about ${workoutMinutes(items)} min`;
 }
 
 /** Moves one item to a new index. */

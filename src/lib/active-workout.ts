@@ -7,11 +7,13 @@ import { useSyncExternalStore } from "react";
 import type { LibraryExercise } from "@/lib/exercise-library";
 import type { ExerciseHistory, WorkoutSummary } from "@/lib/lifts.functions";
 import type { PlanCheckIn } from "@/lib/plan-checkin";
+import { itemSeconds, timeDoseSeconds } from "@/lib/workout-dose";
 import {
   markPrs,
   nextQuickPick,
   prefillSets,
   progression,
+  repsFromTarget,
   skipsStartScreen,
   type Equipment,
   type LastSession,
@@ -166,7 +168,8 @@ export function buildLiveExercise(
   const target = opts.target ?? null;
   const logType: LogType = target?.seconds != null ? "timed" : target?.repsLo != null ? "reps" : ex.logType;
   const loadable = ex.equipment !== "bodyweight" && ex.equipment !== "band";
-  const last = hist?.last ?? null;
+  // An exercise done both ways compares time with time and reps with reps.
+  const last = (logType === "timed" ? hist?.lastTimed : hist?.lastReps) ?? hist?.last ?? null;
   const prog = progression({ last, target, unit: opts.unit, logType, loadable });
   const sets = prefillSets({ last, target, unit: opts.unit, logType, loadable, isPlan: !!opts.isPlan, count: opts.count });
   const minutes = logType === "timed" && (ex.category === "cardio" || (target?.seconds ?? 0) >= 300);
@@ -188,6 +191,49 @@ export function buildLiveExercise(
     best: hist?.best ?? null,
     sets: sets.map(liveSet),
   };
+}
+
+type WorkoutItem = { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string };
+
+/**
+ * One exercise of a saved workout in the logger. A time dose is a timed set
+ * for this workout only: the exercise keeps its own type, so its history and
+ * personal bests stay in reps.
+ */
+export function liveFromItem(ex: LibraryExercise, hist: ExerciseHistory | undefined, it: WorkoutItem, unit: WeightUnit): LiveExercise {
+  // A timed move copied from a crewmate keeps their time as the target.
+  const seconds = itemSeconds(it) ?? (it.seconds && ex.logType === "timed" ? it.seconds : null);
+  const target = seconds ? { sets: it.sets, repsLo: null, repsHi: null, seconds } : null;
+  let live = buildLiveExercise(ex, hist, { unit, count: it.sets, restSeconds: it.restSeconds, target });
+  // The written dose wins over last time's numbers: the time as given, or the reps target from the builder (new version).
+  const written = timeDoseSeconds(it.reps);
+  const reps = live.logType === "reps" ? repsFromTarget(it.reps) : null;
+  if (written != null) live = { ...live, sets: live.sets.map((s) => ({ ...s, seconds: written })) };
+  else if (reps != null) live = { ...live, sets: live.sets.map((s) => ({ ...s, reps })), ...(it.reps ? { repsGoal: it.reps } : {}) };
+  return it.tip ? { ...live, authorTip: it.tip } : live;
+}
+
+/** Every exercise of a saved workout in order, or null when the library lacks one: a workout never starts short. */
+export function liveExercises(
+  items: readonly WorkoutItem[],
+  lib: ReadonlyMap<string, LibraryExercise>,
+  hist: { unit: WeightUnit; byExercise: Record<string, ExerciseHistory> },
+  warmupCount = 0,
+): LiveExercise[] | null {
+  const out: LiveExercise[] = [];
+  for (const [index, it] of items.entries()) {
+    const ex = lib.get(it.exerciseId);
+    if (!ex) return null;
+    if (index >= warmupCount) {
+      out.push(liveFromItem(ex, hist.byExercise[ex.id], it, hist.unit));
+      continue;
+    }
+    const target = it.seconds && ex.logType === "timed" ? { sets: 1, repsLo: null, repsHi: null, seconds: it.seconds } : null;
+    const built = buildLiveExercise(ex, undefined, { unit: hist.unit, count: 1, restSeconds: it.restSeconds, target });
+    const reps = built.logType === "reps" ? repsFromTarget(it.reps) ?? 10 : null;
+    out.push({ ...built, warmup: true, tip: null, sets: built.sets.slice(0, 1).map((s) => ({ ...s, weight: null, reps: reps ?? s.reps })) });
+  }
+  return out;
 }
 
 export function emptySet(ex: LiveExercise): LiveSet {

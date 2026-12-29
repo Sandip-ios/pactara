@@ -14,6 +14,7 @@ import {
   storedResultPlan,
   importForViewer,
   creatorCredit,
+  importedWorkoutItem,
   importedMealFood,
   isShortcode,
   matchExercise,
@@ -41,6 +42,7 @@ import {
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
+import { timeDoseSeconds } from "./workout-dose";
 import { withStreamedVideo } from "./gateway-video-body.server";
 import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, scrapeInProgress, type ImportCaller } from "./import-rate-limit";
 
@@ -204,13 +206,16 @@ const RESULT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["day", "name", "equipment", "sets", "reps", "notes"],
+        required: ["day", "movement", "name", "equipment", "sets", "reps", "restSeconds", "notes"],
         properties: {
           day: { type: "integer" },
+          // Written before the name on purpose: the name has to follow from the whole repetition. Not kept in the result.
+          movement: { type: "string" },
           name: { type: "string" },
           equipment: { type: "string", enum: ["barbell", "dumbbell", "kettlebell", "cable", "machine", "smith machine", "band", "bodyweight", ""] },
           sets: { type: "integer" },
           reps: { type: "string" },
+          restSeconds: nullableNumber,
           notes: { type: "string" },
         },
       },
@@ -278,9 +283,13 @@ Because the video was not watched:
 const RULES = `Rules:
 - kind: "workout" when the reel shows exercises to do, "meal" when it shows food to eat (a recipe, one meal, a full day of eating, or a set of separate meal ideas), otherwise "unclear".
 - title: short, 2 to 5 words, no emojis, no creator name. Examples: "Wide back builder", "Lean & muscle day".
-- Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
+- Workout: list every exercise in order with its common gym name (for example "Lat Pulldown", "Dumbbell Bench Press"), sets as a whole number, and reps as short text ("10-12", "10 each", "30 sec"). When sets or reps are not given, use 3 sets and "10-12". equipment is what the exercise is done with in the reel (barbell, dumbbell, kettlebell, cable, machine, smith machine, band or bodyweight), or "" when you cannot tell; put it in the name too when the reel says it. notes is one short cue from the reel or "". restSeconds is the rest after a set in seconds when the reel shows or says it, otherwise null. muscles: up to 3 main muscle groups, one word each (Back, Chest, Legs, Glutes, Shoulders, Arms, Core).
 - Watching a workout: go through the video clip by clip. A cut to a new movement, position, grip, camera angle or piece of equipment is a sign of a new exercise: decide for each clip which movement it is before writing the list. The same movement from another angle, or repeated later, is one exercise. Do not count posing, flexing, talking, warm-up shots or a "Follow for more" ending. Do not add an exercise because the workout seems to need it.
+- movement: before naming an exercise, follow one full repetition from start to finish and describe it in one plain sentence: where it starts, its lowest or furthest point, where it ends, and what the feet, the legs and the arms do. Say outright whether the person stands up fully, whether the feet leave the floor or move apart, how high each leg goes and where the hands go. Never describe or name a movement from one still position: compare every moment of the same clip. You see a video as roughly one picture per second, and a repetition is often faster than that, so the same position can come up many times in a row while the rest of the movement falls between the pictures. Look for the pictures that differ: one picture in which the person stands tall between low ones means they stand up each repetition, and a person showing or warming up the movement just before it starts often gives the missing part. When the pictures leave part of the movement unseen, name only what you did see and do not fill the gap with a familiar exercise. Without a video, movement is "".
+- name must fit that whole description. When no common gym name fits every part of it, use a short plain description of the movement as the name ("Squat to Overhead Reach") instead of the nearest familiar name: a wrong name is worse than a plain one.
+- Bodyweight movements that look alike are told apart by the feet, the lowest point and the end position. Plain version first: a variant's name (pulse, hold, jack, jump, twist) is only right when its own mark is plainly seen all through the clip; otherwise use the plain movement. Squat: stands up between repetitions, however fast or bouncy it is and even when most pictures show the low position; squat pulse: the head and hips stay low from the first repetition to the last, with not one picture of the person standing or nearly standing; squat hold: does not move; jump squat: the feet leave the floor. Jumping jack and squat jack: the feet jump out and in; when the feet stay in place while the arms go overhead it is a squat with a reach, not a jack. Torso twist: both feet stay down and only the trunk turns; when a leg is kicked or lifted in front toward a hand it is a standing kick or a standing toe touch ("Standing Alternating Toe Touch Kick"), not a twist. High knees: the knees drive up in front with a quick hop; marching: the same without a hop; butt kicks: the heels go up behind.
 - Movements that look alike stay separate: front raise (arms lifted in front), lateral raise (arms out to the sides, up to shoulder height), full-range lateral raise or Y raise (arms out to the sides and all the way overhead), upright row (bar pulled up along the body), shoulder press, rear delt fly. Name the equipment that is really used: a cable fly is not a machine fly. A bent curl bar is an EZ-bar, not a barbell: say "EZ-Bar" in the name. Keep the position in the name when it is clear (seated, standing, kneeling).
+- Timers and rounds on screen: a clock that counts down or up while the exercise is being done is its work time: write it in reps as seconds or minutes ("20 sec", "1 min"), never as a number of repetitions. The time between two exercises or sets (a second countdown, a "Rest" label, or the gap from the end of one work clock to the start of the next) is the rest: put it in restSeconds. Work out both from the clock's highest value and the video's own time, not from one frame. A label such as "Round 1", "Round 2", "Round 3" that moves on with a different exercise each time only numbers the exercises: each one has 1 set. Rounds are sets only when the same exercises come back in every round. Give only sets, reps, time and rest that the reel shows or says; restSeconds is null when it shows none, and never guessed.
 - Days: when the reel splits the workout into separate days or sessions ("Day 1 / Day 2", "Session A / B", "Workout 1 / 2", "Monday / Thursday"), keep them apart: number them 1, 2, 3 in the reel's order, set day on each exercise to the day it belongs to, and list each one in days with its number and a short focus of 1 to 3 words for what that day trains ("Quads", "Hamstrings & Glutes"). The title is then the name of the whole routine, without a day. When the reel is one workout (supersets, circuits and rounds are still one workout), day is 1 on every exercise and days is empty. For a meal days is empty.
 - A meal reel is one of three shapes. (1) One meal or recipe: list it in foods, mealIdeas empty; section is "" on every food unless the recipe is made of separate parts (see Recipe parts). (2) A full day of eating ("what I eat in a day", "full day of eating", a day's meals that add up to one day's total): still ONE meal in foods, with section set on each food, mealIdeas empty. (3) Meal ideas: the reel presents two or more separate, independent meals to choose from or rotate through, not one day's intake ("my food rotation", "5 high protein dinners", "meals I eat on repeat", several different plates shown one after another): leave foods empty and list each meal in mealIdeas, in the reel's order. Use shape 3 only when the meals stand on their own; when in doubt between 2 and 3, a reel that walks through one day (breakfast, then lunch, then dinner) is shape 2.
 - Meal ideas: for each meal give title (the dish in 2 to 5 plain words, for example "Steak & veggies", "Wild salmon tacos"), emoji (one food emoji that fits that meal) and its foods with name, lookup, amount, unit and grams as described for a meal below. When the reel states or shows an amount, use it and set estimated to false. When the reel shows the plate but not the portion, estimate a typical single-serving portion from what is visible, always give grams for it, and set estimated to true. The title of the result is then a name for the whole set ("Healthy food rotation").
@@ -1025,7 +1034,7 @@ export async function fillFromScreenshots(userId: string, shortcode: string, ima
   const raw = await askModel([
     {
       type: "text",
-      text: unwatched ? `This reel's video could not be watched, and its caption and transcript name no exercise and no food.\n\nCaption:\n${row.scrape?.caption || "(none)"}\n\nThe attached screenshots were taken from the reel by the person importing it. Build the result only from what the screenshots show: the text on them and the exercises or foods you can clearly see. Decide the kind from them. When they show neither exercises nor food, return kind "unclear" with every list empty. Set complete to true unless something is clearly still missing.` : `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), sectionKind: partial.recipeParts ? "recipe" : isFullDay(partial) ? "day" : "", servings: importServings(partial), servingsSource: partial.servings ? partial.servingsSource ?? "estimated" : "", creatorPerServing: { calories: partial.creatorPerServing?.calories ?? null, protein: partial.creatorPerServing?.protein ?? null }, mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, keep servings, servingsSource, creatorPerServing and sectionKind unless the screenshots state them, and set complete to true unless something is still clearly missing.`,
+      text: unwatched ? `This reel's video could not be watched, and its caption and transcript name no exercise and no food.\n\nCaption:\n${row.scrape?.caption || "(none)"}\n\nThe attached screenshots were taken from the reel by the person importing it. Build the result only from what the screenshots show: the text on them and the exercises or foods you can clearly see. Decide the kind from them. When they show neither exercises nor food, return kind "unclear" with every list empty. Set complete to true unless something is clearly still missing.` : `This reel was already read once, but part of it was missing (${partial.missing || "some of it was only on screen"}). Here is what was found so far as JSON:\n${JSON.stringify({ kind: partial.kind, title: partial.title, muscles: partial.muscles, days: (partial.days ?? []).map((d) => ({ number: d.dayNumber, focus: d.focus })), exercises: (partial.days ? partial.days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.dayNumber }))) : partial.exercises.map((e) => ({ ...e, day: 1 }))).map(({ day, name, equipment, sets, reps, restSeconds, notes }) => ({ day, name, equipment: equipment ?? "", sets, reps, restSeconds: restSeconds ?? null, notes: notes ?? "" })), foods: partial.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, section: f.section ?? "" })), sectionKind: partial.recipeParts ? "recipe" : isFullDay(partial) ? "day" : "", servings: importServings(partial), servingsSource: partial.servings ? partial.servingsSource ?? "estimated" : "", creatorPerServing: { calories: partial.creatorPerServing?.calories ?? null, protein: partial.creatorPerServing?.protein ?? null }, mealIdeas: (partial.mealIdeas ?? []).map((i) => ({ title: i.title, emoji: i.emoji, foods: i.foods.map((f) => ({ name: f.name, lookup: f.lookup ?? "", amount: f.amount, unit: f.unit, grams: f.grams, estimated: f.estimated })) })) })}\n\nThe attached screenshots show the missing part. Return the full, merged result: keep what was found, add what the screenshots show, keep the same kind, title and days, keep meal ideas as meal ideas, keep servings, servingsSource, creatorPerServing and sectionKind unless the screenshots state them, and set complete to true unless something is still clearly missing.`,
     },
     ...images.slice(0, 3).map((url): Part => ({ type: "image_url", image_url: { url } })),
   ]);
@@ -1060,25 +1069,23 @@ async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
   const already = plan.flatMap((w) => have.get(w.day) ?? []);
   const exists = (ids: string[]): SaveImportResult => ({ status: "exists", kind: "workout", id: ids[0] ?? "", ids });
   if (plan.length && !todo.length) return exists(already);
-  // Exercises the library doesn't have become the member's own exercises (initials tile), once per name.
-  const unmatched = [...new Set(todo.flatMap((w) => w.exercises).filter((e) => !e.exerciseId).map((e) => e.name))];
-  const own = new Map<string, string>();
-  if (unmatched.length) {
-    const { data: mine } = await supabase.from("exercises").select("id, name").eq("owner_id", userId).in("name", unmatched);
-    for (const m of mine ?? []) own.set(String(m.name).toLowerCase(), m.id as string);
-    const fresh = unmatched.filter((n) => !own.has(n.toLowerCase()));
-    if (fresh.length) {
-      const muscle = MUSCLE_KEY[(v.result.muscles[0] ?? "").toLowerCase()] ?? "abs";
-      const { data: made, error } = await supabase.from("exercises").insert(fresh.map((name) => ({ name, primary_muscles: [muscle], equipment: "other", log_type: "reps", owner_id: userId, source: "custom" }))).select("id, name");
-      if (error) throw new Error(error.message);
-      for (const m of made ?? []) own.set(String(m.name).toLowerCase(), m.id as string);
-    }
+  // Exercises the library doesn't have become the member's own exercises (initials tile), once per name; one done for time is logged as time.
+  const unmatched = new Map<string, { name: string; timed: boolean }>();
+  for (const e of todo.flatMap((w) => w.exercises)) {
+    if (e.exerciseId) continue;
+    const key = e.name.toLowerCase();
+    const timed = timeDoseSeconds(e.reps) != null;
+    unmatched.set(key, { name: e.name, timed: timed && (unmatched.get(key)?.timed ?? true) });
   }
+  const muscle = MUSCLE_KEY[(v.result.muscles[0] ?? "").toLowerCase()] ?? "abs";
+  const { ensureOwnExercises, dropUnusedExercises } = await import("./own-exercises.server");
+  const made = await ensureOwnExercises(supabase, userId, [...unmatched.values()].map((e) => ({ name: e.name, primary_muscles: [muscle], equipment: "other", log_type: e.timed ? "timed" : "reps" })), true);
+  const own = new Map([...unmatched.keys()].map((key, i) => [key, made.ids[i] ?? ""]));
   const created: string[] = [];
   for (const w of todo) {
     const exercises = w.exercises.flatMap((e) => {
       const exerciseId = e.exerciseId ?? own.get(e.name.toLowerCase());
-      return exerciseId ? [{ exerciseId, sets: e.sets, ...(e.reps ? { reps: e.reps } : {}), ...(e.notes ? { tip: e.notes } : {}) }] : [];
+      return exerciseId ? [importedWorkoutItem(e, exerciseId)] : [];
     });
     if (!exercises.length) continue;
     const base = { user_id: userId, exercises, source_name: creatorCredit(v.creator), source_url: v.sourceUrl, source_day: w.day };
@@ -1091,11 +1098,13 @@ async function saveWorkout(ctx: Ctx, v: ImportView): Promise<SaveImportResult> {
     if (saved.error || !saved.data) {
       // All days or none: a half-saved routine would be confusing and Undo could not reach it.
       if (created.length) await supabase.from("workouts").delete().in("id", created).eq("user_id", userId);
+      await dropUnusedExercises(supabase, userId, made.created);
       throw new Error(saved.error?.message ?? "Could not save");
     }
     created.push(saved.data.id as string);
   }
   if (created.length) return { status: "saved", kind: "workout", id: created[0] ?? "", ids: created };
+  await dropUnusedExercises(supabase, userId, made.created);
   const now = [...(await savedBefore()).values()];
   return now.length ? exists(now) : { status: "unclear" };
 }

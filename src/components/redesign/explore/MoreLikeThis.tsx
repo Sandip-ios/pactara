@@ -14,7 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bookmark, Check, Plus, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { saveDiscoverWorkout } from "@/lib/discover-page.functions";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { planKey, planLineParts, type WallPlan } from "@/lib/explore/explore-plans";
 import { mealLineParts, type WallMeal } from "@/lib/explore/explore-meals";
 import {
@@ -336,6 +336,7 @@ export function MoreLikeThis({
       setSavedCodes((codes) => [...codes, code]);
       newToast("Saved to your workouts");
       void queryClient.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      void refreshLibrarySoon(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["discover-workouts"] });
       void queryClient.invalidateQueries({ queryKey: ["discover-search"] });
     },

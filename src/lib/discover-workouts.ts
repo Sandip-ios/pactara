@@ -3,9 +3,9 @@
  * text, muscle/equipment/time filters, search, sorting, the "Most saved this
  * week" grid fallback and paging. No React, no data access.
  */
-import { estimateMinutes } from "@/lib/workout-builder";
+import { workoutMinutes } from "@/lib/workout-dose";
 import { equipmentFromExercises } from "@/lib/new-workout-builder";
-import { itemsFromSnapshot, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { itemsFromSnapshot, withDoseTargets, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
 import { understandQuery } from "./exercise-search";
 import { rankSearchWorkouts } from "./search-workouts";
 
@@ -192,12 +192,14 @@ export function copyEdited(
   snapshot: readonly SnapshotItem[],
   copyName: string | null,
   copyItems: readonly TemplateItem[] | null,
+  /** What an exercise is known by: a member's own ones have another id in the copy, so they go by name. */
+  keyOf: (exerciseId: string) => string = (id) => id,
 ): boolean {
   if (copyName == null || copyItems == null) return false;
   if (copyName.trim().replace(/\s+\d+$/, "") !== sourceName.trim().replace(/\s+\d+$/, ""))
     return true;
   const norm = (i: TemplateItem) =>
-    JSON.stringify([i.exerciseId, i.sets, i.reps ?? null, i.seconds ?? null, i.tip ?? null]);
+    JSON.stringify([keyOf(i.exerciseId), i.sets, i.reps ?? null, i.seconds ?? null, i.tip ?? null]);
   const a = itemsFromSnapshot(snapshot).map(norm);
   const b = copyItems.map(norm);
   return a.length !== b.length || a.some((x, i) => x !== b[i]);
@@ -213,7 +215,6 @@ export function musclesOf(primaries: readonly string[]): MuscleKey[] {
 export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): DiscoverCard {
   const items = row.exercises.filter((i) => ex.has(i.exerciseId));
   const facts = items.map((i) => ex.get(i.exerciseId)!);
-  const sets = items.reduce((a, i) => a + Math.max(0, i.sets), 0);
   const equipment: EquipmentKey =
     row.equipment === "gym" || row.equipment === "dumbbells" || row.equipment === "home"
       ? row.equipment
@@ -233,7 +234,7 @@ export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): Di
         : null,
     drawings: facts.flatMap((f) => (f.imageStart ? [f.imageStart] : [])).slice(0, 4),
     exercises: items.length,
-    minutes: estimateMinutes(sets),
+    minutes: workoutMinutes(items.map(withDoseTargets).map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds }))),
     equipment,
     muscles: musclesOf(facts.flatMap((f) => f.primary)),
     exerciseNames: facts.map((f) => f.name),
@@ -243,7 +244,7 @@ export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): Di
     didIt: row.did_it,
     createdAt: row.created_at,
     myCopyId: row.my_copy_id,
-    myCopyEdited: copyEdited(row.name, row.exercises, row.my_copy_name, row.my_copy_exercises),
+    myCopyEdited: copyEdited(row.name, row.exercises, row.my_copy_name, row.my_copy_exercises, (id) => (id.startsWith("custom-") ? `own:${ex.get(id)?.name.trim().toLowerCase() ?? id}` : id)),
     tags: facts.map((f) => ({ parts: f.parts ?? [], primary: f.primary })),
   };
 }

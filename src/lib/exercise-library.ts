@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getLiftHistory, getMyWorkouts } from "@/lib/lifts.functions";
 import type { Equipment, LogType } from "@/lib/lift-rules";
@@ -72,6 +73,47 @@ export function useExerciseMap() {
   const q = useExerciseLibrary();
   const map = new Map((q.data ?? []).map((e) => [e.id, e]));
   return { ...q, map };
+}
+
+/**
+ * Fetches the library again now, whether or not a screen is using it, and with
+ * it the copy on the device. For after anything that can create exercises. A
+ * fetch already on its way may have started before the save, so it is dropped
+ * first. Fails at once when offline.
+ */
+export async function refreshExerciseLibrary(qc: QueryClient): Promise<LibraryExercise[]> {
+  await qc.cancelQueries({ queryKey: EXERCISE_LIBRARY_KEY, exact: true });
+  return qc.fetchQuery({ ...exerciseLibraryQuery, staleTime: 0, networkMode: "always" });
+}
+
+/** The same in the background: a failure is left for the next refresh. */
+export const refreshLibrarySoon = (qc: QueryClient) => refreshExerciseLibrary(qc).then(() => undefined, () => undefined);
+
+/** The library with every one of these exercises in it, when they exist: a copy that lacks one is fetched again. Throws when that fails. */
+export async function libraryCovering(qc: QueryClient, ids: readonly string[]): Promise<LibraryExercise[]> {
+  const cached = qc.getQueryData<LibraryExercise[]>(EXERCISE_LIBRARY_KEY);
+  const have = new Set(cached?.map((e) => e.id));
+  return cached && ids.every((id) => have.has(id)) ? cached : refreshExerciseLibrary(qc);
+}
+
+const lookedFor = new Set<string>();
+/** On a screen that shows these exercises: brings an out-of-date library up to date, once per missing exercise. True while it does. */
+export function useLibraryCovering(ids: readonly string[]): boolean {
+  const qc = useQueryClient();
+  const { data } = useExerciseLibrary();
+  const [busy, setBusy] = useState(false);
+  const have = new Set(data?.map((e) => e.id));
+  const missing = data ? ids.filter((id) => !have.has(id) && !lookedFor.has(id)).join("|") : "";
+  useEffect(() => {
+    if (!missing) return;
+    const wanted = missing.split("|");
+    for (const id of wanted) lookedFor.add(id);
+    setBusy(true);
+    refreshExerciseLibrary(qc)
+      .catch(() => { for (const id of wanted) lookedFor.delete(id); })
+      .finally(() => setBusy(false));
+  }, [missing, qc]);
+  return busy || missing !== "";
 }
 
 export type ExerciseDetail = { instructions: string[]; tips: string[]; description: string | null };

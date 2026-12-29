@@ -1,4 +1,5 @@
 /** Pure wording for the redesign's crew Posts tab. */
+import { setsLogType } from "./lift-rules";
 import type { DayStat } from "@/lib/feed-view";
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -162,7 +163,7 @@ type SheetSet = { reps: number | null; seconds: number | null; weight?: number |
 export function sheetSetLine(sets: SheetSet[], logType: "reps" | "timed"): string {
   const head = plural(sets.length, "set");
   if (!sets.length) return head;
-  if (logType === "timed") return `${head} · ${sets.map((s) => clockDuration(s.seconds ?? 0)).join(", ")}`;
+  if (setsLogType(sets, logType) === "timed") return `${head} · ${sets.map((s) => clockDuration(s.seconds ?? 0)).join(", ")}`;
   return `${head} · ${sets.map((s) => s.reps ?? 0).join(", ")} reps`;
 }
 

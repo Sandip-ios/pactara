@@ -2,9 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getLiftHistory, startLoggedSession, type SavedWorkout } from "@/lib/lifts.functions";
-import { EXERCISE_LIBRARY_KEY, LIFT_HISTORY_KEY, fetchExerciseLibrary } from "@/lib/exercise-library";
-import { buildLiveExercise, setActiveWorkout, uid, updateActiveWorkout, type ActiveWorkout, type LiveExercise } from "@/lib/active-workout";
-import { parseDose, repsFromTarget } from "@/lib/lift-rules";
+import { claimWorkoutExercises } from "@/lib/new-workout.functions";
+import { LIFT_HISTORY_KEY, exerciseLibraryQuery, libraryCovering, type LibraryExercise } from "@/lib/exercise-library";
+import { showTopError } from "@/components/workout/savedToast";
+import { useAppVersion } from "@/hooks/use-app-version";
+import { buildLiveExercise, liveExercises, setActiveWorkout, uid, updateActiveWorkout, type ActiveWorkout, type LiveExercise } from "@/lib/active-workout";
+import { parseDose } from "@/lib/lift-rules";
 import { checkInActivityFor, dayForWeek, movesForWeek, weekNoteFor, type Plan } from "@/lib/workout-plans";
 import type { MyActivePlan } from "@/lib/plans.functions";
 
@@ -20,14 +23,15 @@ const activeGroupId = () => {
 export function useStartWorkout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const version = useAppVersion();
   const startFn = useServerFn(startLoggedSession);
+  const claimFn = useServerFn(claimWorkoutExercises);
 
+  const byId = (lib: readonly LibraryExercise[]) => new Map(lib.map((e) => [e.id, e]));
+  const history = () => qc.ensureQueryData({ queryKey: LIFT_HISTORY_KEY, queryFn: () => getLiftHistory(), networkMode: "always" });
   const load = async () => {
-    const [lib, hist] = await Promise.all([
-      qc.ensureQueryData({ queryKey: EXERCISE_LIBRARY_KEY, queryFn: fetchExerciseLibrary }),
-      qc.ensureQueryData({ queryKey: LIFT_HISTORY_KEY, queryFn: () => getLiftHistory() }),
-    ]);
-    return { lib: new Map(lib.map((e) => [e.id, e])), hist };
+    const [lib, hist] = await Promise.all([qc.ensureQueryData(exerciseLibraryQuery), history()]);
+    return { lib: byId(lib), hist };
   };
 
   const begin = (w: Omit<ActiveWorkout, "v" | "id" | "sessionId" | "startedAt" | "focusKey" | "rest" | "groupId">) => {
@@ -44,30 +48,36 @@ export function useStartWorkout() {
   };
 
   return {
-    /** A saved workout, or a past session done again (`id: null` when it isn't saved). */
-    async startSaved(workout: Pick<SavedWorkout, "name" | "exercises"> & { id: string | null }, from: string | null = null, opts: { /** A generated workout: its first items are the warm-up, ticked in the logger and never logged. */ warmupCount?: number } = {}) {
-      const { lib, hist } = await load();
-      const exercises: LiveExercise[] = [];
-      for (const [index, it] of workout.exercises.entries()) {
-        const ex = lib.get(it.exerciseId);
-        if (!ex) continue;
-        if (index < (opts.warmupCount ?? 0)) {
-          const target = it.seconds && ex.logType === "timed" ? { sets: 1, repsLo: null, repsHi: null, seconds: it.seconds } : null;
-          const built = buildLiveExercise(ex, undefined, { unit: hist.unit, count: 1, restSeconds: it.restSeconds, target });
-          const reps = built.logType === "reps" ? repsFromTarget(it.reps) ?? 10 : null;
-          exercises.push({ ...built, warmup: true, tip: null, sets: built.sets.slice(0, 1).map((s) => ({ ...s, weight: null, reps: reps ?? s.reps })) });
-          continue;
+    /**
+     * A saved workout, or a past session done again (`id: null` when it isn't
+     * saved). Starts with every exercise or not at all: a library that lacks
+     * one is fetched again first. False when it did not start.
+     */
+    async startSaved(workout: Pick<SavedWorkout, "name" | "exercises"> & { id: string | null }, from: string | null = null, opts: { /** A generated workout: its first items are the warm-up, ticked in the logger and never logged. */ warmupCount?: number; /** Someone else's workout: its share code, for exercises only its author has. */ shareCode?: string | null } = {}): Promise<boolean> {
+      const idsOf = (items: SavedWorkout["exercises"]) => items.map((i) => i.exerciseId);
+      let exercises: LiveExercise[] | null;
+      let unit: ActiveWorkout["unit"];
+      try {
+        const [first, hist] = await Promise.all([libraryCovering(qc, idsOf(workout.exercises)), history()]);
+        unit = hist.unit;
+        exercises = liveExercises(workout.exercises, byId(first), hist, opts.warmupCount);
+        const source = opts.shareCode ?? workout.id;
+        if (!exercises && source) {
+          // Still missing after a fresh library: it holds its author's own exercises, so the member gets theirs.
+          const own = await claimFn({ data: { id: source } });
+          if (own) exercises = liveExercises(own, byId(await libraryCovering(qc, idsOf(own))), hist, opts.warmupCount);
         }
-        // A timed move copied from a crewmate keeps their time as the target.
-        const target = it.seconds && ex.logType === "timed" ? { sets: it.sets, repsLo: null, repsHi: null, seconds: it.seconds } : null;
-        const built = buildLiveExercise(ex, hist.byExercise[ex.id], { unit: hist.unit, count: it.sets, restSeconds: it.restSeconds, target });
-        // Reps target from the builder (new version) wins over last time's reps.
-        const targetReps = built.logType === "reps" ? repsFromTarget(it.reps) : null;
-        const live = targetReps != null ? { ...built, sets: built.sets.map((s) => ({ ...s, reps: targetReps })) } : built;
-        const withGoal = targetReps != null && it.reps ? { ...live, repsGoal: it.reps } : live;
-        exercises.push(it.tip ? { ...withGoal, authorTip: it.tip } : withGoal);
+      } catch (e) {
+        console.error("[workout] start failed", e);
+        showTopError("Couldn't start. Check your connection and try again.", version);
+        return false;
       }
-      begin({ title: workout.name, workoutId: workout.id, unit: hist.unit, plan: null, from, untracked: [], exercises });
+      if (!exercises) {
+        showTopError("An exercise in this workout isn't available. Edit the workout and try again.", version);
+        return false;
+      }
+      begin({ title: workout.name, workoutId: workout.id, unit, plan: null, from, untracked: [], exercises });
+      return true;
     },
     /**
      * A plan day in the logger with its doses prefilled. Only your plan's next

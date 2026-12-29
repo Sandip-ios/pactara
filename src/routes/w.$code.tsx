@@ -12,7 +12,7 @@ import { showSavedToast, showTopError } from "@/components/workout/savedToast";
 import { getSharedWorkout, getSharedWorkoutStatus, saveSharedWorkout } from "@/lib/workout-share.functions";
 import { SHARE_ORIGIN, shareDescription, shareTitle, sharedMeta, targetLine } from "@/lib/workout-share";
 import { setPendingSharedWorkout } from "@/lib/pending-shared-workout";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 
 export const Route = createFileRoute("/w/$code")({
@@ -91,6 +91,7 @@ function SharedWorkoutPage() {
         return;
       }
       void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      await refreshLibrarySoon(qc);
       void qc.invalidateQueries({ queryKey: ["shared-workout-status", code] });
       if (res.status === "saved") showSavedToast(res.name);
       openEdit(res.workoutId);

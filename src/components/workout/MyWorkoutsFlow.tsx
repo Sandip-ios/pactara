@@ -16,7 +16,7 @@ import { WorkoutBuilder } from "@/components/workout/WorkoutBuilder";
 import { WorkoutSharePanel } from "@/components/workout/WorkoutSharePanel";
 import { showTopMessage } from "@/components/workout/savedToast";
 import { W, tintFor } from "@/components/workout/WorkoutBits";
-import { MY_WORKOUTS_KEY, useExerciseMap, type LibraryExercise } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, useExerciseMap, useLibraryCovering, type LibraryExercise } from "@/lib/exercise-library";
 import { getActiveWorkout, setActiveWorkout, uid } from "@/lib/active-workout";
 import { initials, plural, shortDay, suggestWorkoutName } from "@/lib/lift-rules";
 import { clampSets, defaultSets, discardBody, draftChanged, draftSignature, pickedIdsOf, sortMyWorkouts, syncPicks, type DraftItem } from "@/lib/workout-builder";
@@ -55,6 +55,7 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
   // "build": choosing exercises for a new workout; "append": adding to the one being built.
   const [picking, setPicking] = useState<null | "build" | "append">(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  useLibraryCovering(draft?.items.map((i) => i.exerciseId) ?? []);
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -73,7 +74,7 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
   };
 
   // Starting another workout while one is open asks first.
-  const run = (fn: () => Promise<void>) => {
+  const run = (fn: () => Promise<unknown>) => {
     if (busy) return;
     const go = async () => {
       setBusy(true);
@@ -115,14 +116,15 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
 
   const editWorkout = (wk: SavedWorkout) => {
     setSaveErr(null);
-    const items = wk.exercises
-      .filter((e) => lib.has(e.exerciseId))
-      .map((e) => {
-        const it: DraftItem = { key: uid(), exerciseId: e.exerciseId, sets: clampSets(e.sets) };
-        if (e.restSeconds != null) it.restSeconds = e.restSeconds;
-        if (e.seconds != null) it.seconds = e.seconds;
-        return it;
-      });
+    // Every exercise stays, also one this phone's library does not have yet: saving must never drop it.
+    const items = wk.exercises.map((e) => {
+      const it: DraftItem = { key: uid(), exerciseId: e.exerciseId, sets: clampSets(e.sets) };
+      if (e.restSeconds != null) it.restSeconds = e.restSeconds;
+      if (e.seconds != null) it.seconds = e.seconds;
+      if (e.reps) it.reps = e.reps;
+      if (e.tip) it.tip = e.tip;
+      return it;
+    });
     // Compare against what was saved, so a capped set count or a dropped move counts as a change.
     const savedItems = wk.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets }));
     setDraft({
@@ -159,6 +161,8 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
             const out: SavedWorkout["exercises"][number] = { exerciseId: i.exerciseId, sets: i.sets };
             if (i.restSeconds != null) out.restSeconds = i.restSeconds;
             if (i.seconds != null) out.seconds = i.seconds;
+            if (i.reps) out.reps = i.reps;
+            if (i.tip) out.tip = i.tip;
             return out;
           }),
         },

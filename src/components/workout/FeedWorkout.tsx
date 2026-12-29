@@ -8,10 +8,10 @@ import { FeedAvatar } from "@/components/feed/FeedMedia";
 import { getWorkoutDetail, type WorkoutDetail } from "@/lib/lifts.functions";
 import { saveCrewWorkout } from "@/lib/workout-share.functions";
 import { firstNameOf } from "@/lib/workout-share";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { showSavedToast, showTopError } from "./savedToast";
 import type { FeedWorkout } from "@/lib/daily-posts.functions";
-import { convertWeight, fmtDurationShort, fmtNum, repsLabel, summaryLine, type WeightUnit } from "@/lib/lift-rules";
+import { convertWeight, fmtDurationShort, fmtNum, repsLabel, setsLogType, summaryLine, type WeightUnit } from "@/lib/lift-rules";
 import { ExerciseThumb, FONT, W } from "./WorkoutBits";
 
 /** Under the media on a logged-workout post; opens the read-only workout. */
@@ -79,6 +79,7 @@ function WorkoutDetailSheet({
       const res = await saveFn({ data: { checkInId } });
       qc.setQueryData<WorkoutDetail | null>(queryKey, (d) => (d ? { ...d, savedWorkoutId: res.workoutId } : d));
       void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      void refreshLibrarySoon(qc);
       showSavedToast(res.name);
     } catch (e) {
       console.error("[workout] save from feed failed", e);
@@ -124,7 +125,7 @@ function WorkoutDetailSheet({
                     <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1 text-[13px]" style={{ color: W.stone, fontVariantNumeric: "tabular-nums" }}>
                       {e.sets.map((s, j) => (
                         <span key={j} className={s.isPr ? "font-extrabold" : undefined} style={s.isPr ? { color: W.goldText } : undefined}>
-                          {e.logType === "timed"
+                          {setsLogType(e.sets, e.logType) === "timed"
                             ? fmtDurationShort(s.seconds ?? 0)
                             : s.weight
                               ? `${fmtNum(convertWeight(s.weight, s.unit, unit))} × ${s.reps ?? 0}`

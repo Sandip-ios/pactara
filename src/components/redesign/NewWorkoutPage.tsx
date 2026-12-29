@@ -14,7 +14,7 @@ import { useMyWorkoutsFlow } from "@/components/workout/MyWorkoutsFlow";
 import { WorkoutSharePanel } from "@/components/workout/WorkoutSharePanel";
 import { showTopMessage } from "@/components/workout/savedToast";
 import { getActiveWorkout } from "@/lib/active-workout";
-import { MY_WORKOUTS_KEY, useExerciseMap } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon, useExerciseMap, useLibraryCovering } from "@/lib/exercise-library";
 import { deleteSavedWorkout, type SavedWorkout } from "@/lib/lifts.functions";
 import { getWorkoutPage, type WorkoutPage } from "@/lib/new-workout.functions";
 import { doseText, socialLine, tipText, topMuscleChips, workoutButtons, workoutStats } from "@/lib/new-workout-view";
@@ -50,6 +50,8 @@ export function NewWorkoutPage({ id }: { id: string }) {
   const shareFn = useServerFn(shareSavedWorkout);
   const deleteFn = useServerFn(deleteSavedWorkout);
   const { data: page, isLoading } = useQuery({ queryKey: workoutPageKey(id), queryFn: () => pageFn({ data: { id } }), staleTime: 30_000 });
+  // My own workout holds only exercises my library should have.
+  useLibraryCovering(page?.isMine && page.workoutId ? page.exercises.map((e) => e.exerciseId) : []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -120,7 +122,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
       return;
     }
     const wk = asSaved();
-    flow.run(() => flow.start.startSaved({ ...wk, id: page.workoutId ?? page.savedWorkoutId }, page.author.kind === "member" ? page.author.name.split(" ")[0] ?? null : page.author.kind === "pactara" ? "Pactara" : null));
+    flow.run(() => flow.start.startSaved({ ...wk, id: page.workoutId ?? page.savedWorkoutId }, page.author.kind === "member" ? page.author.name.split(" ")[0] ?? null : page.author.kind === "pactara" ? "Pactara" : null, { shareCode: page.shareCode }));
   };
 
   const edit = () => {
@@ -136,6 +138,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
       if (res.status === "saved") {
         qc.setQueryData<WorkoutPage | null>(workoutPageKey(id), (old) => (old ? { ...old, savedWorkoutId: res.workoutId } : old));
         void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+        void refreshLibrarySoon(qc);
         const copyId = res.workoutId;
         toast(`${page.name} saved to your workouts`, {
           success: true,

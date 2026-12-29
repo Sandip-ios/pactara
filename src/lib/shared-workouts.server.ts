@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LogType } from "@/lib/lift-rules";
-import { firstNameOf, isShareCode, sharedWorkoutOwnerVisible, uniqueWorkoutName, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { firstNameOf, isShareCode, sharedWorkoutOwnerVisible, uniqueWorkoutName, withDoseTargets, withSourceRest, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
 
 /**
  * Reads a share link by its code. Links are only readable through the
@@ -16,6 +16,8 @@ export async function loadSharedWorkout(
   /** A Pactara workout (built from a plan day), credited "by Pactara". */
   pactara: boolean;
   workout: PublicSharedWorkout;
+  /** Exercises of the snapshot that no longer exist: shown without them, but not copied short. */
+  missing: number;
   /** Signed-in viewers only (server use): full name, privacy and whether the viewer follows the owner. */
   owner?: { fullName: string | null; isPrivate: boolean; iFollow: boolean };
 } | null> {
@@ -23,11 +25,16 @@ export async function loadSharedWorkout(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row } = await supabaseAdmin
     .from("shared_workouts")
-    .select("code, owner_id, workout_id, name, exercises, pactara_key")
+    .select("code, owner_id, workout_id, name, exercises, pactara_key, discover")
     .eq("code", code)
     .maybeSingle();
   if (!row) return null;
-  const items = (Array.isArray(row.exercises) ? row.exercises : []) as SnapshotItem[];
+  let items = ((Array.isArray(row.exercises) ? row.exercises : []) as SnapshotItem[]).map(withDoseTargets);
+  if (row.discover && row.workout_id) {
+    // The Discover listing follows the workout but is written without its rest.
+    const { data: source } = await supabaseAdmin.from("workouts").select("exercises").eq("id", row.workout_id).eq("user_id", row.owner_id).maybeSingle();
+    items = withSourceRest(items, (Array.isArray(source?.exercises) ? source.exercises : []) as TemplateItem[]);
+  }
   const ids = [...new Set(items.map((i) => i.exerciseId))];
   const [{ data: exRows }, { data: owner }] = await Promise.all([
     ids.length
@@ -65,6 +72,7 @@ export async function loadSharedWorkout(
     ownerId: row.owner_id as string,
     pactara: !!row.pactara_key,
     workoutId: (row.workout_id as string | null) ?? null,
+    missing: items.filter((i) => !byId.has(i.exerciseId)).length,
     workout: {
       code: row.code as string,
       name: row.name as string,
@@ -83,6 +91,7 @@ export async function loadSharedWorkout(
             secondsTarget: i.secondsTarget ?? null,
             ...(i.reps ? { reps: i.reps } : {}),
             ...(i.tip ? { tip: i.tip } : {}),
+            ...(i.restSeconds ? { restSeconds: i.restSeconds } : {}),
             name: e.name as string,
             imageStart: (e.image_start as string | null) ?? null,
             primary: (e.primary_muscles as string[] | null) ?? [],
@@ -99,7 +108,9 @@ export type CopyResult = { workoutId: string; name: string; already: boolean };
 
 /**
  * Adds a copy to the member's My workouts (as the member, so RLS applies).
- * Exercises they can't see (someone else's custom moves) are left out.
+ * The author's own exercises become the member's own (`copyAuthorExercises`);
+ * when one can't be copied nothing is saved. `items` come from the author's
+ * stored workout, never from the client.
  * One copy per source: a second save returns the first copy.
  */
 export async function insertWorkoutCopy(
@@ -120,14 +131,12 @@ export async function insertWorkoutCopy(
   const found = await existingCopy();
   if (found) return found;
 
-  const ids = [...new Set(input.items.map((i) => i.exerciseId))];
-  const [{ data: visible }, { data: mine }] = await Promise.all([
-    supabase.from("exercises").select("id").in("id", ids),
+  const { copyAuthorExercises, dropUnusedExercises } = await import("@/lib/own-exercises.server");
+  const [{ data: mine }, source] = await Promise.all([
     supabase.from("workouts").select("name").eq("user_id", userId),
+    input.source.sessionId ? loggedFrom(input.source.sessionId, input.source.userId) : [],
   ]);
-  const ok = new Set((visible ?? []).map((e) => e.id as string));
-  const items = input.items.filter((i) => ok.has(i.exerciseId)).slice(0, 40);
-  if (!items.length) throw new Error("Nothing to save");
+  const { items, created } = await copyAuthorExercises(supabase, userId, input.source.userId, withSourceRest(input.items, source));
   const name = uniqueWorkoutName(input.name, (mine ?? []).map((w) => w.name as string));
   const { data, error } = await supabase
     .from("workouts")
@@ -142,14 +151,22 @@ export async function insertWorkoutCopy(
     .select("id, name")
     .single();
   if (error) {
-    // Saved from another tap or device a moment ago.
-    if (error.code === "23505") {
-      const raced = await existingCopy();
-      if (raced) return raced;
-    }
+    // Saved from another tap or device a moment ago: that copy stands, with the exercises it uses.
+    const raced = error.code === "23505" ? await existingCopy() : null;
+    await dropUnusedExercises(supabase, userId, created);
+    if (raced) return raced;
     throw new Error(error.message);
   }
   return { workoutId: data.id as string, name: data.name as string, already: false };
+}
+
+/** The author's saved workout a logged session was started from: it knows the rest, which a session does not record. */
+async function loggedFrom(sessionId: string, authorId: string): Promise<TemplateItem[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: session } = await supabaseAdmin.from("workout_sessions").select("workout_id").eq("id", sessionId).eq("user_id", authorId).maybeSingle();
+  if (!session?.workout_id) return [];
+  const { data: wk } = await supabaseAdmin.from("workouts").select("exercises").eq("id", session.workout_id).eq("user_id", authorId).maybeSingle();
+  return (Array.isArray(wk?.exercises) ? wk.exercises : []) as TemplateItem[];
 }
 
 /**
@@ -215,7 +232,7 @@ export async function ensureSnapshot(supabase: SupabaseClient, userId: string, w
 export type ChatWorkoutCard = {
   code: string;
   name: string;
-  exercises: { sets: number; name: string; imageStart: string | null; primary: string[] }[];
+  exercises: { sets: number; reps?: string; secondsTarget?: number | null; restSeconds?: number; name: string; imageStart: string | null; primary: string[] }[];
 };
 
 /** Chat cards for many share codes at once (public fields only, same as the /w/ page). */
@@ -241,6 +258,9 @@ export async function loadChatWorkoutCards(codes: readonly string[]): Promise<Ma
           const e = byId.get(i.exerciseId)!;
           return {
             sets: i.sets,
+            ...(i.reps ? { reps: i.reps } : {}),
+            secondsTarget: i.secondsTarget ?? null,
+            ...(i.restSeconds ? { restSeconds: i.restSeconds } : {}),
             name: e.name as string,
             imageStart: (e.image_start as string | null) ?? null,
             primary: (e.primary_muscles as string[] | null) ?? [],

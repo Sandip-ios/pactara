@@ -1,5 +1,6 @@
 import type { PostWorkout, PostWorkoutMove } from "./social-post-types";
 import type { WorkoutDetail } from "./lifts.functions";
+import { setsLogType } from "./lift-rules";
 export type PostMeal = {
   title: string;
   items: { name: string; amount: string }[];
@@ -49,7 +50,7 @@ export function checkInPostWorkout(detail: WorkoutDetail, fallbackTitle: string)
     sets: detail.summary?.sets ?? detail.exercises.reduce((n, e) => n + e.sets.length, 0),
     prCount: detail.exercises.reduce((n, e) => n + e.sets.filter((s) => s.isPr).length, 0),
     moves: detail.exercises.map((e) => ({
-      exerciseId: e.exerciseId, name: e.name, imageStart: e.imageStart, logType: e.logType,
+      exerciseId: e.exerciseId, name: e.name, imageStart: e.imageStart, logType: setsLogType(e.sets, e.logType),
       sets: e.sets.map((s) => ({ reps: s.reps, seconds: s.seconds, isPr: s.isPr })),
     })),
   };

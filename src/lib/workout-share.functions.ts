@@ -38,15 +38,15 @@ export const saveCrewWorkout = createServerFn({ method: "POST" })
       title: string | null;
       sessionId: string;
       userId: string;
-      sets: { exerciseId: string; logType: LogType; seconds: number | null }[];
+      sets: { exerciseId: string; logType: LogType; reps: number | null; seconds: number | null }[];
     };
     if (raw.userId === userId) throw new Error("This is your own workout");
     // Consecutive sets of one exercise are one exercise, in the order logged.
-    const grouped: { exerciseId: string; logType: LogType; sets: { seconds: number | null }[] }[] = [];
+    const grouped: { exerciseId: string; logType: LogType; sets: { reps: number | null; seconds: number | null }[] }[] = [];
     for (const s of raw.sets ?? []) {
       const last = grouped[grouped.length - 1];
-      if (last && last.exerciseId === s.exerciseId) last.sets.push({ seconds: s.seconds });
-      else grouped.push({ exerciseId: s.exerciseId, logType: s.logType, sets: [{ seconds: s.seconds }] });
+      if (last && last.exerciseId === s.exerciseId) last.sets.push({ reps: s.reps ?? null, seconds: s.seconds });
+      else grouped.push({ exerciseId: s.exerciseId, logType: s.logType, sets: [{ reps: s.reps ?? null, seconds: s.seconds }] });
     }
     const { insertWorkoutCopy } = await import("@/lib/shared-workouts.server");
     return insertWorkoutCopy(supabase as SupabaseClient, userId, {
@@ -187,6 +187,7 @@ export const saveSharedWorkout = createServerFn({ method: "POST" })
       }
       return { status: "own" as const, workoutId: ownWorkoutId, name: found.workout.name };
     }
+    if (found.missing) throw new Error("This workout can't be copied: an exercise in it is gone");
     const copy = await insertWorkoutCopy(supabase as SupabaseClient, userId, {
       name: found.workout.name,
       items: itemsFromSnapshot(found.workout.exercises),

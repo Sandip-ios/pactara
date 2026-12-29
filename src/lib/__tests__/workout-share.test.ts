@@ -79,7 +79,7 @@ describe("share links", () => {
       (id) => (id === "plank" ? "timed" : "reps"),
     );
     expect(snap).toEqual([
-      { exerciseId: "bench", sets: 3, repsTarget: "8-12", secondsTarget: null },
+      { exerciseId: "bench", sets: 3, repsTarget: "8-12", secondsTarget: null, restSeconds: 120 },
       { exerciseId: "plank", sets: 2, repsTarget: null, secondsTarget: 60 },
     ]);
   });

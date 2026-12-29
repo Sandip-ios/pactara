@@ -17,6 +17,7 @@ import {
   historyDateLabel,
   progression,
   repsLabel,
+  setsLogType,
   type LogType,
   type SetEntry,
   type WeightUnit,
@@ -87,9 +88,15 @@ export type ProgressStats = {
   sessions: number;
 };
 
+/** Sessions done the exercise's own way: one done for time inside a timed workout is history, but no point on a weight chart and no target. */
+export function ownTypeSessions<S extends { sets: readonly SetEntry[] }>(sessions: readonly S[], own: LogType): readonly S[] {
+  const list = sessions.filter((s) => setsLogType(s.sets, own) === own);
+  return list.length ? list : sessions;
+}
+
 /** Sessions arrive newest first (getExerciseProgress). */
 export function progressStats(sessions: readonly ProgressSession[], unit: WeightUnit): ProgressStats {
-  const points = [...sessions].reverse().map((s) => {
+  const points = [...ownTypeSessions(sessions, "reps")].reverse().map((s) => {
     const b = bestOf(s.sets);
     return { date: s.date, w: b ? convertWeight(b.weight, b.unit, unit) : 0 };
   });
@@ -137,7 +144,7 @@ export function historyRows(sessions: readonly ProgressSession[], unit: WeightUn
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((s, i) => {
       const d = historyDateLabel(s.date);
-      return { key: `${s.date}-${i}`, date: d.date, weekday: d.weekday, sets: s.sets.map((x) => setText(x, unit, timed)).join(" · "), pr: s.sets.some((x) => !!x.isPr) };
+      return { key: `${s.date}-${i}`, date: d.date, weekday: d.weekday, sets: s.sets.map((x) => setText(x, unit, timed || setsLogType(s.sets, "reps") === "timed")).join(" · "), pr: s.sets.some((x) => !!x.isPr) };
     });
 }
 

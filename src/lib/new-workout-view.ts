@@ -2,16 +2,16 @@
  * Workout page (new version): pure rules for the stat tiles, muscle chips,
  * dose wording and which buttons show. No React, no data access.
  */
-import { estimateMinutes } from "@/lib/workout-builder";
+import { workoutMinutes, type DoseItem } from "@/lib/workout-dose";
 
 export const TIP_MAX = 120;
 
 export type WorkoutPageItem = { exerciseId: string; sets: number; reps?: string | null; seconds?: number | null; primary: string[]; detail?: string[] | null };
 
-/** Saved match duration wins; ordinary workouts retain the set-based estimate. */
-export function workoutStats(items: readonly Pick<WorkoutPageItem, "sets">[], matchMinutes?: number | null): { minutes: number; exercises: number; sets: number } {
+/** Saved match duration wins; a workout done for time counts its time, any other keeps the set-based estimate. */
+export function workoutStats(items: readonly DoseItem[], matchMinutes?: number | null): { minutes: number; exercises: number; sets: number } {
   const sets = items.reduce((a, i) => a + Math.max(0, i.sets), 0);
-  return { minutes: matchMinutes ?? estimateMinutes(sets), exercises: items.length, sets };
+  return { minutes: matchMinutes ?? workoutMinutes(items), exercises: items.length, sets };
 }
 
 const MUSCLE_WORDS: Record<string, string> = { traps: "Upper back", abs: "Core", lats: "Lats", lower_back: "Lower back" };

@@ -11,7 +11,7 @@ import { workoutPageKey } from "./workout-page-key";
 import { ExercisePicker } from "@/components/workout/ExercisePicker";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { uid } from "@/lib/active-workout";
-import { MY_WORKOUTS_KEY, useExerciseMap, type LibraryExercise } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, useExerciseMap, useLibraryCovering, type LibraryExercise } from "@/lib/exercise-library";
 import { saveBuiltWorkout } from "@/lib/lifts.functions";
 import { getWorkoutPage } from "@/lib/new-workout.functions";
 import { TIP_MAX } from "@/lib/new-workout-view";
@@ -42,6 +42,7 @@ export function NewWorkoutBuilder({ workoutId }: { workoutId?: string }) {
     staleTime: 30_000,
   });
   const { map, isLoading: libLoading } = useExerciseMap();
+  useLibraryCovering(page?.exercises.map((e) => e.exerciseId) ?? []);
   useHideBottomTabs(true, false);
   if (workoutId && (isLoading || libLoading)) return <div className="fixed inset-0" style={{ background: "#F5F2EC" }} />;
   if (workoutId && (!page || !page.isMine || !page.workoutId)) {
@@ -52,20 +53,20 @@ export function NewWorkoutBuilder({ workoutId }: { workoutId?: string }) {
         workoutId: page.workoutId,
         name: page.name,
         equipment: page.equipment,
-        items: page.exercises
-          .filter((e) => map.has(e.exerciseId))
-          .map((e) => {
-            const it: BuilderItem = { key: uid(), exerciseId: e.exerciseId, sets: clampSets(e.sets), reps: e.reps ?? "", tip: e.tip ?? "" };
-            if (e.restSeconds != null) it.restSeconds = e.restSeconds;
-            if (e.seconds != null) it.seconds = e.seconds;
-            return it;
-          }),
+        // Every exercise stays, also one this phone's library does not have yet: saving must never drop it.
+        items: page.exercises.map((e) => {
+          const it: BuilderItem = { key: uid(), exerciseId: e.exerciseId, sets: clampSets(e.sets), reps: e.reps ?? "", tip: e.tip ?? "" };
+          if (e.restSeconds != null) it.restSeconds = e.restSeconds;
+          if (e.seconds != null) it.seconds = e.seconds;
+          return it;
+        }),
       }
     : { workoutId: null, name: "", equipment: null, items: [] };
-  return <Builder key={page?.workoutId ?? "new"} initial={initial} map={map} />;
+  return <Builder key={page?.workoutId ?? "new"} initial={initial} map={map} names={new Map(page?.exercises.map((e) => [e.exerciseId, e.name]))} />;
 }
 
-function Builder({ initial, map }: { initial: BuilderState; map: Map<string, LibraryExercise> }) {
+function Builder({ initial, map, names }: { initial: BuilderState; map: Map<string, LibraryExercise>; names: ReadonlyMap<string, string | null> }) {
+  const nameOf = (id: string) => map.get(id)?.name ?? names.get(id) ?? null;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const scrollRef = useOpenAtTop();
@@ -99,7 +100,7 @@ function Builder({ initial, map }: { initial: BuilderState; map: Map<string, Lib
   const remove = (it: BuilderItem) => {
     const at = state.items.findIndex((i) => i.key === it.key);
     setItems((items) => items.filter((i) => i.key !== it.key));
-    const name = map.get(it.exerciseId)?.name ?? "exercise";
+    const name = nameOf(it.exerciseId) ?? "exercise";
     toast(`Removed ${name}`, {
       undo: () => setItems((items) => (items.some((i) => i.key === it.key) ? items : [...items.slice(0, at), it, ...items.slice(at)])),
     });
@@ -212,7 +213,7 @@ function Builder({ initial, map }: { initial: BuilderState; map: Map<string, Lib
           <div className="overflow-hidden rounded-[18px] bg-white">
             {state.items.map((it, i) => {
               const ex = map.get(it.exerciseId);
-              const name = ex?.name ?? "Exercise";
+              const name = nameOf(it.exerciseId) ?? "Exercise";
               const editingTip = tipKey === it.key;
               return (
                 <div
@@ -271,7 +272,7 @@ function Builder({ initial, map }: { initial: BuilderState; map: Map<string, Lib
         {err && <p className="mt-3 text-center text-[13px]" style={{ color: "#B91C1C" }}>{err}</p>}
       </div>
 
-      <NewSheet open={!!doseItem} onOpenChange={(o) => { if (!o) setDoseKey(null); }} title={doseItem ? (map.get(doseItem.exerciseId)?.name ?? "Sets and reps") : "Sets and reps"}>
+      <NewSheet open={!!doseItem} onOpenChange={(o) => { if (!o) setDoseKey(null); }} title={doseItem ? (nameOf(doseItem.exerciseId) ?? "Sets and reps") : "Sets and reps"}>
         {doseItem && <DoseEditor item={doseItem} onChange={(p) => patch(doseItem.key, p)} onDone={() => setDoseKey(null)} />}
       </NewSheet>
 

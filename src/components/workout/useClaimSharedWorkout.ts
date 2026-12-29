@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { saveSharedWorkout } from "@/lib/workout-share.functions";
 import { clearPendingSharedWorkout, getPendingSharedWorkout } from "@/lib/pending-shared-workout";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { showSavedToast } from "./savedToast";
 import { useAppVersion } from "@/hooks/use-app-version";
 
@@ -30,6 +30,7 @@ export function useClaimSharedWorkout() {
         clearPendingSharedWorkout();
         if (res.status === "missing") return;
         void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+        await refreshLibrarySoon(qc);
         if (res.status === "saved") showSavedToast(res.name, version);
         void navigate({ href: res.workoutId ? `/workouts?edit=${res.workoutId}` : "/workouts" });
       } catch (e) {

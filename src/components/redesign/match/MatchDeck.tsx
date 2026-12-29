@@ -97,9 +97,9 @@ export function useMatchActions(userId: string, deck: Pick<DeckState, "day" | "f
       if (kind === "start") {
         trackMatch("match_start_now", { signature: w.signature });
         // The logger keeps the warm-up apart: ticked, never logged as sets.
-        await start.startSaved({ id, name: w.name, exercises: exercisesOf(w) }, null, { warmupCount: w.warmup.length });
+        const started = await start.startSaved({ id, name: w.name, exercises: exercisesOf(w) }, null, { warmupCount: w.warmup.length });
         // The split's own workout for the day: finishing it moves the split on, on a rest day too.
-        if (splitPart) updateActiveWorkout((x) => ({ ...x, splitPart }));
+        if (started && splitPart) updateActiveWorkout((x) => ({ ...x, splitPart }));
       } else {
         trackMatch("match_saved", { signature: w.signature });
         toast("Saved to your workouts", { success: true, action: { label: "View", onClick: () => void navigate({ to: "/workouts/$workoutId", params: { workoutId: id } }) } });

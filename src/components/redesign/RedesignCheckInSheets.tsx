@@ -6,7 +6,7 @@ import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getWorkoutDetail, type WorkoutDetail } from "@/lib/lifts.functions";
 import { saveCrewWorkout } from "@/lib/workout-share.functions";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import type { HealthWorkout } from "@/lib/health-workouts";
 import { healthWorkoutName } from "@/lib/health-workouts";
 import { hasWeightedExercise, healthSourceNote, healthTiles, sheetSetLine, showPrChip, type AttachedCard } from "@/lib/redesign-feed-view";
@@ -108,6 +108,7 @@ export function RedesignWorkoutSheet({
       const res = await saveFn({ data: { checkInId } });
       qc.setQueryData<WorkoutDetail | null>(queryKey, (d) => (d ? { ...d, savedWorkoutId: res.workoutId } : d));
       void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+      void refreshLibrarySoon(qc);
       showSavedToast(res.name, "new");
     } catch (e) {
       console.error("[feed] save crew workout failed", e);

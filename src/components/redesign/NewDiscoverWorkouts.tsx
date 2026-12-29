@@ -28,7 +28,7 @@ import {
 import { getDiscoverWorkouts, type DiscoverWorkoutsPage } from "@/lib/discover-workouts.functions";
 import { saveDiscoverWorkout } from "@/lib/discover-page.functions";
 import { deleteSavedWorkout } from "@/lib/lifts.functions";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 
 const INK = "#1C1917";
 const MUTED = "#78716C";
@@ -314,6 +314,7 @@ function useBookmark() {
         });
         void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
         void qc.invalidateQueries({ queryKey: ["discover-search"] });
+        void refreshLibrarySoon(qc);
         const saved = {
           ...c,
           myCopyId: res.workoutId,

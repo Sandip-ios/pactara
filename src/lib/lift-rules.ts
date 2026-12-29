@@ -115,6 +115,11 @@ export function fmtWeight(w: number, unit: WeightUnit): string {
 
 export type SetEntry = { weight: number | null; reps: number | null; seconds: number | null; unit: WeightUnit };
 
+/** How logged sets were done: for time when every one has seconds and no reps, else the exercise's own type. */
+export function setsLogType(sets: readonly { reps?: number | null; seconds: number | null }[], own: LogType): LogType {
+  return sets.length > 0 && sets.every((s) => (s.seconds ?? 0) > 0 && s.reps === null) ? "timed" : own;
+}
+
 const kgOf = (s: SetEntry) => toKg(s.weight ?? 0, s.unit);
 const EPS = 0.01;
 
@@ -393,7 +398,7 @@ export function fmtClock(totalSec: number): string {
 /** "35 lb × 10, 10, 8" (one weight) or "35 × 10, 40 × 8"; timed: "30 sec, 30 sec". */
 export function setsShort(sets: readonly SetEntry[], unit: WeightUnit, logType: LogType = "reps"): string {
   if (!sets.length) return "";
-  if (logType === "timed") return sets.map((s) => fmtDurationShort(s.seconds ?? 0)).join(", ");
+  if (setsLogType(sets, logType) === "timed") return sets.map((s) => fmtDurationShort(s.seconds ?? 0)).join(", ");
   const ws = sets.map((s) => (s.weight == null || s.weight <= 0 ? 0 : convertWeight(s.weight, s.unit, unit)));
   const reps = sets.map((s) => s.reps ?? 0);
   if (ws.every((w) => w === 0)) return reps.length === 1 ? repsLabel(reps[0]!) : `${joinReps(reps)} reps`;

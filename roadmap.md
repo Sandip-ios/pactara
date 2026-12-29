@@ -650,3 +650,10 @@ Web side and native files done in this draft; the App Store build is José's Xco
 # Computer welcome page
 - [x] Shared third layout and static QR; old computer page and local pictures removed. Old CDN streak image retained so previous versions still work.
 - [x] 36 focused tests pass; three computer sizes, short-window scroll, enlarged text, focus, reduced motion, tab pause and phone download regression checked. Twelve computer photos total 304,308 bytes.
+
+# Reel workouts: names, sharing and accuracy
+- [x] Names right after saving, Start with every exercise, time doses as timed sets.
+- [x] Shared, crew and post copies keep every exercise, with rest and time.
+- [x] Reading instructions, rest, real length, result version 7. Tested on the owner's reel: doses and rest right, moves 2 and 3 still misread by the current AI model.
+- [ ] Owner's decision: a stronger AI model for reading workouts.
+- [ ] Circuits (exercises back to back for a number of rounds): waiting for the owner's screens.

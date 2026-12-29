@@ -15,6 +15,7 @@ import { requestImportSheet } from "@/lib/import-sheet-request";
 import { getMyInstagramImport, importInstagramScreenshots, saveImport } from "@/lib/instagram-import.functions";
 import { removeMeal } from "@/lib/meals.functions";
 import { deleteSavedWorkout } from "@/lib/lifts.functions";
+import { refreshLibrarySoon } from "@/lib/exercise-library";
 import "./import.css";
 
 function TopBar({ title, onClose }: { title: string; onClose: () => void }) {
@@ -118,6 +119,8 @@ export function useImportSaved() {
       for (const key of saved.kind === "meal" ? [["my-meals"], ["profile-meals"]] : [["my-workouts"], ["profile-workouts"]]) void qc.invalidateQueries({ queryKey: key });
     };
     refresh();
+    // The import may have made exercises of its own.
+    if (saved.kind === "workout") void refreshLibrarySoon(qc);
     void navigate({ to: "/profile", search: { tab: copy.tab } });
     if (saved.status === "exists") {
       newToast(saved.kind === "meal" ? "Already in your meals" : "Already in your workouts", { success: true });

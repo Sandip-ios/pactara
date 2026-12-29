@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { showTopMessage } from "@/components/workout/savedToast";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { saveImport } from "@/lib/instagram-import.functions";
 import { clearPendingInstagramImport, getPendingInstagramImport, keepPendingAfter, pendingImportLanding } from "@/lib/pending-instagram-import";
 import { useImportSaved } from "./ImportFlow";
@@ -38,6 +38,7 @@ export function useClaimInstagramImport() {
         if (version === "new") { afterSave(res); return; }
         const landing = pendingImportLanding("classic", res.kind, res.ids.length);
         void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+        if (res.kind === "workout") void refreshLibrarySoon(qc);
         showTopMessage(landing.toast, "classic");
         if (landing.to === "/workouts") void navigate({ to: "/workouts" });
       } catch (e) {

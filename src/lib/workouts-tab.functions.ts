@@ -17,7 +17,7 @@ export type RecentSession = {
   /** Sheet rows: "Dumbbell bench press" · "3 × 8 · 55 lb". */
   items: { exerciseId: string; name: string; line: string }[];
   /** For "Do this workout again": the same moves and set counts, in order. */
-  again: { exerciseId: string; sets: number }[];
+  again: { exerciseId: string; sets: number; seconds?: number }[];
   workoutId: string | null;
 };
 
@@ -120,7 +120,7 @@ export const getWorkoutsOverview = createServerFn({ method: "GET" })
       for (const l of [...own].sort((a, b) => a.position - b.position || a.set_no - b.set_no)) {
         const last = again[again.length - 1];
         if (last && last.exerciseId === l.exercise_id) last.sets += 1;
-        else again.push({ exerciseId: l.exercise_id, sets: 1 });
+        else again.push({ exerciseId: l.exercise_id, sets: 1, ...(l.reps == null && l.seconds ? { seconds: l.seconds } : {}) });
       }
       const plan =
         tagOf({ row, summary, minutes, localDate }) ??

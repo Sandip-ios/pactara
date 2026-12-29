@@ -78,7 +78,7 @@ function WorkoutsTab() {
   }, [editId, workouts, workoutsFetching, lib.size]);
 
   const doAgain = (s: RecentSession) => {
-    const exercises = s.again.filter((e) => lib.has(e.exerciseId));
+    const exercises = s.again;
     if (!exercises.length) return;
     setOpenSession(null);
     run(() => start.startSaved({ id: s.workoutId, name: s.title, exercises }));

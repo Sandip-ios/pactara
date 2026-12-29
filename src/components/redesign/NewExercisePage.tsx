@@ -9,8 +9,8 @@ import { newToast as toast } from "./new-toast";
 import { useMatchSetup } from "./match/useMatchData";
 import { NewAvatarFallback } from "./NewAvatarFallback";
 import { usePlans } from "@/components/plans/PlanBits";
-import { useExerciseDetail, useExerciseLibrary, type LibraryExercise } from "@/lib/exercise-library";
-import { SHOW_COMMON_MISTAKES, changeLabel, exerciseHeaderMuscles, exercisePageChips, historyRows, nextTarget, progressStats, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
+import { useExerciseDetail, useExerciseLibrary, useLibraryCovering, type LibraryExercise } from "@/lib/exercise-library";
+import { SHOW_COMMON_MISTAKES, changeLabel, exerciseHeaderMuscles, exercisePageChips, historyRows, nextTarget, progressStats, ownTypeSessions, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
 import { buildHowTo, planMoveFor } from "@/lib/how-to-view";
 import { getExerciseProgress, saveBuiltWorkout } from "@/lib/lifts.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
@@ -38,6 +38,7 @@ export function NewExercisePage({ exerciseId, tab, workout }: { exerciseId: stri
   const scrollRef = useOpenAtTop();
   const { data: library, isLoading } = useExerciseLibrary();
   const ex = (library ?? []).find((e) => e.id === exerciseId) ?? null;
+  const looking = useLibraryCovering([exerciseId]);
 
   const back = useBack({ to: "/groups", search: { tab: "workouts" } });
   const setTab = (t: ExerciseTab) => navigate({ to: "/exercises/$exerciseId", params: { exerciseId }, search: { tab: t, ...(workout ? { workout } : {}) }, replace: true });
@@ -45,7 +46,7 @@ export function NewExercisePage({ exerciseId, tab, workout }: { exerciseId: stri
   if (!ex) {
     return (
       <div className="fixed inset-0 flex items-center justify-center text-[16px] font-bold" style={{ background: WARM, color: INK, fontFamily: FONT }}>
-        {isLoading ? null : "This exercise isn't available"}
+        {isLoading || looking ? null : "This exercise isn't available"}
         <BackButton onClick={back} />
       </div>
     );
@@ -249,7 +250,7 @@ function ProgressTab({ ex }: { ex: LibraryExercise }) {
   const timed = ex.logType === "timed";
   const loadable = ex.equipment !== "bodyweight" && ex.equipment !== "band";
   const stats = progressStats(sessions, unit);
-  const target = nextTarget(sessions[0] ?? null, unit, { logType: ex.logType, loadable });
+  const target = nextTarget(ownTypeSessions(sessions, ex.logType)[0] ?? null, unit, { logType: ex.logType, loadable });
   const rows = historyRows(sessions, unit, timed);
   const showChart = !timed && stats.points.some((p) => p.w > 0);
   const longest = Math.max(0, ...sessions.flatMap((s) => s.sets.map((x) => x.seconds ?? 0)));

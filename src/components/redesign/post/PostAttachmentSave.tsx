@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPostAttachmentSaved, togglePostAttachment } from "@/lib/post-attachment.functions";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { newToast } from "../new-toast";
 import { getCheckInWorkout, toggleCheckInWorkout } from "@/lib/checkin-workout.functions";
 export function PostAttachmentSave({ postId, kind, checkIn = false, variant = "compact", onOpenSaved }: { postId: string; kind: "workout" | "meal"; checkIn?: boolean; variant?: "compact" | "sheet"; onOpenSaved?: () => void }) {
@@ -32,6 +32,7 @@ export function PostAttachmentSave({ postId, kind, checkIn = false, variant = "c
       qc.setQueryData(key, result.added);
       if (checkIn) void qc.invalidateQueries({ queryKey: ["checkin-workout", postId] });
       void qc.invalidateQueries({ queryKey: kind === "workout" ? MY_WORKOUTS_KEY : ["my-meals"] });
+      if (kind === "workout" && result.added) void refreshLibrarySoon(qc);
       if (added && !result.added) {
         newToast(`Removed from your ${kind === "workout" ? "workouts" : "meals"}`, {
           undo: () => {

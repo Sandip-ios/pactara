@@ -10,6 +10,7 @@ import {
   bestOf,
   convertWeight,
   markPrs,
+  setsLogType,
   setsShort,
   workoutTotals,
   type Equipment,
@@ -19,9 +20,16 @@ import {
   type WeightUnit,
 } from "@/lib/lift-rules";
 
+/** Short rests are real (10 seconds between timed moves), so they are kept. */
+const MIN_REST = 5;
+
 /** One exercise's history, for prefill, "Last: …" and personal bests. */
 export type ExerciseHistory = {
+  /** The latest session done the exercise's own way (reps or time). */
   last: LastSession;
+  /** Only for an exercise logged both ways (a reps exercise inside a timed workout): the latest of each. */
+  lastReps?: LastSession;
+  lastTimed?: LastSession;
   /** Heaviest set ever (ties: more reps), in the unit it was logged in. */
   best: SetEntry | null;
   sessions: number;
@@ -101,13 +109,24 @@ export const getLiftHistory = createServerFn({ method: "GET" })
     const rows = (logs.data ?? []) as LogRow[];
     const byExercise: Record<string, ExerciseHistory> = {};
     const lastAt: [string, string][] = [];
-    for (const [exId, sessions] of sessionsOf(rows)) {
+    const kindOf = (rs: LogRow[]) => setsLogType(rs, "reps");
+    const asLast = (s: { date: string; rows: LogRow[] }): LastSession => ({ date: s.date, sets: [...s.rows].sort((a, b) => a.set_no - b.set_no).map(toSet) });
+    const history = sessionsOf(rows);
+    // An exercise logged both for reps and for time: its own type decides what "last time" is.
+    const both = [...history].filter(([, sessions]) => new Set([...sessions.values()].map((s) => kindOf(s.rows))).size > 1).map(([id]) => id);
+    const { data: types } = both.length ? await supabase.from("exercises").select("id, log_type").in("id", both) : { data: [] };
+    const timedIds = new Set((types ?? []).filter((t) => t.log_type === "timed").map((t) => t.id));
+    for (const [exId, sessions] of history) {
       const list = [...sessions.values()].sort((a, b) => b.at.localeCompare(a.at));
       const latest = list[0]!;
+      const reps = both.includes(exId) ? list.find((s) => kindOf(s.rows) === "reps") : undefined;
+      const timed = both.includes(exId) ? list.find((s) => kindOf(s.rows) === "timed") : undefined;
       const all = rows.filter((r) => r.exercise_id === exId).map(toSet);
       const best = bestOf(all);
       byExercise[exId] = {
-        last: { date: latest.date, sets: [...latest.rows].sort((a, b) => a.set_no - b.set_no).map(toSet) },
+        last: asLast((timedIds.has(exId) ? timed : reps) ?? latest),
+        ...(reps ? { lastReps: asLast(reps) } : {}),
+        ...(timed ? { lastTimed: asLast(timed) } : {}),
         best: best ? { weight: best.weight, reps: best.reps, seconds: null, unit: best.unit } : null,
         sessions: list.length,
         lastDoneAt: latest.at,
@@ -178,7 +197,7 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
         exerciseId: String(e.exerciseId).slice(0, 120),
         sets: clampSets(Number(e.sets) || 3),
       };
-      if (e.restSeconds != null) out.restSeconds = Math.max(15, Math.min(600, Math.round(Number(e.restSeconds) || 90)));
+      if (e.restSeconds != null) out.restSeconds = Math.max(MIN_REST, Math.min(600, Math.round(Number(e.restSeconds) || 90)));
       if (e.seconds != null && Number(e.seconds) > 0) out.seconds = Math.min(86400, Math.round(Number(e.seconds)));
       const reps = typeof e.reps === "string" ? e.reps.trim().slice(0, 20) : "";
       if (reps) out.reps = reps;
@@ -418,8 +437,8 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
     const items: WorkoutSummary["items"] = [];
     for (const e of exercises) {
       const info = exInfo.get(e.exerciseId)!;
-      const logType = info.log_type as LogType;
       const sets = e.sets.map((s) => ({ weight: s.weight, reps: s.reps, seconds: s.seconds, unit: s.unit }));
+      const logType = setsLogType(sets, info.log_type as LogType);
       const flags = logType === "reps" ? markPrs(history.get(e.exerciseId) ?? [], sets) : sets.map(() => false);
       prSets[e.exerciseId] = flags;
       items.push({ exerciseId: e.exerciseId, name: info.name, line: summaryItemLine(sets, unit, logType) });
@@ -513,7 +532,7 @@ export const saveWorkoutTemplate = createServerFn({ method: "POST" })
       exercises: (Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => ({
         exerciseId: String(e.exerciseId).slice(0, 120),
         sets: Math.max(1, Math.min(20, Math.round(Number(e.sets) || 3))),
-        restSeconds: Math.max(15, Math.min(600, Math.round(Number(e.restSeconds) || 90))),
+        restSeconds: Math.max(MIN_REST, Math.min(600, Math.round(Number(e.restSeconds) || 90))),
       })),
     };
   })
@@ -663,6 +682,7 @@ export const getWorkoutDetail = createServerFn({ method: "GET" })
       }
       ex.sets.push({ ...toSet(s), isPr: s.isPr });
     }
+    for (const ex of out) ex.logType = setsLogType(ex.sets, ex.logType);
     const isMine = raw.userId === userId;
     const [prof, saved] = await Promise.all([
       profileOf(supabase as SupabaseClient, userId),

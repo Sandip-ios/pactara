@@ -84,13 +84,11 @@ export const saveDiscoverWorkout = createServerFn({ method: "POST" })
     const { data: source, error: sourceError } =
       await context.supabase.rpc("discover_workout_feed");
     if (sourceError) return { status: "missing" as const };
-    const row = (source ?? []).find((r) => r.code === data.code);
-    if (!row) return { status: "missing" as const };
+    if (!(source ?? []).some((r) => r.code === data.code)) return { status: "missing" as const };
+    if (found.missing) throw new Error("This workout can't be copied: an exercise in it is gone");
     const copy = await insertWorkoutCopy(context.supabase, context.userId, {
       name: found.workout.name,
-      items: itemsFromSnapshot(
-        row.exercises as unknown as import("./workout-share").SnapshotItem[],
-      ),
+      items: itemsFromSnapshot(found.workout.exercises),
       source: { shareCode: data.code, userId: found.ownerId },
     });
     return { status: "saved" as const, ...copy };

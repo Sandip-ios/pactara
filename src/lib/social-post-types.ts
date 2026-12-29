@@ -1,6 +1,6 @@
 /** Shapes shared by camera-roll post screens and server functions. Never carries weights. */
 export type PostWorkoutSet = { reps: number | null; seconds: number | null; isPr: boolean };
-export type PostWorkoutMove = { exerciseId: string; name: string; imageStart: string | null; logType: "reps" | "timed"; sets: PostWorkoutSet[] };
+export type PostWorkoutMove = { exerciseId: string; name: string; imageStart: string | null; logType: "reps" | "timed"; sets: PostWorkoutSet[]; /** Rest after each set, from the saved workout. */ restSeconds?: number };
 export type PostWorkout = { source: "caption" | "session" | "saved"; title: string; minutes: number; sets: number; prCount: number; moves: PostWorkoutMove[] };
 
 export type PostItemInput = {

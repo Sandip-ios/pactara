@@ -3,7 +3,8 @@
  * live minutes, reps wording, the dirty check and the save payload.
  * Time comes from workout-builder.ts so it matches the workout page.
  */
-import { clampSets, estimateMinutes, moveItem } from "@/lib/workout-builder";
+import { clampSets, moveItem } from "@/lib/workout-builder";
+import { timeDoseSeconds, workoutMinutes } from "@/lib/workout-dose";
 import { TIP_MAX } from "@/lib/new-workout-view";
 
 export type WorkoutEquipment = "gym" | "dumbbells" | "home";
@@ -40,8 +41,8 @@ export function equipmentFromExercises(equipments: readonly string[]): WorkoutEq
 }
 
 /** "EXERCISES · 45 MIN" minutes, from the builder's estimate. */
-export function builderMinutes(items: readonly Pick<BuilderItem, "sets">[]): number {
-  return estimateMinutes(items.reduce((a, i) => a + i.sets, 0));
+export function builderMinutes(items: readonly (Pick<BuilderItem, "sets"> & Partial<Pick<BuilderItem, "reps" | "seconds" | "restSeconds">>)[]): number {
+  return workoutMinutes(items);
 }
 
 /** Reps as typed: trimmed, single spaces, at most 20 characters. */
@@ -101,7 +102,9 @@ export function savePayload(s: BuilderState) {
       const tip = i.tip.trim().slice(0, TIP_MAX);
       if (tip) o.tip = tip;
       if (i.restSeconds != null) o.restSeconds = i.restSeconds;
-      if (i.seconds != null) o.seconds = i.seconds;
+      // An edited "30 sec" carries its new time.
+      const seconds = timeDoseSeconds(reps) ?? i.seconds;
+      if (seconds != null) o.seconds = seconds;
       return o;
     }),
   };

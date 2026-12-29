@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getDiscoverWorkout, saveDiscoverWorkout } from "@/lib/discover-page.functions";
-import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
+import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import type { DiscoverCard } from "@/lib/discover-workouts";
 import { NewSheet, NewSheetButton } from "./NewSheet";
 import { DiscoverError, DiscoverImage } from "./DiscoverBits";
@@ -77,6 +77,7 @@ export function DiscoverWorkoutSheet({
                 if (res.status === "saved") {
                   setSaved(true);
                   await qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
+                  void refreshLibrarySoon(qc);
                   await qc.invalidateQueries({ queryKey: ["discover-workouts"] });
                   await qc.invalidateQueries({ queryKey: ["discover-search"] });
                 } else newToast("That workout isn't available anymore.");

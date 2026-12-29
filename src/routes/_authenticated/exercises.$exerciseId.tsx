@@ -2,7 +2,7 @@ import { useBack } from "@/lib/use-back";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { NewExercisePage } from "@/components/redesign/NewExercisePage";
-import { parseExerciseTab, type ExerciseTab } from "@/lib/exercise-page";
+import { ownTypeSessions, parseExerciseTab, type ExerciseTab } from "@/lib/exercise-page";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,7 +10,7 @@ import { ChevronLeft, Trophy } from "lucide-react";
 import { FONT, W, exerciseKicker, tintFor } from "@/components/workout/WorkoutBits";
 import { getExerciseProgress } from "@/lib/lifts.functions";
 import { useExerciseMap } from "@/lib/exercise-library";
-import { bestOf, convertWeight, historyDateLabel, fmtDurationShort, fmtNum, nextTimeTip, plural, repsLabel, type SetEntry, type WeightUnit } from "@/lib/lift-rules";
+import { bestOf, convertWeight, historyDateLabel, fmtDurationShort, fmtNum, nextTimeTip, plural, repsLabel, setsLogType, type SetEntry, type WeightUnit } from "@/lib/lift-rules";
 
 type ExerciseSearch = { tab?: ExerciseTab; workout?: string };
 
@@ -62,7 +62,8 @@ function ExerciseProgressPage() {
   const back = useBack({ to: "/profile" });
 
   // Heaviest set each session, oldest first, in the member's unit.
-  const points = [...sessions].reverse().map((s) => {
+  const own = ownTypeSessions(sessions, timed ? "timed" : "reps");
+  const points = [...own].reverse().map((s) => {
     const b = bestOf(s.sets);
     return { date: s.date, w: b ? convertWeight(b.weight, b.unit, unit) : 0, reps: b?.reps ?? 0 };
   });
@@ -70,7 +71,7 @@ function ExerciseProgressPage() {
   const first = points[0];
   const change = first && points.length > 1 ? best - first.w : 0;
   const weeks = first ? Math.max(1, Math.round((Date.parse(points[points.length - 1]!.date) - Date.parse(first.date)) / (7 * 86400000))) : 0;
-  const latest = sessions[0] ?? null;
+  const latest = own[0] ?? null;
   const loadable = ex ? ex.equipment !== "bodyweight" && ex.equipment !== "band" : true;
   const tip = latest ? nextTimeTip({ date: latest.date, sets: latest.sets }, unit, { logType: timed ? "timed" : "reps", loadable }) : null;
   const showChart = !timed && points.some((p) => p.w > 0);
@@ -150,7 +151,7 @@ function ExerciseProgressPage() {
                         </div>
                       </div>
                       <div className="min-w-0 flex-1 text-[14px]" style={{ color: W.stoneDark, fontVariantNumeric: "tabular-nums" }}>
-                        {s.sets.map((x) => setText(x, unit, timed)).join(" · ")}
+                        {s.sets.map((x) => setText(x, unit, timed || setsLogType(s.sets, "reps") === "timed")).join(" · ")}
                       </div>
                       {pr && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-extrabold" style={{ background: W.gold, color: W.goldText }}>

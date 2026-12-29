@@ -11,7 +11,7 @@ export type WorkoutPageExercise = {
   seconds: number | null;
   tip: string | null;
   restSeconds: number | null;
-  /** Fallbacks for exercises missing from the viewer's library (someone's custom move). */
+  /** From the server, so a row is right even when the phone's library does not have the exercise yet. */
   name: string | null;
   imageStart: string | null;
   primary: string[];
@@ -36,8 +36,6 @@ export type WorkoutPage = {
   exercises: WorkoutPageExercise[];
 };
 
-type RawItem = { exerciseId: string; sets: number; reps?: string; tip?: string; seconds?: number; restSeconds?: number };
-
 /**
  * The new-version workout page. A uuid opens one of my saved workouts (RLS:
  * owner only); a share code opens someone else's through the public share
@@ -48,6 +46,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
   .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
   .handler(async ({ context, data }): Promise<WorkoutPage | null> => {
     const { supabase, userId } = context;
+    const { ownPage } = await import("@/lib/new-workout.server");
     if (isShareCode(data.id)) {
       const { loadSharedWorkout } = await import("@/lib/shared-workouts.server");
       const found = await loadSharedWorkout(data.id, userId);
@@ -77,7 +76,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
           reps: e.reps ?? null,
           seconds: e.secondsTarget ?? null,
           tip: e.tip ?? null,
-          restSeconds: null,
+          restSeconds: e.restSeconds ?? null,
           name: e.name,
           imageStart: e.imageStart,
           primary: e.primary,
@@ -89,44 +88,26 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
     return ownPage(supabase as SupabaseClient, userId, data.id);
   });
 
-async function ownPage(supabase: SupabaseClient, userId: string, id: string): Promise<WorkoutPage | null> {
-  const [{ data: wk }, { data: me }] = await Promise.all([
-    supabase.from("workouts").select("id, name, exercises, equipment, match_minutes, source_name, source_url").eq("id", id).eq("user_id", userId).maybeSingle(),
-    supabase.from("profiles").select("avatar_url, avatar_color").eq("id", userId).maybeSingle(),
-  ]);
-  if (!wk) return null;
-  let avatarUrl: string | null = null;
-  const path = (me?.avatar_url as string | null | undefined) ?? null;
-  if (path) {
-    if (path.startsWith("http")) avatarUrl = path;
-    else {
-      const { signAvatarThumbs } = await import("@/lib/media-urls");
-      avatarUrl = (await signAvatarThumbs(supabase, [path], 96)).get(path) ?? null;
+/**
+ * The exercises of a workout the member is about to start, all of them ones
+ * they may log: someone else's shared workout (by code) or one added from a
+ * post holds its author's own exercises, and the member gets their own copy.
+ * Only the server's stored workout decides what is copied. Null when there is
+ * nothing to copy from.
+ */
+export const claimWorkoutExercises = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
+  .handler(async ({ context, data }) => {
+    const supabase = context.supabase as SupabaseClient;
+    const { adoptPostExercises, copyAuthorExercises } = await import("@/lib/own-exercises.server");
+    if (isShareCode(data.id)) {
+      const { loadSharedWorkout } = await import("@/lib/shared-workouts.server");
+      const { itemsFromSnapshot } = await import("@/lib/workout-share");
+      const found = await loadSharedWorkout(data.id);
+      if (!found || found.missing) return null;
+      return (await copyAuthorExercises(supabase, context.userId, found.ownerId, itemsFromSnapshot(found.workout.exercises))).items;
     }
-  }
-  const items = (Array.isArray(wk.exercises) ? wk.exercises : []) as RawItem[];
-  return {
-    key: wk.id as string,
-    workoutId: wk.id as string,
-    shareCode: null,
-    name: wk.name as string,
-    matchMinutes: typeof wk.match_minutes === "number" ? wk.match_minutes : null,
-    isMine: true,
-    author: { kind: "you", name: "you", avatarUrl, avatarColor: (me?.avatar_color as string | undefined) ?? "#7C3AED" },
-    savedWorkoutId: null,
-    equipment: wk.equipment === "gym" || wk.equipment === "dumbbells" || wk.equipment === "home" ? wk.equipment : null,
-    ...(typeof wk.source_url === "string" && wk.source_url ? { source: { name: (wk.source_name as string | null) ?? null, url: wk.source_url } } : {}),
-    exercises: items.map((i) => ({
-      exerciseId: i.exerciseId,
-      sets: i.sets,
-      reps: typeof i.reps === "string" ? i.reps : null,
-      seconds: typeof i.seconds === "number" ? i.seconds : null,
-      tip: typeof i.tip === "string" ? i.tip : null,
-      restSeconds: typeof i.restSeconds === "number" ? i.restSeconds : null,
-      name: null,
-      imageStart: null,
-      primary: [],
-      detail: [],
-    })),
-  };
-}
+    if (!/^[0-9a-f-]{36}$/i.test(data.id)) return null;
+    return adoptPostExercises(supabase, context.userId, data.id);
+  });

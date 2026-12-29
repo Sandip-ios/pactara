@@ -1,4 +1,5 @@
-import { estimateMinutes, clampSets } from "./workout-builder";
+import { clampSets } from "./workout-builder";
+import { timeDoseSeconds, workoutMinutes } from "./workout-dose";
 import { foodRelevance, foodWords } from "./food-search";
 import { foodNutrition, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
 
@@ -61,6 +62,8 @@ export type ImportExercise = {
   sets: number;
   reps: string;
   notes?: string;
+  /** Rest after each set in seconds, only when the reel shows it. */
+  restSeconds?: number;
   /** What the reel does it with, as the model saw it; only used to pick the library exercise. */
   equipment?: string;
   exerciseId: string | null;
@@ -110,10 +113,11 @@ export type ImportIdea = {
  * days keeps them apart. Version 5: a reel of several separate meals
  * comes back as meal ideas. Version 6: a batch recipe carries how many
  * servings it makes, the creator's own numbers and its parts, and lookups
- * respect raw, cooked and "sugar free" style words. Older cached results are
- * refreshed on their next read.
+ * respect raw, cooked and "sugar free" style words. Version 7: exercises are
+ * named from the whole repetition, and rest shown on screen is kept. Older
+ * cached results are refreshed on their next read.
  */
-export const IMPORT_RESULT_VERSION = 6;
+export const IMPORT_RESULT_VERSION = 7;
 export type ServingsSource = "stated" | "estimated";
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
@@ -195,6 +199,7 @@ export type ImportView = {
 export const FOOD_UNITS = ["g", "oz", "ml", "cup", "tbsp", "tsp", "piece", "slice", "scoop", "serving"] as const;
 const MAX_ITEMS = 30;
 const MAX_SERVINGS = 50;
+const MAX_REST_SECONDS = 600;
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const num = (v: unknown): number | null => {
@@ -231,8 +236,9 @@ export function shapeImportResult(raw: unknown): ImportResult {
     if (!name) return [];
     const notes = text(x["notes"], 120);
     const equipment = text(x["equipment"], 20).toLowerCase();
+    const rest = Math.round(num(x["restSeconds"]) ?? 0);
     const day = Math.round(Number(x["day"]));
-    return [{ day: day >= 1 && day <= 99 ? day : 1, name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
+    return [{ day: day >= 1 && day <= 99 ? day : 1, name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(rest > 0 && rest <= MAX_REST_SECONDS ? { restSeconds: rest } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
   }).slice(0, MAX_ITEMS);
   const focusOf = new Map(list(rec(r["workout"])["days"] ?? r["days"]).map((d) => [Math.round(Number(rec(d)["number"] ?? rec(d)["dayNumber"])), text(rec(d)["focus"], 30)]));
   const exercises: ImportExercise[] = tagged.map(({ day: _day, ...e }) => e);
@@ -487,6 +493,19 @@ export function importKicker(result: ImportResult): string {
 export function importDayLine(day: Pick<ImportDay, "exercises">): string {
   const s = importWorkoutStats(day.exercises);
   return `${count(s.exercises, "exercise")} · ${count(s.sets, "set")} · ~${s.minutes} min`;
+}
+
+/** One exercise as a saved workout keeps it. A time dose keeps its words and its seconds, so every screen and the logger read it as time. */
+export function importedWorkoutItem(e: ImportExercise, exerciseId: string) {
+  const seconds = timeDoseSeconds(e.reps);
+  return {
+    exerciseId,
+    sets: e.sets,
+    ...(e.reps ? { reps: e.reps } : {}),
+    ...(seconds ? { seconds } : {}),
+    ...(e.restSeconds ? { restSeconds: e.restSeconds } : {}),
+    ...(e.notes ? { tip: e.notes } : {}),
+  };
 }
 
 /** "Day 1 · Quads", or just "Day 1" when the reel gave the day no focus. */
@@ -1053,9 +1072,8 @@ export function withLookupNutrition(f: ImportFood, match: Food): ImportFood | nu
 export function importSetCount(exercises: readonly Pick<ImportExercise, "sets">[]): number {
   return exercises.reduce((n, e) => n + e.sets, 0);
 }
-export function importWorkoutStats(exercises: readonly Pick<ImportExercise, "sets">[]) {
-  const sets = importSetCount(exercises);
-  return { exercises: exercises.length, sets, minutes: estimateMinutes(sets) };
+export function importWorkoutStats(exercises: readonly Pick<ImportExercise, "sets" | "reps" | "restSeconds">[]) {
+  return { exercises: exercises.length, sets: importSetCount(exercises), minutes: workoutMinutes(exercises) };
 }
 /** "4 sets × 10–12" */
 export function importDose(e: Pick<ImportExercise, "sets" | "reps">): string {
