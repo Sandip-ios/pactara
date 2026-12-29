@@ -122,7 +122,7 @@ export async function saveQuizPlanFor(userId: string, x: SaveQuizPlanInput): Pro
     workout: w ? { name: w.days[0]!.title, photo: w.photo } : null,
     meal: day && meal ? { when: (day.sittings?.[0]?.name ?? meal.slot).toLowerCase(), name: meal.name, photo: meal.photo } : null,
   };
-  return { status: "saved", ageNote: built.changedForAge, cards };
+  return { status: "saved", ageNote: built.changedForAge, newAccount: isNew, cards };
 }
 
 export type QuizOpen = { started: boolean; utm: Utm; setup: { firstName: string; adult: boolean; username: string | null; privacyChosen: boolean } | null };

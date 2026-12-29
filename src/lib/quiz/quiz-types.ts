@@ -93,7 +93,7 @@ export type SavedCards = {
   meal: { when: string; name: string; photo: string | null } | null;
 };
 export type QuizSaveResult =
-  | { status: "saved"; ageNote: boolean; cards: SavedCards }
+  | { status: "saved"; ageNote: boolean; newAccount: boolean; cards: SavedCards }
   /** An existing member is on these plans; nothing was saved. */
   | { status: "conflict"; names: string[] }
   /** An account whose birthday never arrived; nothing was saved. */

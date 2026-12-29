@@ -3,7 +3,7 @@
  * These rewrite the names when a recipe is shown for a plan that may start on
  * another day; the catalog itself stays as written. Pure.
  */
-import type { MealRecipe } from "./types";
+import type { MealPlanContent, MealRecipe } from "./types";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DAY = `(?:${DAYS.join("|")})`;
@@ -37,3 +37,22 @@ export const withDayWords = (r: MealRecipe, words: (text: string) => string): Me
   steps: r.steps.map(words),
   notes: r.notes.map((n) => ({ ...n, text: words(n.text) })),
 });
+
+/** Plan-level wording moves with a started plan too. Recipes stay with `withDayWords`. */
+export const withPlanDayWords = (p: MealPlanContent, start: number): MealPlanContent => {
+  if (start === 1) return p;
+  const words = (text: string) => planDayWords(text, start);
+  return {
+    ...p,
+    summary: words(p.summary),
+    details: {
+      daily_shape: words(p.details.daily_shape),
+      free_from: words(p.details.free_from),
+      halal_kosher: words(p.details.halal_kosher),
+      prep: words(p.details.prep),
+      label_checks: words(p.details.label_checks),
+      swaps_intro: words(p.details.swaps_intro),
+    },
+    swaps: p.swaps.map((s) => ({ ...s, avoid: words(s.avoid), swap_in: words(s.swap_in) })),
+  };
+};

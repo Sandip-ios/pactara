@@ -37,7 +37,7 @@ export function QuizSaved({ page, onAppStore }: { page: SavedPage; onAppStore: (
     <div className="qz-saved-login"><Mail aria-hidden="true" /><p>Log in with<strong>{page.email}</strong></p></div>
     <div className="qz-saved-foot">
       <a className="qz-primary white" href={APP_STORE_URL} onClick={tap}>Get the app on the App Store</a>
-      <p>Your first 7 days are free. No card needed.</p>
+      {page.newAccount ? <p>Your first 7 days are free. No card needed.</p> : null}
       <div role="status">{stuck ? <p className="qz-saved-stuck">Didn't open? Tap ••• at the top and choose Open in external browser, or search Pactara in the App Store.</p> : null}</div>
     </div>
   </main></div>;

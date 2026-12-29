@@ -4,7 +4,7 @@ import type { SavedCards } from "./quiz-types";
 import { UTM_KEYS, type Utm } from "./quiz-visitor";
 import { SAVED_KEY } from "./quiz-key";
 
-export type SavedPage = { name: string; email: string; ageNote: boolean; cards: SavedCards; utm: Utm };
+export type SavedPage = { name: string; email: string; ageNote: boolean; newAccount: boolean; cards: SavedCards; utm: Utm };
 let memory: SavedPage | null = null;
 
 export function parseSavedPage(raw: unknown): SavedPage | null {
@@ -16,7 +16,7 @@ export function parseSavedPage(raw: unknown): SavedPage | null {
   if (!workout && !meal) return null;
   const utm: Utm = {};
   for (const k of UTM_KEYS) if (typeof r.utm?.[k] === "string") utm[k] = r.utm[k];
-  return { name: cleanName(typeof r.name === "string" ? r.name : ""), email: r.email, ageNote: r.ageNote === true, cards: { workout, meal }, utm };
+  return { name: cleanName(typeof r.name === "string" ? r.name : ""), email: r.email, ageNote: r.ageNote === true, newAccount: r.newAccount === true, cards: { workout, meal }, utm };
 }
 export function readSavedPage(): SavedPage | null {
   try { const raw = localStorage.getItem(SAVED_KEY); if (raw) return parseSavedPage(JSON.parse(raw)); } catch { /* storage unavailable */ }

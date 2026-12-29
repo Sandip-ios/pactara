@@ -176,7 +176,7 @@ export default function QuizFlow({ entry, device, utm, onOpening, onSaved }: { e
         onAccount={(how) => track({ event: how === "created" ? "quiz_account_created" : "quiz_logged_in" })}
         onSaved={(r, address) => {
           track({ event: "quiz_plan_saved" });
-          const page: SavedPage = { name: cleanName(name), email: address, ageNote: r.ageNote, cards: r.cards, utm: state.utm };
+          const page: SavedPage = { name: cleanName(name), email: address, ageNote: r.ageNote, newAccount: r.newAccount, cards: r.cards, utm: state.utm };
           writeSavedPage(page);
           clearQuiz();
           // The saved page takes the first question's place in the browser's history, so Back from it is the opening.

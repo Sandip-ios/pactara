@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMealPlanContent } from "@/lib/meal-plans/content.server";
+import { weekdayOf } from "@/lib/meal-plans/plan-view";
+import { withPlanDayWords } from "@/lib/meal-plans/recipe-weekdays";
 import type { MealPlanContent } from "@/lib/meal-plans/types";
 import { mealAnswersMatch, savedMealPlan, type StoredMeals } from "./saved-plan";
 
@@ -20,7 +22,8 @@ export async function memberMealContent(db: SupabaseClient, userId: string, mine
   const content = mine ? getMealPlanContent(mine.plan_slug) : null;
   if (!mine || !content) return null;
   const meals = await savedMeals(db, userId, mine);
-  return meals ? savedMealPlan(content, meals, mine.started_on) : content;
+  const plan = meals ? savedMealPlan(content, meals, mine.started_on) : content;
+  return withPlanDayWords(plan, weekdayOf(mine.started_on));
 }
 
 /** True unless this plan came from the quiz and the member has since answered differently. */

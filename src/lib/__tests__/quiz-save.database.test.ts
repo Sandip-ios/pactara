@@ -64,15 +64,21 @@ describe.skipIf(!process.env["PGHOST"] || !process.env["SUPABASE_SERVICE_ROLE_KE
     expect(await save(a, built)).toEqual({ status: "birthday" });
     expect(await rows("quiz_plans", a)).toEqual([]);
     const r = await save(a, built, { birthday: yearsAgo(30) });
-    expect(r).toMatchObject({ status: "saved", ageNote: false, cards: { meal: { when: "lunch" } } });
+    expect(r).toMatchObject({ status: "saved", ageNote: false, newAccount: true, cards: { meal: { when: "lunch" } } });
     const { data: p } = await admin.from("profiles").select("name, birthday, is_private, app_version, new_version_enabled, signup_flow, new_version_seen_at, timezone, username, privacy_chosen_at").eq("id", a.userId).single();
     expect(p).toMatchObject({ name: "Maya", birthday: yearsAgo(30), is_private: true, app_version: "new", new_version_enabled: true, signup_flow: "new", timezone: "UTC", username: null, privacy_chosen_at: null });
     expect(p!.new_version_seen_at).not.toBeNull();
     for (const t of ["user_plans", "training_splits", "member_meal_plans", "plan_answers", "match_setups", "subscriptions"]) expect(await rows(t, a), t).toEqual([]);
     expect(await rows("quiz_signups", a)).toMatchObject([{ app_opened_at: null, setup_done_at: null }]);
     // Again (a lost reply, or a second quiz before opening the app): still one, the latest.
-    expect((await save(a, ready)).status).toBe("saved");
+    expect(await save(a, ready)).toMatchObject({ status: "saved", newAccount: true });
     expect(await rows("quiz_plans", a, "started_at, answers")).toMatchObject([{ started_at: null, answers: { goal: "beginner" } }]);
+  }, 60_000);
+
+  it("an existing account that logs in does not get the new-account free-week line", async () => {
+    const a = await account();
+    expect(await save(a, built)).toMatchObject({ status: "saved", newAccount: false });
+    expect(await rows("quiz_signups", a)).toEqual([]);
   }, 60_000);
 
   it("only the owner can read it, and nobody can write it or the trial start from the browser", async () => {

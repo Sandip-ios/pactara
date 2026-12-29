@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MEAL_PLAN_CATALOG } from "../meal-plans/content.server";
-import { planDayWords, quizDayWords, withDayWords } from "../meal-plans/recipe-weekdays";
-import type { MealRecipe } from "../meal-plans/types";
+import { planDayWords, quizDayWords, withDayWords, withPlanDayWords } from "../meal-plans/recipe-weekdays";
+import type { MealPlanContent, MealRecipe } from "../meal-plans/types";
 import { savedMealPlan } from "../quiz/saved-plan";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -70,5 +70,28 @@ describe("days named in recipes, on a member's own plan", () => {
     const before = JSON.stringify(MEAL_PLAN_CATALOG);
     all.forEach(({ r }) => { withDayWords(r, quizDayWords); withDayWords(r, (t) => planDayWords(t, 5)); });
     expect(JSON.stringify(MEAL_PLAN_CATALOG)).toBe(before);
+  });
+});
+
+describe("days named in plan-level text, on a member's own plan", () => {
+  const planFields = (p: MealPlanContent) => [
+    p.summary,
+    ...Object.values(p.details),
+    ...p.swaps.flatMap((s) => [s.avoid, s.swap_in]),
+  ];
+  const moved = (text: string, start: number) => text.split(/\b/).map((w) => DAYS.includes(w) ? DAYS[(DAYS.indexOf(w) + start - 1) % 7] : w).join("");
+
+  it("moves Prep with the start weekday, including the Thursday example", () => {
+    const shown = withPlanDayWords(MEAL_PLAN_CATALOG[0]!, 4);
+    expect(shown.details.prep).toBe("one lunch is cooked on Wednesday and eaten Thursday to Saturday, and a second on Saturday night for Sunday and Monday. Weekend lunches use dinner leftovers.");
+  });
+
+  it("every plan-level text, for all 7 start days: Monday identical, the others shifted", () => {
+    for (let start = 1; start <= 7; start++) for (const p of MEAL_PLAN_CATALOG) {
+      const shown = withPlanDayWords(p, start);
+      expect(planFields(shown)).toEqual(planFields(p).map((text) => moved(text, start)));
+      expect(shown.recipes).toEqual(p.recipes);
+      if (start === 1) expect(shown).toEqual(p);
+    }
   });
 });

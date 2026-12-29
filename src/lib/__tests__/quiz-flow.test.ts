@@ -156,7 +156,9 @@ describe("saving the plan", () => {
   });
   it("keeps only what the saved page shows", () => {
     const page = { name: "maya", email: "m@example.com", ageNote: true, cards: { workout: { name: "Bridge day", photo: "band" }, meal: null }, utm: { utm_source: "ig" }, answers: full, password: "x" };
-    expect(parseSavedPage(page)).toEqual({ name: "Maya", email: "m@example.com", ageNote: true, cards: { workout: { name: "Bridge day", photo: "band" }, meal: null }, utm: { utm_source: "ig" } });
+    expect(parseSavedPage(page)).toEqual({ name: "Maya", email: "m@example.com", ageNote: true, newAccount: false, cards: { workout: { name: "Bridge day", photo: "band" }, meal: null }, utm: { utm_source: "ig" } });
+    expect(parseSavedPage({ ...page, newAccount: true })).toMatchObject({ newAccount: true });
+    expect(parseSavedPage({ ...page, newAccount: false })).toMatchObject({ newAccount: false });
     expect(parseSavedPage({ email: "m@example.com", cards: {} })).toBeNull();
   });
   it("asks a new account only for what is left: username, privacy for adults, photo, crew", () => {
