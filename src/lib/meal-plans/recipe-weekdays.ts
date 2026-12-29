@@ -41,7 +41,10 @@ export const withDayWords = (r: MealRecipe, words: (text: string) => string): Me
 /** Plan-level wording moves with a started plan too. Recipes stay with `withDayWords`. */
 export const withPlanDayWords = (p: MealPlanContent, start: number): MealPlanContent => {
   if (start === 1) return p;
-  const words = (text: string) => planDayWords(text, start);
+  // "Weekend lunches" means plan days 6 and 7, not the calendar weekend.
+  const day6 = DAYS[(start + 4) % 7]!;
+  const day7 = DAYS[(start + 5) % 7]!;
+  const words = (text: string) => planDayWords(text, start).replace(/\bWeekend lunches\b/g, `${day6} and ${day7} lunches`);
   return {
     ...p,
     summary: words(p.summary),

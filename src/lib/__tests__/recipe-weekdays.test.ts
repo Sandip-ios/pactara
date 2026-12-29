@@ -79,11 +79,15 @@ describe("days named in plan-level text, on a member's own plan", () => {
     ...Object.values(p.details),
     ...p.swaps.flatMap((s) => [s.avoid, s.swap_in]),
   ];
-  const moved = (text: string, start: number) => text.split(/\b/).map((w) => DAYS.includes(w) ? DAYS[(DAYS.indexOf(w) + start - 1) % 7] : w).join("");
+  const moved = (text: string, start: number) => {
+    const shifted = text.split(/\b/).map((w) => DAYS.includes(w) ? DAYS[(DAYS.indexOf(w) + start - 1) % 7] : w).join("");
+    return start === 1 ? shifted : shifted.replace(/\bWeekend lunches\b/g, `${DAYS[(start + 4) % 7]} and ${DAYS[(start + 5) % 7]} lunches`);
+  };
 
   it("moves Prep with the start weekday, including the Thursday example", () => {
     const shown = withPlanDayWords(MEAL_PLAN_CATALOG[0]!, 4);
-    expect(shown.details.prep).toBe("one lunch is cooked on Wednesday and eaten Thursday to Saturday, and a second on Saturday night for Sunday and Monday. Weekend lunches use dinner leftovers.");
+    expect(shown.details.prep).toBe("one lunch is cooked on Wednesday and eaten Thursday to Saturday, and a second on Saturday night for Sunday and Monday. Tuesday and Wednesday lunches use dinner leftovers.");
+    expect(withPlanDayWords(MEAL_PLAN_CATALOG[0]!, 5).details.prep).toContain("Wednesday and Thursday lunches use dinner leftovers.");
   });
 
   it("every plan-level text, for all 7 start days: Monday identical, the others shifted", () => {
@@ -92,6 +96,7 @@ describe("days named in plan-level text, on a member's own plan", () => {
       expect(planFields(shown)).toEqual(planFields(p).map((text) => moved(text, start)));
       expect(shown.recipes).toEqual(p.recipes);
       if (start === 1) expect(shown).toEqual(p);
+      else expect(shown.details.prep).not.toContain("Weekend");
     }
   });
 });
