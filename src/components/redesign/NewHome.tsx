@@ -16,6 +16,7 @@ import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
 import { useClaimSharedWorkout } from "@/components/workout/useClaimSharedWorkout";
 import { useOpenSharedPlan } from "@/components/plans/useOpenSharedPlan";
 import { useClaimInstagramImport } from "./import/useClaimInstagramImport";
+import { useClaimSharedMeal } from "./import/useClaimSharedMeal";
 import { useOpenSharedMealPlan } from "@/components/plans/useOpenSharedMealPlan";
 import { cancelNewHomeRest } from "@/lib/home-today.functions";
 import { selectTodayState } from "@/lib/home-today";
@@ -52,6 +53,7 @@ export function NewHome() {
   useClaimSharedWorkout();
   useOpenSharedPlan();
   useClaimInstagramImport();
+  useClaimSharedMeal();
   useOpenSharedMealPlan();
   const crewsQuery = useQuery(groupsTodayQuery);
   const { data: notifications } = useQuery(newActivityUnreadOptions);

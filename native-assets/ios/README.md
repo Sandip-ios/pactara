@@ -209,13 +209,14 @@ to hide it, so it must not ship before the web publish.
 
 `https://pactara.lovable.app/w/<code>` and `/p/<plan>` links (and the
 existing `/join/<id>` invite links) open straight in the app once this build
-ships. The same Associated Domains capability covers all three; nothing
-extra is needed for `/p/`. Until then they
+ships. The same Associated Domains capability covers all of them, and also
+`/mp/<plan>`, `/meal/<code>` and `/i/<reel>`; nothing extra is needed for any
+of these. Until then they
 open in Safari, where the page works signed in or out and saving still works.
 
 The web side is already live with a web publish:
 `https://pactara.lovable.app/.well-known/apple-app-site-association` lists
-`/join/*`, `/w/*` and `/p/*` for `44274JYF42.app.pactara`, served as
+`/join/*`, `/w/*`, `/p/*`, `/mp/*`, `/meal/*` and `/i/*` for `44274JYF42.app.pactara`, served as
 `application/json` with no redirect. The app already sends every opened link
 (`appUrlOpen`, and the link that cold-launched it) to the right screen.
 

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { importForViewer, isShortcode, parseInstagramUrl, readRounds, type ImportView } from "./instagram-import";
-import { ImportError, fillFromScreenshots, importCaller, importReelForCaller, loadImport, openReel, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type OpenedReel, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
+import { ImportError, fillFromScreenshots, importCaller, importReelForCaller, loadImport, loadImportPreview, openReel, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type OpenedReel, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
 
 const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
 const importInput = (i: unknown) => ({ ...urlInput(i), retry: z.object({ retry: z.boolean().optional() }).parse(i).retry === true });
@@ -48,13 +48,14 @@ export const importInstagramReel = createServerFn({ method: "POST" })
     }
   });
 
-/** A finished import for the signed-in member: their screenshot-completed version when they made one, and no calorie or macro numbers under 18. */
+/** A finished import for the signed-in member: their screenshot-completed version when they made one, and no calorie or macro numbers under 18. `shareable`: the import everyone gets from its link has something to show (a reel only this member completed with screenshots may not). */
 export const getMyInstagramImport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(codeInput)
-  .handler(async ({ context, data }): Promise<{ view: ImportView | null; under18: boolean }> => {
+  .handler(async ({ context, data }): Promise<{ view: ImportView | null; under18: boolean; shareable: boolean }> => {
     const [view, under18] = await Promise.all([loadImport(data.shortcode, context.userId), viewerUnder18(context)]);
-    return { view: view ? { ...view, result: importForViewer(view.result, under18) } : null, under18 };
+    const shareable = !!view && view.result.kind !== "unclear" && !!(await loadImportPreview(data.shortcode));
+    return { view: view ? { ...view, result: importForViewer(view.result, under18) } : null, under18, shareable };
   });
 
 /** Screenshots fallback: up to 3 images fill in what the reel only showed on screen. */

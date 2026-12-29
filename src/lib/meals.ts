@@ -27,8 +27,20 @@ export function changedFoodAfterRemoval(changed: string | null, removed: string)
 export function changedFoodAfterChange(changed: string | null, change: { kind: 'add' | 'reorder' | 'edit'; name?: string }) { return change.kind === 'add' && change.name ? change.name : changed; }
 export function totalsWarning(override: Nutrition | null, changedFood: string | null) { return override && changedFood ? `Your totals don't include the ${changedFood} you just added. Reset to use your foods' numbers.` : ''; }
 export function effectiveTotals(foods: MealFood[], override: Nutrition | null): Nutrition { return override ? { ...override } : mealTotals(foods); }
-export function foodAmount(amount: number, unit: string) {
- const rounded=roundNutrition(amount);const plural:Record<string,string>={cup:'cups',scoop:'scoops',piece:'pieces',serving:'servings',slice:'slices',tablespoon:'tablespoons',teaspoon:'teaspoons'};
+/** Drinks, shakes and bars, wherever the word stands in the name. */
+const PACKAGED_ANYWHERE=/\b(?:(?:milk)?shakes?|smoothies?|(?:protein|energy|granola|cereal|snack|nutrition|candy|chocolate) bars?|(?:energy|protein|sports?|soft) drinks?|(?:bottles?|cans?|cartons?|packets?|packs?|pouch(?:es)?|sachets?|tubs?|pots?) of|premier protein|core power|fairlife|muscle milk|gatorade|red bull)\b/;
+/** Words that only count as the food itself, at the end of its name: "oat milk", never "milk chocolate" or "coffee cake". */
+const PACKAGED_LAST=/\b(?:drinks?|beverages?|bars?|juices?|sodas?|colas?|cokes?|coffees?|lattes?|cappuccinos?|espressos?|teas?|milks?|waters?|beers?|wines?|kombuchas?|lemonades?|kefirs?|yogh?urts?|puddings?|bottles?|cans?|cartons?|packets?|packs?|pouch(?:es)?|sachets?)$/;
+/** A drink, shake, bar or packaged product: something nobody counts in pieces. */
+export function isPackagedFood(name: string): boolean {
+ const text=name.toLowerCase().replace(/[^a-z0-9,()\-–·|]+/g,' ').trim();
+ const itself=text.split(/[,(–·|]| - | (?:with|in|from|and|for) /)[0]?.trim()??'';
+ return PACKAGED_ANYWHERE.test(text)||PACKAGED_LAST.test(itself);
+}
+/** The unit as shown: a packaged product counted by number is a serving; whole foods stay pieces. Only the word changes, never a stored unit or a number. */
+export const shownUnit=(unit: string, name?: string)=>unit==='piece'&&name&&isPackagedFood(name)?'serving':unit;
+export function foodAmount(amount: number, storedUnit: string, name?: string) {
+ const unit=shownUnit(storedUnit,name);const rounded=roundNutrition(amount);const plural:Record<string,string>={cup:'cups',scoop:'scoops',piece:'pieces',serving:'servings',slice:'slices',tablespoon:'tablespoons',teaspoon:'teaspoons'};
  return `${rounded} ${rounded===1?unit:plural[unit]??unit}`;
 }
 /** Starting-portion preference: whole items (sizes, piece, slice, whole), then cup, then tbsp, then other measures, then grams. Parts such as stalk or spear count as other measures. */
@@ -57,7 +69,7 @@ export function foodSearchLine(food:Food) {
 export function uniqueFoodResults(foods:Food[]):Food[] {
  const seen=new Set<string>();return foods.filter(f=>{const p=defaultPortion(f,'en-GB');const n=f.nutrition?foodNutrition(f.nutrition,p.grams*initialAmount(p,f)):null;const key=JSON.stringify([f.name.toLowerCase(),n?keys.map(k=>n[k]===null?null:Math.round(n[k]??0)):null,p.unit]);if(seen.has(key))return false;seen.add(key);return true;});
 }
-export function mealItems(snapshot:MealSnapshot) { return snapshot.items.map((item,i)=>{const food=snapshot.foods?.[i];return {...item,...(food?.section?{section:food.section}:{}),...(food?.note?{note:food.note}:{}),amount:food&&food.grams>0?foodAmount(food.amount,food.unit):item.amount.replace(/^(\d+(?:\.\d+)?) (cup|scoop|piece|serving)$/,(_,n:string,u:string)=>foodAmount(Number(n),u))};}); }
+export function mealItems(snapshot:MealSnapshot) { return snapshot.items.map((item,i)=>{const food=snapshot.foods?.[i];return {...item,...(food?.section?{section:food.section}:{}),...(food?.note?{note:food.note}:{}),amount:food&&food.grams>0?foodAmount(food.amount,food.unit,food.name):item.amount.replace(/^(\d+(?:\.\d+)?) (cup|scoop|pieces?|serving)$/,(_,n:string,u:string)=>foodAmount(Number(n),u.replace(/s$/,''),item.name))};}); }
 export function mealsCountLine(count:number,type:string) { const noun=type==='All'?'meal':type.toLowerCase().replace(/s$/,'');return `${count} ${noun}${count===1?'':'s'}, most added first`; }
 export function buildSnapshot(title: string, type: MealType | null, foods: MealFood[], override: Nutrition | null): MealSnapshot { const totals = effectiveTotals(foods,override); return { title, type, foods, items: foods.map(f => ({ name:f.name, amount:foodAmount(f.amount,f.unit) })), totals, override, ...totals, missingCalories: foods.filter(f => f.nutrition?.calories == null).length }; }
 export function mealNumbers(m: MealSnapshot) { return m.totals ?? { calories:m.calories ?? null, protein:m.protein ?? null, carbs:m.carbs ?? null, fat:m.fat ?? null }; }

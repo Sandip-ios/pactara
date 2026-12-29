@@ -2,7 +2,7 @@ import { clampSets } from "./workout-builder";
 import { timeDoseSeconds, workoutMinutes } from "./workout-dose";
 import { cleanCircuits, clampRest, clampRounds, roundDose, workText, type Circuit } from "./workout-circuit";
 import { foodRelevance, foodWords } from "./food-search";
-import { foodNutrition, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
+import { foodNutrition, shownUnit, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
 
 /**
  * Import a workout or a meal from an Instagram reel: the pure rules.
@@ -949,12 +949,13 @@ export const mealFoodSections = (foods: readonly MealFood[]) =>
 const UNIT_PLURAL: Record<string, string> = { cup: "cups", scoop: "scoops", piece: "pieces", serving: "servings", slice: "slices" };
 const FRACTIONS: [number, string][] = [[0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"]];
 /** "½ cup", "1½ cups", "2 tbsp", "200 g": household amounts read as fractions, weights and volumes stay numbers. */
-export function importFoodAmount(f: Pick<ImportFood, "amount" | "unit">): string {
+export function importFoodAmount(f: Pick<ImportFood, "amount" | "unit"> & { name?: string }): string {
   const n = round1(f.amount);
   const whole = Math.floor(f.amount);
   const fraction = f.unit === "g" || f.unit === "ml" ? undefined : FRACTIONS.find(([v]) => Math.abs(f.amount - whole - v) < 0.04)?.[1];
   const shown = fraction ? `${whole || ""}${fraction}` : String(n);
-  return `${shown} ${n <= 1 ? f.unit : UNIT_PLURAL[f.unit] ?? f.unit}`;
+  const unit = shownUnit(f.unit, f.name);
+  return `${shown} ${n <= 1 ? unit : UNIT_PLURAL[unit] ?? unit}`;
 }
 
 /* ── Nutrition from the food database ──────────────────────────────── */

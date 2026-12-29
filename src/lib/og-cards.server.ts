@@ -100,8 +100,15 @@ function fitName(ctx: Parameters<typeof fitText>[0], name: string, maxW: number)
   return { size: 64, lines: [first.join(' ') || fitText(ctx, words[0]!, maxW), fitText(ctx, words.slice(i || 1).join(' '), maxW)].filter(Boolean) };
 }
 
-/** Meal plan link card: Discover tone and emoji, with unchanged layout. */
-export async function mealPlanCard(p: { name: string; weeks: number; kcal: number; emoji: string; tone: MealPlanTone }): Promise<Uint8Array> {
+/** Meal plan link card: Discover tone and emoji. */
+export const mealPlanCard = (p: { name: string; weeks: number; kcal: number; emoji: string; tone: MealPlanTone }) =>
+  foodCard({ label: 'MEAL PLAN', labelColor: '#7C3AED', name: p.name, line: `${p.weeks} weeks · ${p.kcal.toLocaleString('en-US')} cal a day`, emoji: p.emoji, tone: p.tone });
+
+/** Single meal link card (a saved meal or an imported one): the meal page's peach, never the creator's photo. */
+export const mealCard = (m: { name: string; line: string; emoji: string }) =>
+  foodCard({ label: 'MEAL', labelColor: '#C2410C', name: m.name, line: m.line, emoji: m.emoji, tone: 'peach-rose' });
+
+async function foodCard(p: { label: string; labelColor: string; name: string; line: string; emoji: string; tone: MealPlanTone }): Promise<Uint8Array> {
   await loadFonts();
   const { OG_EMOJI_PNG } = await import('./meal-plans/og-emoji.server');
   const { bmp, ctx } = newCard();
@@ -122,9 +129,9 @@ export async function mealPlanCard(p: { name: string; weeks: number; kcal: numbe
 
   const x = 64, maxW = ex - x - 40;
   setFont(ctx, 800, 40);
-  ctx.fillStyle = '#7C3AED';
+  ctx.fillStyle = p.labelColor;
   let cx = x;
-  for (const ch of 'MEAL PLAN') { ctx.fillText(ch, cx, 140); cx += ctx.measureText(ch).width + 3; }
+  for (const ch of p.label) { ctx.fillText(ch, cx, 140); cx += ctx.measureText(ch).width + 3; }
   const { size: fs, lines } = fitName(ctx, p.name, maxW);
   setFont(ctx, 800, fs);
   ctx.fillStyle = '#1C1917';
@@ -132,7 +139,7 @@ export async function mealPlanCard(p: { name: string; weeks: number; kcal: numbe
   lines.forEach((l, i) => { ctx.fillText(l, x, y); if (i < lines.length - 1) y += fs * 1.05; });
   setFont(ctx, 600, 50);
   ctx.fillStyle = '#44403C';
-  ctx.fillText(fitText(ctx, `${p.weeks} weeks · ${p.kcal.toLocaleString('en-US')} cal a day`, maxW), x, y + 80);
+  ctx.fillText(fitText(ctx, p.line, maxW), x, y + 80);
 
   setFont(ctx, 900, 56);
   const pw = ctx.measureText('P').width;

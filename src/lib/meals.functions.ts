@@ -11,7 +11,7 @@ export const removeMeal=createServerFn({method:'POST'}).middleware([requireSupab
 export const copyMeal=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idSchema.parse(i)).handler(async({context,data})=>{
  const {admin}=await mealAccess(context);const {data:row}=await admin.from('meals').select('*').eq('id',data.id).maybeSingle();if(!row||row.user_id===context.userId||!await visibleMealOwner(context,row.user_id)) throw new Error('Meal unavailable');
  const {data:name}=await admin.from('profiles').select('name').eq('id',row.user_id).maybeSingle();
- const {data:existing}=await admin.from('meals').select('id').eq('source_meal_id',row.id).eq('user_id',context.userId).maybeSingle();if(existing) return {id:existing.id};
+ const {existingMealCopy}=await import('./shared-meals.server');const existing=await existingMealCopy(admin as never,context.userId,row);if(existing) return {id:existing};
  const {data:copy,error}=await admin.from('meals').insert({user_id:context.userId,name:row.name,snapshot:row.snapshot,source_meal_id:row.id,source_user_id:row.user_id,source_name:(name?.name??'Member').trim()}).select('id').maybeSingle();
  if(error) {const {data:retry}=await admin.from('meals').select('id').eq('source_meal_id',row.id).eq('user_id',context.userId).maybeSingle();if(retry) return {id:retry.id};throw new Error('Could not add meal');}return {id:copy?.id??null};
 });

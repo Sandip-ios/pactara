@@ -657,3 +657,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Reading instructions, rest, real length, result version 7. Tested on the owner's reel: doses and rest right, moves 2 and 3 still misread by the current AI model.
 - [ ] Owner's decision: a stronger AI model for reading workouts.
 - [ ] Circuits (exercises back to back for a number of rounds): waiting for the owner's screens.
+
+# Share links for single meals and imports
+- [x] `/meal/<code>` and `/i/<reel>`, share buttons, saving after signup or login, previews, "servings" wording for packaged foods.
+- [ ] Not checked: a real iPhone (share menu, links opening the app) and real previews in Messages, WhatsApp and Instagram.

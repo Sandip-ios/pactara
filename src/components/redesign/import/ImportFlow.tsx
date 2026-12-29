@@ -3,10 +3,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ImagePlus, Loader2, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, Share, X } from "lucide-react";
 import { useHideBottomTabs } from "@/hooks/use-hide-bottom-tabs";
 import { NewSheet, NewSheetButton } from "../NewSheet";
 import { newToast } from "../new-toast";
+import { shareAndTell } from "../use-share-meal";
+import { importShareUrl, sharePayload } from "@/lib/meal-share";
 import { ImportBody, ImportCreatorLine, ImportHero, ImportServings, ImportStats } from "./ImportCards";
 import { ImportingScreen } from "./ImportingScreen";
 import { clampServings, importServings, isMealIdeas, scaleImportResult, isMultiDay, needsHelpCopy, parseInstagramUrl, savedFromInstagram, withRounds, type ImportView } from "@/lib/instagram-import";
@@ -18,12 +20,12 @@ import { deleteSavedWorkout } from "@/lib/lifts.functions";
 import { refreshLibrarySoon } from "@/lib/exercise-library";
 import "./import.css";
 
-function TopBar({ title, onClose }: { title: string; onClose: () => void }) {
+function TopBar({ title, onClose, onShare }: { title: string; onClose: () => void; onShare?: () => void }) {
   return (
     <header className="imp-top">
       <button type="button" className="imp-x" aria-label="Close" onClick={onClose}><X size={20} /></button>
       <h1>{title}</h1>
-      <span />
+      {onShare ? <button type="button" className="imp-x" aria-label="Share" onClick={onShare}><Share size={20} /></button> : <span />}
     </header>
   );
 }
@@ -164,6 +166,17 @@ function ReviewScreen({ shortcode, day, onClose }: { shortcode: string; day?: nu
     root.scrollTop = Math.max(0, card.offsetTop - (root.querySelector<HTMLElement>(".imp-top")?.offsetHeight ?? 0));
   }, [day, view]);
 
+  const sharing = useRef(false);
+  const share = async () => {
+    if (sharing.current || !view) return;
+    sharing.current = true;
+    try {
+      await shareAndTell(sharePayload(view.result.title, importShareUrl(shortcode), false));
+    } finally {
+      sharing.current = false;
+    }
+  };
+
   const save = async () => {
     if (busy) return;
     setBusy(true);
@@ -199,7 +212,7 @@ function ReviewScreen({ shortcode, day, onClose }: { shortcode: string; day?: nu
   const copy = savedFromInstagram(view.result.kind, isMultiDay(view.result) ? view.result.days.length : isMealIdeas(view.result) ? view.result.mealIdeas.length : 1, chosen);
   return (
     <div ref={page} className="redesign-step3 imp-page has-footer" data-scroll-root>
-      <TopBar title="Review import" onClose={onClose} />
+      <TopBar title="Review import" onClose={onClose} {...(mine.data?.shareable ? { onShare: () => void share() } : {})} />
       <div className="imp-body">
         <ImportHero view={view} />
         <ImportServings result={view.result} chosen={chosen} onChange={setServings} />

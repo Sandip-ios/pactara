@@ -151,7 +151,7 @@
 .imp-hero.is-meal{background:linear-gradient(135deg,#FFEDE0,#FFE4E6)}
 .imp-hero.is-workout{background:linear-gradient(135deg,#EDE9FE,#E0F2FE)}
 .imp-kicker{margin:0;font-size:11px;font-weight:800;letter-spacing:.04em}
-.is-meal .imp-kicker{color:#C2410C}
+.is-meal .imp-kicker,.imp-kicker.is-shared{color:#C2410C}
 .is-workout .imp-kicker{color:#6D28D9}
 .imp-hero h2{margin:4px 0 0;font-size:22px;font-weight:800;line-height:1.15}
 .imp-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -175,7 +175,7 @@
 .imp-creator{display:flex;align-items:center;gap:6px;margin:10px 4px 0;font-size:13px;color:var(--new-muted)}
 .imp-creator b{font-weight:700;color:#44403C}
 .imp-card{margin-top:12px;padding:16px;border-radius:20px;background:var(--new-white)}
-.imp-card h3{margin:0 0 4px;font-size:15px;font-weight:800}
+.imp-card>h2,.imp-card h3{margin:0 0 4px;font-size:15px;font-weight:800}
 .imp-foods{list-style:none;margin:0;padding:0}
 .imp-foods li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--new-divider);font-size:14px}
 .imp-foods li:last-child{border-bottom:0}
@@ -212,6 +212,8 @@
 .imp-footer-inner{max-width:448px;margin:0 auto}
 .imp-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:26px;background:var(--new-purple);color:var(--new-white);font-size:17px;font-weight:700}
 .imp-primary:disabled{opacity:.6}
+.imp-primary.is-raised{box-shadow:0 8px 20px rgba(109,40,217,.3)}
+.imp-primary.is-saved{background:#EDE4FF;color:#6D28D9}
 .imp-secondary{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin-top:6px;font-size:15px;font-weight:700;color:var(--new-purple-text)}
 .imp-footnote{margin:8px 0 0;text-align:center;font-size:12px;color:var(--new-muted)}
 

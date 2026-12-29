@@ -9,12 +9,12 @@ const aasa = {
     details: [
       {
         appID: `${TEAM_ID}.${BUNDLE_ID}`,
-        // Only invite, shared-workout, shared-plan and shared-meal-plan links should hand off to the app.
+        // Only invite and shared workout, plan, meal plan, meal and import links should hand off to the app.
         // Matching "/" would make every pactara.lovable.app link (marketing,
         // legal, support) try to open the app, which iOS then treats
         // inconsistently.
-        paths: ["/join/*", "/w/*", "/p/*", "/mp/*"],
-        components: [{ "/": "/join/*" }, { "/": "/w/*" }, { "/": "/p/*" }, { "/": "/mp/*" }],
+        paths: ["/join/*", "/w/*", "/p/*", "/mp/*", "/meal/*", "/i/*"],
+        components: [{ "/": "/join/*" }, { "/": "/w/*" }, { "/": "/p/*" }, { "/": "/mp/*" }, { "/": "/meal/*" }, { "/": "/i/*" }],
       },
     ],
   },

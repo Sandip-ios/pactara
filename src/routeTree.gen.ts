@@ -57,7 +57,9 @@ import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as AdminRetentionRouteImport } from './routes/admin/retention'
 import { Route as AdminRevenueRouteImport } from './routes/admin/revenue'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as IShortcodeRouteImport } from './routes/i.$shortcode'
 import { Route as JoinGroupIdRouteImport } from './routes/join.$groupId'
+import { Route as MealCodeRouteImport } from './routes/meal.$code'
 import { Route as MpSlugRouteImport } from './routes/mp.$slug'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
@@ -142,8 +144,10 @@ import { Route as ApiPublicWidgetNudgeRouteImport } from './routes/api/public/wi
 import { Route as ApiPublicWidgetRevokeRouteImport } from './routes/api/public/widget/revoke'
 import { Route as ApiPublicWidgetTodayRouteImport } from './routes/api/public/widget/today'
 import { Route as AuthenticatedDiscoverExploreRecipeSlugRouteImport } from './routes/_authenticated/discover.explore_.recipe.$slug'
+import { Route as ApiPublicOgImportShortcodeRouteImport } from './routes/api/public/og/import/$shortcode'
 import { Route as ApiPublicOgInviteGroupIdRouteImport } from './routes/api/public/og/invite/$groupId'
 import { Route as ApiPublicOgMealPlanSlugRouteImport } from './routes/api/public/og/meal-plan/$slug'
+import { Route as ApiPublicOgMealCodeRouteImport } from './routes/api/public/og/meal/$code'
 import { Route as ApiPublicOgProfileHandleRouteImport } from './routes/api/public/og/profile/$handle'
 import { Route as ApiPublicOgWorkoutCodeRouteImport } from './routes/api/public/og/workout/$code'
 
@@ -392,9 +396,19 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const IShortcodeRoute = IShortcodeRouteImport.update({
+  id: '/i/$shortcode',
+  path: '/i/$shortcode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinGroupIdRoute = JoinGroupIdRouteImport.update({
   id: '/join/$groupId',
   path: '/join/$groupId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MealCodeRoute = MealCodeRouteImport.update({
+  id: '/meal/$code',
+  path: '/meal/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MpSlugRoute = MpSlugRouteImport.update({
@@ -877,6 +891,12 @@ const AuthenticatedDiscoverExploreRecipeSlugRoute =
     path: '/explore/recipe/$slug',
     getParentRoute: () => AuthenticatedDiscoverRoute,
   } as any)
+const ApiPublicOgImportShortcodeRoute =
+  ApiPublicOgImportShortcodeRouteImport.update({
+    id: '/api/public/og/import/$shortcode',
+    path: '/api/public/og/import/$shortcode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOgInviteGroupIdRoute =
   ApiPublicOgInviteGroupIdRouteImport.update({
     id: '/api/public/og/invite/$groupId',
@@ -886,6 +906,11 @@ const ApiPublicOgInviteGroupIdRoute =
 const ApiPublicOgMealPlanSlugRoute = ApiPublicOgMealPlanSlugRouteImport.update({
   id: '/api/public/og/meal-plan/$slug',
   path: '/api/public/og/meal-plan/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgMealCodeRoute = ApiPublicOgMealCodeRouteImport.update({
+  id: '/api/public/og/meal/$code',
+  path: '/api/public/og/meal/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicOgProfileHandleRoute =
@@ -947,7 +972,9 @@ export interface FileRoutesByFullPath {
   '/admin/retention': typeof AdminRetentionRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/i/$shortcode': typeof IShortcodeRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/meal/$code': typeof MealCodeRoute
   '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
@@ -1033,8 +1060,10 @@ export interface FileRoutesByFullPath {
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/discover/explore/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
+  '/api/public/og/import/$shortcode': typeof ApiPublicOgImportShortcodeRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
+  '/api/public/og/meal/$code': typeof ApiPublicOgMealCodeRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1083,7 +1112,9 @@ export interface FileRoutesByTo {
   '/admin/retention': typeof AdminRetentionRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/i/$shortcode': typeof IShortcodeRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/meal/$code': typeof MealCodeRoute
   '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
@@ -1169,8 +1200,10 @@ export interface FileRoutesByTo {
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/discover/explore/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
+  '/api/public/og/import/$shortcode': typeof ApiPublicOgImportShortcodeRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
+  '/api/public/og/meal/$code': typeof ApiPublicOgMealCodeRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1223,7 +1256,9 @@ export interface FileRoutesById {
   '/admin/retention': typeof AdminRetentionRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/i/$shortcode': typeof IShortcodeRoute
   '/join/$groupId': typeof JoinGroupIdRoute
+  '/meal/$code': typeof MealCodeRoute
   '/mp/$slug': typeof MpSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/r/$slug': typeof RSlugRoute
@@ -1309,8 +1344,10 @@ export interface FileRoutesById {
   '/api/public/widget/revoke': typeof ApiPublicWidgetRevokeRoute
   '/api/public/widget/today': typeof ApiPublicWidgetTodayRoute
   '/_authenticated/discover/explore_/recipe/$slug': typeof AuthenticatedDiscoverExploreRecipeSlugRoute
+  '/api/public/og/import/$shortcode': typeof ApiPublicOgImportShortcodeRoute
   '/api/public/og/invite/$groupId': typeof ApiPublicOgInviteGroupIdRoute
   '/api/public/og/meal-plan/$slug': typeof ApiPublicOgMealPlanSlugRoute
+  '/api/public/og/meal/$code': typeof ApiPublicOgMealCodeRoute
   '/api/public/og/profile/$handle': typeof ApiPublicOgProfileHandleRoute
   '/api/public/og/workout/$code': typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -1363,7 +1400,9 @@ export interface FileRouteTypes {
     | '/admin/retention'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/i/$shortcode'
     | '/join/$groupId'
+    | '/meal/$code'
     | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
@@ -1449,8 +1488,10 @@ export interface FileRouteTypes {
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
     | '/discover/explore/recipe/$slug'
+    | '/api/public/og/import/$shortcode'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
+    | '/api/public/og/meal/$code'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   fileRoutesByTo: FileRoutesByTo
@@ -1499,7 +1540,9 @@ export interface FileRouteTypes {
     | '/admin/retention'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/i/$shortcode'
     | '/join/$groupId'
+    | '/meal/$code'
     | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
@@ -1585,8 +1628,10 @@ export interface FileRouteTypes {
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
     | '/discover/explore/recipe/$slug'
+    | '/api/public/og/import/$shortcode'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
+    | '/api/public/og/meal/$code'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   id:
@@ -1638,7 +1683,9 @@ export interface FileRouteTypes {
     | '/admin/retention'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/i/$shortcode'
     | '/join/$groupId'
+    | '/meal/$code'
     | '/mp/$slug'
     | '/p/$slug'
     | '/r/$slug'
@@ -1724,8 +1771,10 @@ export interface FileRouteTypes {
     | '/api/public/widget/revoke'
     | '/api/public/widget/today'
     | '/_authenticated/discover/explore_/recipe/$slug'
+    | '/api/public/og/import/$shortcode'
     | '/api/public/og/invite/$groupId'
     | '/api/public/og/meal-plan/$slug'
+    | '/api/public/og/meal/$code'
     | '/api/public/og/profile/$handle'
     | '/api/public/og/workout/$code'
   fileRoutesById: FileRoutesById
@@ -1750,7 +1799,9 @@ export interface RootRouteChildren {
   TodayDemoRoute: typeof TodayDemoRoute
   WeekDemoRoute: typeof WeekDemoRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
+  IShortcodeRoute: typeof IShortcodeRoute
   JoinGroupIdRoute: typeof JoinGroupIdRoute
+  MealCodeRoute: typeof MealCodeRoute
   MpSlugRoute: typeof MpSlugRoute
   PSlugRoute: typeof PSlugRoute
   RSlugRoute: typeof RSlugRoute
@@ -1777,8 +1828,10 @@ export interface RootRouteChildren {
   ApiPublicWidgetNudgeRoute: typeof ApiPublicWidgetNudgeRoute
   ApiPublicWidgetRevokeRoute: typeof ApiPublicWidgetRevokeRoute
   ApiPublicWidgetTodayRoute: typeof ApiPublicWidgetTodayRoute
+  ApiPublicOgImportShortcodeRoute: typeof ApiPublicOgImportShortcodeRoute
   ApiPublicOgInviteGroupIdRoute: typeof ApiPublicOgInviteGroupIdRoute
   ApiPublicOgMealPlanSlugRoute: typeof ApiPublicOgMealPlanSlugRoute
+  ApiPublicOgMealCodeRoute: typeof ApiPublicOgMealCodeRoute
   ApiPublicOgProfileHandleRoute: typeof ApiPublicOgProfileHandleRoute
   ApiPublicOgWorkoutCodeRoute: typeof ApiPublicOgWorkoutCodeRoute
 }
@@ -2121,11 +2174,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/i/$shortcode': {
+      id: '/i/$shortcode'
+      path: '/i/$shortcode'
+      fullPath: '/i/$shortcode'
+      preLoaderRoute: typeof IShortcodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/$groupId': {
       id: '/join/$groupId'
       path: '/join/$groupId'
       fullPath: '/join/$groupId'
       preLoaderRoute: typeof JoinGroupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meal/$code': {
+      id: '/meal/$code'
+      path: '/meal/$code'
+      fullPath: '/meal/$code'
+      preLoaderRoute: typeof MealCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mp/$slug': {
@@ -2716,6 +2783,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiscoverExploreRecipeSlugRouteImport
       parentRoute: typeof AuthenticatedDiscoverRoute
     }
+    '/api/public/og/import/$shortcode': {
+      id: '/api/public/og/import/$shortcode'
+      path: '/api/public/og/import/$shortcode'
+      fullPath: '/api/public/og/import/$shortcode'
+      preLoaderRoute: typeof ApiPublicOgImportShortcodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/invite/$groupId': {
       id: '/api/public/og/invite/$groupId'
       path: '/api/public/og/invite/$groupId'
@@ -2728,6 +2802,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/og/meal-plan/$slug'
       fullPath: '/api/public/og/meal-plan/$slug'
       preLoaderRoute: typeof ApiPublicOgMealPlanSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/meal/$code': {
+      id: '/api/public/og/meal/$code'
+      path: '/api/public/og/meal/$code'
+      fullPath: '/api/public/og/meal/$code'
+      preLoaderRoute: typeof ApiPublicOgMealCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/og/profile/$handle': {
@@ -2995,7 +3076,9 @@ const rootRouteChildren: RootRouteChildren = {
   WeekDemoRoute: WeekDemoRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
+  IShortcodeRoute: IShortcodeRoute,
   JoinGroupIdRoute: JoinGroupIdRoute,
+  MealCodeRoute: MealCodeRoute,
   MpSlugRoute: MpSlugRoute,
   PSlugRoute: PSlugRoute,
   RSlugRoute: RSlugRoute,
@@ -3024,8 +3107,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWidgetNudgeRoute: ApiPublicWidgetNudgeRoute,
   ApiPublicWidgetRevokeRoute: ApiPublicWidgetRevokeRoute,
   ApiPublicWidgetTodayRoute: ApiPublicWidgetTodayRoute,
+  ApiPublicOgImportShortcodeRoute: ApiPublicOgImportShortcodeRoute,
   ApiPublicOgInviteGroupIdRoute: ApiPublicOgInviteGroupIdRoute,
   ApiPublicOgMealPlanSlugRoute: ApiPublicOgMealPlanSlugRoute,
+  ApiPublicOgMealCodeRoute: ApiPublicOgMealCodeRoute,
   ApiPublicOgProfileHandleRoute: ApiPublicOgProfileHandleRoute,
   ApiPublicOgWorkoutCodeRoute: ApiPublicOgWorkoutCodeRoute,
 }

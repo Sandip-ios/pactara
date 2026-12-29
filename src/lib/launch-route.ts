@@ -7,8 +7,8 @@
  *  1. an invite link (existing behaviour, signed in or not)
  *  2. signed out → in the app, /login when this device has logged in before,
  *     otherwise /signup (the welcome page); the web keeps its landing page;
- *     a shared-workout or shared-plan link (/w/…, /p/…) works signed out
- *  3. a notification tap or deep link (including /w/… and /p/…) → that screen
+ *     a shared workout, plan, meal or import link (/w/…, /p/…, /meal/…, /i/…) works signed out
+ *  3. a notification tap or deep link (including those shared links) → that screen
  *  4. signup left part-way → resume it
  *  5. unfinished goal → /goal, unsigned pact → /pact
  *     (partner matching is retired, so no launch goes to /partner)
@@ -36,10 +36,11 @@ export type LaunchDestination =
   | { to: "pact"; groupId: string }
   | { to: "home" };
 
-/** Links that open a page signed in or out (a shared workout or plan). */
+/** Links that open a page signed in or out (a shared workout, plan, meal or import). */
 export function isPublicLinkPath(path: string | null | undefined): boolean {
   if (!path) return false;
-  return /^\/w\/[A-Za-z0-9]{8}\/?(\?|#|$)/.test(path) || /^\/p\/[a-z0-9]+(?:-[a-z0-9]+)*\/?(\?|#|$)/.test(path);
+  return /^\/w\/[A-Za-z0-9]{8}\/?(\?|#|$)/.test(path) || /^\/p\/[a-z0-9]+(?:-[a-z0-9]+)*\/?(\?|#|$)/.test(path)
+    || /^\/meal\/[A-Za-z0-9]{8}\/?(\?|#|$)/.test(path) || /^\/i\/[A-Za-z0-9_-]{5,40}\/?(\?|#|$)/.test(path);
 }
 
 export function decideLaunch(f: LaunchFacts): LaunchDestination {

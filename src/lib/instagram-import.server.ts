@@ -45,6 +45,7 @@ import {
   type ImportResult,
   type ImportView,
 } from "./instagram-import";
+import { importPreviewLine, type ImportPreview } from "./meal-share";
 import { timeDoseSeconds } from "./workout-dose";
 import { withStreamedVideo } from "./gateway-video-body.server";
 import { IMPORT_LIMIT_PER_HOUR, clientIp, countsTowardLimit, importBucket, scrapeInProgress, type ImportCaller } from "./import-rate-limit";
@@ -1025,6 +1026,21 @@ export async function loadImport(shortcode: string, userId: string | null): Prom
     }
   }
   return view(row, row.result);
+}
+
+/**
+ * What a /i/ link shows before anyone opens it: the stored import everyone
+ * shares, never a member's own screenshot version. Null when it has not been
+ * read, holds nothing to show, or is waiting to be read again. Never fetches.
+ */
+export async function loadImportPreview(shortcode: string, under18 = false): Promise<{ preview: ImportPreview; result: ImportResult } | null> {
+  if (!isShortcode(shortcode)) return null;
+  const { data, error } = await (await adminClient()).from(TABLE).select("result").eq("shortcode", shortcode).maybeSingle();
+  if (error) throw new ImportError("failed", error.message);
+  const stored = (data?.result ?? null) as ImportResult | null;
+  if (!isTrustedImportResult(stored) || stored.kind === "unclear") return null;
+  const result = importForViewer(stored, under18);
+  return { preview: { title: result.title, line: importPreviewLine(result) }, result };
 }
 
 const IMAGE_DATA_URL = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;

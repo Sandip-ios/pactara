@@ -38,6 +38,7 @@ import { useServerFn as usePartnerServerFn } from "@tanstack/react-start";
 import { useQuery as usePartnerQuery } from "@tanstack/react-query";
 import { useClaimSharedWorkout } from "@/components/workout/useClaimSharedWorkout";
 import { useClaimInstagramImport } from "@/components/redesign/import/useClaimInstagramImport";
+import { useClaimSharedMeal } from "@/components/redesign/import/useClaimSharedMeal";
 import { useOpenSharedPlan } from "@/components/plans/useOpenSharedPlan";
 import { useOpenSharedMealPlan } from "@/components/plans/useOpenSharedMealPlan";
 import { WhatsNewSheet, useWhatsNewOnHome } from "@/components/whats-new/WhatsNewSheet";
@@ -80,6 +81,7 @@ export function ClassicHomePage() {
   useStatusBarScrollToTop();
   useClaimSharedWorkout();
   useClaimInstagramImport();
+  useClaimSharedMeal();
   useOpenSharedPlan();
   useOpenSharedMealPlan();
   const navigate = useNavigate();
