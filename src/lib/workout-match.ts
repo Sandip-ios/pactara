@@ -793,7 +793,7 @@ export function alsoWorksLine(parts: readonly string[]): string | null {
   return `Also works your ${text}`;
 }
 
-type SavedItem = { exerciseId: string; sets: number; reps?: string; restSeconds?: number; seconds?: number; tip?: string };
+type SavedItem = { exerciseId: string; sets: number; reps?: string; restSeconds?: number; seconds?: number; tip?: string; circuit?: import("./workout-circuit").Circuit };
 /** Replaces the first `fromId` in a saved workout with `to`, keeping sets and rest; timed/reps switch sensibly. */
 export function swapInWorkout(items: readonly SavedItem[], fromId: string, to: { id: string; logType: string }): SavedItem[] {
   const i = items.findIndex((x) => x.exerciseId === fromId);
@@ -801,6 +801,7 @@ export function swapInWorkout(items: readonly SavedItem[], fromId: string, to: {
   const old = items[i]!;
   const next: SavedItem = { exerciseId: to.id, sets: old.sets };
   if (old.restSeconds != null) next.restSeconds = old.restSeconds;
+  if (old.circuit) next.circuit = old.circuit;
   if (to.logType === "timed") next.seconds = old.seconds ?? 30;
   else next.reps = old.reps || "10";
   return items.map((x, k) => (k === i ? next : x));

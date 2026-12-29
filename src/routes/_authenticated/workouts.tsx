@@ -19,6 +19,7 @@ import { useLiftHistory, useMyWorkouts } from "@/lib/exercise-library";
 import { plural } from "@/lib/lift-rules";
 import { dayForWeek, dayMinutes, movesForWeek, weekNoteFor } from "@/lib/workout-plans";
 import { localDateIn } from "@/lib/streak-rules";
+import { circuitTitleAt } from "@/lib/workout-circuit";
 import { LIFTS_SHOWN, fmtLiftTime, liftsToggleLabel, recentDate, recentMeta, sessionKicker } from "@/lib/workouts-tab";
 import { getWorkoutsOverview, type RecentSession } from "@/lib/workouts-tab.functions";
 
@@ -336,8 +337,9 @@ function WorkoutsTab() {
               {openSession.items.length > 0 && (
                 <div className="flex flex-col rounded-2xl px-3.5 py-3" style={{ background: "#F7F5F2" }}>
                   {openSession.items.map((it, i) => (
-                    <div key={`${it.exerciseId}-${i}`} className="flex items-baseline justify-between gap-3 py-1 text-[15px]">
-                      <span className="min-w-0 font-semibold">{it.name}</span>
+                    <div key={`${it.exerciseId}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1 text-[15px]">
+                      {circuitTitleAt(openSession.items, i) && <span className="w-full text-[13px] font-extrabold" style={{ color: W.violetText }}>{circuitTitleAt(openSession.items, i)}</span>}
+                      <span className="min-w-0 flex-1 font-semibold">{it.name}</span>
                       <span className="shrink-0 text-right" style={{ color: W.stone }}>
                         {it.line}
                       </span>

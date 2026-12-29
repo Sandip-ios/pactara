@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ImportBody, ImportStats, ReelThumb } from "@/components/redesign/import/ImportCards";
 import { ImportingScreen } from "@/components/redesign/import/ImportingScreen";
-import { creatorCredit, importSummaryLine, isMealIdeas, isMultiDay, scaleImportResult, type ImportView } from "@/lib/instagram-import";
+import { creatorCredit, importSummaryLine, isMealIdeas, isMultiDay, scaleImportResult, withRounds, type ImportView } from "@/lib/instagram-import";
 import { setPendingInstagramImport } from "@/lib/pending-instagram-import";
 import "@/components/shared-link-page.css";
 
@@ -42,6 +42,7 @@ function PublicImportPage() {
   const navigate = useNavigate();
   const [auth, setAuth] = useState<"unknown" | "in" | "out">("unknown");
   const [view, setView] = useState<ImportView | null>(null);
+  const [rounds, setRounds] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let alive = true;
@@ -57,12 +58,12 @@ function PublicImportPage() {
   if (!view) return <ImportingScreen url={url ?? ""} onDone={(done) => setView(done)} onClose={() => void navigate({ to: "/" })} />;
 
   const keepAnd = (to: "/signup" | "/login") => {
-    setPendingInstagramImport(view.shortcode);
+    setPendingInstagramImport(view.shortcode, rounds);
     void navigate({ to });
   };
   const credit = creatorCredit(view.creator);
   // A batch recipe is shown as one serving, which is what saving after signup stores.
-  const shown = scaleImportResult(view.result, 1);
+  const shown = withRounds(scaleImportResult(view.result, 1), rounds);
   return (
     <div className="redesign-step3 shared-link-page imp-public">
       <header className="imp-public-head"><Wordmark /></header>
@@ -76,7 +77,7 @@ function PublicImportPage() {
       </div>
       <div className="px-4">
         <ImportStats result={shown} />
-        <ImportBody result={shown} />
+        <ImportBody result={shown} onRounds={(id, n) => setRounds((r) => ({ ...r, [id]: n }))} />
       </div>
       <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col px-4 pt-[14px]" style={{ background: "linear-gradient(180deg, rgba(245,242,238,0) 0%, #F5F2EE 30%)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
         <button type="button" className="imp-primary" style={{ boxShadow: "0 8px 20px rgba(109,40,217,.3)" }} onClick={() => keepAnd("/signup")}>{isMultiDay(view.result) || isMealIdeas(view.result) ? "Create account to save them" : "Create account to save it"}</button>

@@ -7,14 +7,14 @@ export const Route = createFileRoute("/api/public/og/workout/$code")({
       GET: async ({ params }) => {
         const { OG_HEADERS } = await import("@/lib/og-card.server");
         const { genericCard, workoutCard } = await import("@/lib/og-cards.server");
-        const { isShareCode, ogExerciseLine } = await import("@/lib/workout-share");
+        const { isShareCode, ogLines } = await import("@/lib/workout-share");
         let png: Uint8Array;
         try {
           const code = String(params.code ?? "");
           const { loadSharedWorkout } = await import("@/lib/shared-workouts.server");
           const w = isShareCode(code) ? (await loadSharedWorkout(code))?.workout : null;
           png = w
-            ? await workoutCard({ name: w.name, lines: w.exercises.slice(0, 3).map(ogExerciseLine), imageUrl: w.exercises[0]?.imageStart ?? null })
+            ? await workoutCard({ name: w.name, lines: ogLines(w.exercises), imageUrl: w.exercises[0]?.imageStart ?? null })
             : await genericCard();
         } catch (e) {
           console.error("[og/workout] render failed", e);

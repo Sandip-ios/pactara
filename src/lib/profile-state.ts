@@ -102,11 +102,12 @@ export function statLabel(kind: 'posts' | 'followers' | 'following', n: number):
   return n === 1 ? kind.slice(0, -1) : kind;
 }
 
-export type ProfileWorkoutRow = { id: string; code: string | null; name: string; exercises: number; minutes: number; fromName: string | null; saves: number; muscle: string; myCopyId: string | null };
+export type ProfileWorkoutRow = { id: string; code: string | null; name: string; exercises: number; /** "3 rounds" when it has a circuit. */ circuit?: string; minutes: number; fromName: string | null; saves: number; muscle: string; myCopyId: string | null };
 
 /** "6 exercises · 45 min · from Maya Lindqvist · saved 3 times" */
-export function workoutMeta(w: Pick<ProfileWorkoutRow, 'exercises' | 'minutes' | 'fromName' | 'saves'>, own: boolean): string {
+export function workoutMeta(w: Pick<ProfileWorkoutRow, 'exercises' | 'circuit' | 'minutes' | 'fromName' | 'saves'>, own: boolean): string {
   const parts = [`${w.exercises} ${w.exercises === 1 ? 'exercise' : 'exercises'}`];
+  if (w.circuit) parts.push(w.circuit);
   if (w.minutes > 0) parts.push(`${w.minutes} min`);
   if (own && w.fromName) parts.push(`from ${w.fromName}`);
   if (w.saves > 0) parts.push(own ? `saved ${w.saves} ${w.saves === 1 ? 'time' : 'times'}` : `${w.saves} ${w.saves === 1 ? 'save' : 'saves'}`);

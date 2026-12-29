@@ -4,6 +4,7 @@ import { ChevronRight, Dumbbell, Minus, Plus, Search, Sparkle, X } from 'lucide-
 import { Button } from '@/components/ui/button';
 import { ExerciseThumb } from '@/components/workout/WorkoutBits';
 import { searchPostExercises } from '@/lib/posts.functions';
+import { setsOrRounds } from '@/lib/redesign-feed-view';
 import type { PostWorkoutChoice } from '@/lib/social-post-types';
 import { ComposeAttachmentCard } from './ComposeAttachmentCard';
 import { NewSheet, NewSheetChip, NewSheetRow } from '../NewSheet';
@@ -38,7 +39,7 @@ export function WorkoutAttachment({ ctx, suggestions, workout, onChange, inset =
       <Button onClick={() => onChange({ source: 'caption', moves: suggestions.map(m => ({ ...m })) })} className="h-[34px] rounded-[17px] bg-[var(--new-purple)] px-3.5 text-[14px] font-bold text-[var(--new-white)] hover:bg-[var(--new-purple)]">Attach</Button>
     </div>}
     <div className={inset ? "rounded-[20px] bg-[var(--new-white)] px-4" : undefined}>
-      {workout ? <div className={inset ? "py-2.5" : undefined}><ComposeAttachmentCard kind="workout" title={title} line={`${count} exercises · ${sets} sets${minutes > 0 ? ` · ${minutes} min` : ''}`} action={workout.source === 'caption' ? 'Edit' : 'Change'} onChange={workout.source === 'caption' ? openEdit : () => setPick(true)} onRemove={() => onChange(null)} /></div> : <Button variant="ghost" onClick={() => setPick(true)} className="h-auto w-full justify-start gap-3 rounded-none px-0 py-3.5 text-[15px] font-semibold hover:bg-transparent"><Dumbbell className="!size-5 text-[var(--new-ink-deep)]" /><span className="flex-1 text-left">Add a workout</span><ChevronRight className="!size-4 text-[var(--new-chevron)]" /></Button>}
+      {workout ? <div className={inset ? "py-2.5" : undefined}><ComposeAttachmentCard kind="workout" title={title} line={`${count} exercises · ${setsOrRounds({ sets, circuit: selected?.circuit })}${minutes > 0 ? ` · ${minutes} min` : ''}`} action={workout.source === 'caption' ? 'Edit' : 'Change'} onChange={workout.source === 'caption' ? openEdit : () => setPick(true)} onRemove={() => onChange(null)} /></div> : <Button variant="ghost" onClick={() => setPick(true)} className="h-auto w-full justify-start gap-3 rounded-none px-0 py-3.5 text-[15px] font-semibold hover:bg-transparent"><Dumbbell className="!size-5 text-[var(--new-ink-deep)]" /><span className="flex-1 text-left">Add a workout</span><ChevronRight className="!size-4 text-[var(--new-chevron)]" /></Button>}
     </div>
 
     <NewSheet open={pick} onOpenChange={setPick} title="Add a workout" hideTitle compose>

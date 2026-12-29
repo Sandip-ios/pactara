@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { loadCheckInWorkout, visibleCheckInWorkout } from "./checkin-workout.server";
 import { itemsFromLoggedWorkout } from "./workout-share";
+import { withSessionCircuits } from "./workout-circuit";
 
 const input = z.object({ postId: z.string().uuid(), kind: z.enum(["workout", "meal"]).default("workout") });
 export const getCheckInWorkout = createServerFn({ method: "GET" })
@@ -29,7 +30,7 @@ export const toggleCheckInWorkout = createServerFn({ method: "POST" })
     const { insertWorkoutCopy } = await import("./shared-workouts.server");
     await insertWorkoutCopy(context.supabase as SupabaseClient, context.userId, {
       name: detail.title,
-      items: itemsFromLoggedWorkout(detail.exercises),
+      items: itemsFromLoggedWorkout(withSessionCircuits(detail.exercises, detail.summary)),
       source: { sessionId, userId: authorId },
     });
     return { added: true };

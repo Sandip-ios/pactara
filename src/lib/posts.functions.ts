@@ -10,6 +10,7 @@ import { stabilizeSignedUrls } from "./stable-urls";
 import { crewParticipant } from "./public-crew";
 import { setsLogType } from "./lift-rules";
 import { itemSeconds } from "./workout-dose";
+import { circuitNote, cleanCircuits, withSessionCircuits, type Circuit, type SessionItems } from "./workout-circuit";
 import type { PostComment } from "./daily-posts.functions";
 import type { PostItemInput, PostWorkout, PostWorkoutChoice, PostWorkoutMove, SocialPostView } from "./social-post-types";
 
@@ -75,20 +76,20 @@ async function snapshotWorkout(supabase: SupabaseClient, userId: string, choice:
       m.sets.push({ reps: (l["reps"] as number) ?? null, seconds: (l["seconds"] as number) ?? null, isPr: !!l["is_pr"] });
     }
     for (const m of moves) m.logType = setsLogType(m.sets, m.logType);
-    const summary = (s["summary"] ?? null) as { minutes?: number; prs?: unknown[] } | null;
+    const summary = (s["summary"] ?? null) as ({ minutes?: number; prs?: unknown[] } & NonNullable<SessionItems>) | null;
     let creditUserId: string | null = null;
     if (s["workout_id"]) {
       const { data: w } = await supabase.from("workouts").select("source_user_id").eq("id", s["workout_id"] as string).maybeSingle();
       creditUserId = (w?.["source_user_id"] as string | null) ?? null;
     }
     return {
-      workout: { source: "session", title: (s["title"] as string) || "Workout", minutes: summary?.minutes ?? 0, sets: moves.reduce((n, m) => n + m.sets.length, 0), prCount: summary?.prs?.length ?? 0, moves },
+      workout: { source: "session", title: (s["title"] as string) || "Workout", minutes: summary?.minutes ?? 0, sets: moves.reduce((n, m) => n + m.sets.length, 0), prCount: summary?.prs?.length ?? 0, moves: withSessionCircuits(moves, summary) },
       sessionId: choice.id, workoutId: (s["workout_id"] as string) ?? null, creditUserId: creditUserId && creditUserId !== userId ? creditUserId : null,
     };
   }
   const { data: w } = await supabase.from("workouts").select("id, name, exercises, source_user_id").eq("id", choice.id).eq("user_id", userId).maybeSingle();
   if (!w) throw new Error("Workout not found");
-  const list = ((w["exercises"] ?? []) as { exerciseId: string; sets?: number; reps?: number | null; seconds?: number | null; restSeconds?: number }[]);
+  const list = cleanCircuits(((w["exercises"] ?? []) as { exerciseId: string; sets: number; reps?: number | null; seconds?: number | null; restSeconds?: number; circuit?: Circuit }[]));
   const ex = await exerciseMap(supabase, list.map((x) => x.exerciseId));
   const moves: PostWorkoutMove[] = list.map((x) => {
     const e = ex.get(x.exerciseId);
@@ -96,6 +97,7 @@ async function snapshotWorkout(supabase: SupabaseClient, userId: string, choice:
     const timed = e?.log_type === "timed" || itemSeconds(x) != null;
     return { exerciseId: x.exerciseId, name: e?.name ?? "Exercise", imageStart: e?.image_start ?? null, logType: timed ? "timed" : "reps",
       ...(x.restSeconds ? { restSeconds: x.restSeconds } : {}),
+      ...(x.circuit ? { circuit: x.circuit } : {}),
       sets: Array.from({ length: Math.max(1, x.sets ?? 1) }, () => ({ reps: timed ? null : (x.reps ?? null), seconds: timed ? seconds : null, isPr: false })) };
   });
   const { data: last } = await supabase.from("workout_sessions").select("summary").eq("user_id", userId).eq("workout_id", choice.id).not("logged_at", "is", null).order("logged_at", { ascending: false }).limit(1).maybeSingle();
@@ -135,12 +137,12 @@ export const getPostComposeContext = createServerFn({ method: "GET" })
       remembered: remembered as PostAudience | null,
       under18: isUnder18((prefs?.["birthday"] as string | null) ?? null),
       sessions: ((sessions ?? []) as Row[]).map((s, i) => {
-        const sum = (s["summary"] ?? {}) as { exercises?: number; sets?: number; minutes?: number };
-        return { id: s["id"] as string, title: (s["title"] as string) || "Workout", loggedAt: s["logged_at"] as string, imageStart: sessionDrawings[i] ?? null, exercises: sum.exercises ?? 0, sets: sum.sets ?? 0, minutes: sum.minutes ?? 0 };
+        const sum = (s["summary"] ?? {}) as { exercises?: number; sets?: number; minutes?: number } & NonNullable<SessionItems>;
+        return { id: s["id"] as string, title: (s["title"] as string) || "Workout", loggedAt: s["logged_at"] as string, imageStart: sessionDrawings[i] ?? null, exercises: sum.exercises ?? 0, sets: sum.sets ?? 0, minutes: sum.minutes ?? 0, circuit: circuitNote(sum.items ?? []) };
       }),
       saved: ((saved ?? []) as Row[]).map((w) => {
-        const list = (w["exercises"] ?? []) as { exerciseId: string; sets?: number }[];
-        return { id: w["id"] as string, title: (w["name"] as string) || "Workout", imageStart: list[0] ? drawings.get(list[0].exerciseId)?.image_start ?? null : null, exercises: list.length, sets: list.reduce((n, x) => n + (x.sets ?? 1), 0) };
+        const list = (w["exercises"] ?? []) as { exerciseId: string; sets?: number; circuit?: unknown }[];
+        return { id: w["id"] as string, title: (w["name"] as string) || "Workout", imageStart: list[0] ? drawings.get(list[0].exerciseId)?.image_start ?? null : null, exercises: list.length, sets: list.reduce((n, x) => n + (x.sets ?? 1), 0), circuit: circuitNote(list) };
       }),
     };
   });
@@ -179,7 +181,7 @@ export const getShareWorkoutPreview = createServerFn({ method: "GET" })
       const avatar = (p?.["avatar_url"] as string | null) ?? null;
       if (avatar) creditAvatar = avatar.startsWith("http") ? avatar : (await signAvatarThumbs(supabase, [avatar], 96)).get(avatar) ?? null;
     }
-    return { title: snap.workout?.title ?? "Workout", minutes: snap.workout?.minutes ?? 0, sets: snap.workout?.sets ?? 0, prs: snap.workout?.prCount ?? 0, credit, creditAvatar };
+    return { title: snap.workout?.title ?? "Workout", minutes: snap.workout?.minutes ?? 0, sets: snap.workout?.sets ?? 0, prs: snap.workout?.prCount ?? 0, circuit: circuitNote(snap.workout?.moves ?? []), credit, creditAvatar };
   });
 
 /** Step 1 of posting: one atomic insert (audience, crews, items) while media uploads. */

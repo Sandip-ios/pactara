@@ -1,3 +1,4 @@
+import { swapLive } from "@/lib/circuit-live";
 import { useBack } from "@/lib/use-back";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -71,14 +72,10 @@ function HowToPage() {
   const canSwap = !!ex && !!swapTarget && swapTarget.exerciseId !== ex.id;
   const swapIn = () => {
     if (!ex || !swapTarget) return;
-    updateActiveWorkout((w) => ({
-      ...w,
-      exercises: w.exercises.map((e) =>
-        e.key === swapTarget.key
-          ? buildLiveExercise(ex, history?.byExercise[ex.id], { unit: w.unit, count: Math.max(1, e.sets.length), restSeconds: e.restSeconds })
-          : e,
-      ),
-    }));
+    updateActiveWorkout((w) => {
+      const e = w.exercises.find((x) => x.key === swapTarget.key);
+      return e ? swapLive(w, e.key, buildLiveExercise(ex, history?.byExercise[ex.id], { unit: w.unit, count: Math.max(1, e.sets.length), restSeconds: e.restSeconds })) : w;
+    });
     navigate({ to: "/workout/log", replace: true });
   };
 

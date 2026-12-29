@@ -1,3 +1,5 @@
+import { exercisesText } from "@/lib/discover-workouts";
+import { roundsText } from "@/lib/workout-circuit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -36,7 +38,7 @@ export function DiscoverWorkoutSheet({
     >
       <div className="redesign-step3">
         <p className="p5-meta">
-          {card.exercises} {card.exercises === 1 ? "exercise" : "exercises"} · {card.minutes} min
+          {exercisesText(card)} · {card.minutes} min
         </p>
         {page.isError ? (
           <DiscoverError kind="workouts" retry={() => void page.refetch()} />
@@ -54,7 +56,7 @@ export function DiscoverWorkoutSheet({
               <span>
                 <strong className="text-[15px]">{e.name}</strong>
                 <small className="p5-small block">
-                  {e.sets} sets
+                  {e.circuit ? roundsText(e.sets) : `${e.sets} sets`}
                   {e.reps
                     ? ` · ${e.reps}`
                     : e.repsTarget

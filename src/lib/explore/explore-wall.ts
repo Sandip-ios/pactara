@@ -36,10 +36,11 @@ export function toWallWorkout(card: DiscoverCard): WallWorkout | null {
 /** "by Maya": the first name only, so it fits a small tile. */
 export const workoutBy = (w: Pick<DiscoverCard, "author">) =>
   `by ${w.author === "a member" ? w.author : (w.author.split(" ")[0] ?? w.author)}`;
-export function workoutLineParts(w: Pick<DiscoverCard, "author" | "exercises" | "minutes">) {
+export function workoutLineParts(w: Pick<DiscoverCard, "author" | "exercises" | "circuit" | "minutes">) {
   return [
     workoutBy(w),
     `${w.exercises} ${w.exercises === 1 ? "exercise" : "exercises"}`,
+    ...(w.circuit ? [w.circuit] : []),
     `${w.minutes} min`,
   ];
 }

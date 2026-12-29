@@ -5,10 +5,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { localDateIn } from "@/lib/streak-rules";
 import { feedDayNumber } from "@/lib/feed-view";
 import { clampSets, sortMyWorkouts } from "@/lib/workout-builder";
+import { circuitBlocks, cleanCircuits, readCircuit, type Circuit } from "@/lib/workout-circuit";
 import { postDayLabel } from "@/lib/workout-share";
 import {
   bestOf,
   convertWeight,
+  fmtDurationShort,
   markPrs,
   setsLogType,
   setsShort,
@@ -148,7 +150,7 @@ export type SavedWorkout = {
   id: string;
   name: string;
   /** `seconds`: timed moves copied from a crewmate keep their time as the target. */
-  exercises: { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string }[];
+  exercises: { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string; circuit?: Circuit }[];
   lastDoneAt: string | null;
   createdAt: string;
 };
@@ -168,7 +170,7 @@ export const getMyWorkouts = createServerFn({ method: "GET" })
       (data ?? []).map((w) => ({
         id: w.id,
         name: w.name,
-        exercises: (Array.isArray(w.exercises) ? w.exercises : []) as SavedWorkout["exercises"],
+        exercises: cleanCircuits((Array.isArray(w.exercises) ? w.exercises : []) as SavedWorkout["exercises"]),
         lastDoneAt: w.last_done_at,
         createdAt: w.created_at,
       })),
@@ -184,7 +186,7 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
   .inputValidator((input: {
     workoutId?: string | null;
     name: string;
-    exercises: { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string }[];
+    exercises: SavedWorkout["exercises"];
     /** New-version builder only; classic never sends it, so it stays as it was. */
     equipment?: "gym" | "dumbbells" | "home" | null;
     /** Only Workout Match supplies its selected duration. Omitted edits preserve it. */
@@ -192,7 +194,7 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
   }) => {
     const name = String(input?.name ?? "").trim().slice(0, 60);
     if (!name) throw new Error("Give your workout a name");
-    const exercises = (Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => {
+    const exercises = cleanCircuits((Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => {
       const out: SavedWorkout["exercises"][number] = {
         exerciseId: String(e.exerciseId).slice(0, 120),
         sets: clampSets(Number(e.sets) || 3),
@@ -203,8 +205,14 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
       if (reps) out.reps = reps;
       const tip = typeof e.tip === "string" ? e.tip.trim().slice(0, 120) : "";
       if (tip) out.tip = tip;
+      const circuit = readCircuit(e.circuit);
+      if (circuit) {
+        out.circuit = circuit;
+        // Between two exercises of a circuit "no rest" is a real answer.
+        if (!Number(e.restSeconds)) delete out.restSeconds;
+      }
       return out;
-    });
+    }));
     if (!exercises.length) throw new Error("Add at least one exercise");
     const eq = input?.equipment;
     const equipment = eq === "gym" || eq === "dumbbells" || eq === "home" ? eq : eq === null ? null : undefined;
@@ -231,7 +239,7 @@ export const saveBuiltWorkout = createServerFn({ method: "POST" })
       workout: {
         id: w.id,
         name: w.name,
-        exercises: (Array.isArray(w.exercises) ? w.exercises : []) as SavedWorkout["exercises"],
+        exercises: cleanCircuits((Array.isArray(w.exercises) ? w.exercises : []) as SavedWorkout["exercises"]),
         lastDoneAt: w.last_done_at,
         createdAt: w.created_at,
       },
@@ -334,6 +342,10 @@ export type FinishInput = {
   startedAt: string;
   exercises: {
     exerciseId: string;
+    /** Done as part of a circuit: `rounds` is how many rounds were really done. */
+    circuit?: Circuit;
+    /** The rest before the next exercise of that circuit. */
+    restSeconds?: number;
     sets: { weight: number | null; unit: WeightUnit; reps: number | null; seconds: number | null; doneAt: string }[];
   }[];
 };
@@ -354,7 +366,7 @@ export type WorkoutSummary = {
   minutes: number;
   volume: number;
   unit: WeightUnit;
-  items: { exerciseId: string; name: string; line: string }[];
+  items: { exerciseId: string; name: string; line: string; circuit?: Circuit; restSeconds?: number }[];
   prs: WorkoutPr[];
   /** Set when the workout was a plan day, so history can say "{Plan} · week N" even if it was never posted. */
   plan?: { name: string; week: number; day: number };
@@ -381,6 +393,7 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
     startedAt: String(input?.startedAt ?? new Date().toISOString()),
     exercises: (Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => ({
       exerciseId: String(e.exerciseId).slice(0, 120),
+      ...(readCircuit(e.circuit) ? { circuit: readCircuit(e.circuit)!, restSeconds: Math.max(0, Math.min(600, Math.round(Number(e.restSeconds) || 0))) } : {}),
       sets: (Array.isArray(e.sets) ? e.sets : []).slice(0, 30).map((s) => ({
         weight: num(s.weight, 2000),
         unit: (s.unit === "kg" ? "kg" : "lb") as WeightUnit,
@@ -458,6 +471,17 @@ export const finishLoggedSession = createServerFn({ method: "POST" })
       Number.isFinite(minutes) ? Math.min(minutes, 600) : 0,
       unit,
     );
+    // Two or more exercises of a circuit must be left for it to still be one.
+    for (const b of circuitBlocks(exercises)) {
+      if (b.items.length < 2) continue;
+      b.items.forEach((e, i) => {
+        const item = items[b.start + i];
+        // "10 × 20 sec" instead of the same time ten times.
+        const times = e.sets.map((s) => (s.reps == null ? s.seconds : null));
+        if (item && e.sets.length > 1 && times[0] && times.every((t) => t === times[0])) item.line = `${e.sets.length} × ${fmtDurationShort(times[0])}`;
+        if (item) Object.assign(item, { circuit: b.circuit, ...(e.restSeconds ? { restSeconds: e.restSeconds } : {}) });
+      });
+    }
     const summary: WorkoutSummary = { ...totals, unit, items, prs, ...(data.plan ? { plan: data.plan } : {}) };
 
     // The session row: today's live one, or a new one when that never started.
@@ -519,10 +543,14 @@ function summaryItemLine(sets: SetEntry[], unit: WeightUnit, logType: LogType): 
   return setsShort(sets, unit, "reps");
 }
 
+/** A new saved workout from the logger's list: no "not in a circuit" marks, circuits cleaned. */
+const plainTemplate = (list: readonly { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; circuit?: Circuit | null }[]): SavedWorkout["exercises"] =>
+  cleanCircuits(list.map(({ circuit, ...e }) => (circuit ? { ...e, circuit } : e)));
+
 /** Saves (or updates) a reusable workout from what was just done. */
 export const saveWorkoutTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { workoutId?: string | null; name: string; sessionId?: string | null; exercises: { exerciseId: string; sets: number; restSeconds?: number }[] }) => {
+  .inputValidator((input: { workoutId?: string | null; name: string; sessionId?: string | null; exercises: { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; circuit?: Circuit | null }[] }) => {
     const name = String(input?.name ?? "").trim().slice(0, 60);
     if (!name) throw new Error("Give your workout a name");
     return {
@@ -532,7 +560,9 @@ export const saveWorkoutTemplate = createServerFn({ method: "POST" })
       exercises: (Array.isArray(input?.exercises) ? input.exercises : []).slice(0, 40).map((e) => ({
         exerciseId: String(e.exerciseId).slice(0, 120),
         sets: Math.max(1, Math.min(20, Math.round(Number(e.sets) || 3))),
-        restSeconds: Math.max(MIN_REST, Math.min(600, Math.round(Number(e.restSeconds) || 90))),
+        ...(readCircuit(e.circuit)
+          ? { circuit: readCircuit(e.circuit), ...(Number(e.restSeconds) > 0 ? { restSeconds: Math.min(600, Math.round(Number(e.restSeconds))) } : {}), ...(Number(e.seconds) > 0 ? { seconds: Math.min(86400, Math.round(Number(e.seconds))) } : {}) }
+          : { restSeconds: Math.max(MIN_REST, Math.min(600, Math.round(Number(e.restSeconds) || 90))), ...(e.circuit === null ? { circuit: null } : {}) }),
       })),
     };
   })
@@ -543,7 +573,7 @@ export const saveWorkoutTemplate = createServerFn({ method: "POST" })
     if (workoutId) {
       // Merge, never overwrite: builder reps/seconds/tips survive; equipment is left alone.
       const { data: current } = await supabase.from("workouts").select("exercises").eq("id", workoutId).eq("user_id", userId).maybeSingle();
-      let exercises: SavedWorkout["exercises"] = data.exercises;
+      let exercises: SavedWorkout["exercises"] = plainTemplate(data.exercises);
       if (current) {
         const saved = (Array.isArray(current.exercises) ? current.exercises : []) as SavedWorkout["exercises"];
         const known = new Set(saved.map((e) => e.exerciseId));
@@ -568,7 +598,7 @@ export const saveWorkoutTemplate = createServerFn({ method: "POST" })
     if (!workoutId) {
       const { data: row, error } = await supabase
         .from("workouts")
-        .insert({ user_id: userId, name: data.name, exercises: data.exercises as never, last_done_at: now })
+        .insert({ user_id: userId, name: data.name, exercises: plainTemplate(data.exercises) as never, last_done_at: now })
         .select("id")
         .single();
       if (error) throw new Error(error.message);

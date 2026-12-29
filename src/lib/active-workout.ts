@@ -7,7 +7,10 @@ import { useSyncExternalStore } from "react";
 import type { LibraryExercise } from "@/lib/exercise-library";
 import type { ExerciseHistory, WorkoutSummary } from "@/lib/lifts.functions";
 import type { PlanCheckIn } from "@/lib/plan-checkin";
-import { itemSeconds, timeDoseSeconds } from "@/lib/workout-dose";
+import { doseSides, itemSeconds, timeDoseSeconds } from "@/lib/workout-dose";
+import { blocksOf, type Circuit } from "@/lib/workout-circuit";
+import { doneRounds, storedRun, type CircuitRun } from "@/lib/circuit-live";
+import { circuitTime } from "@/lib/workout-update";
 import {
   markPrs,
   nextQuickPick,
@@ -64,6 +67,10 @@ export type LiveExercise = {
    * including a workout that was already running before warm-ups were marked.
    */
   warmup?: boolean;
+  /** The circuit it is part of: one set per round, `restSeconds` before the next exercise (0 = none). New version only. */
+  circuit?: Circuit;
+  /** A time done on each side, one after the other. */
+  eachSide?: true;
 };
 
 export type ActiveWorkout = {
@@ -85,6 +92,10 @@ export type ActiveWorkout = {
   exercises: LiveExercise[];
   focusKey: string | null;
   rest: { endsAt: number; total: number; label: string; exKey: string } | null;
+  /** The circuit timer, running or paused. */
+  circuitRun?: CircuitRun | null;
+  /** Circuits whose timer ran to the end, also when an exercise in them was skipped. */
+  circuitsDone?: string[];
 };
 
 const KEY = "pactara:active-workout";
@@ -98,6 +109,8 @@ function read(): ActiveWorkout | null {
     const v = raw ? (JSON.parse(raw) as ActiveWorkout) : null;
     // A workout left open for more than 12 hours was abandoned.
     cache = v && v.v === 1 && Date.now() - v.startedAt < 12 * 3600_000 ? v : null;
+    // The app was closed: a circuit's timer waits, paused.
+    if (cache?.circuitRun) cache = { ...cache, circuitRun: storedRun(cache.circuitRun) };
   } catch {
     cache = null;
   }
@@ -193,7 +206,7 @@ export function buildLiveExercise(
   };
 }
 
-type WorkoutItem = { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string };
+type WorkoutItem = { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string; circuit?: Circuit };
 
 /**
  * One exercise of a saved workout in the logger. A time dose is a timed set
@@ -210,7 +223,22 @@ export function liveFromItem(ex: LibraryExercise, hist: ExerciseHistory | undefi
   const reps = live.logType === "reps" ? repsFromTarget(it.reps) : null;
   if (written != null) live = { ...live, sets: live.sets.map((s) => ({ ...s, seconds: written })) };
   else if (reps != null) live = { ...live, sets: live.sets.map((s) => ({ ...s, reps })), ...(it.reps ? { repsGoal: it.reps } : {}) };
-  return it.tip ? { ...live, authorTip: it.tip } : live;
+  if (it.tip) live = { ...live, authorTip: it.tip };
+  return it.circuit ? circuitMember(live, it, it.circuit) : live;
+}
+
+/** As part of a circuit: the dose of a round is what the workout says, every round, and no rest means no rest. */
+function circuitMember(live: LiveExercise, it: WorkoutItem, circuit: Circuit): LiveExercise {
+  const seconds = itemSeconds(it);
+  const reps = seconds == null ? repsFromTarget(it.reps) : null;
+  const logType: LogType = seconds != null ? "timed" : reps != null ? "reps" : live.logType;
+  const from = live.sets.length ? live.sets : [liveSet({ weight: null, reps: null, seconds: null, unit: "lb" })];
+  const sets = Array.from({ length: circuit.rounds }, (_, i) => {
+    const s = from[Math.min(i, from.length - 1)]!;
+    const own = logType === "timed" ? { reps: null, seconds: seconds ?? s.seconds ?? 30 } : { reps: reps ?? s.reps, seconds: null };
+    return { ...s, ...own, id: uid() };
+  });
+  return { ...live, logType, sets, restSeconds: it.restSeconds ?? 0, circuit, ...(logType === "timed" && doseSides(it.reps) === 2 ? { eachSide: true as const } : {}) };
 }
 
 /** Every exercise of a saved workout in order, or null when the library lacks one: a workout never starts short. */
@@ -277,9 +305,12 @@ export function setCounts(w: ActiveWorkout) {
 
 /** What gets saved: checked sets that have reps or time. A ticked warm-up is not a set, so it is left out. */
 export function finishPayload(w: ActiveWorkout) {
+  // A circuit is saved with the rounds that were really done.
+  const circuits = new Map(blocksOf(mainExercises(w)).flatMap((b) => (b.type === "circuit" ? b.items.map((e) => [e.key, { ...b.circuit, rounds: Math.max(1, doneRounds(b.items, b.circuit.rounds)) }] as const) : [])));
   return mainExercises(w)
     .map((e) => ({
       exerciseId: e.exerciseId,
+      ...(circuits.has(e.key) ? { circuit: circuits.get(e.key)!, restSeconds: e.restSeconds } : {}),
       sets: e.sets
         .filter((s) => s.done && ((s.reps ?? 0) > 0 || (s.seconds ?? 0) > 0))
         .map((s) => ({ weight: s.weight, unit: w.unit, reps: e.logType === "reps" ? s.reps : null, seconds: e.logType === "timed" ? s.seconds : null, doneAt: s.doneAt ?? new Date().toISOString() })),
@@ -307,6 +338,17 @@ export function warmupDoseLine(e: Pick<LiveExercise, "logType" | "sets">): strin
   return `${reps} ${reps === 1 ? "rep" : "reps"}`;
 }
 
+/** The exercises with something checked, as a new saved workout would keep them. */
+export function doneTemplate(w: ActiveWorkout): FinishedWorkout["template"] {
+  const done = w.exercises.filter((e) => e.sets.some((s) => s.done));
+  const rounds = new Map(blocksOf(done).flatMap((b) => (b.type === "circuit" && b.items.length > 1 ? [[b.circuit.id, Math.max(1, doneRounds(b.items, b.circuit.rounds))] as const] : [])));
+  return done.map((e) => {
+    const n = e.circuit ? rounds.get(e.circuit.id) : undefined;
+    const base = { exerciseId: e.exerciseId, sets: n ?? e.sets.filter((s) => s.done).length, restSeconds: e.restSeconds, primary: e.primary };
+    return e.circuit && n ? { ...base, circuit: { ...e.circuit, rounds: n }, ...circuitTime(e) } : base;
+  });
+}
+
 // ---------- The finished workout, for the done screen ----------
 
 export type FinishedWorkout = {
@@ -318,9 +360,9 @@ export type FinishedWorkout = {
   /** YYYY-MM-DD in the member's saved timezone when it finished. */
   localDate?: string;
   summary: WorkoutSummary;
-  template: { exerciseId: string; sets: number; restSeconds: number; primary: string[] }[];
+  template: { exerciseId: string; sets: number; restSeconds: number; primary: string[]; seconds?: number; circuit?: Circuit }[];
   /** New version only: every exercise left in the logger, sets = set rows. */
-  fullTemplate?: { exerciseId: string; name: string; sets: number; restSeconds: number; primary: string[] }[];
+  fullTemplate?: { exerciseId: string; name: string; sets: number; restSeconds: number; primary: string[]; seconds?: number; circuit?: Circuit | null }[];
   plan: PlanCheckIn | null;
 };
 

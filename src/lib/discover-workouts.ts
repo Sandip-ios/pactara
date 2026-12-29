@@ -6,6 +6,7 @@
 import { workoutMinutes } from "@/lib/workout-dose";
 import { equipmentFromExercises } from "@/lib/new-workout-builder";
 import { itemsFromSnapshot, withDoseTargets, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { circuitNote, cleanCircuits, type Circuit } from "./workout-circuit";
 import { understandQuery } from "./exercise-search";
 import { rankSearchWorkouts } from "./search-workouts";
 
@@ -146,6 +147,8 @@ export type DiscoverCard = {
   /** The first four exercise drawings, for the new Discover's tile. */
   drawings?: string[];
   exercises: number;
+  /** "3 rounds" or "3-round circuit" when it has one. */
+  circuit?: string;
   minutes: number;
   equipment: EquipmentKey;
   muscles: MuscleKey[];
@@ -176,9 +179,13 @@ export function compactCount(n: number): string {
 }
 export const savesLabel = (n: number) => `${compactCount(n)} ${n === 1 ? "save" : "saves"}`;
 
+/** "6 exercises", or "6 exercises · 3 rounds". */
+export const exercisesText = (c: Pick<DiscoverCard, "exercises" | "circuit">) =>
+  `${c.exercises} ${c.exercises === 1 ? "exercise" : "exercises"}${c.circuit ? ` · ${c.circuit}` : ""}`;
+
 /** "6 exercises · 45 min · Gym" */
-export const cardMeta = (c: Pick<DiscoverCard, "exercises" | "minutes" | "equipment">) =>
-  `${c.exercises} ${c.exercises === 1 ? "exercise" : "exercises"} · ${c.minutes} min · ${EQUIP_LABEL[c.equipment]}`;
+export const cardMeta = (c: Pick<DiscoverCard, "exercises" | "circuit" | "minutes" | "equipment">) =>
+  `${exercisesText(c)} · ${c.minutes} min · ${EQUIP_LABEL[c.equipment]}`;
 
 /** "by Maya Lindqvist · 1.2k saves"; "· 0 saves" is left off. */
 export const cardByline = (c: Pick<DiscoverCard, "author" | "saves">) => ({
@@ -186,6 +193,7 @@ export const cardByline = (c: Pick<DiscoverCard, "author" | "saves">) => ({
   saves: c.saves > 0 ? ` · ${savesLabel(c.saves)}` : "",
 });
 
+const circuitKey = (c: Circuit) => [c.rounds, c.restAfterRound];
 /** Did I change my saved copy? Name (ignoring the " 2" the copy gets on a clash) or any exercise field. */
 export function copyEdited(
   sourceName: string,
@@ -199,7 +207,7 @@ export function copyEdited(
   if (copyName.trim().replace(/\s+\d+$/, "") !== sourceName.trim().replace(/\s+\d+$/, ""))
     return true;
   const norm = (i: TemplateItem) =>
-    JSON.stringify([keyOf(i.exerciseId), i.sets, i.reps ?? null, i.seconds ?? null, i.tip ?? null]);
+    JSON.stringify([keyOf(i.exerciseId), i.sets, i.reps ?? null, i.seconds ?? null, i.tip ?? null, ...(i.circuit ? circuitKey(i.circuit) : [])]);
   const a = itemsFromSnapshot(snapshot).map(norm);
   const b = copyItems.map(norm);
   return a.length !== b.length || a.some((x, i) => x !== b[i]);
@@ -213,7 +221,8 @@ export function musclesOf(primaries: readonly string[]): MuscleKey[] {
 }
 
 export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): DiscoverCard {
-  const items = row.exercises.filter((i) => ex.has(i.exerciseId));
+  const items = cleanCircuits(row.exercises.filter((i) => ex.has(i.exerciseId)));
+  const circuit = circuitNote(items);
   const facts = items.map((i) => ex.get(i.exerciseId)!);
   const equipment: EquipmentKey =
     row.equipment === "gym" || row.equipment === "dumbbells" || row.equipment === "home"
@@ -234,7 +243,8 @@ export function toCard(row: FeedRow, ex: ReadonlyMap<string, ExerciseFacts>): Di
         : null,
     drawings: facts.flatMap((f) => (f.imageStart ? [f.imageStart] : [])).slice(0, 4),
     exercises: items.length,
-    minutes: workoutMinutes(items.map(withDoseTargets).map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds }))),
+    ...(circuit ? { circuit } : {}),
+    minutes: workoutMinutes(items.map(withDoseTargets).map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds, circuit: i.circuit }))),
     equipment,
     muscles: musclesOf(facts.flatMap((f) => f.primary)),
     exerciseNames: facts.map((f) => f.name),

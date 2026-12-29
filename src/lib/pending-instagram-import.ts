@@ -1,4 +1,4 @@
-import { isShortcode, savedFromInstagram } from "@/lib/instagram-import";
+import { isShortcode, readRounds, savedFromInstagram } from "@/lib/instagram-import";
 
 /**
  * A reel imported while signed out (/import). The shortcode waits in
@@ -7,10 +7,15 @@ import { isShortcode, savedFromInstagram } from "@/lib/instagram-import";
  * are in, so nothing stays stuck.
  */
 const KEY = "pending-instagram-import";
+/** The rounds chosen on the public page for its circuits, with the reel they belong to. */
+const ROUNDS_KEY = "pending-instagram-import-rounds";
 
-export function setPendingInstagramImport(shortcode: string) {
+export function setPendingInstagramImport(shortcode: string, rounds: Readonly<Record<string, number>> = {}) {
   try {
-    if (isShortcode(shortcode)) localStorage.setItem(KEY, shortcode);
+    if (!isShortcode(shortcode)) return;
+    localStorage.setItem(KEY, shortcode);
+    if (Object.keys(rounds).length) localStorage.setItem(ROUNDS_KEY, JSON.stringify({ shortcode, rounds }));
+    else localStorage.removeItem(ROUNDS_KEY);
   } catch {
     /* storage unavailable */
   }
@@ -25,8 +30,19 @@ export function getPendingInstagramImport(): string | null {
   }
 }
 
+/** Chosen rounds for that reel; empty when none were changed. */
+export function getPendingInstagramRounds(shortcode: string): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(ROUNDS_KEY) ?? "null") as { shortcode?: string; rounds?: unknown } | null;
+    return v?.shortcode === shortcode ? readRounds(v.rounds) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function clearPendingInstagramImport() {
   try {
+    localStorage.removeItem(ROUNDS_KEY);
     localStorage.removeItem(KEY);
   } catch {
     /* ignore */

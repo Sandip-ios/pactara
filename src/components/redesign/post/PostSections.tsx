@@ -14,7 +14,8 @@ import { ExerciseThumb } from "@/components/workout/WorkoutBits";
 import { RedesignWorkoutSheet, type SheetAuthor } from "../RedesignCheckInSheets";
 import { NewSheet } from "../NewSheet";
 import { PostAttachmentSave } from "./PostAttachmentSave";
-import type { AttachedCard } from "@/lib/redesign-feed-view";
+import { setsOrRounds, type AttachedCard } from "@/lib/redesign-feed-view";
+import { circuitNote } from "@/lib/workout-circuit";
 import type { WorkoutDetail } from "@/lib/lifts.functions";
 export function PostWorkoutCard({
   workout,
@@ -33,7 +34,7 @@ export function PostWorkoutCard({
 }) {
   const [open, setOpen] = useState(false);
   const preview = sectionPreview(workout.moves);
-  const line = checkIn?.card.line || `${workout.moves.length} exercises · ${workout.sets} sets${workout.minutes > 0 ? ` · ${workout.minutes} min` : ""}`;
+  const line = checkIn?.card.line || `${workout.moves.length} exercises · ${setsOrRounds({ sets: workout.sets, circuit: circuitNote(workout.moves) })}${workout.minutes > 0 ? ` · ${workout.minutes} min` : ""}`;
   const action = postSectionCanSave(isMine) ? (
     <PostAttachmentSave postId={postId} kind="workout" checkIn={!!checkIn} />
   ) : null;

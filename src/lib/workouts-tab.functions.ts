@@ -4,6 +4,7 @@ import { localDateIn } from "@/lib/streak-rules";
 import type { LogType, WeightUnit } from "@/lib/lift-rules";
 import { bestSetLabel, liftChange30, planForUntaggedSession, weekStats, type DatedSet, type PlanRunForHistory } from "@/lib/workouts-tab";
 import type { WorkoutSummary } from "@/lib/lifts.functions";
+import { cleanCircuits, withSessionCircuits, type Circuit } from "@/lib/workout-circuit";
 
 export type RecentSession = {
   id: string;
@@ -15,9 +16,9 @@ export type RecentSession = {
   prs: number;
   plan: { name: string; week: number } | null;
   /** Sheet rows: "Dumbbell bench press" · "3 × 8 · 55 lb". */
-  items: { exerciseId: string; name: string; line: string }[];
+  items: WorkoutSummary["items"];
   /** For "Do this workout again": the same moves and set counts, in order. */
-  again: { exerciseId: string; sets: number; seconds?: number }[];
+  again: { exerciseId: string; sets: number; seconds?: number; reps?: string; restSeconds?: number; circuit?: Circuit }[];
   workoutId: string | null;
 };
 
@@ -135,7 +136,7 @@ export const getWorkoutsOverview = createServerFn({ method: "GET" })
         prs: summary?.prs?.length ?? 0,
         plan,
         items: summary?.items ?? [],
-        again,
+        again: cleanCircuits(withSessionCircuits(again, summary)),
         workoutId: row.workout_id && savedIds.has(row.workout_id) ? row.workout_id : null,
       };
     });

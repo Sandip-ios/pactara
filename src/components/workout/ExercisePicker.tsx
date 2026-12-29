@@ -43,7 +43,8 @@ export function ExercisePicker({
   /** Footer line shown once something is picked. */
   hint?: string;
   onClose: () => void;
-  onDone: (picked: LibraryExercise[]) => void;
+  /** Return false to keep the picker open with its picks. */
+  onDone: (picked: LibraryExercise[]) => boolean | void;
 }) {
   const { data: library = [], isLoading } = useExerciseLibrary();
   const { data: history } = useLiftHistory();
@@ -101,7 +102,7 @@ export function ExercisePicker({
   };
   const finish = () => {
     const byId = new Map(library.map((e) => [e.id, e]));
-    onDone(picked.map((id) => byId.get(id)).filter((e): e is LibraryExercise => !!e));
+    if (onDone(picked.map((id) => byId.get(id)).filter((e): e is LibraryExercise => !!e)) === false) return;
     setPicked([]);
     setQuery("");
   };

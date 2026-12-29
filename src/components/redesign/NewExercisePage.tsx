@@ -12,7 +12,7 @@ import { usePlans } from "@/components/plans/PlanBits";
 import { useExerciseDetail, useExerciseLibrary, useLibraryCovering, type LibraryExercise } from "@/lib/exercise-library";
 import { SHOW_COMMON_MISTAKES, changeLabel, exerciseHeaderMuscles, exercisePageChips, historyRows, nextTarget, progressStats, ownTypeSessions, swapOptions, tipCard, type ExerciseTab } from "@/lib/exercise-page";
 import { buildHowTo, planMoveFor } from "@/lib/how-to-view";
-import { getExerciseProgress, saveBuiltWorkout } from "@/lib/lifts.functions";
+import { getExerciseProgress, saveBuiltWorkout, type SavedWorkout } from "@/lib/lifts.functions";
 import { MY_WORKOUTS_KEY } from "@/lib/exercise-library";
 import { alsoWorksLine, matchSwapOptions, swapInWorkout } from "@/lib/workout-match";
 import { markSwapped } from "@/lib/match-deck-state";
@@ -120,7 +120,7 @@ function HowToTab({ ex, library, workout }: { ex: LibraryExercise; library: Libr
   const { data: page } = useQuery({ queryKey: ["new-workout-page", workout ?? ""], queryFn: () => pageFn({ data: { id: workout! } }), enabled: !!workout, staleTime: 30_000 });
   const view = buildHowTo({ ex, planMove: planMoveFor(plans ?? [], ex.id), detail: detail ?? null, library, equipmentLabel: (e) => EQUIPMENT_LABEL[e] });
   const item = page?.exercises.find((e) => e.exerciseId === ex.id) ?? null;
-  const card = page && item ? tipCard({ authorKind: page.author.kind, authorName: page.author.name, workoutName: page.name, tip: item.tip, sets: item.sets, reps: item.reps, seconds: item.seconds }) : null;
+  const card = page && item ? tipCard({ authorKind: page.author.kind, authorName: page.author.name, workoutName: page.name, tip: item.tip, sets: item.sets, reps: item.reps, seconds: item.seconds, inCircuit: !!item.circuit }) : null;
   const mistakes = view.mistakes?.map((m) => `${m.mistake} ${m.fix}`.trim()) ?? view.tips ?? [];
   const mine = !!page?.isMine && !!page.workoutId;
   const { data: setup } = useMatchSetup();
@@ -132,11 +132,12 @@ function HowToTab({ ex, library, workout }: { ex: LibraryExercise; library: Libr
   const also = mine ? alsoWorksLine(ex.parts) : null;
   const itemsOf = (p: NonNullable<typeof page>) =>
     p.exercises.map((e) => {
-      const o: { exerciseId: string; sets: number; reps?: string; restSeconds?: number; seconds?: number; tip?: string } = { exerciseId: e.exerciseId, sets: e.sets };
+      const o: SavedWorkout["exercises"][number] = { exerciseId: e.exerciseId, sets: e.sets };
       if (e.reps) o.reps = e.reps;
       if (e.restSeconds != null) o.restSeconds = e.restSeconds;
       if (e.seconds != null) o.seconds = e.seconds;
       if (e.tip) o.tip = e.tip;
+      if (e.circuit) o.circuit = e.circuit;
       return o;
     });
   const swapIn = async (o: LibraryExercise) => {

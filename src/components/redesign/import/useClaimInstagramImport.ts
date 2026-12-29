@@ -6,7 +6,7 @@ import { showTopMessage } from "@/components/workout/savedToast";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
 import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { saveImport } from "@/lib/instagram-import.functions";
-import { clearPendingInstagramImport, getPendingInstagramImport, keepPendingAfter, pendingImportLanding } from "@/lib/pending-instagram-import";
+import { clearPendingInstagramImport, getPendingInstagramImport, getPendingInstagramRounds, keepPendingAfter, pendingImportLanding } from "@/lib/pending-instagram-import";
 import { useImportSaved } from "./ImportFlow";
 
 let claiming = false;
@@ -32,7 +32,7 @@ export function useClaimInstagramImport() {
     claiming = true;
     void (async () => {
       try {
-        const res = await saveFn({ data: { shortcode } });
+        const res = await saveFn({ data: { shortcode, rounds: getPendingInstagramRounds(shortcode) } });
         if (!keepPendingAfter(res.status)) clearPendingInstagramImport();
         if (res.status !== "saved" && res.status !== "exists") return;
         if (version === "new") { afterSave(res); return; }

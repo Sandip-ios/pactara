@@ -5,6 +5,7 @@
  */
 import { DEFAULT_REPS_HI, DEFAULT_REPS_LO, fmtDurationShort, plural, setsLogType, type LogType } from "@/lib/lift-rules";
 import { clampSets } from "@/lib/workout-builder";
+import { blocksOf, circuitTitle, cleanCircuits, hasCircuit, readCircuit, roundDose, workText, type Circuit } from "@/lib/workout-circuit";
 import { itemSeconds, timeDoseSeconds, workoutMinutes } from "@/lib/workout-dose";
 import { missedDayLabel } from "@/lib/streak-rules";
 import { feedDayKey } from "@/lib/feed-view";
@@ -16,7 +17,7 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789
 const NAME_MAX = 60;
 
 /** One exercise of a saved workout (what `workouts.exercises` holds). */
-export type TemplateItem = { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string };
+export type TemplateItem = { exerciseId: string; sets: number; restSeconds?: number; seconds?: number; reps?: string; tip?: string; circuit?: Circuit };
 
 /** One exercise of a share-link snapshot. */
 export type SnapshotItem = {
@@ -31,6 +32,8 @@ export type SnapshotItem = {
   tip?: string;
   /** Rest after each set, when the author set one. */
   restSeconds?: number;
+  /** The circuit it belongs to; `sets` is then the number of rounds. */
+  circuit?: Circuit;
 };
 
 /** A share link as anyone may see it: no weights, history or crew info. */
@@ -98,9 +101,9 @@ export function uniqueWorkoutName(base: string | null | undefined, existing: rea
  * rule, timed moves keep their logged time as the target. No weights.
  */
 export function itemsFromLoggedWorkout(
-  exercises: readonly { exerciseId: string; logType: LogType; sets: readonly { seconds: number | null; reps?: number | null }[] }[],
+  exercises: readonly { exerciseId: string; logType: LogType; sets: readonly { seconds: number | null; reps?: number | null }[]; circuit?: Circuit; restSeconds?: number }[],
 ): TemplateItem[] {
-  return exercises
+  return cleanCircuits(exercises
     .filter((e) => e.sets.length > 0)
     .map((e) => {
       const item: TemplateItem = { exerciseId: e.exerciseId, sets: clampSets(e.sets.length) };
@@ -108,30 +111,41 @@ export function itemsFromLoggedWorkout(
         const longest = Math.max(0, ...e.sets.map((s) => s.seconds ?? 0));
         if (longest > 0) item.seconds = longest;
       }
+      if (e.circuit) {
+        item.circuit = e.circuit;
+        if (e.restSeconds) item.restSeconds = e.restSeconds;
+        // In a circuit the reps are what a round asks for, so they are kept too.
+        const reps = e.sets.map((s) => s.reps ?? 0).filter((n) => n > 0);
+        if (!item.seconds && reps.length) item.reps = String(reps[0]);
+      }
       return item;
-    });
+    }));
 }
 
 /** The share-link snapshot of a saved workout. */
 export function snapshotOf(items: readonly TemplateItem[], logTypeOf: (exerciseId: string) => LogType): SnapshotItem[] {
-  return items.map((it) => {
+  return cleanCircuits(items).map((it) => {
     const seconds = itemSeconds(it);
     const timed = seconds != null || logTypeOf(it.exerciseId) === "timed";
     return {
       exerciseId: it.exerciseId,
-      sets: clampSets(it.sets),
+      sets: it.circuit ? it.circuit.rounds : clampSets(it.sets),
       repsTarget: timed ? null : `${DEFAULT_REPS_LO}-${DEFAULT_REPS_HI}`,
       secondsTarget: seconds ?? (timed && it.seconds ? it.seconds : null),
       ...(it.reps ? { reps: it.reps } : {}),
       ...(it.tip ? { tip: it.tip } : {}),
       ...(it.restSeconds ? { restSeconds: it.restSeconds } : {}),
+      ...(it.circuit ? { circuit: it.circuit } : {}),
     };
   });
 }
 
 /** Same name and same exercises → the same link is reused. */
 export function snapshotKey(name: string, items: readonly SnapshotItem[]): string {
+  const inCircuit = new Map(blocksOf(items).flatMap((b, n) => (b.type === "circuit" ? b.items.map((i) => [i, [n, b.circuit.rounds, b.circuit.restAfterRound]] as const) : [])));
   return JSON.stringify([name.trim(), items.map((i) => {
+    const circuit = inCircuit.get(i);
+    if (circuit) return [i.exerciseId, i.sets, i.repsTarget, i.secondsTarget, i.reps ?? null, i.tip ?? null, i.restSeconds ?? null, circuit];
     const base = [i.exerciseId, i.sets, i.repsTarget, i.secondsTarget];
     if (i.restSeconds) return [...base, i.reps ?? null, i.tip ?? null, i.restSeconds];
     return i.reps || i.tip ? [...base, i.reps ?? null, i.tip ?? null] : base;
@@ -155,25 +169,51 @@ export function withSourceRest<T extends { exerciseId: string; restSeconds?: num
     if (at < 0) return i;
     from = at + 1;
     const rest = source[at]?.restSeconds;
+    // Rest after a set of the source is not the rest between two exercises of a circuit, or the other way round.
+    if (!!readCircuit((i as { circuit?: unknown }).circuit) !== !!readCircuit(source[at]?.circuit)) return i;
     return rest && !i.restSeconds ? { ...i, restSeconds: rest } : i;
   });
 }
 
+/**
+ * The circuits saved in the author's own workout, for the Discover listing:
+ * the database writes that snapshot, in the workout's order, without them.
+ */
+export function withSourceCircuits<T extends { exerciseId: string; sets: number; restSeconds?: number; circuit?: Circuit }>(items: readonly T[], source: readonly TemplateItem[]): T[] {
+  if (!hasCircuit(source)) return items as T[];
+  let from = 0;
+  return cleanCircuits(items.map((i) => {
+    const at = source.findIndex((s, n) => n >= from && s.exerciseId === i.exerciseId);
+    const found = source[at];
+    if (!found) return i;
+    from = at + 1;
+    const circuit = readCircuit(found.circuit);
+    return circuit ? { ...i, circuit, ...(found.restSeconds ? { restSeconds: found.restSeconds } : {}) } : i;
+  }));
+}
+
 /** Snapshot items as the minutes rule reads them. */
-const snapshotMinutes = (items: readonly MetaItem[]) => workoutMinutes(items.map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds })));
-type MetaItem = Pick<SnapshotItem, "sets" | "reps" | "restSeconds"> & { secondsTarget?: number | null };
+const snapshotMinutes = (items: readonly MetaItem[]) => workoutMinutes(items.map((i) => ({ sets: i.sets, reps: i.reps, seconds: i.secondsTarget, restSeconds: i.restSeconds, circuit: i.circuit })));
+type MetaItem = Pick<SnapshotItem, "sets" | "reps" | "restSeconds" | "circuit"> & { secondsTarget?: number | null };
 
 /** A snapshot saved into someone's My workouts. */
 export function itemsFromSnapshot(items: readonly SnapshotItem[]): TemplateItem[] {
-  return items.map((i) => {
+  return cleanCircuits(items.map((i) => {
     const out: TemplateItem = { exerciseId: i.exerciseId, sets: clampSets(i.sets) };
     const seconds = timeDoseSeconds(i.reps) ?? i.secondsTarget;
     if (seconds) out.seconds = seconds;
     if (i.reps) out.reps = i.reps;
     if (i.tip) out.tip = i.tip;
     if (i.restSeconds) out.restSeconds = i.restSeconds;
+    if (i.circuit) out.circuit = i.circuit;
     return out;
-  });
+  }));
+}
+
+/** One exercise of a circuit on the shared page: "15 reps", "10 each", "20 sec". */
+export function circuitTargetLine(i: Pick<SnapshotItem, "reps" | "repsTarget" | "secondsTarget">): string {
+  const dose = roundDose({ reps: i.reps || i.repsTarget?.replace("-", "–"), seconds: i.secondsTarget });
+  return /\d$/.test(dose) ? `${dose} reps` : dose;
 }
 
 /** "3 sets · 8–12 reps" / "3 sets · 30 sec" / "2 sets". */
@@ -187,12 +227,13 @@ export function targetLine(i: Pick<SnapshotItem, "sets" | "repsTarget" | "second
 /** "4 exercises · 10 sets · about 40 min" */
 export function sharedMeta(items: readonly MetaItem[]): string {
   if (!items.length) return "0 exercises";
-  return `${plural(items.length, "exercise")} · ${plural(items.reduce((n, i) => n + i.sets, 0), "set")} · about ${snapshotMinutes(items)} min`;
+  return `${plural(items.length, "exercise")} · ${workText(items, items.reduce((n, i) => n + i.sets, 0))} · about ${snapshotMinutes(items)} min`;
 }
 
 /** Link preview text. Private, under-18 and birthday-less owners stay unidentified. */
 export function shareDescription(firstName: string | null, items: readonly MetaItem[]): string {
-  const details = `${plural(items.length, "exercise")} · about ${snapshotMinutes(items)} min`;
+  const work = hasCircuit(items) ? `${workText(items, items.reduce((n, i) => n + i.sets, 0))} · ` : "";
+  const details = `${plural(items.length, "exercise")} · ${work}about ${snapshotMinutes(items)} min`;
   return firstName ? `${firstName} shared a workout: ${details}` : `A workout shared on Pactara: ${details}`;
 }
 
@@ -248,4 +289,11 @@ export function ogExerciseLine(i: Pick<SnapshotItem, "sets" | "repsTarget" | "se
   const reps = i.reps?.trim() || i.repsTarget?.replace("-", "–");
   if (reps) return `${i.name} · ${i.sets}×${reps}`;
   return `${i.name} · ${targetLine(i)}`;
+}
+
+/** The share card's lines: a circuit is named once, with its rounds, above its exercises. */
+export function ogLines(items: readonly (Pick<SnapshotItem, "sets" | "repsTarget" | "secondsTarget" | "reps" | "circuit"> & { name: string })[], limit = 3): string[] {
+  return blocksOf(items)
+    .flatMap((b) => (b.type === "single" ? [ogExerciseLine(b.item)] : [circuitTitle(b.items.length, b.circuit.rounds), ...b.items.map((i) => [i.name, circuitTargetLine(i)].filter(Boolean).join(" · "))]))
+    .slice(0, limit);
 }

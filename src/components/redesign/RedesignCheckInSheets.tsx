@@ -1,3 +1,4 @@
+import { wholeCircuitRounds, withSessionCircuits } from "@/lib/workout-circuit";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -96,7 +97,8 @@ export function RedesignWorkoutSheet({
   const isLoading = !detail && fetched.isLoading;
   const [saving, setSaving] = useState(false);
   const saved = !!data?.savedWorkoutId;
-  const exercises = data?.exercises ?? [];
+  const exercises = withSessionCircuits(data?.exercises ?? [], data?.summary);
+  const rounds = wholeCircuitRounds(exercises);
   const canSave = !detail && !isMine && card.kind === "workout" && !!data && !data.isMine && exercises.length > 0;
   const summary = data?.summary;
   const prSource = "check_in" as const;
@@ -125,7 +127,7 @@ export function RedesignWorkoutSheet({
         <Heading label={card.label} title={card.title} color="#7C3AED" />
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           <NewStatBox value={summary ? `${summary.minutes} min` : "–"} label="Time" />
-          <NewStatBox value={summary ? String(summary.sets) : "–"} label="Sets" />
+          <NewStatBox value={rounds !== null ? String(rounds) : summary ? String(summary.sets) : "–"} label={rounds === null ? "Sets" : rounds === 1 ? "Round" : "Rounds"} />
           <NewStatBox value={summary ? String(summary.exercises) : "–"} label="Exercises" />
         </div>
         {isLoading ? (
@@ -137,7 +139,7 @@ export function RedesignWorkoutSheet({
                 <ExerciseThumb name={e.name} primary={[]} image={e.imageStart} size={44} radius={12} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-bold">{e.name}</div>
-                  <div className="text-[13px]" style={{ color: MUTED, fontVariantNumeric: "tabular-nums" }}>{sheetSetLine(e.sets, e.logType)}</div>
+                  <div className="text-[13px]" style={{ color: MUTED, fontVariantNumeric: "tabular-nums" }}>{sheetSetLine(e.sets, e.logType, !!e.circuit)}</div>
                 </div>
                 {showPrChip(prSource, isMine) && e.sets.some((s) => s.isPr) && <PrChip text="🏆 PR" />}
               </li>

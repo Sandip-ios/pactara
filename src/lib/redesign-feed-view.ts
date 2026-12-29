@@ -71,7 +71,7 @@ export function checkInSubline(input: { crew: string | null; time: string; local
 }
 
 export type CardHealth = { type: string; duration: number; distance: number | null; calories: number | null };
-export type CardWorkout = { title: string | null; exercises: number; sets: number; minutes: number; prCount: number };
+export type CardWorkout = { title: string | null; exercises: number; sets: number; circuit?: string; minutes: number; prCount: number };
 export type CardPlan = { name: string; slug: string; week: number; day: number; dayName?: string | null };
 type CardNode = { workout?: CardWorkout | null; plan?: CardPlan | null; health?: CardHealth | null; activity?: string | null };
 
@@ -130,7 +130,9 @@ export type AttachedCard =
   | { kind: "health"; label: string; title: string; line: string; pr: false };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-export const workoutCardLine = (w: CardWorkout) => `${plural(w.exercises, "exercise")} · ${plural(w.sets, "set")} · ${w.minutes} min`;
+/** "18 sets", "3 rounds" when it was one circuit, "19 sets · 3-round circuit" beside other exercises. */
+export const setsOrRounds = (w: { sets: number; circuit?: string | null | undefined }) => (!w.circuit ? plural(w.sets, "set") : w.circuit.endsWith("rounds") || w.circuit.endsWith("round") ? w.circuit : `${plural(w.sets, "set")} · ${w.circuit}`);
+export const workoutCardLine = (w: { exercises: number; sets: number; minutes: number; circuit?: string | null | undefined }) => `${plural(w.exercises, "exercise")} · ${setsOrRounds(w)} · ${w.minutes} min`;
 
 /** What the attached card under a check-in shows. Plan beats a plain workout; no weights anywhere. */
 export function attachedCard(node: CardNode, unit: "mi" | "km", healthName: (type: string) => string): AttachedCard | null {
@@ -160,8 +162,8 @@ export function showPrChip(source: "check_in" | "post", isMine: boolean): boolea
 type SheetSet = { reps: number | null; seconds: number | null; weight?: number | null };
 
 /** "3 sets · 10, 8, 8 reps" or "3 sets · 0:45, 0:45, 0:30". Never a weight. */
-export function sheetSetLine(sets: SheetSet[], logType: "reps" | "timed"): string {
-  const head = plural(sets.length, "set");
+export function sheetSetLine(sets: SheetSet[], logType: "reps" | "timed", circuit = false): string {
+  const head = plural(sets.length, circuit ? "round" : "set");
   if (!sets.length) return head;
   if (setsLogType(sets, logType) === "timed") return `${head} · ${sets.map((s) => clockDuration(s.seconds ?? 0)).join(", ")}`;
   return `${head} · ${sets.map((s) => s.reps ?? 0).join(", ")} reps`;

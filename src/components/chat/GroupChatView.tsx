@@ -767,7 +767,7 @@ export function GroupChatView({ groupId, embedded = false, crewName, keyboardOpe
 
 type ChatCard = {
   name: string;
-  exercises: { sets: number; reps?: string; secondsTarget?: number | null; restSeconds?: number; name: string; imageStart: string | null; primary: string[] }[];
+  exercises: { sets: number; reps?: string; secondsTarget?: number | null; restSeconds?: number; circuit?: import("@/lib/workout-circuit").Circuit; name: string; imageStart: string | null; primary: string[] }[];
 } | null;
 
 /** A workout shared into the chat: name, size and the first four moves; opens the shared workout page. */

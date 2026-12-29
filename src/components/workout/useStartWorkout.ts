@@ -8,6 +8,7 @@ import { showTopError } from "@/components/workout/savedToast";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { buildLiveExercise, liveExercises, setActiveWorkout, uid, updateActiveWorkout, type ActiveWorkout, type LiveExercise } from "@/lib/active-workout";
 import { parseDose } from "@/lib/lift-rules";
+import { cleanCircuits, withoutCircuits } from "@/lib/workout-circuit";
 import { checkInActivityFor, dayForWeek, movesForWeek, weekNoteFor, type Plan } from "@/lib/workout-plans";
 import type { MyActivePlan } from "@/lib/plans.functions";
 
@@ -54,18 +55,20 @@ export function useStartWorkout() {
      * one is fetched again first. False when it did not start.
      */
     async startSaved(workout: Pick<SavedWorkout, "name" | "exercises"> & { id: string | null }, from: string | null = null, opts: { /** A generated workout: its first items are the warm-up, ticked in the logger and never logged. */ warmupCount?: number; /** Someone else's workout: its share code, for exercises only its author has. */ shareCode?: string | null } = {}): Promise<boolean> {
+      // The classic logger has no circuits: there they are normal sets.
+      const shown = (items: SavedWorkout["exercises"]) => (version === "new" ? cleanCircuits(items) : withoutCircuits(items));
       const idsOf = (items: SavedWorkout["exercises"]) => items.map((i) => i.exerciseId);
       let exercises: LiveExercise[] | null;
       let unit: ActiveWorkout["unit"];
       try {
         const [first, hist] = await Promise.all([libraryCovering(qc, idsOf(workout.exercises)), history()]);
         unit = hist.unit;
-        exercises = liveExercises(workout.exercises, byId(first), hist, opts.warmupCount);
+        exercises = liveExercises(shown(workout.exercises), byId(first), hist, opts.warmupCount);
         const source = opts.shareCode ?? workout.id;
         if (!exercises && source) {
           // Still missing after a fresh library: it holds its author's own exercises, so the member gets theirs.
           const own = await claimFn({ data: { id: source } });
-          if (own) exercises = liveExercises(own, byId(await libraryCovering(qc, idsOf(own))), hist, opts.warmupCount);
+          if (own) exercises = liveExercises(shown(own), byId(await libraryCovering(qc, idsOf(own))), hist, opts.warmupCount);
         }
       } catch (e) {
         console.error("[workout] start failed", e);

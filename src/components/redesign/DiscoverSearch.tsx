@@ -1,3 +1,4 @@
+import { exercisesText } from "@/lib/discover-workouts";
 import { DiscoverMealSearch } from "./DiscoverMeals";
 import { useMealDiscover } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
@@ -375,7 +376,7 @@ export function DiscoverSearch({
                         <strong className="line-clamp-2">{c.name}</strong>
                         <small>
                           {c.muscleLine && <span className="p5-muscle">{c.muscleLine} · </span>}
-                          {c.exercises} {c.exercises === 1 ? "exercise" : "exercises"} · {c.minutes}{" "}
+                          {exercisesText(c)} · {c.minutes}{" "}
                           min · by {c.author}
                         </small>
                       </span>

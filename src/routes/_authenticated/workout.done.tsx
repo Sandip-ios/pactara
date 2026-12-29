@@ -12,13 +12,15 @@ import { getPostPreviewDay, saveWorkoutTemplate } from "@/lib/lifts.functions";
 import { getMyGroupStatus } from "@/lib/groups.functions";
 import { MY_WORKOUTS_KEY, useExerciseMap, useMyWorkouts } from "@/lib/exercise-library";
 import { useAppVersion } from "@/hooks/use-app-version";
+import { circuitNote, circuitTitleAt, wholeCircuitRounds } from "@/lib/workout-circuit";
+import { workoutCardLine } from "@/lib/redesign-feed-view";
 import { doneSaveRow } from "@/lib/workout-update";
 import { clearFinishedWorkout, getFinishedWorkout, setWorkoutCheckIn, type FinishedWorkout } from "@/lib/active-workout";
 import { completePlanDayFromWorkout } from "@/lib/plan-progress.functions";
 import type { PlanDayResult } from "@/lib/workout-plans";
 import { reloadWidgets } from "@/lib/widget-bridge";
 import { setPlanCheckIn } from "@/lib/plan-checkin";
-import { doneKicker, fmtNum, prFeedLabel, repsLabel, suggestWorkoutName, summaryLine } from "@/lib/lift-rules";
+import { doneKicker, fmtNum, prFeedLabel, repsLabel, suggestWorkoutName } from "@/lib/lift-rules";
 
 export const Route = createFileRoute("/_authenticated/workout/done")({
   head: () => ({
@@ -89,6 +91,8 @@ function Done({ fw }: { fw: FinishedWorkout }) {
     staleTime: 60_000,
   });
   const s = fw.summary;
+  // The same line the feed card shows, so a circuit reads in rounds here too.
+  const crewLine = workoutCardLine({ ...s, circuit: circuitNote(s.items) });
   const prs = s.prs;
   const topPr = prs[0] ?? null;
   const title = save && row.show && name.trim() ? name.trim() : fw.title;
@@ -100,7 +104,7 @@ function Done({ fw }: { fw: FinishedWorkout }) {
         workoutId: fw.workoutId,
         name: name.trim() || fw.title,
         sessionId: fw.sessionId,
-        exercises: row.template.map(({ exerciseId, sets, restSeconds }) => ({ exerciseId, sets, restSeconds })),
+        exercises: row.template.map(({ exerciseId, sets, restSeconds, seconds, circuit }) => ({ exerciseId, sets, restSeconds, ...(seconds ? { seconds } : {}), ...(circuit === undefined ? {} : { circuit }) })),
       },
     });
     void qc.invalidateQueries({ queryKey: MY_WORKOUTS_KEY });
@@ -133,7 +137,7 @@ function Done({ fw }: { fw: FinishedWorkout }) {
       }
       return;
     }
-    if (fw.sessionId) setWorkoutCheckIn({ sessionId: fw.sessionId, title, line: summaryLine(s) });
+    if (fw.sessionId) setWorkoutCheckIn({ sessionId: fw.sessionId, title, line: crewLine });
     // Keep the finished day attached; posting does not count it a second time.
     if (fw.plan) setPlanCheckIn(fw.plan, true);
     if (fw.groupId) {
@@ -146,10 +150,11 @@ function Done({ fw }: { fw: FinishedWorkout }) {
     navigate({ to: "/check-in", replace: true });
   };
 
+  const rounds = wholeCircuitRounds(s.items);
   const tiles = [
     { value: String(s.minutes), label: "minutes" },
     { value: String(s.exercises), label: s.exercises === 1 ? "exercise" : "exercises" },
-    { value: String(s.sets), label: s.sets === 1 ? "set" : "sets" },
+    rounds ? { value: String(rounds), label: rounds === 1 ? "round" : "rounds" } : { value: String(s.sets), label: s.sets === 1 ? "set" : "sets" },
     { value: s.volume >= 10000 ? `${fmtNum(Math.round(s.volume / 100) / 10)}k` : s.volume.toLocaleString("en-US"), label: `${s.unit} lifted` },
   ];
 
@@ -203,8 +208,9 @@ function Done({ fw }: { fw: FinishedWorkout }) {
 
         <section className="rounded-[20px] bg-white px-4">
           {s.items.map((it, i) => (
-            <div key={it.exerciseId + i} className="flex items-baseline justify-between gap-3 py-3 text-[15px]" style={{ borderTop: i ? `1px solid ${W.divider}` : undefined }}>
-              <span className="min-w-0 truncate font-semibold">{it.name}</span>
+            <div key={it.exerciseId + i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-3 text-[15px]" style={{ borderTop: i ? `1px solid ${W.divider}` : undefined }}>
+              {circuitTitleAt(s.items, i) && <span className="mb-1.5 w-full text-[13px] font-extrabold" style={{ color: W.violetText }}>{circuitTitleAt(s.items, i)}</span>}
+              <span className="min-w-0 flex-1 truncate font-semibold">{it.name}</span>
               <span className="shrink-0" style={{ color: W.stone, fontVariantNumeric: "tabular-nums" }}>
                 {it.line}
               </span>
@@ -263,7 +269,7 @@ function Done({ fw }: { fw: FinishedWorkout }) {
             <div className="flex min-h-7 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 px-4 pb-[14px] pt-[14px]">
               <span className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: W.stoneDark }}>
                 <Dumbbell size={14} className="shrink-0" aria-hidden />
-                {summaryLine(s)}
+                {crewLine}
               </span>
               {topPr && (
                 <span className="inline-flex h-7 min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 text-[12px] font-extrabold" style={{ background: W.gold, color: W.goldText }}>

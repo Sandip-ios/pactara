@@ -40,9 +40,10 @@ export function exerciseHeaderMuscles(ex: Pick<LibraryExercise, "primary" | "par
 export type ProgressSession = { date: string; sets: (SetEntry & { isPr?: boolean })[] };
 
 /** "4 sets of 8", "3 sets of 10 each", "3 sets of 30s", "3 sets". */
-export function setsPhrase(item: { sets: number; reps?: string | null; seconds?: number | null }): string {
+export function setsPhrase(item: { sets: number; reps?: string | null; seconds?: number | null; inCircuit?: boolean }): string {
   const n = Math.max(1, item.sets);
-  const base = n === 1 ? "1 set" : `${n} sets`;
+  const word = item.inCircuit ? "round" : "set";
+  const base = n === 1 ? `1 ${word}` : `${n} ${word}s`;
   const reps = (item.reps ?? "").trim();
   if (reps) return `${base} of ${reps}`;
   if (item.seconds && item.seconds > 0) return `${base} of ${item.seconds}s`;
@@ -61,6 +62,7 @@ export function tipCard(input: {
   sets: number;
   reps?: string | null;
   seconds?: number | null;
+  inCircuit?: boolean;
 }): { lead: string; body: string } | null {
   let tip = (input.tip ?? "").trim();
   if (!tip) return null;

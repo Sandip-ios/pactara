@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isShareCode } from "@/lib/workout-share";
 import { authorDisplayName } from "@/lib/new-workout-view";
+import type { Circuit } from "@/lib/workout-circuit";
 
 export type WorkoutPageExercise = {
   exerciseId: string;
@@ -11,6 +12,8 @@ export type WorkoutPageExercise = {
   seconds: number | null;
   tip: string | null;
   restSeconds: number | null;
+  /** The circuit it belongs to; `sets` is then its number of rounds. */
+  circuit?: Circuit;
   /** From the server, so a row is right even when the phone's library does not have the exercise yet. */
   name: string | null;
   imageStart: string | null;
@@ -77,6 +80,7 @@ export const getWorkoutPage = createServerFn({ method: "GET" })
           seconds: e.secondsTarget ?? null,
           tip: e.tip ?? null,
           restSeconds: e.restSeconds ?? null,
+          ...(e.circuit ? { circuit: e.circuit } : {}),
           name: e.name,
           imageStart: e.imageStart,
           primary: e.primary,

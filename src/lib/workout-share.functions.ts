@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { LogType } from "@/lib/lift-rules";
+import { withSessionCircuits, type SessionItems } from "@/lib/workout-circuit";
 import {
   chatSharePushText,
   crewsAlreadySent,
@@ -36,6 +37,7 @@ export const saveCrewWorkout = createServerFn({ method: "POST" })
     if (error || !res) throw new Error("That workout isn't available");
     const raw = res as {
       title: string | null;
+      summary?: SessionItems;
       sessionId: string;
       userId: string;
       sets: { exerciseId: string; logType: LogType; reps: number | null; seconds: number | null }[];
@@ -51,7 +53,7 @@ export const saveCrewWorkout = createServerFn({ method: "POST" })
     const { insertWorkoutCopy } = await import("@/lib/shared-workouts.server");
     return insertWorkoutCopy(supabase as SupabaseClient, userId, {
       name: raw.title,
-      items: itemsFromLoggedWorkout(grouped),
+      items: itemsFromLoggedWorkout(withSessionCircuits(grouped, raw.summary)),
       source: { sessionId: raw.sessionId, userId: raw.userId },
     });
   });

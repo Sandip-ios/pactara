@@ -3,10 +3,11 @@
  * dose wording and which buttons show. No React, no data access.
  */
 import { workoutMinutes, type DoseItem } from "@/lib/workout-dose";
+import type { Circuit } from "@/lib/workout-circuit";
 
 export const TIP_MAX = 120;
 
-export type WorkoutPageItem = { exerciseId: string; sets: number; reps?: string | null; seconds?: number | null; primary: string[]; detail?: string[] | null };
+export type WorkoutPageItem = { exerciseId: string; sets: number; reps?: string | null; seconds?: number | null; primary: string[]; circuit?: Circuit; detail?: string[] | null };
 
 /** Saved match duration wins; a workout done for time counts its time, any other keeps the set-based estimate. */
 export function workoutStats(items: readonly DoseItem[], matchMinutes?: number | null): { minutes: number; exercises: number; sets: number } {

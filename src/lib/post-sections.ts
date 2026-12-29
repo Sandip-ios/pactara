@@ -1,6 +1,7 @@
 import type { PostWorkout, PostWorkoutMove } from "./social-post-types";
 import type { WorkoutDetail } from "./lifts.functions";
 import { setsLogType } from "./lift-rules";
+import { hasCircuit, withSessionCircuits } from "./workout-circuit";
 export type PostMeal = {
   title: string;
   items: { name: string; amount: string }[];
@@ -49,8 +50,9 @@ export function checkInPostWorkout(detail: WorkoutDetail, fallbackTitle: string)
     minutes: detail.summary?.minutes ?? 0,
     sets: detail.summary?.sets ?? detail.exercises.reduce((n, e) => n + e.sets.length, 0),
     prCount: detail.exercises.reduce((n, e) => n + e.sets.filter((s) => s.isPr).length, 0),
-    moves: detail.exercises.map((e) => ({
+    moves: withSessionCircuits(detail.exercises, detail.summary).map((e) => ({
       exerciseId: e.exerciseId, name: e.name, imageStart: e.imageStart, logType: setsLogType(e.sets, e.logType),
+      ...(e.circuit ? { circuit: e.circuit } : {}),
       sets: e.sets.map((s) => ({ reps: s.reps, seconds: s.seconds, isPr: s.isPr })),
     })),
   };
@@ -64,7 +66,8 @@ export function postWorkoutDetail(w: PostWorkout, isMine: boolean): WorkoutDetai
       minutes: w.minutes,
       volume: 0,
       unit: "kg",
-      items: [],
+      // One item per move, so the sheet knows the circuits too.
+      items: hasCircuit(w.moves) ? w.moves.map((m) => ({ exerciseId: m.exerciseId, name: m.name, line: "", ...(m.circuit ? { circuit: m.circuit } : {}) })) : [],
       prs: [],
     },
     exercises: w.moves.map((m) => ({

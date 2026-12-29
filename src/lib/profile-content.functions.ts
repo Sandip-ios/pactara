@@ -24,8 +24,9 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
     const target = data.target ?? userId;
     if (!(await canSeeContent(context, target))) return [];
     const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-    const { itemSeconds, workoutMinutes } = await import('./workout-dose');
-    const { withDoseTargets, withSourceRest } = await import('./workout-share');
+    const { workoutMinutes } = await import('./workout-dose');
+    const { circuitNote, cleanCircuits } = await import('./workout-circuit');
+    const { withDoseTargets, withSourceCircuits, withSourceRest } = await import('./workout-share');
     const { musclesOf, MUSCLE_CHIPS } = await import('./discover-workouts');
     type Item = import('./workout-share').TemplateItem;
     let rows: { id: string; code: string | null; name: string; items: Item[]; sourceUser: string | null; sourceName?: string | null }[];
@@ -41,12 +42,13 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
       const { data: shares, error } = await admin.from('shared_workouts').select('code, name, exercises, workout_id, created_at').eq('owner_id', target).eq('discover', true).not('workout_id', 'is', null).order('created_at', { ascending: false });
       if (error) throw new Error('Could not load workouts');
       rows = (shares ?? []).map((s: any) => ({ id: s.workout_id, code: s.code, name: s.name, items: (Array.isArray(s.exercises) ? s.exercises : []).map((i: any) => { const d = withDoseTargets(i); return { ...i, ...(d.secondsTarget ? { seconds: d.secondsTarget } : {}) }; }), sourceUser: null }));
-      // The listing is written without rest, which a workout done for time counts.
-      const timed = rows.filter(r => r.items.every(i => itemSeconds(i) != null)).map(r => r.id);
-      const { data: sources } = timed.length ? await admin.from('workouts').select('id, exercises').eq('user_id', target).in('id', timed) : { data: [] };
+      // The listing is written without rest and circuits, which the length and the card need.
+      const ids = rows.map(r => r.id);
+      const { data: sources } = ids.length ? await admin.from('workouts').select('id, exercises').eq('user_id', target).in('id', ids) : { data: [] };
       const source = new Map((sources ?? []).map((w: any) => [w.id, Array.isArray(w.exercises) ? w.exercises : []]));
-      rows = rows.map(r => ({ ...r, items: withSourceRest(r.items, source.get(r.id) ?? []) }));
+      rows = rows.map(r => ({ ...r, items: withSourceRest(withSourceCircuits(r.items, source.get(r.id) ?? []), source.get(r.id) ?? []) }));
     }
+    rows = rows.map(r => ({ ...r, items: cleanCircuits(r.items) }));
     const codes = rows.map(r => r.code).filter((c): c is string => !!c);
     const [copies, mineCopies, facts, sources] = await Promise.all([
       codes.length ? admin.from('workouts').select('source_share_code').in('source_share_code', codes) : Promise.resolve({ data: [] as any[] }),
@@ -62,8 +64,9 @@ export const getProfileWorkouts = createServerFn({ method: 'GET' }).middleware([
     const label = (k: string) => MUSCLE_CHIPS.find(m => m.key === k)?.label ?? 'Full body';
     return rows.map(r => {
       const muscles = musclesOf(r.items.flatMap(i => prim.get(i.exerciseId) ?? []));
+      const circuit = circuitNote(r.items);
       return {
-        id: r.id, code: r.code, name: r.name, exercises: r.items.length, minutes: workoutMinutes(r.items),
+        id: r.id, code: r.code, name: r.name, exercises: r.items.length, ...(circuit ? { circuit } : {}), minutes: workoutMinutes(r.items),
         fromName: r.sourceUser ? names.get(r.sourceUser) || null : r.sourceName || null,
         saves: r.code ? saves.get(r.code) ?? 0 : 0,
         muscle: muscles.length === 1 || muscles.length === 2 ? label(muscles[0] ?? "") : 'Full body',

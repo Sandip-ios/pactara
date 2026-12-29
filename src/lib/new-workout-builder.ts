@@ -4,7 +4,8 @@
  * Time comes from workout-builder.ts so it matches the workout page.
  */
 import { clampSets, moveItem } from "@/lib/workout-builder";
-import { timeDoseSeconds, workoutMinutes } from "@/lib/workout-dose";
+import { itemSeconds, timeDoseSeconds, workoutMinutes } from "@/lib/workout-dose";
+import { cleanCircuits, roundDose, type Circuit } from "@/lib/workout-circuit";
 import { TIP_MAX } from "@/lib/new-workout-view";
 
 export type WorkoutEquipment = "gym" | "dumbbells" | "home";
@@ -21,9 +22,11 @@ export type BuilderItem = {
   /** "8", "8-12", "10 each"; empty when not set. */
   reps: string;
   tip: string;
-  /** Kept as they were (not edited here). */
+  /** Rest after a set, kept as it was; inside a circuit the rest before the next exercise (none when left out). */
   restSeconds?: number;
   seconds?: number;
+  /** The circuit it is part of; `sets` is then its number of rounds. */
+  circuit?: Circuit;
 };
 
 export type BuilderState = { workoutId: string | null; name: string; equipment: WorkoutEquipment | null; items: BuilderItem[] };
@@ -41,7 +44,7 @@ export function equipmentFromExercises(equipments: readonly string[]): WorkoutEq
 }
 
 /** "EXERCISES · 45 MIN" minutes, from the builder's estimate. */
-export function builderMinutes(items: readonly (Pick<BuilderItem, "sets"> & Partial<Pick<BuilderItem, "reps" | "seconds" | "restSeconds">>)[]): number {
+export function builderMinutes(items: readonly (Pick<BuilderItem, "sets"> & Partial<Pick<BuilderItem, "reps" | "seconds" | "restSeconds" | "circuit">>)[]): number {
   return workoutMinutes(items);
 }
 
@@ -69,8 +72,9 @@ export function isEachSide(reps: string): boolean {
   return / each$/i.test(cleanReps(reps));
 }
 
-/** Always sets × reps ("4 × 8", "3 × 30s"), without "each"; "N sets" only for old saved items with neither. */
-export function pillText(item: Pick<BuilderItem, "sets" | "reps"> & { seconds?: number }): string {
+/** Inside a circuit the dose of one round ("15", "10 each", "20 sec"). Otherwise always sets × reps ("4 × 8", "3 × 30s"), without "each"; "N sets" only for old saved items with neither. */
+export function pillText(item: Pick<BuilderItem, "sets" | "reps"> & { seconds?: number; circuit?: Circuit }): string {
+  if (item.circuit) return roundDose(item) || "Set reps";
   const r = cleanReps(item.reps).replace(/ each$/i, "");
   if (r) return `${item.sets} × ${r}`;
   if (item.seconds && item.seconds > 0) return `${item.sets} × ${item.seconds}s`;
@@ -80,6 +84,29 @@ export function pillText(item: Pick<BuilderItem, "sets" | "reps"> & { seconds?: 
 /** A newly added exercise: 3 × 10 reps, or 3 × 30s for timed moves. */
 export function newItemDose(logType: "reps" | "timed" | string): { sets: number; reps: string; seconds?: number } {
   return logType === "timed" ? { sets: 3, reps: "", seconds: 30 } : { sets: 3, reps: "10" };
+}
+
+/* ── Reps or time ──────────────────────────────────────────────────── */
+
+/** Time steps: 5 seconds up to a minute, then 15, then whole minutes from 5. */
+export function stepTime(seconds: number, delta: 1 | -1): number {
+  const size = (s: number) => (s < 60 ? 5 : s < 300 ? 15 : 60);
+  const step = size(delta > 0 ? seconds : seconds - 1);
+  const next = delta > 0 ? (Math.floor(seconds / step) + 1) * step : (Math.ceil(seconds / step) - 1) * step;
+  return Math.max(5, Math.min(3600, next));
+}
+
+/** The dose as a time ("30 sec", "45 sec each"). */
+export function timeDose(seconds: number, each: boolean): Pick<BuilderItem, "reps" | "seconds"> {
+  return { reps: `${seconds} sec${each ? " each" : ""}`, seconds };
+}
+
+/** An exercise switched to reps or to time; each side stays. */
+export function withDoseKind(item: BuilderItem, kind: "reps" | "time"): BuilderItem {
+  const each = isEachSide(item.reps);
+  if (kind === "time") return { ...item, ...timeDose(itemSeconds(item) ?? 30, each) };
+  const { seconds: _seconds, ...rest } = item;
+  return { ...rest, reps: itemSeconds(item) === null && item.reps ? item.reps : each ? "10 each" : "10" };
 }
 
 export function cleanTip(v: string): string {
@@ -92,11 +119,12 @@ export function savePayload(s: BuilderState) {
     workoutId: s.workoutId,
     name: s.name.trim(),
     equipment: s.equipment,
-    exercises: s.items.map((i) => {
-      const o: { exerciseId: string; sets: number; reps?: string; tip?: string; restSeconds?: number; seconds?: number } = {
+    exercises: cleanCircuits(s.items.map((i) => {
+      const o: { exerciseId: string; sets: number; reps?: string; tip?: string; restSeconds?: number; seconds?: number; circuit?: Circuit } = {
         exerciseId: i.exerciseId,
-        sets: clampSets(i.sets),
+        sets: i.circuit ? i.circuit.rounds : clampSets(i.sets),
       };
+      if (i.circuit) o.circuit = i.circuit;
       const reps = cleanReps(i.reps);
       if (reps) o.reps = reps;
       const tip = i.tip.trim().slice(0, TIP_MAX);
@@ -106,7 +134,7 @@ export function savePayload(s: BuilderState) {
       const seconds = timeDoseSeconds(reps) ?? i.seconds;
       if (seconds != null) o.seconds = seconds;
       return o;
-    }),
+    })),
   };
 }
 

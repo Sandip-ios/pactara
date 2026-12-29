@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useVersionToast } from "@/components/redesign/new-toast";
 import { endWorkoutWithoutCompleting } from "@/lib/workouts.functions";
+import { dropEditedCircuits } from "@/lib/workout-circuit";
 import { deleteSavedWorkout, saveBuiltWorkout, type SavedWorkout } from "@/lib/lifts.functions";
 import { shareSavedWorkout } from "@/lib/workout-share.functions";
 import { shareText, shareTitle } from "@/lib/workout-share";
@@ -118,7 +119,8 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
     setSaveErr(null);
     // Every exercise stays, also one this phone's library does not have yet: saving must never drop it.
     const items = wk.exercises.map((e) => {
-      const it: DraftItem = { key: uid(), exerciseId: e.exerciseId, sets: clampSets(e.sets) };
+      const it: DraftItem = { key: uid(), exerciseId: e.exerciseId, sets: e.circuit ? e.circuit.rounds : clampSets(e.sets) };
+      if (e.circuit) it.circuit = e.circuit;
       if (e.restSeconds != null) it.restSeconds = e.restSeconds;
       if (e.seconds != null) it.seconds = e.seconds;
       if (e.reps) it.reps = e.reps;
@@ -157,12 +159,13 @@ export function useMyWorkoutsFlow({ onSaved }: { onSaved?: () => void } = {}) {
         data: {
           workoutId: draft.workoutId,
           name: draft.name.trim(),
-          exercises: draft.items.map((i) => {
+          exercises: dropEditedCircuits(draft.items).map((i) => {
             const out: SavedWorkout["exercises"][number] = { exerciseId: i.exerciseId, sets: i.sets };
             if (i.restSeconds != null) out.restSeconds = i.restSeconds;
             if (i.seconds != null) out.seconds = i.seconds;
             if (i.reps) out.reps = i.reps;
             if (i.tip) out.tip = i.tip;
+            if (i.circuit) out.circuit = i.circuit;
             return out;
           }),
         },

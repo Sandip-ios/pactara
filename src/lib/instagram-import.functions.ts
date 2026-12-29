@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { importForViewer, isShortcode, parseInstagramUrl, type ImportView } from "./instagram-import";
+import { importForViewer, isShortcode, parseInstagramUrl, readRounds, type ImportView } from "./instagram-import";
 import { ImportError, fillFromScreenshots, importCaller, importReelForCaller, loadImport, openReel, previewReel, saveImportServer, validScreenshot, viewerUnder18, type ImportErrorCode, type OpenedReel, type ReelPreview, type SaveImportResult } from "./instagram-import.server";
 
 const urlInput = (i: unknown) => z.object({ url: z.string().trim().min(1).max(500).refine((u) => !!parseInstagramUrl(u), "Not an Instagram reel link") }).parse(i);
@@ -70,8 +70,8 @@ export const importInstagramScreenshots = createServerFn({ method: "POST" })
     }
   });
 
-/** Saves the import as a normal workout or meal on the member's profile. A batch recipe is saved for `servings` of what it makes (1 when not given). */
+/** Saves the import as a normal workout or meal on the member's profile. A batch recipe is saved for `servings` of what it makes (1 when not given), a circuit with the chosen `rounds` (what the reel shows when not given). */
 export const saveImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ shortcode: z.string().refine(isShortcode), servings: z.number().int().min(1).max(100).optional() }).parse(i))
-  .handler(({ context, data }): Promise<SaveImportResult> => saveImportServer(context, data.shortcode, data.servings ?? 1));
+  .inputValidator((i: unknown) => z.object({ shortcode: z.string().refine(isShortcode), servings: z.number().int().min(1).max(100).optional(), rounds: z.record(z.string().max(10), z.number()).optional() }).parse(i))
+  .handler(({ context, data }): Promise<SaveImportResult> => saveImportServer(context, data.shortcode, data.servings ?? 1, readRounds(data.rounds)));

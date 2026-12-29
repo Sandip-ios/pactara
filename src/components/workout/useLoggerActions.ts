@@ -7,6 +7,7 @@ import { finishLoggedSession } from "@/lib/lifts.functions";
 import { LIFT_HISTORY_KEY, MY_WORKOUTS_KEY, useLiftHistory, type LibraryExercise } from "@/lib/exercise-library";
 import {
   buildLiveExercise,
+  doneTemplate,
   finishPayload,
   recordQuickPick,
   setActiveWorkout,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/active-workout";
 import { canCheckOffSet, carryLoggedSetForward } from "@/lib/lift-rules";
 import { hapticLight } from "@/lib/native";
+import { swapLive, toggleCircuitSet } from "@/lib/circuit-live";
 import { useAppVersion } from "@/hooks/use-app-version";
 import { templateFromLogger } from "@/lib/workout-update";
 
@@ -49,6 +51,10 @@ export function useLoggerActions(w: ActiveWorkout) {
   const toggleSet = (ex: LiveExercise, set: LiveSet) => {
     primeRestSound();
     void hapticLight();
+    if (ex.circuit) {
+      update((x) => toggleCircuitSet(x, ex.key, set.id, Date.now(), withPrs));
+      return;
+    }
     const nowIso = new Date().toISOString();
     update((x) => {
       const exercises = x.exercises.map((e) => {
@@ -84,7 +90,7 @@ export function useLoggerActions(w: ActiveWorkout) {
   /** Adds picked exercises, or swaps one in for `replaceKey`. */
   const addExercises = (picked: LibraryExercise[], replaceKey: string | null) => {
     const built = picked.map((e) => buildLiveExercise(e, history?.byExercise[e.id], { unit: w.unit }));
-    if (replaceKey) update((x) => ({ ...x, exercises: x.exercises.map((e) => (e.key === replaceKey ? built[0] ?? e : e)) }));
+    if (replaceKey) update((x) => (built[0] ? swapLive(x, replaceKey, built[0]) : x));
     else update((x) => ({ ...x, exercises: [...x.exercises, ...built] }));
   };
 
@@ -117,9 +123,7 @@ export function useLoggerActions(w: ActiveWorkout) {
         finishedAt: Date.now(),
         localDate: res.localDate,
         summary: res.summary,
-        template: w.exercises
-          .filter((e) => e.sets.some((s) => s.done))
-          .map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.filter((s) => s.done).length, restSeconds: e.restSeconds, primary: e.primary })),
+        template: doneTemplate(w),
         ...(version === "new" ? { fullTemplate: templateFromLogger(w.exercises) } : {}),
         plan: w.plan,
       });

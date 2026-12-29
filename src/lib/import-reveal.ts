@@ -6,6 +6,7 @@
  * member under 18 arrives with none (they are stripped on the server).
  */
 import { IMPORT_LIMITED } from "./import-rate-limit";
+import { roundDose, wholeCircuitRounds, workText } from "./workout-circuit";
 import {
   ideaChips,
   importFoodAmount,
@@ -112,7 +113,10 @@ const word = (n: number, w: string) => (n === 1 ? w : `${w}s`);
 export const DAY_THUMBS = 4;
 
 /** "3 × 10", or "3 sets" when the reel gave no reps. */
-export function revealDose(e: Pick<ImportExercise, "sets" | "reps">): string {
+export function revealDose(e: Pick<ImportExercise, "sets" | "reps" | "circuit">, whole = false): string {
+  // One circuit: what a round asks for, because the big number says how many rounds.
+  if (e.circuit && whole) return roundDose(e) || count(e.sets, "round");
+  if (e.circuit && !e.reps) return count(e.sets, "round");
   return e.reps ? `${e.sets} × ${e.reps}` : count(e.sets, "set");
 }
 
@@ -256,7 +260,7 @@ export function importReveal(whole: ImportResult): Reveal {
         type: "day",
         dayNumber: d.dayNumber,
         name: d.focus || d.title,
-        detail: `${count(d.exercises.length, "exercise")} · ${count(importSetCount(d.exercises), "set")}`,
+        detail: `${count(d.exercises.length, "exercise")} · ${workText(d.exercises, importSetCount(d.exercises))}`,
         thumbs: d.exercises.slice(0, DAY_THUMBS).map((e) => ({ name: e.name, image: e.image, primary: e.primary })),
         more: Math.max(0, d.exercises.length - DAY_THUMBS),
       })),
@@ -264,12 +268,13 @@ export function importReveal(whole: ImportResult): Reveal {
   }
   if (whole.kind === "workout") {
     const sets = importSetCount(whole.exercises);
+    const rounds = wholeCircuitRounds(whole.exercises);
     return {
       title,
-      numbers: [{ value: whole.exercises.length, label: word(whole.exercises.length, "exercise") }, { value: sets, label: word(sets, "set") }],
+      numbers: [{ value: whole.exercises.length, label: word(whole.exercises.length, "exercise") }, rounds === null ? { value: sets, label: word(sets, "set") } : { value: rounds, label: word(rounds, "round") }],
       macros: [],
       unit: "exercise",
-      rows: whole.exercises.map((e) => ({ type: "exercise", name: e.name, image: e.image, primary: e.primary, value: revealDose(e) })),
+      rows: whole.exercises.map((e) => ({ type: "exercise", name: e.name, image: e.image, primary: e.primary, value: revealDose(e, rounds !== null) })),
     };
   }
   if (whole.kind !== "meal") return { title, numbers: [], macros: [], rows: [], unit: "food" };

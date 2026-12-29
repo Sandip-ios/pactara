@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TemplateItem } from "@/lib/workout-share";
+import { cleanCircuits, readCircuit } from "@/lib/workout-circuit";
 
 /**
  * A member's own exercises, created for them by an import or a copied
@@ -125,12 +126,12 @@ export async function copyAuthorExercises(supabase: SupabaseClient, userId: stri
   return { items: items.map((i) => ({ ...i, exerciseId: mine.get(i.exerciseId) ?? i.exerciseId })), created: own.created };
 }
 
-type PostMove = { exerciseId?: string; restSeconds?: number };
+type PostMove = { exerciseId?: string; restSeconds?: number; circuit?: unknown };
 
 /**
  * A workout added from a post is written by the database with the author's
  * exercise ids. This gives the member their own copies, and keeps the
- * author's rest. Null when the workout did not come from a visible post.
+ * author's rest and circuits. Null when the workout did not come from a visible post.
  */
 export async function adoptPostExercises(supabase: SupabaseClient, userId: string, workoutId: string): Promise<TemplateItem[] | null> {
   const { data: wk } = await supabase.from("workouts").select("exercises, source_post_id").eq("id", workoutId).eq("user_id", userId).maybeSingle();
@@ -148,12 +149,18 @@ export async function adoptPostExercises(supabase: SupabaseClient, userId: strin
   if (!fromPost.length) return null;
   const copied = await copyAuthorExercises(supabase, userId, post.user_id, fromPost);
   let at = 0;
-  const next = items.map((i) => {
+  let from = 0;
+  const next = cleanCircuits(items.map((i) => {
     if (!rest.has(i.exerciseId)) return i;
     const own = copied.items[at++] ?? i;
+    const n = moves.findIndex((m, k) => k >= from && m.exerciseId === i.exerciseId);
+    const move = moves[n];
+    if (move) from = n + 1;
+    const circuit = readCircuit(move?.circuit);
+    if (circuit) return { ...own, restSeconds: move?.restSeconds ?? 0, circuit };
     const seconds = rest.get(i.exerciseId);
     return seconds ? { ...own, restSeconds: seconds } : own;
-  });
+  }));
   if (JSON.stringify(next) === JSON.stringify(items)) return next;
   const { error } = await supabase.from("workouts").update({ exercises: next as never }).eq("id", workoutId).eq("user_id", userId);
   if (error) {

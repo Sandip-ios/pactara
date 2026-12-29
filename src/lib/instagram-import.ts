@@ -1,5 +1,6 @@
 import { clampSets } from "./workout-builder";
 import { timeDoseSeconds, workoutMinutes } from "./workout-dose";
+import { cleanCircuits, clampRest, clampRounds, roundDose, workText, type Circuit } from "./workout-circuit";
 import { foodRelevance, foodWords } from "./food-search";
 import { foodNutrition, type Food, type MealFood, type Nutrition, type Portion } from "./meals";
 
@@ -64,6 +65,8 @@ export type ImportExercise = {
   notes?: string;
   /** Rest after each set in seconds, only when the reel shows it. */
   restSeconds?: number;
+  /** The circuit it belongs to; `sets` is then its number of rounds. */
+  circuit?: Circuit;
   /** What the reel does it with, as the model saw it; only used to pick the library exercise. */
   equipment?: string;
   exerciseId: string | null;
@@ -114,10 +117,11 @@ export type ImportIdea = {
  * comes back as meal ideas. Version 6: a batch recipe carries how many
  * servings it makes, the creator's own numbers and its parts, and lookups
  * respect raw, cooked and "sugar free" style words. Version 7: exercises are
- * named from the whole repetition, and rest shown on screen is kept. Older
+ * named from the whole repetition, and rest shown on screen is kept. Version
+ * 8: exercises done back to back come back as circuits. Older
  * cached results are refreshed on their next read.
  */
-export const IMPORT_RESULT_VERSION = 7;
+export const IMPORT_RESULT_VERSION = 8;
 export type ServingsSource = "stated" | "estimated";
 export type ImportResult = {
   /** Missing on results saved before versions existed. */
@@ -230,7 +234,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  */
 export function shapeImportResult(raw: unknown): ImportResult {
   const r = rec(raw);
-  const tagged: (ImportExercise & { day: number })[] = list(rec(r["workout"])["exercises"] ?? r["exercises"]).flatMap((e) => {
+  const tagged: Tagged[] = withImportCircuits(list(rec(r["workout"])["exercises"] ?? r["exercises"]).flatMap((e) => {
     const x = rec(e);
     const name = text(x["name"], 80);
     if (!name) return [];
@@ -238,8 +242,9 @@ export function shapeImportResult(raw: unknown): ImportResult {
     const equipment = text(x["equipment"], 20).toLowerCase();
     const rest = Math.round(num(x["restSeconds"]) ?? 0);
     const day = Math.round(Number(x["day"]));
-    return [{ day: day >= 1 && day <= 99 ? day : 1, name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(rest > 0 && rest <= MAX_REST_SECONDS ? { restSeconds: rest } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
-  }).slice(0, MAX_ITEMS);
+    const group = Math.round(Number(x["circuit"]));
+    return [{ group: group >= 1 && group <= 99 ? group : 0, day: day >= 1 && day <= 99 ? day : 1, name, sets: clampSets(Number(x["sets"]) || 3), reps: cleanImportReps(x["reps"]), ...(notes ? { notes } : {}), ...(rest > 0 && rest <= MAX_REST_SECONDS ? { restSeconds: rest } : {}), ...(equipment ? { equipment } : {}), exerciseId: null, image: null, primary: [] }];
+  }).slice(0, MAX_ITEMS), rec(r["workout"])["circuits"] ?? r["circuits"]);
   const focusOf = new Map(list(rec(r["workout"])["days"] ?? r["days"]).map((d) => [Math.round(Number(rec(d)["number"] ?? rec(d)["dayNumber"])), text(rec(d)["focus"], 30)]));
   const exercises: ImportExercise[] = tagged.map(({ day: _day, ...e }) => e);
   const foods: ImportFood[] = list(rec(r["meal"])["foods"] ?? r["foods"]).flatMap((f) => shapeFood(f) ?? []).slice(0, MAX_ITEMS);
@@ -276,6 +281,57 @@ export function shapeImportResult(raw: unknown): ImportResult {
     ...(creator.calories || creator.protein ? { creatorPerServing: { ...(creator.calories ? { calories: creator.calories } : {}), ...(creator.protein ? { protein: creator.protein } : {}) } } : {}),
     ...(oneMeal && parts ? { recipeParts: true as const } : {}),
   };
+}
+
+type Tagged = ImportExercise & { day: number };
+
+/**
+ * The circuits of a reel. Only a group the model named and gave a reason for
+ * counts; the rounds are what the reel says and 1 when it gives no number.
+ * A rest after the round that the reel does not show is the rest between the
+ * exercises, because then the same timer simply runs on.
+ */
+function withImportCircuits(exercises: readonly (Tagged & { group: number })[], raw: unknown): Tagged[] {
+  const said = new Map(list(raw).map((c) => [Math.round(Number(rec(c)["number"])), rec(c)]));
+  const ids = new Map<string, Circuit>();
+  const lastAt = new Map(exercises.map((e, n) => [`${e.day}-${e.group}`, n]));
+  const items = exercises.map(({ group, ...e }, n): Tagged => {
+    const c = said.get(group);
+    if (!group || !c || !text(c["evidence"], 300)) return e;
+    const members = exercises.filter((x) => x.group === group && x.day === e.day);
+    const shown = num(c["restBetween"]) ?? members.slice(0, -1).find((m) => m.restSeconds)?.restSeconds ?? 0;
+    const between = clampRest(shown);
+    const last = members[members.length - 1];
+    const key = `${e.day}-${group}`;
+    const circuit = ids.get(key) ?? { id: `c${ids.size + 1}`, rounds: clampRounds(num(c["rounds"]) || 1), restAfterRound: clampRest(num(c["restAfterRound"]) ?? last?.restSeconds ?? between) };
+    ids.set(key, circuit);
+    const { restSeconds, ...rest } = e;
+    // The last one's own rest was the rest after the round.
+    const own = n !== lastAt.get(key) && restSeconds ? restSeconds : between;
+    return { ...rest, sets: circuit.rounds, ...(own > 0 ? { restSeconds: own } : {}), circuit };
+  });
+  // Each day on its own: a circuit never runs over into the next day.
+  const days = [...new Set(items.map((i) => i.day))];
+  return ids.size ? cleanCircuits(days.flatMap((d) => items.filter((i) => i.day === d))) : items;
+}
+
+/** The circuits of a result in the model's own form, for asking it to complete the result. */
+export function importCircuits(result: Pick<ImportResult, "exercises">) {
+  const seen = new Map(result.exercises.flatMap((e) => (e.circuit ? [[e.circuit.id, { circuit: e.circuit, between: e.restSeconds ?? null }] as const] : [])));
+  return [...seen.values()].map(({ circuit: c, between }) => ({ number: Number(c.id.slice(1)), evidence: "found before", rounds: c.rounds, restBetween: between, restAfterRound: c.restAfterRound }));
+}
+
+/** The import with the rounds the member chose, by circuit id. */
+export function withRounds(result: ImportResult, rounds: Readonly<Record<string, number>>): ImportResult {
+  return mapImportExercises(result, (e) => {
+    const n = e.circuit ? rounds[e.circuit.id] : undefined;
+    return e.circuit && n !== undefined ? { ...e, sets: clampRounds(n), circuit: { ...e.circuit, rounds: clampRounds(n) } } : e;
+  });
+}
+
+/** Rounds as sent or stored by a phone: only numbers from 1 to 20, by circuit id. */
+export function readRounds(v: unknown): Record<string, number> {
+  return Object.fromEntries(Object.entries(rec(v)).slice(0, MAX_ITEMS).flatMap(([id, n]) => (/^c\d{1,2}$/.test(id) && typeof n === "number" && Number.isFinite(n) ? [[id, clampRounds(n)]] : [])));
 }
 
 function shapeFood(f: unknown): ImportFood | null {
@@ -492,7 +548,7 @@ export function importKicker(result: ImportResult): string {
 /** "3 exercises · 9 sets · ~40 min" */
 export function importDayLine(day: Pick<ImportDay, "exercises">): string {
   const s = importWorkoutStats(day.exercises);
-  return `${count(s.exercises, "exercise")} · ${count(s.sets, "set")} · ~${s.minutes} min`;
+  return `${count(s.exercises, "exercise")} · ${workText(day.exercises, s.sets)} · ~${s.minutes} min`;
 }
 
 /** One exercise as a saved workout keeps it. A time dose keeps its words and its seconds, so every screen and the logger read it as time. */
@@ -505,6 +561,7 @@ export function importedWorkoutItem(e: ImportExercise, exerciseId: string) {
     ...(seconds ? { seconds } : {}),
     ...(e.restSeconds ? { restSeconds: e.restSeconds } : {}),
     ...(e.notes ? { tip: e.notes } : {}),
+    ...(e.circuit ? { circuit: e.circuit } : {}),
   };
 }
 
@@ -806,6 +863,11 @@ export function groundTextRead(raw: unknown, words: ReelWords): { raw: Record<st
   const workout = rec(r["workout"]);
   const meal = rec(r["meal"]);
   const exercises = check(workout["exercises"] ?? r["exercises"], (x, quote) => exerciseNamedIn(text(x["name"], 80), quote));
+  // A circuit counts only when the words that say it are really in the caption or the transcript.
+  const circuits = list(workout["circuits"] ?? r["circuits"]).filter((c) => {
+    const quoted = quoteWords(withoutTags(text(rec(c)["evidence"], 300)));
+    return quoted.length > 0 && (quotedIn(caption, quoted) || quotedIn(transcript, quoted));
+  });
   const foods = check(meal["foods"] ?? r["foods"], food);
   const mealIdeas = list(meal["mealIdeas"] ?? r["mealIdeas"]).flatMap((idea) => {
     const left = check(rec(idea)["foods"], food);
@@ -814,7 +876,7 @@ export function groundTextRead(raw: unknown, words: ReelWords): { raw: Record<st
   const { workout: _workout, meal: _meal, ...flat } = r;
   return {
     raw: {
-      ...meal, ...workout, ...flat, exercises, foods, mealIdeas,
+      ...meal, ...workout, ...flat, exercises, circuits, foods, mealIdeas,
       // With nothing real left, the title was made up as well.
       ...(kept ? {} : { title: "" }),
       complete: r["complete"] === true && kept > 0 && dropped === 0 && fromCover === 0,
@@ -1072,11 +1134,12 @@ export function withLookupNutrition(f: ImportFood, match: Food): ImportFood | nu
 export function importSetCount(exercises: readonly Pick<ImportExercise, "sets">[]): number {
   return exercises.reduce((n, e) => n + e.sets, 0);
 }
-export function importWorkoutStats(exercises: readonly Pick<ImportExercise, "sets" | "reps" | "restSeconds">[]) {
+export function importWorkoutStats(exercises: readonly Pick<ImportExercise, "sets" | "reps" | "restSeconds" | "circuit">[]) {
   return { exercises: exercises.length, sets: importSetCount(exercises), minutes: workoutMinutes(exercises) };
 }
 /** "4 sets × 10–12" */
-export function importDose(e: Pick<ImportExercise, "sets" | "reps">): string {
+export function importDose(e: Pick<ImportExercise, "sets" | "reps" | "circuit">): string {
+  if (e.circuit) return [roundDose(e), count(e.sets, "round")].filter(Boolean).join(" · ");
   return `${e.sets} ${e.sets === 1 ? "set" : "sets"}${e.reps ? ` × ${e.reps}` : ""}`;
 }
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -1098,7 +1161,7 @@ export function showImportNutrition(result: ImportResult): boolean {
 /** Public page line: "Full day · 2,160 cal · 177 g protein" or "6 exercises · 20 sets". */
 export function importSummaryLine(result: ImportResult): string {
   if (isMultiDay(result)) return `${count(result.days.length, "workout")} · ${count(result.exercises.length, "exercise")}`;
-  if (result.kind === "workout") return `${count(result.exercises.length, "exercise")} · ${count(importSetCount(result.exercises), "set")}`;
+  if (result.kind === "workout") return `${count(result.exercises.length, "exercise")} · ${workText(result.exercises, importSetCount(result.exercises))}`;
   if (isMealIdeas(result)) return count(result.mealIdeas.length, "meal idea");
   const t = importTotals(result.foods);
   const fullDay = isFullDay(result);

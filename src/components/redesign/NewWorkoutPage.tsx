@@ -1,4 +1,6 @@
 import { useBack } from "@/lib/use-back";
+import { circuitRestLine, circuitTitle, roundDose, sectionsOf, wholeCircuitRounds } from "@/lib/workout-circuit";
+import { CircuitIcon } from "./circuit/CircuitBits";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -97,6 +99,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
     return { ...e, ex, name: ex?.name ?? e.name ?? "Exercise", primary: ex?.primary ?? e.primary, detail: ex?.detail?.length ? ex.detail : e.detail };
   });
   const stats = workoutStats(rows, page.matchMinutes);
+  const rounds = wholeCircuitRounds(rows);
   const chips = topMuscleChips(rows);
   const buttons = workoutButtons({ isMine: page.isMine, saved: !!page.savedWorkoutId });
   const social = buttons.showSocial ? socialLine(null, null) : null;
@@ -110,6 +113,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
       if (e.seconds != null) o.seconds = e.seconds;
       if (e.reps) o.reps = e.reps;
       if (e.tip) o.tip = e.tip;
+      if (e.circuit) o.circuit = e.circuit;
       return o;
     }),
     lastDoneAt: null,
@@ -206,6 +210,32 @@ export function NewWorkoutPage({ id }: { id: string }) {
     }
   };
 
+  /** One exercise. Inside a circuit its dose is for one round. */
+  const row = (r: (typeof rows)[number], i: number, first: boolean) => {
+    const tip = tipText(r.tip);
+    const body = (
+      <>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px]" style={{ background: r.ex?.imageBg ?? "#E8F1FB" }} aria-hidden>
+          {(r.ex?.imageStart ?? r.imageStart) && <img src={(r.ex?.imageStart ?? r.imageStart)!} alt="" loading="lazy" className="h-full w-full object-contain" />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[16px] font-bold leading-[1.25] [overflow-wrap:anywhere]">{r.name}</span>
+          {tip && <span className="line-clamp-2 text-[13px] leading-[1.35]" style={{ color: MUTED }}>{tip}</span>}
+        </span>
+        <span className="shrink-0 whitespace-nowrap text-[15px] font-extrabold" style={{ color: PURPLE }}>{r.circuit ? roundDose(r) : doseText(r)}</span>
+      </>
+    );
+    const cls = "flex min-h-[72px] items-center gap-3 py-3 pl-3.5 pr-2.5";
+    const style = { color: INK, borderTop: first ? undefined : `1px solid ${HAIR}`, background: swapped === r.exerciseId ? "#EDE9FE" : undefined, transition: "background 600ms ease-out" };
+    if (!r.ex) return <div key={`${r.exerciseId}-${i}`} className={cls} style={style}>{body}<span className="w-5" /></div>;
+    return (
+      <Link key={`${r.exerciseId}-${i}`} to="/exercises/$exerciseId" params={{ exerciseId: r.ex.id }} search={{ tab: "howto", workout: page.key }} className={cls} style={style} data-swapped-row={swapped === r.exerciseId} aria-label={`How to do ${r.name}`}>
+        {body}
+        <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
+      </Link>
+    );
+  };
+
   return (
     <div ref={scrollRef} data-scroll-root className="fixed inset-0 overflow-y-auto overscroll-none" style={{ background: "#F5F2EC", color: INK, fontFamily: FONT }}>
       <div className="bg-white px-4 pb-5 pt-new-top">
@@ -227,7 +257,7 @@ export function NewWorkoutPage({ id }: { id: string }) {
         <div className="mt-4 grid grid-cols-3 gap-2">
           <NewStatBox value={`${stats.minutes} min`} label="time" />
           <NewStatBox value={String(stats.exercises)} label="exercises" />
-          <NewStatBox value={String(stats.sets)} label="sets" />
+          {rounds === null ? <NewStatBox value={String(stats.sets)} label="sets" /> : <NewStatBox value={String(rounds)} label={rounds === 1 ? "round" : "rounds"} />}
         </div>
         {chips.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -254,31 +284,20 @@ export function NewWorkoutPage({ id }: { id: string }) {
       </div>
 
       <div className="px-4 pt-4" style={{ paddingBottom: `calc(max(32px, env(safe-area-inset-bottom)) + var(--workout-bar-pad, 0px) + ${swapped ? 160 : 0}px)` }}>
-        <div className="overflow-hidden rounded-[18px] bg-white">
-          {rows.map((r, i) => {
-            const tip = tipText(r.tip);
-            const body = (
-              <>
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px]" style={{ background: r.ex?.imageBg ?? "#E8F1FB" }} aria-hidden>
-                  {(r.ex?.imageStart ?? r.imageStart) && <img src={(r.ex?.imageStart ?? r.imageStart)!} alt="" loading="lazy" className="h-full w-full object-contain" />}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[16px] font-bold leading-[1.25] [overflow-wrap:anywhere]">{r.name}</span>
-                  {tip && <span className="line-clamp-2 text-[13px] leading-[1.35]" style={{ color: MUTED }}>{tip}</span>}
-                </span>
-                <span className="shrink-0 whitespace-nowrap text-[15px] font-extrabold" style={{ color: PURPLE }}>{doseText(r)}</span>
-              </>
-            );
-            const cls = "flex min-h-[72px] items-center gap-3 py-3 pl-3.5 pr-2.5";
-            const style = { color: INK, borderTop: i === 0 ? undefined : `1px solid ${HAIR}`, background: swapped === r.exerciseId ? "#EDE9FE" : undefined, transition: "background 600ms ease-out" };
-            if (!r.ex) return <div key={`${r.exerciseId}-${i}`} className={cls} style={style}>{body}<span className="w-5" /></div>;
-            return (
-              <Link key={`${r.exerciseId}-${i}`} to="/exercises/$exerciseId" params={{ exerciseId: r.ex.id }} search={{ tab: "howto", workout: page.key }} className={cls} style={style} data-swapped-row={swapped === r.exerciseId} aria-label={`How to do ${r.name}`}>
-                {body}
-                <ChevronRight size={20} className="shrink-0" style={{ color: "#A8A29E" }} aria-hidden />
-              </Link>
-            );
-          })}
+        <div className="flex flex-col gap-3">
+          {sectionsOf(rows).map((part) => part.type === "normal" ? (
+            <div key={part.start} className="overflow-hidden rounded-[18px] bg-white">
+              {part.items.map((r, n) => row(r, part.start + n, n === 0))}
+            </div>
+          ) : (
+            <section key={part.start} className="cir-card" aria-label={circuitTitle(part.items.length, part.circuit.rounds)}>
+              <div className="cir-head">
+                <CircuitIcon />
+                <span className="cir-head-text"><strong>{circuitTitle(part.items.length, part.circuit.rounds)}</strong><small>{circuitRestLine(part.items, part.circuit)}</small></span>
+              </div>
+              {part.items.map((r, n) => row(r, part.start + n, n === 0))}
+            </section>
+          ))}
         </div>
         <p className="mt-3 text-center text-[13px]" style={{ color: MUTED }}>Tap an exercise to see how to do it or swap it</p>
       </div>

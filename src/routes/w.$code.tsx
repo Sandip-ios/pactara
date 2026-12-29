@@ -10,7 +10,8 @@ import { FeedAvatar } from "@/components/feed/FeedMedia";
 import { ExerciseThumb, FONT, W } from "@/components/workout/WorkoutBits";
 import { showSavedToast, showTopError } from "@/components/workout/savedToast";
 import { getSharedWorkout, getSharedWorkoutStatus, saveSharedWorkout } from "@/lib/workout-share.functions";
-import { SHARE_ORIGIN, shareDescription, shareTitle, sharedMeta, targetLine } from "@/lib/workout-share";
+import { SHARE_ORIGIN, shareDescription, circuitTargetLine, shareTitle, sharedMeta, targetLine } from "@/lib/workout-share";
+import { circuitRestLine, circuitTitle, sectionsOf } from "@/lib/workout-circuit";
 import { setPendingSharedWorkout } from "@/lib/pending-shared-workout";
 import { MY_WORKOUTS_KEY, refreshLibrarySoon } from "@/lib/exercise-library";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
@@ -193,19 +194,27 @@ function SharedWorkoutPage() {
                 {sharedMeta(workout.exercises)}
               </span>
             </div>
-            <ul className="overflow-hidden rounded-[20px] bg-white" style={{ boxShadow: SHADOW }}>
-              {workout.exercises.map((e, i) => (
-                <li key={`${e.exerciseId}-${i}`} className="flex min-h-[72px] items-center gap-3 px-3.5 py-2.5" style={{ borderTop: i ? `1px solid ${W.divider}` : undefined }}>
-                  <ExerciseThumb name={e.name} primary={e.primary} image={e.imageStart} size={52} radius={14} />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[15px] font-bold leading-[1.25]">{e.name}</span>
-                    <span className="text-[13px]" style={{ color: W.stone }}>
-                      {targetLine(e)}
+            {sectionsOf(workout.exercises).map((part) => (
+              <ul key={part.start} className="overflow-hidden rounded-[20px] bg-white" style={{ boxShadow: SHADOW }}>
+                {part.type === "circuit" && (
+                  <li className="flex flex-col gap-0.5 px-3.5 py-3" style={{ background: W.lilacSoft }}>
+                    <span className="text-[16px] font-extrabold">{circuitTitle(part.items.length, part.circuit.rounds)}</span>
+                    <span className="text-[13px]" style={{ color: W.stoneDark }}>{circuitRestLine(part.items, part.circuit)}</span>
+                  </li>
+                )}
+                {part.items.map((e, i) => (
+                  <li key={`${e.exerciseId}-${i}`} className="flex min-h-[72px] items-center gap-3 px-3.5 py-2.5" style={{ borderTop: i ? `1px solid ${W.divider}` : undefined }}>
+                    <ExerciseThumb name={e.name} primary={e.primary} image={e.imageStart} size={52} radius={14} />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-[15px] font-bold leading-[1.25]">{e.name}</span>
+                      <span className="text-[13px]" style={{ color: W.stone }}>
+                        {part.type === "circuit" ? circuitTargetLine(e) : targetLine(e)}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            ))}
           </div>
 
           {auth !== "unknown" && (

@@ -1,3 +1,4 @@
+import { setsOrRounds } from "./redesign-feed-view";
 /** Pure rules for the New post picker, editor and composer. */
 export const MAX_POST_ITEMS = 10;
 export const DISCOVER_MAX_VIDEO_S = 180;
@@ -83,8 +84,8 @@ export function composerIsDirty(d: { items: number; caption: string; workoutAtta
 }
 
 /** "46 min · 20 sets · 2 personal bests" for the Share workout card. */
-export function shareWorkoutStats(w: { minutes: number; sets: number; prs: number }): string {
-  const parts = [...(w.minutes > 0 ? [`${w.minutes} min`] : []), `${w.sets} ${w.sets === 1 ? "set" : "sets"}`];
+export function shareWorkoutStats(w: { minutes: number; sets: number; prs: number; circuit?: string | null }): string {
+  const parts = [...(w.minutes > 0 ? [`${w.minutes} min`] : []), setsOrRounds(w)];
   if (w.prs > 0) parts.push(`${w.prs} ${w.prs === 1 ? "personal best" : "personal bests"}`);
   return parts.join(" · ");
 }

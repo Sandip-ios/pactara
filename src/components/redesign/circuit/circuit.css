@@ -1,0 +1,96 @@
+/* Circuits (new version). Sizes and colors follow the approved screens. */
+.cir-card{border:1.5px solid #DDD0FE;border-radius:22px;background:#FFFFFF;color:#1C1917;overflow:hidden}
+.cir-head{display:flex;align-items:center;gap:12px;min-height:65px;padding:12px 14px;background:#F5F0FF;border-bottom:1px solid #EDE4FF}
+.cir-head-text{flex:1;min-width:0}
+.cir-head-text strong{display:block;font-size:17px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.cir-head-text small{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:#57534E}
+.cir-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;background:#7C3AED;color:#FFFFFF}
+.cir-thumb{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:48px;height:48px;border-radius:12px;background:#E8F1FB;overflow:hidden}
+.cir-thumb img{width:100%;height:100%;object-fit:contain}
+.cir-rows{list-style:none;margin:0;padding:0}
+.cir-rows>li{border-top:1px solid #F0EDE9}
+.cir-rows>li:first-child{border-top:0}
+
+/* Timer card */
+.cir-timer{padding:16px 16px 18px}
+.cir-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:14px}
+.cir-line b{font-weight:800}
+.cir-line span{color:#78716C;font-weight:500}
+.cir-segs{display:flex;gap:6px}
+.cir-timer .cir-segs{margin-top:10px}
+.cir-seg{position:relative;flex:1;min-width:0;height:6px;border-radius:3px;background:#E7E2DA;overflow:hidden}
+.cir-seg.is-done{background:#16A34A}
+.cir-seg.is-now{background:#DDD0FE}
+.cir-seg i{position:absolute;left:0;top:0;bottom:0;background:#7C3AED}
+.cir-ring{position:relative;width:192px;height:192px;margin:22px auto 0}
+.cir-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.cir-ring-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.cir-ring-text small{font-size:13px;font-weight:800;text-transform:uppercase;line-height:16px}
+.cir-ring-text b{font-size:60px;font-weight:800;letter-spacing:-2px;line-height:62px}
+.cir-ring-text b.is-long{font-size:48px}
+.cir-timer h3{margin:18px 0 0;text-align:center;font-size:24px;font-weight:800;line-height:1.2;letter-spacing:-.3px;overflow-wrap:anywhere}
+.cir-timer h3+p{min-height:20px;margin:4px 0 0;text-align:center;font-size:14px;line-height:20px;color:#78716C}
+.cir-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.cir-actions.is-one{grid-template-columns:1fr}
+.cir-btn{display:flex;align-items:center;justify-content:center;gap:10px;height:50px;border-radius:25px;font-size:16px;font-weight:700;white-space:nowrap}
+.cir-btn.is-main{background:#7C3AED;color:#FFFFFF}
+.cir-btn.is-soft{background:#EDE9FE;color:#6D28D9}
+
+.cir-list-head{display:flex;align-items:center;justify-content:space-between;height:32px;padding-left:4px;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#78716C}
+.cir-list{border-radius:18px;background:#FFFFFF;overflow:hidden}
+.cir-list li{display:flex;align-items:center;gap:12px;min-height:61px;padding:6px 14px}
+.cir-list li.is-now{background:#F5F0FF}
+.cir-list a,.cir-name{color:#1C1917;font-size:15px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.cir-list small{display:block;margin-top:1px;font-size:13px;color:#78716C}
+.cir-list .cir-time{font-size:14px;font-weight:800;color:#6D28D9;font-variant-numeric:tabular-nums}
+
+/* The 34px box with a 44px touch area. */
+.cir-check{position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0;width:34px;height:34px;border-radius:8px;background:#FFFFFF;border:2px solid #D6D3D1;color:#FFFFFF}
+.cir-check::after{content:"";position:absolute;inset:-7px}
+.cir-check.is-next{border-color:#7C3AED}
+.cir-check.is-done{border:0;background:#16A34A}
+.cir-check.is-play{border:0;background:#7C3AED}
+
+/* Circuit with reps */
+.cir-reps{padding:14px 0 0}
+.cir-reps-head{display:flex;align-items:center;gap:12px;padding:0 14px}
+.cir-reps-head .cir-head-text small{color:#78716C}
+.cir-reps .cir-segs{padding:0 14px}
+.cir-seg-tap{flex:1;min-width:0;padding:12px 0}
+.cir-seg-tap .cir-seg{display:block;height:6px}
+.cir-seg-tap[aria-pressed="true"] .cir-seg{box-shadow:0 0 0 2px #FFFFFF,0 0 0 3.5px #A78BFA}
+.cir-grid{display:grid;grid-template-columns:48px minmax(0,1fr) 58px 58px 34px;align-items:center;column-gap:7px;padding:10px 14px}
+.cir-grid .cir-name{display:block;padding-left:3px}
+.cir-grid.is-labels{padding:0 14px 6px;font-size:11px;font-weight:800;letter-spacing:.5px;color:#78716C;text-align:center}
+.cir-reps .cir-rows .cir-grid{min-height:70px}
+.cir-timed{grid-column:3 / 5;display:flex;align-items:center;justify-content:center;height:34px;border-radius:8px;background:#F0EDE8;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.cir-timed.is-done{background:#DCFCE7}
+.cir-timed.is-on{background:#EDE4FF;color:#6D28D9}
+.cir-need{padding:0 14px 8px 72px;font-size:13px;color:#78716C}
+@media (max-width:359px){
+.cir-grid{grid-template-columns:minmax(0,1fr) 50px 50px 34px}
+.cir-grid>.cir-thumb,.cir-grid>.cir-thumb-slot{display:none}
+.cir-timed{grid-column:2 / 4}
+.cir-need{padding-left:14px}
+.cir-btn{gap:8px;font-size:15px}
+.cir-list li{padding:6px 12px;gap:10px}
+}
+.cir-more{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;margin-right:-12px;color:#78716C}
+
+/* Compact, after the last round */
+.cir-done{display:flex;align-items:center;gap:12px;padding:14px}
+.cir-done .cir-icon{background:#16A34A}
+
+/* The rounds stepper of the import card */
+.cir-stepper{display:flex;align-items:center;flex-shrink:0;height:44px;padding:0 4px;border-radius:999px;background:#F0EDE8}
+.cir-stepper b{min-width:36px;text-align:center;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.cir-stepper button{position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;background:#FFFFFF;color:#1C1917}
+.cir-stepper button::after{content:"";position:absolute;inset:-4px}
+.cir-stepper button:disabled{background:transparent;color:#C9C3BC}
+.cir-import-row{display:flex;align-items:center;gap:12px;min-height:63px;padding:7px 14px}
+.cir-import-row strong{display:block;font-size:15px;font-weight:700;line-height:1.25}
+.cir-import-row small{display:block;margin-top:1px;font-size:13px;color:#78716C}
+@media (max-width:359px){.cir-head{gap:10px;padding:12px}.cir-head .cir-stepper b{min-width:26px}}
+@media (max-width:359px){.cir-reps .cir-head-text strong{font-size:15px}.cir-reps-head{gap:8px}}
+
+@media (prefers-reduced-motion:no-preference){.cir-ring circle:last-child{transition:stroke-dashoffset .1s linear}}

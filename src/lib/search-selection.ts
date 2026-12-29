@@ -41,7 +41,7 @@ export function chipSub(labels: readonly string[], fallback: string): string {
   return fallback;
 }
 
-export type WorkoutItem = { exerciseId: string; sets: number; reps?: string; seconds?: number; restSeconds?: number; tip?: string };
+export type WorkoutItem = { exerciseId: string; sets: number; reps?: string; seconds?: number; restSeconds?: number; tip?: string; circuit?: import("./workout-circuit").Circuit };
 type Dose = { sets: number; reps: string; seconds?: number };
 
 /** A new item with the builder's default dose. */

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LogType } from "@/lib/lift-rules";
-import { firstNameOf, isShareCode, sharedWorkoutOwnerVisible, uniqueWorkoutName, withDoseTargets, withSourceRest, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { firstNameOf, isShareCode, sharedWorkoutOwnerVisible, uniqueWorkoutName, withDoseTargets, withSourceCircuits, withSourceRest, type PublicSharedWorkout, type SnapshotItem, type TemplateItem } from "@/lib/workout-share";
+import { cleanCircuits, type Circuit } from "@/lib/workout-circuit";
 
 /**
  * Reads a share link by its code. Links are only readable through the
@@ -33,8 +34,10 @@ export async function loadSharedWorkout(
   if (row.discover && row.workout_id) {
     // The Discover listing follows the workout but is written without its rest.
     const { data: source } = await supabaseAdmin.from("workouts").select("exercises").eq("id", row.workout_id).eq("user_id", row.owner_id).maybeSingle();
-    items = withSourceRest(items, (Array.isArray(source?.exercises) ? source.exercises : []) as TemplateItem[]);
+    const saved = (Array.isArray(source?.exercises) ? source.exercises : []) as TemplateItem[];
+    items = withSourceRest(withSourceCircuits(items, saved), saved);
   }
+  items = cleanCircuits(items);
   const ids = [...new Set(items.map((i) => i.exerciseId))];
   const [{ data: exRows }, { data: owner }] = await Promise.all([
     ids.length
@@ -80,8 +83,7 @@ export async function loadSharedWorkout(
       ownerIdentityVisible,
       ownerAvatarUrl: avatarUrl,
       ownerAvatarColor: (owner?.avatar_color as string | undefined) ?? "#7C3AED",
-      exercises: items
-        .filter((i) => byId.has(i.exerciseId))
+      exercises: cleanCircuits(items.filter((i) => byId.has(i.exerciseId)))
         .map((i) => {
           const e = byId.get(i.exerciseId)!;
           return {
@@ -92,6 +94,7 @@ export async function loadSharedWorkout(
             ...(i.reps ? { reps: i.reps } : {}),
             ...(i.tip ? { tip: i.tip } : {}),
             ...(i.restSeconds ? { restSeconds: i.restSeconds } : {}),
+            ...(i.circuit ? { circuit: i.circuit } : {}),
             name: e.name as string,
             imageStart: (e.image_start as string | null) ?? null,
             primary: (e.primary_muscles as string[] | null) ?? [],
@@ -143,7 +146,7 @@ export async function insertWorkoutCopy(
     .insert({
       user_id: userId,
       name,
-      exercises: items as never,
+      exercises: cleanCircuits(items) as never,
       source_user_id: input.source.userId,
       source_session_id: input.source.sessionId ?? null,
       source_share_code: input.source.shareCode ?? null,
@@ -232,7 +235,7 @@ export async function ensureSnapshot(supabase: SupabaseClient, userId: string, w
 export type ChatWorkoutCard = {
   code: string;
   name: string;
-  exercises: { sets: number; reps?: string; secondsTarget?: number | null; restSeconds?: number; name: string; imageStart: string | null; primary: string[] }[];
+  exercises: { sets: number; reps?: string; secondsTarget?: number | null; restSeconds?: number; circuit?: Circuit; name: string; imageStart: string | null; primary: string[] }[];
 };
 
 /** Chat cards for many share codes at once (public fields only, same as the /w/ page). */
@@ -252,8 +255,7 @@ export async function loadChatWorkoutCards(codes: readonly string[]): Promise<Ma
     out.set(r.code, {
       code: r.code,
       name: r.name,
-      exercises: r.items
-        .filter((i) => byId.has(i.exerciseId))
+      exercises: cleanCircuits(r.items.filter((i) => byId.has(i.exerciseId)))
         .map((i) => {
           const e = byId.get(i.exerciseId)!;
           return {
@@ -261,6 +263,7 @@ export async function loadChatWorkoutCards(codes: readonly string[]): Promise<Ma
             ...(i.reps ? { reps: i.reps } : {}),
             secondsTarget: i.secondsTarget ?? null,
             ...(i.restSeconds ? { restSeconds: i.restSeconds } : {}),
+            ...(i.circuit ? { circuit: i.circuit } : {}),
             name: e.name as string,
             imageStart: (e.image_start as string | null) ?? null,
             primary: (e.primary_muscles as string[] | null) ?? [],

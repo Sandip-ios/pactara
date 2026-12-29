@@ -1,12 +1,16 @@
 import { useBack } from "@/lib/use-back";
+import { blocksOf, circuitName, MAX_ROUNDS } from "@/lib/workout-circuit";
+import { addRound, canRemoveLastRound, liveCircuit, removeLastRound, removeLive } from "@/lib/circuit-live";
+import { CircuitCard } from "./circuit/CircuitCards";
+import { useCircuitTimer } from "./circuit/use-circuit-timer";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { checkTipTarget, shouldShowCheckTip } from "@/lib/logger-check-tip";
-import { Check, ChevronDown, MoreHorizontal, Plus, Repeat, Timer, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Minus, MoreHorizontal, Plus, Repeat, Timer, Trash2 } from "lucide-react";
 import { NewConfirm } from "./NewConfirm";
-import { NewSheet, NewSheetRow } from "./NewSheet";
+import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
 import { ExercisePicker } from "@/components/workout/ExercisePicker";
 import { useNow } from "@/components/workout/WorkoutBar";
 import { update, updateEx, useLoggerActions } from "@/components/workout/useLoggerActions";
@@ -27,6 +31,7 @@ const GREEN = "#16A34A";
 const WARM = "#F0EDE8";
 const BG = "#F5F2EE";
 const FONT = "Inter, system-ui, sans-serif";
+const MENU_ROW = "!h-auto min-h-14 [&_span]:!text-[16px] [&_span]:!font-semibold";
 const GRID = "26px minmax(0,1fr) 58px 58px 42px";
 
 /** New-version logger at /workout/log; saving goes through the same path as classic. */
@@ -38,11 +43,15 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
   const [picker, setPicker] = useState<null | { replace: string | null }>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [removeKey, setRemoveKey] = useState<string | null>(null);
+  const [circuitId, setCircuitId] = useState<string | null>(null);
+  const [removeCircuitId, setRemoveCircuitId] = useState<string | null>(null);
+  const timer = useCircuitTimer(w);
   const [confirm, setConfirm] = useState<null | "finish" | "empty" | "discard">(null);
 
   const minimize = useBack({ to: "/home" });
   const finish = async (force = false) => {
     setConfirm(null);
+    timer.pause();
     const r = await actions.finish(force);
     if (r === "empty") setConfirm("empty");
     else if (r === "confirm") setConfirm("finish");
@@ -51,6 +60,8 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
   // A generated workout's warm-up sits apart from the exercises; any other workout has none and looks as it always did.
   const warm = warmupExercises(w);
   const main = mainExercises(w);
+  const circuitMenu = circuitId ? liveCircuit(w, circuitId) : null;
+  const circuitGone = removeCircuitId ? liveCircuit(w, removeCircuitId) : null;
   const menuEx = w.exercises.find((e) => e.key === menuKey) ?? null;
   const removeEx = w.exercises.find((e) => e.key === removeKey) ?? null;
   const swapEx = picker?.replace ? w.exercises.find((e) => e.key === picker.replace) ?? null : null;
@@ -128,9 +139,21 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
             <div className="px-1 pt-2"><SectionLabel left={MAIN_LABEL} flush /></div>
           </>
         )}
-        {main.map((ex) => (
+        {blocksOf(main).map((b) => b.type === "circuit" ? (
+          <CircuitCard
+            key={`circuit-${b.circuit.id}`}
+            w={w}
+            block={b}
+            lib={lib}
+            timer={timer}
+            NumBox={NumBox}
+            onMenu={() => { timer.pause(); setCircuitId(b.circuit.id); }}
+            onToggle={(ex, s) => actions.toggleSet(ex, s)}
+            onField={(ex, setId, patch) => updateEx(ex.key, (e) => withPrs({ ...e, sets: e.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) }, w.unit))}
+          />
+        ) : ((ex) => (
           <ExerciseCard key={ex.key} ex={ex} w={w} imageBg={lib.get(ex.exerciseId)?.imageBg ?? null} onMenu={() => setMenuKey(ex.key)} tipSetId={tip.target?.exKey === ex.key ? tip.target.setId : null} onTipDismiss={tip.dismiss} onToggle={(s) => { tip.dismiss(); actions.toggleSet(ex, s); }} />
-        ))}
+        ))(b.item))}
 
         {w.untracked.length > 0 && (
           <section className="rounded-[18px] bg-white p-[14px]">
@@ -170,6 +193,28 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
         )}
       </NewSheet>
 
+      <NewSheet open={!!circuitMenu} onOpenChange={(o) => { if (!o) setCircuitId(null); }} title={circuitMenu ? circuitName(circuitMenu.items.length) : "Circuit"}>
+        {circuitMenu && (
+          <div>
+            <NewSheetRow simple className={MENU_ROW} disabled={circuitMenu.circuit.rounds >= MAX_ROUNDS} leading={<Plus size={22} />} title="Add a round" onClick={() => { setCircuitId(null); update((x) => addRound(x, circuitMenu.circuit.id, emptySet)); }} />
+            {canRemoveLastRound(circuitMenu) && <NewSheetRow simple className={MENU_ROW} leading={<Minus size={22} />} title="Remove last round" onClick={() => { setCircuitId(null); update((x) => removeLastRound(x, circuitMenu.circuit.id)); }} />}
+            {circuitMenu.items.map((e) => <NewSheetRow key={e.key} simple className={MENU_ROW} leading={<Repeat size={22} />} title={`Swap or remove ${e.name}`} trailing={<NewSheetChevron />} onClick={() => { setCircuitId(null); setMenuKey(e.key); }} />)}
+            <NewSheetRow simple destructive className={MENU_ROW} leading={<Trash2 size={22} color="#DC2626" />} title={`Remove ${circuitName(circuitMenu.items.length).toLowerCase()}`} onClick={() => { setCircuitId(null); setRemoveCircuitId(circuitMenu.circuit.id); }} />
+          </div>
+        )}
+      </NewSheet>
+      <NewConfirm
+        open={!!circuitGone}
+        onOpenChange={(o) => { if (!o) setRemoveCircuitId(null); }}
+        title={`Remove this ${circuitGone ? circuitName(circuitGone.items.length).toLowerCase() : "circuit"}?`}
+        subtitle={`All ${circuitGone?.items.length ?? 0} exercises and the rounds you logged for them are removed from this workout.`}
+        action="Remove"
+        cancelLabel="Keep"
+        busy={false}
+        error={null}
+        onConfirm={() => { const keys = circuitGone?.items.map((e) => e.key) ?? []; setRemoveCircuitId(null); update((x) => removeLive(x, keys)); }}
+      />
+
       <NewConfirm
         open={!!removeEx}
         onOpenChange={(o) => { if (!o) setRemoveKey(null); }}
@@ -179,7 +224,7 @@ export function NewWorkoutLogger({ w }: { w: ActiveWorkout }) {
         cancelLabel="Keep"
         busy={false}
         error={null}
-        onConfirm={() => { const key = removeKey; setRemoveKey(null); update((x) => ({ ...x, exercises: x.exercises.filter((e) => e.key !== key), rest: x.rest?.exKey === key ? null : x.rest })); }}
+        onConfirm={() => { const key = removeKey; setRemoveKey(null); update((x) => (key ? removeLive(x, [key]) : x)); }}
       />
       <NewConfirm
         open={confirm === "finish"}
@@ -354,6 +399,9 @@ function NumBox({ id, ring, value, bg, decimal, placeholder, ariaLabel, onChange
   );
 }
 
+/** The tip explains the set checkbox of a normal exercise; a circuit has its own. */
+const tipExercises = (w: ActiveWorkout) => mainExercises(w).filter((e) => !e.circuit);
+
 /** Once-per-account first-run tip; the seen time lives on the profile. */
 function useCheckTip(w: ActiveWorkout, restRunning: boolean) {
   const qc = useQueryClient();
@@ -370,7 +418,7 @@ function useCheckTip(w: ActiveWorkout, restRunning: boolean) {
       return { uid, seenAt: (data as string | null) ?? null };
     },
   });
-  const show = shouldShowCheckTip({ loaded: q.isSuccess, seenAt: q.data?.seenAt ?? null, dismissed, restRunning: false, exercises: mainExercises(w) });
+  const show = shouldShowCheckTip({ loaded: q.isSuccess, seenAt: q.data?.seenAt ?? null, dismissed, restRunning: false, exercises: tipExercises(w) });
   const dismiss = () => {
     if (!show) return;
     setDismissed(true);
@@ -380,7 +428,7 @@ function useCheckTip(w: ActiveWorkout, restRunning: boolean) {
   };
   // The rest timer starting also counts as dismissing it.
   useEffect(() => { if (restRunning) dismiss(); }, [restRunning]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { target: show && !restRunning ? checkTipTarget(mainExercises(w)) : null, dismiss };
+  return { target: show && !restRunning ? checkTipTarget(tipExercises(w)) : null, dismiss };
 }
 
 function CheckTip({ onDismiss }: { onDismiss: () => void }) {

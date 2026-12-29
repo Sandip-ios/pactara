@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { circuitNote } from "./workout-circuit";
 import { countedCheckInId } from "./counted-check-in";
 import { crewParticipant } from "./public-crew";
 import { commentMediaKind, commentProblem, commentPush } from "@/lib/comment-media";
@@ -550,6 +551,8 @@ export type FeedWorkout = {
   title: string | null;
   exercises: number;
   sets: number;
+  /** "3 rounds" or "3-round circuit" when it had one. */
+  circuit?: string;
   minutes: number;
   /** The first personal best, for the gold chip: "Lateral raise 25 lb". */
   pr: string | null;
@@ -626,12 +629,14 @@ async function workoutsForCheckIns(supabase: SupabaseClient, checkInIds: string[
     return out;
   }
   for (const r of (data ?? []) as { check_in_id: string; title: string | null; summary: Record<string, unknown> | null }[]) {
-    const s = (r.summary ?? {}) as { exercises?: number; sets?: number; minutes?: number; prs?: { name: string; weight: number; unit: string; reps: number }[] };
+    const s = (r.summary ?? {}) as { exercises?: number; sets?: number; minutes?: number; prs?: { name: string; weight: number; unit: string; reps: number }[]; items?: { circuit?: unknown }[] };
     const first = s.prs?.[0];
+    const circuit = circuitNote(s.items ?? []);
     out.set(r.check_in_id, {
       title: r.title,
       exercises: s.exercises ?? 0,
       sets: s.sets ?? 0,
+      ...(circuit ? { circuit } : {}),
       minutes: s.minutes ?? 0,
       pr: first ? `${first.name} ${first.weight ? `${first.weight} ${first.unit}` : `${first.reps} ${first.reps === 1 ? "rep" : "reps"}`}` : null,
       prCount: s.prs?.length ?? 0,

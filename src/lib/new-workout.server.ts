@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WorkoutPage } from "@/lib/new-workout.functions";
+import { cleanCircuits, type Circuit } from "@/lib/workout-circuit";
 
-type RawItem = { exerciseId: string; sets: number; reps?: string; tip?: string; seconds?: number; restSeconds?: number };
+type RawItem = { exerciseId: string; sets: number; reps?: string; tip?: string; seconds?: number; restSeconds?: number; circuit?: Circuit };
 
 /** One of the member's own saved workouts, read as the member: every exercise with its name, picture and muscles. */
 export async function ownPage(supabase: SupabaseClient, userId: string, id: string): Promise<WorkoutPage | null> {
@@ -19,7 +20,7 @@ export async function ownPage(supabase: SupabaseClient, userId: string, id: stri
       avatarUrl = (await signAvatarThumbs(supabase, [path], 96)).get(path) ?? null;
     }
   }
-  const items = (Array.isArray(wk.exercises) ? wk.exercises : []) as RawItem[];
+  const items = cleanCircuits((Array.isArray(wk.exercises) ? wk.exercises : []) as RawItem[]);
   const ids = [...new Set(items.map((i) => i.exerciseId))];
   const { data: facts } = ids.length
     ? await supabase.from("exercises").select("id, name, image_start, primary_muscles, muscles_detail").in("id", ids)
@@ -43,6 +44,7 @@ export async function ownPage(supabase: SupabaseClient, userId: string, id: stri
       seconds: typeof i.seconds === "number" ? i.seconds : null,
       tip: typeof i.tip === "string" ? i.tip : null,
       restSeconds: typeof i.restSeconds === "number" ? i.restSeconds : null,
+      ...(i.circuit ? { circuit: i.circuit } : {}),
       name: (byId.get(i.exerciseId)?.name as string | undefined) ?? null,
       imageStart: (byId.get(i.exerciseId)?.image_start as string | null | undefined) ?? null,
       primary: (byId.get(i.exerciseId)?.primary_muscles as string[] | null | undefined) ?? [],
