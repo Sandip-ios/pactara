@@ -12,6 +12,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import linkPreviewAsset from "@/assets/pactara-link-preview.jpg.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SplashScreen } from "@/components/SplashScreen";
@@ -134,21 +135,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Pactara" },
-      { title: "Pactara — Accountability that actually works." },
-      { name: "description", content: "Daily check-ins. Real streaks. Keep promises with the people who matter." },
+      { title: "Pactara: Stop guessing what to train and eat" },
+      { name: "description", content: "Get workout and meal plans that fit you, and a crew to keep you going." },
       { name: "author", content: "Pactara" },
-      { property: "og:title", content: "Accountability that actually works." },
-      { property: "og:description", content: "Daily check-ins. Real streaks." },
+      { property: "og:title", content: "Pactara: Stop guessing what to train and eat" },
+      { property: "og:description", content: "Get workout and meal plans that fit you, and a crew to keep you going." },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Pactara" },
-      { property: "og:image", content: "https://pactara.lovable.app/__l5e/assets-v1/49f16183-81b1-465b-9903-3de2105de7ba/pactara-og.jpg" },
-      { property: "og:image:width", content: "1216" },
-      { property: "og:image:height", content: "640" },
-      { property: "og:image:alt", content: "Pactara — Accountability that actually works." },
+      { property: "og:image", content: `https://pactara.lovable.app${linkPreviewAsset.url}` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Pactara: Stop guessing what to train and eat" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Accountability that actually works." },
-      { name: "twitter:description", content: "Daily check-ins. Real streaks." },
-      { name: "twitter:image", content: "https://pactara.lovable.app/__l5e/assets-v1/49f16183-81b1-465b-9903-3de2105de7ba/pactara-og.jpg" },
+      { name: "twitter:title", content: "Pactara: Stop guessing what to train and eat" },
+      { name: "twitter:description", content: "Get workout and meal plans that fit you, and a crew to keep you going." },
+      { name: "twitter:image", content: `https://pactara.lovable.app${linkPreviewAsset.url}` },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

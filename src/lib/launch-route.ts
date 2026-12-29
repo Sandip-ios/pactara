@@ -5,8 +5,9 @@
  *
  * Priority:
  *  1. an invite link (existing behaviour, signed in or not)
- *  2. signed out → /login in the app (the web keeps its landing page),
- *     except a shared-workout or shared-plan link (/w/…, /p/…), which works signed out
+ *  2. signed out → in the app, /login when this device has logged in before,
+ *     otherwise /signup (the welcome page); the web keeps its landing page;
+ *     a shared-workout or shared-plan link (/w/…, /p/…) works signed out
  *  3. a notification tap or deep link (including /w/… and /p/…) → that screen
  *  4. signup left part-way → resume it
  *  5. unfinished goal → /goal, unsigned pact → /pact
@@ -16,6 +17,8 @@
 export type LaunchFacts = {
   native: boolean;
   signedIn: boolean;
+  /** Someone has logged in or signed up on this device before (see last-email.ts). */
+  loggedInBefore: boolean;
   inviteGroupId: string | null;
   linkPath: string | null;
   signupResume: { groupId: string | null } | null;
@@ -43,7 +46,8 @@ export function decideLaunch(f: LaunchFacts): LaunchDestination {
   if (f.inviteGroupId) return { to: "join", groupId: f.inviteGroupId };
   if (!f.signedIn) {
     if (isPublicLinkPath(f.linkPath)) return { to: "link", href: f.linkPath! };
-    return f.native ? { to: "login" } : { to: "landing" };
+    if (!f.native) return { to: "landing" };
+    return f.loggedInBefore ? { to: "login" } : { to: "signup" };
   }
   if (f.linkPath) return { to: "link", href: f.linkPath };
   if (f.signupResume) return { to: "signup" };

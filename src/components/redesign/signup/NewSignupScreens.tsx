@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { ArrowRight, Cake, Camera, Check, ChevronLeft, ChevronRight, CircleX, Compass, Eye, EyeOff, Flame, Image as ImageIcon, LoaderCircle, Lock, Users, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { showPasswordError, validSignupEmail, validSignupPassword, canCreateAccount } from '@/lib/new-signup';
@@ -18,17 +17,6 @@ export function SignupStep({ progress, onBack, children, footer, className = '',
 }
 export function ContinueButton({ children = 'Continue', disabled, busy, onClick }: { children?: ReactNode; disabled?: boolean; busy?: boolean; onClick: () => void }) {
   return <Button className="new-username-continue" onClick={onClick} disabled={disabled} aria-busy={busy}>{children}{busy ? <LoaderCircle className="animate-spin" size={18} /> : <ArrowRight size={18} />}</Button>;
-}
-
-export function WelcomeScreen({ onCreate, onLogin }: { onCreate: () => void; onLogin: () => void }) {
-  return <div className="redesign-step3 new-signup-welcome">
-    <div className="new-signup-welcome-brand"><div className="new-signup-logo"><span>P</span>actara</div><p>Work out with your people.<br />Show up for each other.</p></div>
-    <div className="new-signup-welcome-actions">
-      <Button className="new-signup-primary" onClick={onCreate}>Create account</Button>
-      <Button variant="outline" className="new-signup-outline" onClick={onLogin}>Log in</Button>
-      <div className="new-signup-legal">By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</div>
-    </div>
-  </div>;
 }
 
 export function NameScreen({ progress, initial, onBack, onSubmit }: { progress: ProgressOverride; initial: string; onBack: () => void; onSubmit: (name: string) => void }) {

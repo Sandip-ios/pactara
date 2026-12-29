@@ -646,3 +646,7 @@ Web side and native files done in this draft; the App Store build is José's Xco
 - [x] Part 1: public quiz, week picked on the server, result page, Android email list, analytics, privacy lines, tests. noindex, not linked, unpublished.
 - [ ] Part 2 (owner's next message, same draft): create the account, App Store screen, the plan waiting in the app. "Save my plan" goes to /signup until then.
 - [ ] Not checked: a real phone, and the TikTok and Instagram in-app browsers.
+
+# Computer welcome page
+- [x] Shared third layout and static QR; old computer page and local pictures removed. Old CDN streak image retained so previous versions still work.
+- [x] 36 focused tests pass; three computer sizes, short-window scroll, enlarged text, focus, reduced motion, tab pause and phone download regression checked. Twelve computer photos total 304,308 bytes.

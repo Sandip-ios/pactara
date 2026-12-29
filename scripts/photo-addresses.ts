@@ -27,6 +27,8 @@ export const PHOTO_FOLDERS = [
   // Small versions of the plan photos the Discover wall uses (same script).
   { folder: "plan-photos-s", constant: "__PLAN_PHOTOS_S_BASE__" },
   { folder: "plan-photos-m", constant: "__PLAN_PHOTOS_M_BASE__" },
+  // 400px versions of the diet photos in plan-setup, for the welcome page (same script).
+  { folder: "diet-photos-s", constant: "__DIET_PHOTOS_S_BASE__" },
 ] as const;
 
 function photosIn(root: string, folder: string): { name: string; path: string }[] {

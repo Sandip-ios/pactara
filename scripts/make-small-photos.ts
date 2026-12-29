@@ -14,12 +14,14 @@
  *   src/lib/explore/recipe-colors.json the glow color behind each dish (server only)
  *   public/plan-photos-s/<name>.webp   the plan photos Discover uses (public/plan-setup), 260px on the short side
  *   public/plan-photos-m/<name>.webp   the same at 520px, big tiles and the swiper
+ *   public/diet-photos-s/<name>.webp   the diet photos the welcome page uses (public/plan-setup), 400px
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PLAN_PHOTO_NAMES } from "../src/lib/explore/explore-plans";
+import { WELCOME_DIET_PHOTOS } from "../src/lib/welcome-photos";
 
 const root = process.cwd();
 const source = join(root, "public", "meal-photos");
@@ -164,6 +166,15 @@ for (const size of SMALL_PLAN_SIZES) {
     plans += 1;
   }
   for (const name of readdirSync(dir)) if (!wanted.includes(name)) rmSync(join(dir, name));
+}
+/** The welcome page's diet photos (square). */
+const dietDir = join(root, "public", "diet-photos-s");
+mkdirSync(dietDir, { recursive: true });
+for (const name of WELCOME_DIET_PHOTOS) {
+  const from = join(root, "public", "plan-setup", `${name}.webp`),
+    to = join(dietDir, `${name}.webp`);
+  if (existsSync(to) && statSync(to).mtimeMs >= statSync(from).mtimeMs) continue;
+  execFileSync("cwebp", ["-quiet", "-resize", "400", "400", "-q", "72", "-m", "6", from, "-o", to]);
 }
 console.log(`${PLAN_PHOTO_NAMES.length} plan photos, ${plans} small files written.`);
 console.log(

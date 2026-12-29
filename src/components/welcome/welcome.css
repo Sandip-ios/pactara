@@ -1,0 +1,91 @@
+/* Welcome page (app and website). Text sizes are in rem so a larger text setting grows them and the page scrolls. */
+.wel { --wel-dark: #08060F; position: fixed; inset: 0; overflow: hidden auto; overscroll-behavior: none; background: var(--wel-dark); color: #FFFFFF; font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wel-page { position: relative; min-height: 100%; display: flex; flex-direction: column; overflow: clip; }
+.wel-app { --wel-top: calc(max(20px, env(safe-area-inset-top)) + 4px); --wel-bottom: max(22px, env(safe-area-inset-bottom)); }
+.wel-web { --wel-top: calc(env(safe-area-inset-top) + 10px); --wel-bottom: max(22px, env(safe-area-inset-bottom)); }
+
+/* Photos: whatever height the text leaves. */
+.wel-wall { position: relative; flex: 1 0 0px; min-height: calc(var(--wel-top) + 100px); margin: 0 -14px -34px; overflow: hidden; }
+.wel-columns { position: absolute; inset: 0; display: flex; gap: 8px; opacity: 0; transition: opacity .5s ease-out; }
+.wel-wall[data-loaded="true"] .wel-columns { opacity: 1; }
+.wel-column { flex: 1 1 0; min-width: 0; }
+.wel-column:nth-child(n + 4) { display: none; }
+.wel-tile { position: relative; aspect-ratio: 1; margin-bottom: 8px; border-radius: 20px; overflow: hidden; background: #120D1E; }
+.wel-tile.wel-tall { aspect-ratio: auto; height: 200px; }
+.wel-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wel-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.wel-wall::after { content: ""; position: absolute; inset: 0; }
+.wel-web .wel-wall::after { background: linear-gradient(0deg, #08060F 26px, rgba(8, 6, 15, .72) 74px, transparent 170px), linear-gradient(180deg, rgba(8, 6, 15, .88), rgba(8, 6, 15, .62) 70px, transparent 150px); }
+.wel-app .wel-wall::after { background: linear-gradient(0deg, #08060F 26px, rgba(8, 6, 15, .6) 60px, transparent 110px), linear-gradient(180deg, rgba(8, 6, 15, .88), rgba(8, 6, 15, .62) 70px, transparent 130px); }
+
+/* One set is exactly a third of the track (flow-root keeps the last gap inside it, or the loop would jump). Down starts one set higher, so both directions rest in the same place. */
+.wel-track { display: flow-root; animation: wel-up var(--wel-loop, 50s) linear infinite paused; will-change: transform; }
+.wel-track.wel-down { animation-name: wel-down; }
+.wel-wall[data-moving="true"] .wel-track { animation-play-state: running; }
+@keyframes wel-up { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(-100% / 3), 0); } }
+@keyframes wel-down { from { transform: translate3d(0, calc(-100% / 3), 0); } to { transform: translate3d(0, 0, 0); } }
+
+.wel-top { position: absolute; z-index: 2; top: var(--wel-top); left: 20px; right: 20px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.wel-logo { font-size: 25px; font-weight: 900; letter-spacing: -.6px; }
+.wel-logo span { color: #A78BFA; }
+.wel-top-login { display: inline-flex; align-items: center; min-width: 44px; height: 44px; font-size: 16px; font-weight: 700; }
+
+.wel-content { position: relative; z-index: 1; flex-shrink: 0; width: 100%; max-width: 440px; margin: 0 auto; padding: 0 20px var(--wel-bottom); }
+.wel-content h1 { font-size: clamp(1.8125rem, 8.95vw, 2.375rem); font-weight: 800; line-height: 1.08; letter-spacing: -.034em; text-wrap: balance; }
+.wel-content p { margin: 10px 0 20px; font-size: 1.0625rem; line-height: 1.4; color: rgba(255, 255, 255, .84); text-wrap: pretty; }
+.wel-button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 6px 20px; border-radius: 99px; background: #FFFFFF; color: #130C22; font-size: 1.0625rem; font-weight: 700; text-align: center; }
+.wel-second { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 6px; min-height: 44px; margin-top: 8px; font-size: 1rem; text-align: center; color: rgba(255, 255, 255, .84); }
+.wel-second a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: #FFFFFF; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.wel-legal { margin-top: 4px; text-align: center; font-size: .8125rem; line-height: 1.4; color: rgba(255, 255, 255, .7); }
+.wel-legal a { position: relative; color: #FFFFFF; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+/* The small links keep their size but take a 44px tap: mostly downward, away from the link above. */
+.wel-legal a::after { content: ""; position: absolute; inset: -5px -5px -23px; }
+
+.wel a:focus-visible, .wel button:focus-visible { outline: 3px solid #C4B5FD; outline-offset: 3px; border-radius: 8px; }
+.wel .wel-button:focus-visible { border-radius: 99px; }
+
+/* Phones with a notch (tall screens): room for the status bar and the home bar, even when the device reports none. */
+@media (min-height: 740px) {
+  .wel-app { --wel-top: max(58px, calc(env(safe-area-inset-top) + 4px)); --wel-bottom: max(30px, env(safe-area-inset-bottom)); }
+  .wel-app .wel-wall::after { background: linear-gradient(0deg, #08060F 26px, rgba(8, 6, 15, .72) 74px, transparent 170px), linear-gradient(180deg, rgba(8, 6, 15, .9), rgba(8, 6, 15, .66) 104px, transparent 190px); }
+}
+
+/* Tablets: more and larger photos. */
+@media (min-width: 600px) {
+  .wel-column:nth-child(n + 4) { display: block; }
+  .wel-tile.wel-tall { height: 260px; }
+  .wel-top { left: 28px; right: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wel-track { animation: none !important; will-change: auto; }
+  .wel-columns { transition: none; }
+}
+
+/* Computer: shared photos, logo and actions, arranged around one centered text block. */
+.wel-computer { --wel-inset: clamp(40px, 7vw, 128px); background: radial-gradient(60% 70% at 26% 48%, rgba(91,33,182,.34), transparent 70%), var(--wel-dark); }
+.wel-computer .wel-page { height: max(100%, 620px); min-height: max(620px, calc(30rem + 140px)); display: grid; grid-template-rows: 48px 1fr 48px; padding: 28px 0; }
+.wel-computer .wel-wall { position: absolute; inset: 0 -40px 0 auto; width: 56%; min-height: 0; margin: 0; mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.4) 14%, #000 36%); }
+.wel-computer .wel-columns { gap: 14px; }
+.wel-computer .wel-column:nth-child(n + 4) { display: none; }
+.wel-computer .wel-tile { margin-bottom: 14px; border-radius: 26px; }
+.wel-computer .wel-tile.wel-tall { height: auto; aspect-ratio: 2 / 3; }
+.wel-computer .wel-wall::after { background: linear-gradient(180deg, rgba(8,6,15,.7), transparent 16%, transparent 84%, rgba(8,6,15,.7)); }
+.wel-computer .wel-top { position: relative; top: auto; left: auto; right: auto; margin: 0 36px 0 var(--wel-inset); height: 48px; }
+.wel-computer .wel-logo { font-size: 30px; letter-spacing: -.8px; }
+.wel-computer .wel-top-login { height: 46px; padding: 0 24px; border-radius: 99px; background: rgba(20,14,34,.9); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(10px); }
+.wel-computer .wel-content { align-self: center; width: min(560px, 44vw); max-width: none; padding: 0; margin: 0 0 0 var(--wel-inset); }
+.wel-computer .wel-content h1 { font-size: clamp(2.625rem, 4.75vw, 4.75rem); line-height: 1.03; letter-spacing: -.038em; text-wrap: initial; }
+.wel-computer .wel-content > p { font-size: clamp(1.125rem, 1.4vw, 1.375rem); line-height: 1.45; margin: 22px 0 32px; max-width: 470px; }
+.wel-computer .wel-button { display: inline-flex; width: auto; min-height: 60px; padding: 6px 44px; font-size: 1.1875rem; }
+.wel-qr { display: flex; align-items: center; gap: 16px; margin-top: 40px; width: fit-content; font-size: 1rem; line-height: 1.4; color: rgba(255,255,255,.8); }
+.wel-qr-tile { display: block; flex-shrink: 0; width: 92px; height: 92px; padding: 4px; background: #FFFFFF; border-radius: 16px; }
+.wel-qr-tile svg { display: block; width: 100%; height: 100%; }
+.wel-qr strong { display: block; font-size: 1.0625rem; font-weight: 700; color: #FFFFFF; }
+.wel-footer { position: relative; z-index: 2; display: flex; gap: 22px; margin-left: var(--wel-inset); font-size: .875rem; color: rgba(255,255,255,.7); }
+.wel-footer a { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -14px; }
+.wel a:hover { color: #C4B5FD; }
+.wel .wel-button:hover { background: #EDE9FE; color: #130C22; }
+.wel-qr:hover .wel-qr-tile { box-shadow: 0 0 0 3px #C4B5FD; }
+@media (max-height: 760px) { .wel-computer .wel-qr { margin-top: 26px; } .wel-computer .wel-content > p { margin: 16px 0 24px; } }
+@media (min-width: 2400px) { .wel-computer .wel-wall { width: 1344px; } .wel-computer { --wel-inset: calc((100vw - 2144px) / 2); } }

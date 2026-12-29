@@ -14,6 +14,7 @@ import { claimReferralInstall, linkReferralInstall } from "@/lib/referral";
 import { trackInvite } from "@/lib/invite-analytics";
 import { openAppLink, setAppLinkNavigator } from "@/lib/launch-links";
 import { launchScreenUp } from "@/lib/launch-screen";
+import { lightStatusBarWanted } from "@/lib/use-light-status-bar";
 import { usePassiveAppVersion } from "@/hooks/use-app-version";
 import { clearWidgetToken, ensureWidgetToken, reloadWidgets, widgetBridgeAvailable } from "@/lib/widget-bridge";
 import { issueWidgetToken } from "@/lib/widget.functions";
@@ -174,8 +175,8 @@ export function NativeBootstrap() {
 
       try {
         const { StatusBar, Style } = await import("@capacitor/status-bar");
-        // Style.Light = dark icons/text (for our light cream background)
-        await StatusBar.setStyle({ style: Style.Light });
+        // Style.Light = dark icons/text (for our light cream background), unless a dark first screen already asked for light ones.
+        await StatusBar.setStyle({ style: lightStatusBarWanted() ? Style.Dark : Style.Light });
         if (nativePlatform() === "android") {
           await StatusBar.setBackgroundColor({ color: "#FFFFFF" });
         }

@@ -23,7 +23,9 @@ import { PickUsernameScreen } from '../PickUsernameScreen';
 import { PickBirthdayScreen } from '../PickBirthdayScreen';
 import { PickPrivacyScreen } from '../PickPrivacyScreen';
 import { CrewNameScreen, InviteFriendsScreen, MembersSayScreen, MethodScreen, NotifyScreen, PactScreen, type SignupMethod } from './NewCrewSignupScreens';
-import { AccountScreen, NameScreen, PhotoScreen, TeenPrivateScreen, TooYoungScreen, WelcomeScreen, type AccountState } from './NewSignupScreens';
+import { AccountScreen, NameScreen, PhotoScreen, TeenPrivateScreen, TooYoungScreen, type AccountState } from './NewSignupScreens';
+import { WelcomePage } from '@/components/welcome/WelcomePage';
+import { rememberLastEmail } from '@/lib/last-email';
 import { PlanSetupSignedIn } from '../plan-setup/PlanSetupSignedIn';
 import '../first-open.css';
 import './new-signup.css';
@@ -142,6 +144,7 @@ export function NewSignupFlow() {
     }
     // The account exists from here on: save what was picked before it existed.
     setAccountExists(true);
+    rememberLastEmail(email);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
     saveSignupResume({ step: resumeStepKey('photo'), firstName: draft.name, ...(invitedGroupId ? { groupId: invitedGroupId } : {}) });
     let taken = false;
@@ -247,7 +250,7 @@ export function NewSignupFlow() {
   const noop = async () => undefined;
   const shell = (screen: React.ReactNode) => <div className="redesign-step3 new-first-open-shell">{screen}</div>;
   switch (draft.step) {
-    case 'welcome': return shell(<WelcomeScreen onCreate={() => go('name')} onLogin={() => void navigate({ to: '/login' })} />);
+    case 'welcome': return shell(<WelcomePage variant="app" onStart={() => go('name')} />);
     case 'name': return shell(<NameScreen progress={progress('name')} initial={draft.name} onBack={back} onSubmit={name => setDraft(d => ({ ...d, name, step: 'username', username: d.name === name ? d.username : null }))} />);
     case 'username': return shell(<PickUsernameScreen key={`${accountExists}-${usernameTaken}`} steps={[]} onComplete={noop} {...(accountExists ? {} : { onBack: back })} signup={{
       name: draft.name, initial: draft.username, initialTaken: usernameTaken, progress: progress('username'), check,
@@ -269,7 +272,7 @@ export function NewSignupFlow() {
     }) }} />);
       return shell(<PickPrivacyScreen steps={[]} onBack={back} onComplete={noop} signup={{ initial: draft.isPrivate, progress: progress('privacy'), submit: isPrivate => setDraft(d => ({ ...d, isPrivate, step: 'account' })) }} />);
     case 'account': return shell(<AccountScreen progress={progress('account')} onBack={back} busy={busy} state={account} onSubmit={(email, password) => void createAccount(email, password)} onLogInInstead={email => {
-      try { localStorage.setItem('last-email', email); } catch { /* storage unavailable */ }
+      rememberLastEmail(email);
       void navigate({ to: '/login' });
     }} />);
     case 'photo': return shell(<>

@@ -7,6 +7,7 @@ import { claimDeferredInvite } from "@/lib/deferred-invite";
 import { getSignupResume } from "@/lib/signup-resume";
 import { getPendingGoal } from "@/lib/member-goal.functions";
 import { getPendingPact } from "@/lib/pact.functions";
+import { hasLoggedInHere } from "@/lib/last-email";
 import { noteLaunchLink, takeLaunchLink } from "@/lib/launch-links";
 import { decideLaunch, type LaunchDestination } from "@/lib/launch-route";
 import { markStartupChecksRan } from "@/lib/launch-screen";
@@ -176,6 +177,7 @@ export async function resolveLaunch(queryClient: QueryClient): Promise<LaunchDes
   return decideLaunch({
     native,
     signedIn,
+    loggedInBefore: hasLoggedInHere(),
     inviteGroupId: invite,
     linkPath,
     signupResume: resume ? { groupId: resume.groupId ?? null } : null,

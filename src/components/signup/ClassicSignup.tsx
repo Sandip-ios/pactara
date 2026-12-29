@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { getPendingInvite, clearPendingInvite } from "@/lib/pending-invite";
 import { clearSignupResume, getSignupResume, saveSignupResume } from "@/lib/signup-resume";
 import { isNewSignupResume, canContinueInviteStep, inviteStepSubtitle } from "@/lib/new-signup";
+import { isNative } from "@/lib/native";
+import { rememberLastEmail } from "@/lib/last-email";
 import { getNewSignupEnabled } from "@/lib/new-signup.functions";
 import { NewSignupFlow } from "@/components/redesign/signup/NewSignupFlow";
 
@@ -243,7 +245,8 @@ export function SignupFlow() {
   };
 
   const back = () => {
-    if (stepIdx === 0) navigate({ to: "/" });
+    // In the app "/" would send someone new straight back here.
+    if (stepIdx === 0) navigate({ to: isNative() ? "/login" : "/" });
     else setStepIdx((i) => i - 1);
   };
 
@@ -314,6 +317,7 @@ export function SignupFlow() {
           if (signIn.error) throw signIn.error;
           session = signIn.data.session;
         }
+        rememberLastEmail(email.trim());
       }
       // The bearer token for server calls is read from the persisted session.
       // On native WebViews that write can lag slightly behind sign-up, which

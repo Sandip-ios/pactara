@@ -4,6 +4,7 @@ import { decideLaunch, toAppPath, type LaunchFacts } from "@/lib/launch-route";
 const base: LaunchFacts = {
   native: true,
   signedIn: true,
+  loggedInBefore: false,
   inviteGroupId: null,
   linkPath: null,
   signupResume: null,
@@ -12,14 +13,18 @@ const base: LaunchFacts = {
 };
 
 describe("where a cold launch lands", () => {
-  it("signed out in the app → login", () => {
-    expect(decideLaunch({ ...base, signedIn: false })).toEqual({ to: "login" });
+  it("signed out in the app, logged in here before → login", () => {
+    expect(decideLaunch({ ...base, signedIn: false, loggedInBefore: true })).toEqual({ to: "login" });
+  });
+  it("signed out in the app, never logged in here → signup, which opens on the welcome page", () => {
+    expect(decideLaunch({ ...base, signedIn: false })).toEqual({ to: "signup" });
   });
   it("signed out on the web keeps the landing page", () => {
-    expect(decideLaunch({ ...base, native: false, signedIn: false })).toEqual({ to: "landing" });
+    for (const loggedInBefore of [true, false])
+      expect(decideLaunch({ ...base, native: false, signedIn: false, loggedInBefore })).toEqual({ to: "landing" });
   });
   it("signed out with a notification still goes to login first", () => {
-    expect(decideLaunch({ ...base, signedIn: false, linkPath: "/home?post=p1" })).toEqual({ to: "login" });
+    expect(decideLaunch({ ...base, signedIn: false, loggedInBefore: true, linkPath: "/home?post=p1" })).toEqual({ to: "login" });
   });
   it("a notification tap opens its screen, ahead of an unsigned pact", () => {
     expect(decideLaunch({ ...base, linkPath: "/home?group=g1&post=p1&comments=1", pactGroupId: "g2" })).toEqual({
@@ -40,7 +45,8 @@ describe("where a cold launch lands", () => {
     expect(decideLaunch(base)).toEqual({ to: "home" });
   });
   it("an invite link wins over everything", () => {
-    expect(decideLaunch({ ...base, signedIn: false, inviteGroupId: "g9" })).toEqual({ to: "join", groupId: "g9" });
+    for (const loggedInBefore of [true, false])
+      expect(decideLaunch({ ...base, signedIn: false, loggedInBefore, inviteGroupId: "g9" })).toEqual({ to: "join", groupId: "g9" });
   });
 });
 
@@ -68,7 +74,9 @@ describe("shared-workout links at launch", () => {
     expect(decideLaunch({ ...base, linkPath: "/w/Ab3dEf7h", pactGroupId: "g2" })).toEqual({ to: "link", href: "/w/Ab3dEf7h" });
   });
   it("signed out in the app: a /w/ link still opens (it works signed out)", () => {
-    expect(decideLaunch({ ...base, signedIn: false, linkPath: "/w/Ab3dEf7h" })).toEqual({ to: "link", href: "/w/Ab3dEf7h" });
+    for (const loggedInBefore of [true, false])
+      for (const href of ["/w/Ab3dEf7h", "/p/build-muscle"])
+        expect(decideLaunch({ ...base, signedIn: false, loggedInBefore, linkPath: href })).toEqual({ to: "link", href });
   });
   it("the universal link URL becomes the in-app path", () => {
     expect(toAppPath("https://pactara.lovable.app/w/Ab3dEf7h")).toBe("/w/Ab3dEf7h");

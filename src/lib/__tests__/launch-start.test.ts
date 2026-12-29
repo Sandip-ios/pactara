@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   meals: true,
   calls: [] as string[],
   resume: null as { groupId: string | null } | null,
+  native: false,
 }));
 const { later, fn } = vi.hoisted(() => ({
   later: <T,>(value: T, ms: number) => new Promise<T>((r) => setTimeout(() => r(value), ms)),
@@ -34,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("@/lib/native", () => ({ isNative: () => false }));
+vi.mock("@/lib/native", () => ({ isNative: () => h.native }));
 vi.mock("@/lib/signup-resume", () => ({ getSignupResume: () => h.resume }));
 vi.mock("@/lib/member-goal.functions", () => ({ getPendingGoal: () => later({ groupId: h.goal }, h.checkDelay) }));
 vi.mock("@/lib/pact.functions", () => ({ getPendingPact: () => later({ groupId: h.pact }, h.checkDelay) }));
@@ -70,7 +71,7 @@ const settle = () => new Promise((r) => setTimeout(r, 30));
 
 beforeEach(() => {
   stored.clear();
-  Object.assign(h, { session: { user: { id: "member-1" } }, goal: null, pact: null, checkDelay: 0, prefsDelay: 0, meals: true, calls: [], resume: null, prefs: { app_version: "new", new_version_enabled: true } });
+  Object.assign(h, { session: { user: { id: "member-1" } }, goal: null, pact: null, checkDelay: 0, prefsDelay: 0, meals: true, calls: [], resume: null, native: false, prefs: { app_version: "new", new_version_enabled: true } });
 });
 
 describe("pending goal or pact wins over Home", () => {
@@ -158,5 +159,21 @@ describe("what the launch warms", () => {
     h.resume = { groupId: null };
     expect(await resolveLaunch(client())).toEqual({ to: "signup" });
     expect(h.calls.filter((c) => c.includes(":"))).toEqual([]);
+  });
+});
+
+describe("signed out in the app", () => {
+  it("someone new gets signup, someone who logged in here before gets login", async () => {
+    Object.assign(h, { native: true, session: null });
+    expect(await resolveLaunch(client())).toEqual({ to: "signup" });
+    stored.set("last-email", "sam@example.com");
+    expect(await resolveLaunch(client())).toEqual({ to: "login" });
+  });
+
+  it("goes to signup when storage can't be read", async () => {
+    Object.assign(h, { native: true, session: null });
+    const read = vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    expect(await resolveLaunch(client())).toEqual({ to: "signup" });
+    read.mockRestore();
   });
 });
