@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { LibraryExercise } from "@/lib/exercise-library";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { EQUIPMENT_LABEL, initials, mainTab, tabLabel, tintGroupFor, type TintGroup } from "@/lib/lift-rules";
 
 export const FONT = "Inter, system-ui, sans-serif";
@@ -71,14 +72,14 @@ export function ExerciseThumb({
       aria-hidden
     >
       {image && !failed ? (
-        // RepDB images show the whole scene; zoom thumbnails ~1.4× so the figure fills the tile.
+        // RepDB images show the whole scene; zoom thumbnails ~1.4× so the figure fills the tile. Our own already fill it.
         <img
           src={image}
           alt=""
           loading={loading}
           decoding="async"
           className="h-full w-full object-cover"
-          style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
+          style={{ transform: `scale(${isPactaraArt(image) ? 1 : zoom})`, transformOrigin: "center" }}
           onError={() => setFailed(true)}
         />
       ) : (

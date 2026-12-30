@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Dumbbell } from "lucide-react";
 import { dailyStoryMeta, type DailyStoryCard } from "@/lib/daily-workout";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { DAILY_WORKOUT_COVER_FALLBACK, sampleCoverColor } from "@/lib/daily-workout-cover";
 import { DailyWorkoutViewer } from "./DailyWorkoutViewer";
 import { useDailyStories } from "./useDailyStories";
@@ -89,7 +90,7 @@ function StoryCard({ card, image, imageBg, onOpen }: { card: DailyStoryCard; ima
             onLoad={(e) => {
               if (!imageBg) setSampled(sampleCoverColor(e.currentTarget));
             }}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={`absolute inset-0 h-full w-full ${isPactaraArt(image) ? "object-contain" : "object-cover"}`}
           />
         ) : (
           <span className="absolute inset-0 flex items-center justify-center" style={{ color: "#7C3AED" }}><Dumbbell size={28} aria-hidden /></span>

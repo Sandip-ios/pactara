@@ -10,6 +10,7 @@ import { NewConfirm } from "./NewConfirm";
 import { PactaraAuthorIcon } from "./PactaraAuthorIcon";
 import { newToast as toast } from "./new-toast";
 import { coverThumb } from "@/lib/plan-filters";
+import { isPactaraArt } from "@/lib/pactara-art";
 import {
   EQUIPMENT_OPTIONS,
   MUSCLE_CHIPS,
@@ -222,7 +223,7 @@ function Drawing({ card, className }: { card: DiscoverCard; className: string })
           src={card.drawing.src}
           alt=""
           loading="lazy"
-          className="h-full w-full object-cover object-center"
+          className={`h-full w-full object-center ${isPactaraArt(card.drawing.src) ? "object-contain" : "object-cover"}`}
         />
       </span>
     );

@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import { ChevronDown, ChevronUp, Ellipsis, RotateCcw } from "lucide-react";
 import { NewSheet, NewSheetIcon, NewSheetRow } from "@/components/redesign/NewSheet";
 import { GOAL_PHOTO, photoUrl, photoX, type SetupAnswers } from "@/lib/plan-setup-flow";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { NO_SAFE_MEALS, resultTitle } from "@/lib/quiz/quiz-flow";
 import { mealPhoto, mealThumb } from "@/lib/quiz/quiz-photos";
 import type { QuizExercise, QuizMeal, QuizMealDay, QuizMeals, QuizWeek, QuizWorkouts } from "@/lib/quiz/quiz-types";
@@ -130,7 +131,7 @@ function Drawing({ src, name }: { src: string; name: string }) {
         if (y >= cut && y < n - cut) continue;
         for (let x = 0; x < n; x++) { const [r2, g2, b2] = at(x, y); if (Math.abs(r - r2) + Math.abs(g - g2) + Math.abs(b - b2) > 60) { drawn = true; break; } }
       }
-      setLook({ fit: drawn ? "contain" : "cover", bg: `rgb(${r}, ${g}, ${b})` });
+      setLook({ fit: drawn || isPactaraArt(src) ? "contain" : "cover", bg: `rgb(${r}, ${g}, ${b})` });
     } catch { setLook(fallback); }
   };
   return <span className="qz-drawing" style={look ? { background: look.bg } : undefined}>

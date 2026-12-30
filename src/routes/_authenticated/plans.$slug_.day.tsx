@@ -1,4 +1,5 @@
 import { useBack } from "@/lib/use-back";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -308,7 +309,7 @@ function MoveTile({ ex }: { ex: LibraryExercise | null }) {
   if (ex?.imageStart) {
     return (
       <span className="relative flex h-16 w-16 flex-none overflow-hidden rounded-[12px]" style={{ background: C.bg }} aria-hidden>
-        <img src={ex.imageStart} alt="" loading="lazy" className="h-full w-full object-cover" style={{ transform: "scale(1.4)", transformOrigin: "center" }} />
+        <img src={ex.imageStart} alt="" loading="lazy" className="h-full w-full object-cover" style={{ transform: isPactaraArt(ex.imageStart) ? "none" : "scale(1.4)", transformOrigin: "center" }} />
         <span className="absolute bottom-1 left-1 rounded-[5px] px-[5px] py-px text-[9px] font-bold text-white" style={{ background: "rgba(20,18,24,.6)" }}>
           DEMO
         </span>

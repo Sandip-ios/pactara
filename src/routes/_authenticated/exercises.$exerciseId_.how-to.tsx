@@ -1,4 +1,5 @@
 import { swapLive } from "@/lib/circuit-live";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { useBack } from "@/lib/use-back";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useAppPrefs, useAppVersion } from "@/hooks/use-app-version";
@@ -240,6 +241,12 @@ function FitCard({ kind, option, swap, library, currentId }: { kind: "easier" | 
   );
 }
 
+/** RepDB's drawings are cropped to the panel; our own are shown whole, below the phone's status bar. */
+const place = (image: string) =>
+  isPactaraArt(image)
+    ? "absolute inset-x-0 bottom-0 top-[env(safe-area-inset-top)] h-[calc(100%_-_env(safe-area-inset-top))] w-full object-contain"
+    : "absolute left-0 top-[-20px] aspect-square w-full object-cover";
+
 /** Start and top pictures: hold ~1s, fade 0.2s, hold ~1s, fade back (2.4s loop); the label follows. */
 function DemoHeader({ ex, onClose }: { ex: LibraryExercise; onClose: () => void }) {
   const { reduced, setPaused, showTop, bg, startRef, sample, hasTwo, playing } = useDemoCycle(ex.imageStart, ex.imagePeak, C.imageBg);
@@ -253,13 +260,13 @@ function DemoHeader({ ex, onClose }: { ex: LibraryExercise; onClose: () => void 
             src={ex.imageStart}
             alt={`${ex.name}, start position`}
             onLoad={sample}
-            className="absolute left-0 top-[-20px] aspect-square w-full object-cover"
+            className={place(ex.imageStart)}
           />
           {ex.imagePeak && (
             <img
               src={ex.imagePeak}
               alt={`${ex.name}, top position`}
-              className="absolute left-0 top-[-20px] aspect-square w-full object-cover"
+              className={place(ex.imagePeak)}
               style={{ opacity: showTop ? 1 : 0, transition: reduced ? "none" : "opacity 200ms ease-in-out" }}
             />
           )}

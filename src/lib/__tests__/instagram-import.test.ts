@@ -463,3 +463,18 @@ describe("a meal reel: one meal, a full day, or meal ideas", () => {
     expect(ideaEmoji("Something else")).toBe("🍽️");
   });
 });
+
+describe("our own six exercises", () => {
+  const names = ["Side-to-Side Hops", "Standing Toe Touch Kicks", "Butt Kicks", "Toe Touch to Knee Drive", "Squat to Overhead Reach", "Seated Knee Tuck"];
+  const own = names.map((name) => ({ id: `pactara-${name}`, name, equipment: "bodyweight", primary_muscles: [] }) as unknown as LibraryExercise);
+  const withOwn = [...(liveLibrary as LibraryExercise[]), ...own];
+  const to = (name: string) => matchExercise(name, withOwn, { equipment: "bodyweight" })?.name ?? null;
+
+  it.each(names)("%s matches its own entry", (name) => {
+    expect(matchExercise(name, withOwn, { equipment: "bodyweight" })?.id).toBe(`pactara-${name}`);
+  });
+  it("matches Butt Kick to Butt Kicks", () => expect(to("Butt Kick")).toBe("Butt Kicks"));
+  it.each(["Pogo Hops", "Torso Twists", "Squat Jack"])("%s matches none of the six", (name) => {
+    expect(names).not.toContain(to(name));
+  });
+});

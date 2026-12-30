@@ -1,4 +1,5 @@
 import { exercisesText } from "@/lib/discover-workouts";
+import { isPactaraArt } from "@/lib/pactara-art";
 import { DiscoverMealSearch } from "./DiscoverMeals";
 import { useMealDiscover } from "./DiscoverMealPlans";
 import { useMealPlansEnabled } from "@/hooks/use-meal-plans";
@@ -179,7 +180,7 @@ export function DiscoverSearch({
           onLike(dailyKey(d));
         }}
       >
-        <span className="xs-pic xs-daily">{d.img && <img src={d.img} alt="" decoding="async" />}</span>
+        <span className="xs-pic xs-daily">{d.img && <img src={d.img} alt="" decoding="async" style={isPactaraArt(d.img) ? { transform: "translateY(-15%) scale(0.7)" } : undefined} />}</span>
         <span className="min-w-0 flex-1">
           <strong className="line-clamp-2">{d.name}</strong>
           <small>
