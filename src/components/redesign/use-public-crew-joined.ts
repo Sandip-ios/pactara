@@ -14,7 +14,7 @@ export function usePublicCrewJoined() {
     const group = joinedPublicGroup(crew, { userId, firstName: known?.firstName ?? today?.firstName ?? "You", avatarUrl: known?.avatarUrl ?? null, avatarColor: known?.avatarColor ?? "" });
     qc.setQueryData<GroupsTodayData>(["groups-today"], (old) => withJoinedGroup(old, group));
     if (!qc.getQueryData(["crew-cover", crew.id])) {
-      qc.setQueryData(["crew-cover", crew.id], { coverUrl: crew.coverUrl ?? null, about: crew.about, kind: "group", access: { label: "Public", icon: "globe" }, isPublic: true, isOwner: false });
+      qc.setQueryData(["crew-cover", crew.id], { coverUrl: crew.coverUrl ?? null, about: crew.about, kind: "group", access: { label: "Public", icon: "globe" }, isPublic: true, isOwner: false, canManageCover: false });
     }
     for (const key of [["find-crews"], ["signup-crews"], ["crew-preview", crew.id], ["crew-cover", crew.id], ["crew-join-goal", crew.id], ["groups-today"], ["home-crew"], ["partner-state"], ["crew-join-overview"]]) {
       void qc.invalidateQueries({ queryKey: key });

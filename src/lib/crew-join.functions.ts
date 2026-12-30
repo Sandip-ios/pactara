@@ -13,7 +13,9 @@ export const getCrewPreview = createServerFn({ method: "GET" }).middleware([requ
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { discoveryCrews } = await import("./crew-join.server");
   const crews = await discoveryCrews(supabaseAdmin, context.userId, "preview", data.groupId);
-  return { crew: crews[0] ?? null };
+  const { managedCoverCrew } = await import("./crew-cover.server");
+  const canManageCover = crews[0] ? await managedCoverCrew(supabaseAdmin, context.userId, data.groupId) !== null : false;
+  return { crew: crews[0] ?? null, canManageCover };
 });
 export const getCrewJoinOverview = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: rows, error } = await context.supabase.from("crew_join_requests").select("group_id,requester_id,status,created_at").eq("status", "pending").gt("created_at", new Date(Date.now()-14*86400000).toISOString());

@@ -37,6 +37,12 @@ describe('crew cover rules', () => {
     expect(crewHeaderActions(false, true, 'group').removeCover).toBe(false);
     expect(crewHeaderActions(true, false, 'group').removeCover).toBe(false);
   });
+  it('a cover manager gets only the cover controls and stays a normal member otherwise', () => {
+    const member = crewHeaderActions(false, true, 'group');
+    expect(crewHeaderActions(false, true, 'group', true)).toEqual({ ...member, changeCover: true, removeCover: true });
+    expect(crewHeaderActions(false, false, 'group', true)).toEqual({ ...crewHeaderActions(false, false, 'group'), addCover: true });
+    expect(member.reportCrew).toBe(true);
+  });
   it('Report crew is hidden for owners and offered to crew members', () => {
     expect(crewHeaderActions(true, true, 'group').reportCrew).toBe(false);
     expect(crewHeaderActions(false, true, 'group').reportCrew).toBe(true);

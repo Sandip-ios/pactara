@@ -13,12 +13,12 @@ export function crewAccessLabel(crew: { discoverable: boolean; kind: string; end
 export function canManageCrewCover(viewerId: string | null, ownerId: string | null) {
   return Boolean(viewerId && ownerId && viewerId === ownerId);
 }
-/** Presentation rules only; cover writes still recheck the current owner on the server. */
-export function crewHeaderActions(isOwner: boolean, hasCover: boolean, kind: string) {
+/** Presentation rules only; cover writes are rechecked on the server. `canManageCover` never adds another owner control. */
+export function crewHeaderActions(isOwner: boolean, hasCover: boolean, kind: string, canManageCover = isOwner) {
   return {
-    addCover: isOwner && !hasCover,
-    changeCover: isOwner && hasCover,
-    removeCover: isOwner && hasCover,
+    addCover: canManageCover && !hasCover,
+    changeCover: canManageCover && hasCover,
+    removeCover: canManageCover && hasCover,
     reportCrew: !isOwner && kind !== 'solo' && kind !== 'partner',
     invite: kind !== 'solo',
     share: kind !== 'solo',

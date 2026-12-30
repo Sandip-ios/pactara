@@ -1,9 +1,9 @@
 import { useBack } from "@/lib/use-back";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, Copy, Flag, Globe, Lock, MoreHorizontal, Plus, Share } from "lucide-react";
+import { Camera, ChevronLeft, Copy, Flag, Globe, Image, Lock, MoreHorizontal, Plus, Share } from "lucide-react";
 import { newToastApi as toast } from "./new-toast";
 import { cancelCrewJoinRequest, getCrewPreview, joinPublicCrew, reportCrew, requestCrewJoin } from "@/lib/crew-join.functions";
 import { joinInstantLine } from "@/lib/public-crew";
@@ -14,7 +14,9 @@ import { reportConfirmation } from "@/lib/safety-rules";
 import { NewReportSheet } from "./NewReportSheet";
 import { Button } from "@/components/ui/button";
 import { CrewAvatarOverlap } from "./CrewAvatars";
-import { NewSheet, NewSheetRow } from "./NewSheet";
+import { NewSheet, NewSheetChevron, NewSheetRow } from "./NewSheet";
+import { crewHeaderActions } from "@/lib/crew-cover";
+import { useCrewCoverEditor } from "./use-crew-cover-editor";
 import { discoveryAvatars } from "./NewCrewDiscovery";
 import { useOpenAtTop } from "@/lib/use-open-at-top";
 import { useStatusBarScrollToTop } from "@/lib/status-bar-scroll";
@@ -40,6 +42,9 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
   const ask = useServerFn(requestCrewJoin);
   const cancel = useServerFn(cancelCrewJoinRequest);
   const crew = data?.crew ?? null;
+  const canManageCover = data?.canManageCover ?? false;
+  const editor = useCrewCoverEditor(groupId, canManageCover);
+  const coverActions = crewHeaderActions(false, Boolean(crew?.coverUrl), "group", canManageCover);
   const full = crew && crew.limit !== null ? crew.memberCount >= crew.limit : false;
   const joinNow = useServerFn(joinPublicCrew);
   const joined = usePublicCrewJoined();
@@ -96,7 +101,7 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
     <div className="redesign-step3 fixed inset-0 bg-[var(--new-bg)] text-[var(--new-ink)]">
       <div ref={scrollRef} data-scroll-root className="h-full overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
         {crew?.isPublic ? (
-          <PublicCrewNotJoined crew={crew} busy={busy} onBack={back} onMenu={() => { setCopied(false); setMenu(true); }} onJoin={() => void joinPublic()} onShare={() => { void shareLink({ title: crew.name, text: `Join ${crew.name} on Pactara`, url: link }).then((result) => { if (result === "copied") toast.success("Crew link copied"); if (result === "failed") toast.error("Could not share the crew link"); }); }} />
+          <PublicCrewNotJoined crew={crew} busy={busy} coverOverlay={editor.overlay} onAddCover={coverActions.addCover && !editor.busy ? editor.pick : undefined} onBack={back} onMenu={() => { setCopied(false); setMenu(true); }} onJoin={() => void joinPublic()} onShare={() => { void shareLink({ title: crew.name, text: `Join ${crew.name} on Pactara`, url: link }).then((result) => { if (result === "copied") toast.success("Crew link copied"); if (result === "failed") toast.error("Could not share the crew link"); }); }} />
         ) : <>
         <header className="flex items-center justify-between bg-[var(--new-white)] px-4 pb-3 pt-new-top">
           <Button variant="ghost" size="icon" aria-label="Back" className="h-11 w-11 rounded-full bg-[var(--new-control)]" onClick={back}>
@@ -169,6 +174,8 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
 
       <NewSheet open={menu} onOpenChange={setMenu} title={crew?.name ?? "Crew"} subtitle="You're not in this crew yet.">
         <div>
+          {(coverActions.addCover || coverActions.changeCover) && <NewSheetRow simple title={coverActions.changeCover ? "Change cover" : "Add cover"} leading={<Camera size={22} />} trailing={<NewSheetChevron />} disabled={editor.busy} onClick={() => { setMenu(false); editor.pick(); }} />}
+          {coverActions.removeCover && <NewSheetRow simple title="Remove cover" leading={<Image size={22} />} disabled={editor.busy} onClick={() => { setMenu(false); editor.remove(); }} />}
           <NewSheetRow
             simple
             title={copied ? "Copied!" : "Copy crew link"}
@@ -185,6 +192,7 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
           <NewSheetRow simple title="Report this crew" leading={<Flag size={22} />} onClick={() => { setMenu(false); setTimeout(() => setReporting(true), 350); }} />
         </div>
       </NewSheet>
+      {editor.controls}
       <NewReportSheet
         open={reporting}
         onOpenChange={setReporting}
@@ -205,7 +213,7 @@ export function NewCrewPreview({ groupId }: { groupId: string }) {
 }
 
 /** Not-joined view of a public crew: same header members see, no tabs, nothing private loaded. */
-function PublicCrewNotJoined({ crew, busy, onBack, onMenu, onJoin, onShare }: { crew: DiscoveryCrew; busy: boolean; onBack: () => void; onMenu: () => void; onJoin: () => void; onShare: () => void }) {
+function PublicCrewNotJoined({ crew, busy, coverOverlay, onAddCover, onBack, onMenu, onJoin, onShare }: { crew: DiscoveryCrew; busy: boolean; coverOverlay: ReactNode; onAddCover: (() => void) | undefined; onBack: () => void; onMenu: () => void; onJoin: () => void; onShare: () => void }) {
   return (
     <main>
       <div className="new-crew-cover-panel">
@@ -215,6 +223,8 @@ function PublicCrewNotJoined({ crew, busy, onBack, onMenu, onJoin, onShare }: { 
           <Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Back" onClick={onBack}><ChevronLeft size={23} /></Button>
           <Button variant="ghost" size="icon" className="new-crew-cover-circle" aria-label="Crew options" onClick={onMenu}><MoreHorizontal size={23} /></Button>
         </div>
+        {coverOverlay}
+        {onAddCover && <Button variant="ghost" className="new-crew-add-cover" onClick={onAddCover}><Camera size={18} />Add cover</Button>}
       </div>
       <div className="new-crew-header-body">
         <h1 className="text-[28px] font-extrabold leading-tight">{crew.name}</h1>

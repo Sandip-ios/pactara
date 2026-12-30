@@ -25,7 +25,7 @@ import { crewMenuRules } from "@/lib/public-crew";
 export function NewCrewControls({ group, groups, tab, name, header = false, render, coverMenu }: {
   group: GroupToday; groups: GroupToday[]; tab: "today" | "posts" | "chat"; name: string; header?: boolean;
   render?: (actions: { switchCrew: () => void; menu: () => void; invite: () => void; share: () => void }) => ReactNode;
-  coverMenu?: { isOwner: boolean; hasCover: boolean; kind: string; busy: boolean; pick: () => void; remove: () => void };
+  coverMenu?: { isOwner: boolean; canManageCover: boolean; hasCover: boolean; kind: string; busy: boolean; pick: () => void; remove: () => void };
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -36,7 +36,7 @@ export function NewCrewControls({ group, groups, tab, name, header = false, rend
   const [goal, setGoal] = useState("");
   const [reporting, setReporting] = useState(false);
   const sendReport = useServerFn(reportCrew);
-  const actions = crewHeaderActions(coverMenu?.isOwner ?? group.isAdmin, coverMenu?.hasCover ?? false, coverMenu?.kind ?? "group");
+  const actions = crewHeaderActions(coverMenu?.isOwner ?? group.isAdmin, coverMenu?.hasCover ?? false, coverMenu?.kind ?? "group", coverMenu?.canManageCover);
   const menuRules = crewMenuRules(group.isPublic);
   const leave = useServerFn(leaveGroup);
   const leaveOwner = useServerFn(leaveOwnedCrew);
